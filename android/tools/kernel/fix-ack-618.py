@@ -6,6 +6,8 @@
   uid_sys_stats.c   ACK's task-exit profile notifier -> the sched_process_exit tracepoint
                     (probes run with preemption off: the deferred-work allocation becomes GFP_ATOMIC);
                     ACK's per-task fsync counter (ioac.syscfs) does not exist upstream: reported as 0
+  xt_IDLETIMER.c    from_timer -> timer_container_of and del_timer -> timer_delete (6.16 names),
+                    alarm callbacks return nothing (6.17), sock_i_uid -> sk_uid (6.17)
   cgroup-v1.c       ACK lets a CAP_SYS_NICE holder move other users' tasks between cgroup v1 groups;
                     without it system_server cannot put apps into the top-app/foreground/background
                     cpusets ("AddTidToCgroup failed ... Permission denied") and Android's scheduling
@@ -30,6 +32,15 @@ def edit(rel, pairs):
 
 
 edit('net/netfilter/xt_quota2.c', [('strlcpy(', 'strscpy(')])
+
+edit('net/netfilter/xt_IDLETIMER.c', [
+    ('from_timer(timer, t, timer)', 'timer_container_of(timer, t, timer)'),
+    ('del_timer(&timer->timer);', 'timer_delete(&timer->timer);'),
+    ('static enum alarmtimer_restart idletimer_tg_alarmproc(struct alarm *alarm,\n\t\t\t\t\t\t\t  ktime_t now)',
+     'static void idletimer_tg_alarmproc(struct alarm *alarm, ktime_t now)'),
+    ('\tschedule_work(&timer->work);\n\treturn ALARMTIMER_NORESTART;\n}', '\tschedule_work(&timer->work);\n}'),
+    ('sock_i_uid(skb_to_full_sk(skb))', 'sk_uid(skb_to_full_sk(skb))'),
+])
 
 edit('drivers/staging/android/ashmem.c', [
     ('#include <linux/page_size_compat.h>\n', ''),

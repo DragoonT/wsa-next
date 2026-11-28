@@ -628,6 +628,7 @@ where possible.
 |---|---|
 | `system/core` 0001 fs_mgr: resolve SCSI addresses | WSA's fstab names disks as `SCSI=h:c:t:l`; Microsoft's Android 13 fs_mgr resolved them through `/sys/bus/scsi/devices`. Needed for /vendor, /data and /metadata. |
 | `system/core` 0002 tombstoned: named temporary files | `/data/tombstones` is a virtiofs share without `O_TMPFILE`; Android 15 tombstoned aborted on every crash, so no crash report reached Windows. |
+| `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
 | `frameworks/native` 0002 SurfaceFlinger: no present fences without a sync framework | WSA declares `ro.surface_flinger.running_without_sync_framework=true`: its composer returns no present fences. Android 15 decides whether present fences are reliable from a composer capability only, so every frame logged `trackPendingFrame: Invalid present fence` (about 60 lines a second) and apps were told display present times exist. Without a sync framework they are now treated as unreliable, as older SurfaceFlinger versions (`DispSync`) did. |
 | `frameworks/base` 0001 StorageManager: no project quota on virtiofs | Quota ioctls fail on the Windows folder share. |
@@ -696,6 +697,14 @@ where possible.
   (`PRODUCT_EXTRA_VNDK_VERSIONS := 33`), like Android's GSI.
 * Runtime properties match WSA 2407: no RescueParty, no predictive back, FUSE
   passthrough for emulated storage.
+* The released build is debuggable (root for apps needs it), but its developer-only StrictMode
+  logging is off (`persist.sys.strictmode.disable=true`): it wrote dozens of dropbox entries
+  about AOSP's own disk access at every start. Set it to `false` to see them again.
+* Microsoft's UserApp and SystemApp killed all background app processes before every launch from
+  Windows; Android 15 refuses that without `KILL_ALL_BACKGROUND_PROCESSES`, so each try only
+  logged a denial. Their own switch, `persist.sys.disable_cache_cleanup=true`, turns it off:
+  apps in the background stay warm and reopen at once, and memory is left to lmkd and the
+  Hyper-V balloon, as on any Android device.
 
 SIM, SMS and MMS in short (the details follow):
 
@@ -1162,10 +1171,11 @@ Debugging notes:
 * Root for apps on `user` builds: AOSP has a root domain only on debug builds, so `0` needs a
   domain of its own there.
 * Kernel 6.18 LTS tracking: migration off Microsoft's 2022 `5.15.104` WSA kernel to
-  `linux-msft-wsl-6.18.y` (`6.18.64.1` LTS, with `ashmem`, `xt_quota2` and `uid_sys_stats`
-  ported from ACK `android15-6.6`, and ACK's cgroup v1 rule that lets system_server move apps
-  between the top-app, foreground and background groups) is complete; future releases track
-  upstream 6.18 LTS updates.
+  `linux-msft-wsl-6.18.y` (`6.18.64.1` LTS, with `ashmem`, `xt_quota2`, `uid_sys_stats` and
+  ACK's `xt_IDLETIMER` (netd's network activity timers with their uevents; upstream refuses
+  netd's rules) ported from ACK `android15-6.6`, and ACK's cgroup v1 rule that lets
+  system_server move apps between the top-app, foreground and background groups) is complete;
+  future releases track upstream 6.18 LTS updates.
 * Android 18: parallel porting begins as soon as Android 18 lands in AOSP (potentially as early
   as February 2027), aiming for a working release by late summer 2027 with GPU/NPU acceleration,
   classic Bluetooth (RFCOMM), built-in laptop sensors, cameras, WWAN and native ARM64 builds.

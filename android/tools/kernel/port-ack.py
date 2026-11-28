@@ -6,6 +6,10 @@ Sources: <K>/ack-ports-6.6 (files from AOSP kernel/common android15-6.6).
   ashmem          drivers/staging/android/  (CONFIG_ASHMEM)
   xt_quota2       net/netfilter/            (CONFIG_NETFILTER_XT_MATCH_QUOTA2[_LOG])
   uid_sys_stats   drivers/misc/             (CONFIG_UID_SYS_STATS)
+  xt_IDLETIMER    net/netfilter/            (CONFIG_NETFILTER_XT_TARGET_IDLETIMER): ACK's version
+                  replaces upstream's, which refuses netd's rules ("--send_nl_msg" -> EOPNOTSUPP);
+                  ACK sends netd the INTERFACE/STATE/UID/TIME_NS uevents Android's network
+                  activity tracking (ConnectivityManager.isDefaultNetworkActive) is built on
 """
 import os
 import shutil
@@ -24,6 +28,7 @@ COPIES = {
     'net_netfilter_xt_quota2.c': 'net/netfilter/xt_quota2.c',
     'include_linux_netfilter_xt_quota2.h': 'include/linux/netfilter/xt_quota2.h',
     'drivers_misc_uid_sys_stats.c': 'drivers/misc/uid_sys_stats.c',
+    'net_netfilter_xt_IDLETIMER.c': 'net/netfilter/xt_IDLETIMER.c',
 }
 for src, dst in COPIES.items():
     d = os.path.join(T, dst)

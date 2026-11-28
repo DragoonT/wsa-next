@@ -158,10 +158,21 @@ PRODUCT_SHIPPING_API_LEVEL := 30
 #  - FUSE passthrough for emulated storage performance.
 # WSA 2407 also disabled shell transitions; Android 15 ignores that switch outside
 # automotive, so the WSA shell runs with transitions enabled.
+# This debuggable build is what users run (root for apps needs it), so the developer-only
+# StrictMode logging of debuggable builds stays off: at every start system_server and the system
+# apps wrote dozens of dropbox entries about AOSP's own disk access (lock settings, reboot
+# escrow, keyboard layouts). Set persist.sys.strictmode.disable=false to see them again.
+# Microsoft's UserApp and SystemApp killed every background app process before each launch from
+# Windows and now and then (CommonHelper.killAllBackgroundProcesses). Android 15 refuses that
+# without KILL_ALL_BACKGROUND_PROCESSES, so each try only logged a denial. Their own switch turns
+# it off: apps in the background stay warm and reopen at once, and lmkd and the Hyper-V balloon
+# look after memory as on any Android device.
 PRODUCT_SYSTEM_EXT_PROPERTIES += \
     persist.sys.disable_rescue=true \
     ro.control_privapp_permissions=log \
-    persist.wm.debug.predictive_back=0
+    persist.wm.debug.predictive_back=0 \
+    persist.sys.strictmode.disable=true \
+    persist.sys.disable_cache_cleanup=true
 PRODUCT_PRODUCT_PROPERTIES += \
     persist.sys.fuse.passthrough.enable=true
 
