@@ -188,8 +188,14 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
             }
             Bt::Log("host: {} connected", peerName);
             {
-                // Ends the session's blocking reads when stopping or when the VM ends.
-                const std::stop_callback cancel(stop, [s] { shutdown(s, SD_BOTH); });
+                // Ends the session's blocking reads when stopping. A Hyper-V socket's shutdown only
+                // tells Android; a read blocked here returns once Android closes its end, which a
+                // HAL that reads only after asking (fingerprint, registration) never does. Cancelling
+                // the socket's I/O ends that read at once (WSA_OPERATION_ABORTED).
+                const std::stop_callback cancel(stop, [s] {
+                    shutdown(s, SD_BOTH);
+                    CancelIoEx(reinterpret_cast<HANDLE>(s), nullptr);
+                });
                 session(static_cast<std::uintptr_t>(s), stop);
             }
             closesocket(s);

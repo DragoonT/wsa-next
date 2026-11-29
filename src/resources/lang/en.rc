@@ -66,6 +66,7 @@ BEGIN
     IDS_START_ANDROID_SETTINGS       "Android Settings"
     IDS_MI_UPDATE_APP                "Update WSA-Next…"
     IDS_MI_UPDATE_CHECK              "Check for updates automatically"
+    IDS_MI_ELEVATION_MAGISK          "Magisk: su, Zygisk and modules"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -199,6 +200,9 @@ BEGIN
     IDS_HELLO_REMEMBER_HEADING       "Remember Windows Hello"
     IDS_HELLO_REMEMBER_TEXT          "After you confirm with Windows Hello once, Android apps that ask for your fingerprint (a bank or a broker, for example) get in without asking again for the time you chose. Anyone using this PC meanwhile gets in too.\n\nLocking Windows (Win+L), sleep with a sign-in and signing out always end it. Root for Android apps (0) still asks every time.\n\nTurn it on only if you accept that, at your own responsibility."
     IDS_HELLO_REMEMBER_OK            "Remember"
+    IDS_MAGISK_HEADING               "Root through Magisk"
+    IDS_MAGISK_TEXT                  "WSA-Next downloads the newest Magisk from its author's releases on GitHub (topjohnwu/Magisk) and checks it against the SHA-256 GitHub lists for the file. Android then starts Magisk at every start: Zygisk modules such as LSPosed work, and apps get su once you grant it to them in the Magisk app (Superuser tab; Magisk asks nothing when an app runs su). Android restarts once to take it.\n\nMagisk, not Windows Hello, decides which apps have root; the command 0 still asks Windows Hello. The signed Android images stay unchanged. Turning Magisk off removes it at Android's next start; its modules and settings stay in Android's data."
+    IDS_MAGISK_OK                    "Download and turn on"
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -288,6 +292,10 @@ BEGIN
     IDS_LOG_OTHER_USER_KEPT          "WSA is registered for the Windows user {} from {}: its files, and what it needs in Windows, stay. Remove it on that account."
     IDS_LOG_SETTINGS_SHORTCUT        "Android's settings are in the Start menu: {}"
     IDS_LOG_APP_DOWNLOAD             "Downloading WSA-Next Setup {} ({})"
+    IDS_LOG_MAGISK_DOWNLOAD          "Downloading Magisk {} ({})"
+    IDS_LOG_MAGISK_ON                "Magisk mode is on (Magisk {}). Android takes it at its next start; while this window is open, a running Android restarts by itself."
+    IDS_LOG_MAGISK_OFF               "Magisk mode is off. Android drops Magisk at its next start; while this window is open, a running Android restarts by itself."
+    IDS_LOG_MAGISK_RESTART           "Android has the new Magisk setting: restarting Android."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."
@@ -316,6 +324,7 @@ BEGIN
     IDS_CTX_BT_START                 "Starting the Bluetooth bridge"
     IDS_CTX_SETUP                    "Starting WSA-Next Setup"
     IDS_APP_SETUP_UNSIGNED           "The downloaded WSA-Next Setup is not signed by WSA-Next's publisher. It was deleted and not started."
+    IDS_MAGISK_NO_RELEASE            "No Magisk release found on GitHub ({})."
     IDS_ZSTD_MEMORY                  "Not enough memory to decompress."
     IDS_ZSTD_ERROR                   "Damaged compressed data ({})."
     IDS_ZSTD_TRUNCATED               "The compressed data ends too early."

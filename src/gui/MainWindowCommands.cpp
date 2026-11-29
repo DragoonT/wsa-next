@@ -6,6 +6,7 @@
 #include "gui/Dialogs.h"
 #include "bluetooth/Log.h"
 #include "host/Host.h"
+#include "core/Magisk.h"
 #include "core/Uninstall.h"
 #include "core/Update.h"
 #include "install/Package.h"
@@ -49,6 +50,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdBtLog: BluetoothLog(); break;
     case CmdElevation: ToggleElevation(); break;
     case CmdElevationSu: ToggleElevationSu(); break;
+    case CmdElevationMagisk: ToggleMagisk(); break;
     case CmdHelloRememberOff: SetHelloRemember(0, IDS_MI_HELLO_REMEMBER_OFF); break;
     case CmdHelloRemember5: SetHelloRemember(5, IDS_MI_HELLO_REMEMBER_5); break;
     case CmdHelloRemember30: SetHelloRemember(30, IDS_MI_HELLO_REMEMBER_30); break;
@@ -305,6 +307,10 @@ void MainWindow::OnStopDone(Guest::VmStop result) {
     Log(level, Text::Get(id));
     SetStatus(level, Text::Get(id));
     UpdateControls();
+    // Magisk mode changed: the Android that was running comes back with it (or without it).
+    if (std::exchange(m_magiskRelaunch, false) && (result == Guest::VmStop::ShutDown || result == Guest::VmStop::Terminated)) {
+        if (auto r = Install::LaunchAndroidSettings(); !r) Log(Level::Error, r.error());
+    }
 }
 
 void MainWindow::OnUninstallDone(bool ok, bool everything, bool restart, std::size_t leftovers, const std::wstring& error) {
@@ -374,6 +380,7 @@ void MainWindow::ToggleElevation() {
         return;
     }
     Log(Level::Success, Text::Get(enable ? IDS_LOG_ELEVATION_ON : IDS_LOG_ELEVATION_OFF));
+    m_magiskRestart = Host::MagiskEnabled();  // Magisk mode follows root: Android restarts with or without it
     InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
@@ -387,6 +394,83 @@ void MainWindow::ToggleElevationSu() {
     }
     Log(Level::Success, Text::Get(enable ? IDS_LOG_ELEVATION_SU_ON : IDS_LOG_ELEVATION_SU_OFF));
     InvalidateRect(m_hwnd, nullptr, FALSE);
+}
+
+// Magisk mode: the official Magisk from topjohnwu's GitHub releases (downloaded now, checked
+// against the SHA-256 GitHub lists) - su for the apps granted in Magisk, Zygisk, modules. Android
+// takes it at its next start, so once Android confirms it has Magisk (or has dropped it), Android
+// restarts on its own.
+void MainWindow::ToggleMagisk() {
+    if (Host::MagiskEnabled()) {
+        if (auto r = Host::SetMagiskEnabled(false); !r) {
+            Log(Level::Error, r.error());
+            SetStatus(Level::Error, r.error());
+            return;
+        }
+        Log(Level::Success, Text::Get(IDS_LOG_MAGISK_OFF));
+        SetStatus(Level::Info, Text::Get(IDS_LOG_MAGISK_OFF));
+        m_magiskRestart = true;
+        UpdateBluetoothRunning();  // Android may have confirmed already
+        return;
+    }
+    if (!Confirm(m_hwnd, Text::Get(IDS_MAGISK_HEADING), Text::Get(IDS_MAGISK_TEXT), Text::Get(IDS_MAGISK_OK), true)) return;
+    m_removing = false;
+    BeginWork();
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd](std::stop_token stop) {
+        auto done = std::make_unique<DoneMessage>();
+        done->magisk = true;
+        auto release = Core::Magisk::Latest(stop);
+        if (release) {
+            done->magiskVersion = release->version;
+            const std::wstring phase = Text::Format(IDS_LOG_MAGISK_DOWNLOAD, release->version, FormatBytes(release->size));
+            const auto stored = Core::Magisk::Verified();
+            if (!stored || stored->sha256 != release->sha256)  // otherwise Download keeps the checked copy
+                PostOwned(hwnd, WM_APP_LOG, std::make_unique<LogMessage>(LogMessage{Level::Info, phase}));
+            const auto progress = [hwnd, &phase](std::uint64_t got, std::uint64_t total) {
+                auto p = std::make_unique<Core::Progress>();
+                p->phase = phase;
+                p->done = got;
+                p->total = total;
+                p->permille = total ? static_cast<int>(got * 1000 / total) : -1;
+                PostOwned(hwnd, WM_APP_PROGRESS, std::move(p));
+            };
+            const auto log = [hwnd](std::wstring text) { PostOwned(hwnd, WM_APP_LOG, std::make_unique<LogMessage>(LogMessage{Level::Info, std::move(text)})); };
+            auto r = Core::Magisk::Download(*release, progress, log, stop);
+            done->ok = r.has_value();
+            if (!r) done->error = r.error();
+        } else {
+            done->error = release.error();
+        }
+        done->canceled = stop.stop_requested();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnMagiskDone(bool ok, bool canceled, const std::wstring& error, const std::wstring& version) {
+    m_busy = false;
+    m_failed = !ok && !canceled;
+    m_finished = ok;
+    StartAnimation();
+    SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
+    if (!ok) {  // Magisk mode stays off
+        const Level level = canceled ? Level::Warning : Level::Error;
+        const std::wstring text = canceled ? Text::Get(IDS_CANCELED) : error;
+        Log(level, text);
+        SetStatus(level, text);
+        UpdateControls();
+        return;
+    }
+    if (auto r = Host::SetMagiskEnabled(true); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = Text::Format(IDS_LOG_MAGISK_ON, version);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    m_magiskRestart = true;
+    UpdateControls();
 }
 
 // Remember Windows Hello for Android apps: off by default; turning it on asks first, because

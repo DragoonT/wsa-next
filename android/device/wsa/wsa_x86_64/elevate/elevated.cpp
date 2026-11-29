@@ -54,6 +54,18 @@ namespace {
 constexpr uint32_t kBridgePort = 0x57534556;        // "WSEV"
 constexpr uint32_t kHostMagic = 0x56455357;         // 'W','S','E','V'
 constexpr uint8_t kOpRequest = 1, kOpAnswer = 2, kOpCancel = 3, kOpConfig = 4;
+// kOpConfig status: bit 0 "su for root apps"; bit 1 Magisk mode, valid only with bit 7 set (hosts
+// before Magisk mode send 0 or 1 and leave Magisk alone).
+constexpr uint8_t kConfigSu = 0x01, kConfigMagisk = 0x02, kConfigKnowsMagisk = 0x80;
+// host -> daemon: the Magisk APK (payloadLen 0, then its uint32 length and the bytes); daemon ->
+// host the same op, status kMagiskStored or kMagiskFailed.
+constexpr uint8_t kOpMagiskApk = 5;
+constexpr uint8_t kMagiskStored = 1, kMagiskFailed = 2;
+constexpr uint32_t kMaxMagiskApk = 64u << 20;
+constexpr char kMagiskStore[] = "/data/adb/wsa-magisk";  // created by init (magisk/wsa-magisk.rc)
+constexpr char kMagiskApk[] = "/data/adb/wsa-magisk/magisk.apk";
+constexpr char kMagiskApkNew[] = "/data/adb/wsa-magisk/magisk.apk.new";
+constexpr char kMagiskFlag[] = "/data/adb/wsa-magisk/enabled";
 constexpr uint8_t kGrantedStatus = 1, kDeniedStatus = 2, kNoHelloStatus = 3, kBusyStatus = 4;
 constexpr uint8_t kNoBridge = 0xFF;  // local: no bridge connected, or it went away
 constexpr size_t kMaxShown = 1024;   // of the command sent to Windows
@@ -67,6 +79,26 @@ void SetSuLink(bool present) {
     else if (errno != EEXIST) ALOGE("Cannot create %s: %s", kSuLink, strerror(errno));
   } else if (unlink(kSuLink) == 0) {
     ALOGI("su for root apps: off");
+  }
+}
+
+// Magisk mode: the flag wsa-magisk checks before zygote at the next start (magisk/wsa-magisk.sh).
+// It stays when the bridge goes away - WSA-Next turns it off explicitly.
+void SetMagiskMode(bool on) {
+  if (on) {
+    if (access(kMagiskApk, F_OK) != 0) {
+      ALOGE("Magisk mode: no Magisk APK in %s yet", kMagiskStore);
+      return;
+    }
+    const int fd = open(kMagiskFlag, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+    if (fd >= 0) {
+      ::close(fd);
+      ALOGI("Magisk mode: on from the next start of Android");
+    } else {
+      ALOGE("Cannot create %s: %s", kMagiskFlag, strerror(errno));
+    }
+  } else if (unlink(kMagiskFlag) == 0) {
+    ALOGI("Magisk mode: off from the next start of Android");
   }
 }
 
@@ -206,8 +238,16 @@ class HostLink {
       HostFrame frame{};
       uint8_t body[4] = {};
       // Data first: a last frame may come with the hangup (read until recv says the end).
-      bool ok = (fds[1].revents & POLLIN) && RecvAll(connection, &frame, sizeof frame) && frame.magic == kHostMagic &&
-                frame.payloadLen <= 64;
+      bool ok = (fds[1].revents & POLLIN) && RecvAll(connection, &frame, sizeof frame) && frame.magic == kHostMagic;
+      if (ok && frame.op == kOpMagiskApk) {
+        const uint8_t status = ReceiveMagiskApk(connection) ? kMagiskStored : kMagiskFailed;
+        std::lock_guard<std::mutex> guard(mLock);
+        if (connection != mConnection) continue;
+        const HostFrame reply{kHostMagic, kOpMagiskApk, status, 0};
+        if (!SendAll(connection, &reply, sizeof reply)) DropLocked();
+        continue;
+      }
+      ok = ok && frame.payloadLen <= 64;
       for (uint16_t i = 0; ok && i < frame.payloadLen; ++i) {
         uint8_t byte = 0;
         ok = RecvAll(connection, &byte, 1);
@@ -221,9 +261,51 @@ class HostLink {
         continue;
       }
       const uint32_t id = body[0] | (body[1] << 8) | (body[2] << 16) | (static_cast<uint32_t>(body[3]) << 24);
-      if (frame.op == kOpAnswer && frame.payloadLen >= 4 && mPending && id == mPending) AnswerLocked(frame.status);
-      else if (frame.op == kOpConfig) SetSuLink(frame.status == 1);
+      if (frame.op == kOpAnswer && frame.payloadLen >= 4 && mPending && id == mPending) {
+        AnswerLocked(frame.status);
+      } else if (frame.op == kOpConfig) {
+        SetSuLink((frame.status & kConfigSu) != 0);
+        if (frame.status & kConfigKnowsMagisk) {
+          // The host learns the state the flag is in now: it keeps telling until Magisk is off.
+          SetMagiskMode((frame.status & kConfigMagisk) != 0);
+          const uint8_t state = kConfigKnowsMagisk | (access(kMagiskFlag, F_OK) == 0 ? kConfigMagisk : 0);
+          const HostFrame reply{kHostMagic, kOpConfig, state, 0};
+          if (!SendAll(connection, &reply, sizeof reply)) DropLocked();
+        }
+      }
     }
+  }
+
+  // The Magisk APK WSA-Next downloaded and checked on Windows (the official release of
+  // topjohnwu/Magisk, its SHA-256 as GitHub lists it): stored whole or not at all.
+  static bool ReceiveMagiskApk(int connection) {
+    uint32_t length = 0;
+    if (!RecvAll(connection, &length, sizeof length) || length == 0 || length > kMaxMagiskApk) return false;
+    const int fd = open(kMagiskApkNew, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0) ALOGE("Cannot create %s: %s", kMagiskApkNew, strerror(errno));
+    std::vector<uint8_t> buffer(1 << 16);
+    bool written = fd >= 0;
+    while (length) {  // the bytes are read in any case, so that the next frame starts in place
+      const size_t chunk = std::min<size_t>(length, buffer.size());
+      if (!RecvAll(connection, buffer.data(), chunk)) {
+        if (fd >= 0) ::close(fd);
+        unlink(kMagiskApkNew);
+        return false;
+      }
+      written = written && TEMP_FAILURE_RETRY(write(fd, buffer.data(), chunk)) == static_cast<ssize_t>(chunk);
+      length -= static_cast<uint32_t>(chunk);
+    }
+    if (fd >= 0) {
+      written = written && fsync(fd) == 0;
+      ::close(fd);
+    }
+    if (!written || rename(kMagiskApkNew, kMagiskApk) != 0) {
+      ALOGE("Cannot store the Magisk APK in %s", kMagiskStore);
+      unlink(kMagiskApkNew);
+      return false;
+    }
+    ALOGI("Magisk APK stored for Magisk mode");
+    return true;
   }
 
   std::mutex mAskLock, mLock;

@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "core/Uninstall.h"
+#include "core/Magisk.h"
 #include "core/Release.h"
 #include "host/Guest.h"
 #include "bluetooth/Log.h"
@@ -236,6 +237,13 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
     //    except what WSA-Next Setup installed: Windows Installer removes that.
     phase(IDS_PHASE_REMOVE_FILES);
     const bool setupOwnsProgram = Install::SetupProduct().has_value();
+    // The Magisk APK of Magisk mode (core/Magisk.h) in the host's folder: downloaded, not installed.
+    if (!other && fs::exists(Core::Magisk::Folder(), ec)) {
+        if (auto r = Install::DeleteWithRetry(Core::Magisk::Folder()); !r) {
+            outcome.leftovers.push_back(Core::Magisk::Folder().wstring());
+            warn(r.error());
+        }
+    }
     if (!other) RemoveFolder(folder, state, cb, outcome, setupOwnsProgram);
     if (!setupOwnsProgram && !other) RemoveHostCopy(folder, cb, outcome);
     // WSA-Next's own Start menu entry for Android's Settings goes in both kinds of removal: WsaClient

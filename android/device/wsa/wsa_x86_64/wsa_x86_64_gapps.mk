@@ -48,7 +48,8 @@ endif
 # Google Play emulator images, not part of this repository), and the Google app, which
 # MindTheGapps adds only together with its setup wizard. Google Play updates them all, WebView
 # included - which is why Google's WebView replaces AOSP's (that one is never updated). Links
-# from apps still open in the Windows browser (config_defaultBrowser in rro/Framework).
+# from apps open in Chrome; the Windows browser stays a choice (config_defaultBrowser in
+# rro/GoogleServices).
 GOOGLE_APPS_DIR := vendor/google_apps
 ifneq ($(wildcard $(GOOGLE_APPS_DIR)/Android.bp),)
 PRODUCT_SOONG_NAMESPACES += $(GOOGLE_APPS_DIR)

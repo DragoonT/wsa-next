@@ -9,6 +9,7 @@
 #include "host/Guest.h"
 #include "bluetooth/Log.h"
 #include "core/Install.h"
+#include "core/Magisk.h"
 #include "core/Manifest.h"
 #include "core/Release.h"
 #include "core/System.h"
@@ -467,6 +468,56 @@ int Elevation(Console& con, const Args& args) {
     if (args.positional.empty()) {
         con.Line(std::format(L"Root for Android apps  {}", Host::ElevationEnabled() ? L"on (every request is confirmed with Windows Hello)" : L"off"));
         con.Line(std::format(L"su for root apps       {}", Host::ElevationSuEnabled() ? L"on (apps see su, a link to 0)" : L"off"));
+        const auto stored = Core::Magisk::Verified();
+        con.Line(std::format(L"Magisk mode            {}{}", Host::MagiskEnabled() ? L"on" : L"off",
+                             stored ? L" (Magisk " + stored->version + L" kept for Android)" : std::wstring()));
+        const std::optional<bool> inAndroid = Host::MagiskInAndroid();
+        con.Line(std::format(L"Magisk in Android      {}", !inAndroid ? L"waiting for Android to confirm the change" : *inAndroid ? L"on from its next start" : L"off"));
+        return kOk;
+    }
+    if (Lower(args.positional[0]) == L"magisk") {
+        const std::wstring value = args.positional.size() > 1 ? Lower(args.positional[1]) : std::wstring();
+        if (value != L"on" && value != L"off") {
+            con.Err(L"elevation magisk: on or off\n");
+            return kUsage;
+        }
+        if (value == L"on") {
+            if (!Signature::OfficialFeatures()) {
+                con.Status(Level::Error, L"Magisk mode is only in the official (signed) WSA-Next");
+                return kUnavailable;
+            }
+            auto release = Core::Magisk::Latest({});
+            if (!release) {
+                con.Status(Level::Error, release.error());
+                return kUnavailable;
+            }
+            const auto stored = Core::Magisk::Verified();
+            const bool kept = stored && stored->sha256 == release->sha256;  // Download skips it
+            const std::wstring phase = std::format(L"Magisk {}", release->version);
+            con.set_progress_enabled(!args.noProgress);
+            auto r = Core::Magisk::Download(
+                *release,
+                [&](std::uint64_t done, std::uint64_t total) {
+                    if (total)
+                        con.Progress(phase, static_cast<double>(done) / static_cast<double>(total),
+                                     std::format(L"{} / {}", FormatBytes(done), FormatBytes(total)));
+                },
+                [&](std::wstring text) { con.Status(Level::Info, text); }, {});
+            con.EndProgress();
+            if (!r) {
+                con.Status(Level::Error, r.error());
+                return kFailed;
+            }
+            con.Status(Level::Success, std::format(L"Magisk {} {} (SHA-256 {})", release->version,
+                                                   kept ? L"is already here, checked" : L"downloaded from GitHub and checked", release->sha256));
+        }
+        if (auto r = Host::SetMagiskEnabled(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        if (value == L"on" && !Host::ElevationEnabled()) con.Status(Level::Warning, L"root for Android apps is off: Magisk mode starts once it is on");
+        con.Status(Level::Success, value == L"on" ? L"Magisk mode is on: Android starts Magisk from its next start (\"stop\" restarts it now)"
+                                                  : L"Magisk mode is off: Android drops Magisk at its next start (\"stop\" restarts it now)");
         return kOk;
     }
     if (Lower(args.positional[0]) == L"su") {
@@ -541,6 +592,9 @@ std::wstring HelpText() {
         L"  elevation [on|off]   root for Android apps: an app runs \"0 [command]\" (root is uid 0) and Windows\n"
         L"                       Hello confirms every request on this PC (off by default)\n"
         L"  elevation su on|off  also offer root apps the name they look for, su (a link to 0)\n"
+        L"  elevation magisk on|off\n"
+        L"                       root through the official Magisk instead (downloaded from topjohnwu's GitHub\n"
+        L"                       releases and checked): su for the apps granted in Magisk, Zygisk, modules\n"
         L"  launch               start Android (the Play Store, or Android's Settings)\n"
         L"  settings             open Android's own settings (networks, the SIM, apps, storage)\n"
         L"  register             register this PC with Google Play: the background host copies the device\n"

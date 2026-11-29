@@ -119,7 +119,9 @@ Then, in Termux (or `adb shell`):
 Every time, Windows shows a Windows Hello dialog with the app and the command. Touch the
 fingerprint reader (or type the PIN) and the command runs; cancel and it does not. Apps that
 ask for root by themselves (file managers, AdAway) look for `su`: also turn on
-**Android › su for root apps** (`elevation su on`).
+**Android › su for root apps** (`elevation su on`). Prefer Magisk? **Android › Magisk: su,
+Zygisk and modules** (`elevation magisk on`) fetches the official Magisk and Android starts it at
+every boot (see [Magisk mode](#magisk-mode)).
 
 Why `0` and not the usual `su`? Apps that refuse to run on rooted devices search for a file
 named `su`; WSA-Next has none, so there is nothing to hide (see
@@ -185,7 +187,7 @@ mainly for ARM-only apps and games.
 ## The installer (`WSA-Next.exe`)
 
 `WSA-Next.exe` installs and updates WSA-Next: one native C++23 executable (no runtime, about
-1.7 MB) with a Direct2D interface (Windows 11 dark theme, Mica, per-monitor DPI) and the same
+1.8 MB) with a Direct2D interface (Windows 11 dark theme, Mica, per-monitor DPI) and the same
 functions on the command line. It reads a release **manifest**, downloads only the components
 that changed, checks them, unpacks them and registers WSA with Windows.
 
@@ -242,6 +244,8 @@ WSA-Next.exe hello [--check|--test]  Windows Hello for Android (the bridge, or a
 WSA-Next.exe hello remember [off|5|30|lock] [--yes]
                                      remember a Windows Hello confirmation for Android apps
 WSA-Next.exe elevation [on|off]      root for Android apps, every request confirmed with Windows Hello
+WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
+WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
 WSA-Next.exe launch                  start Android (opens the Play Store, or Android's Settings)
 WSA-Next.exe settings                open Android's own settings (networks, the SIM, apps, storage)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard
@@ -394,6 +398,37 @@ file descriptors. Every request and answer is written to the bridge log
 (`%LOCALAPPDATA%\WSA-Next\bluetooth.log`) and to logcat (`wsa-elevated`), and every grant shows
 as a Windows notification. A request is a decision about the app: confirm only apps you trust.
 The dynamic linker drops `LD_PRELOAD` and similar variables on the way into the root domain.
+
+### Magisk mode
+
+The other choice next to `0`: **Android › Magisk: su, Zygisk and modules** (`elevation magisk
+on`, with root for apps on). It is for people who want the usual root ecosystem - Magisk's `su`,
+Zygisk, and modules such as LSPosed (its maintained fork, Vector) - and it keeps the rest of the
+design: the signed images stay unchanged and SELinux stays enforcing. WSA-Next does not ship
+Magisk; it fetches the official release.
+
+Since Magisk 31 there is no pop-up when an app runs `su`: an app without a grant is refused at
+once. Grant root ahead of time in the Magisk app, **Superuser › Grant Superuser** (the Shell entry
+there is `adb shell`). Zygisk is off in a new Magisk: turn it on in Magisk's settings and restart
+Android (**File › Stop WSA**, then any Android app); ARM apps keep working, because Zygisk loads
+Google's ARM translator after itself.
+
+| step | where | what happens |
+|---|---|---|
+| download | Windows | WSA-Next asks GitHub's API for the latest release of `topjohnwu/Magisk`, downloads `Magisk-v*.apk` from it and checks the file against the SHA-256 GitHub lists for it. The APK is kept in `%ProgramFiles%\WSA-Next\Magisk`, where only administrators write |
+| hand over | Windows → Android | the elevated background host checks the SHA-256 again and sends the APK over the elevation bridge (vsock `WSEV`, op `MagiskApk`), then the switch (`Config` bit 1). The daemon stores both in `/data/adb/wsa-magisk`, which only it may write, and reports the state back |
+| boot | Android | `wsa-magisk` (system_ext, debug builds only) runs from init at `post-fs-data`, before zygote, in AOSP's root domain: it unpacks Magisk's binaries from the APK, mounts Magisk's tmpfs at `/debug_ramdisk`, patches the running policy with `magiskpolicy --live --magisk` and starts `magisk --post-fs-data`; later `--service` and `--boot-complete`, the way Magisk's own emulator setup does it, and installs the Magisk app when it is missing |
+| restart | Windows | Android takes the switch at its next start, so once Android has confirmed it, the WSA-Next window restarts Android |
+
+Turning Magisk mode off (or root for apps as a whole) clears the switch in Android: the host
+keeps the bridge until Android confirms it, even with root off, and answers every `0` request
+with "denied" meanwhile. Magisk's modules, its database and the Magisk app stay in Android's
+data, so turning it on again brings them back. A newer Magisk installed through the Magisk app
+is used from then on; `0` keeps working and still asks Windows Hello. **su for root apps** is
+unavailable while Magisk is on, because Magisk brings its own `su`.
+
+The price is the one Magisk always has: Magisk, not Windows Hello, decides which apps get root,
+and root checks of other apps find Magisk.
 
 ### Uninstalling
 
@@ -587,6 +622,7 @@ android/                      everything that builds the Android images
     bluetooth/                Bluetooth HAL on vsock (the PC's adapter through WSA-Next.exe)
     fingerprint/              fingerprint HAL whose sensor is Windows Hello
     elevate/                  root for apps: 0, wsa-elevated, wsa-elevate-exec
+    magisk/                   Magisk mode: wsa-magisk starts the official Magisk before zygote
     telephony/                the RIL's init script and features, the wsa-mms daemon (MMS)
     registration/             Google Play variant: offers "Register this PC with Google Play"
                               (shown by WSA-Next on Windows)
@@ -996,10 +1032,13 @@ Google Play keeps updating the integrated apps afterwards, since they carry Goog
 signature. A new installation starts with no updates waiting and no "switching to your
 language" screen, in any language.
 
-Links opened in Android apps still go to the Windows default browser: WSA's UserApp handles
-http(s) and custom tabs and forwards them to Windows, and `config_defaultBrowser` names it so
-that the preinstalled Chrome does not take the browser role on a new installation (in WSA
-2407 UserApp was simply the only browser).
+Links opened in Android apps open in Chrome, in Android: browsing and downloads (an APK, an
+F-Droid client) stay in Android, and sign-ins that leave an app for a web page come back to it.
+`config_defaultBrowser` in the Google Play variant's overlay (`rro/GoogleServices`) names Chrome
+for a new installation. WSA's own way stays a choice: WSA's UserApp handles http(s) and custom
+tabs and forwards them to the Windows default browser - pick it in Android's **Settings › Apps ›
+Default apps › Browser app**, where the choice is kept. Upgraded installations keep the browser
+they had (in WSA 2407 UserApp was the only browser, so that is the Windows one until changed).
 
 ### ARM translation
 

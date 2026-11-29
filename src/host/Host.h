@@ -15,6 +15,7 @@
 #pragma once
 #include "support/Common.h"
 #include <cstdint>
+#include <optional>
 
 namespace WN::Host {
 
@@ -46,6 +47,18 @@ Result<> SetElevationEnabled(bool enabled);
 // name su (a link to 0) - root apps work, and root checks of other apps see it too.
 [[nodiscard]] bool ElevationSuEnabled();
 Result<> SetElevationSuEnabled(bool enabled);
+
+// Magisk mode (setting "ElevationMagisk", off; core/Magisk.h): with root for apps on, Android
+// starts the official Magisk before zygote - su for the apps granted in Magisk, Zygisk, modules. The
+// bridge hands Android the APK and the switch; it takes effect at Android's next start. Turning
+// it off (or root as a whole) is kept as pending until Android confirms the flag is gone, and the
+// bridge keeps running for that alone (answering every root request with "denied").
+[[nodiscard]] bool MagiskEnabled();
+Result<> SetMagiskEnabled(bool enabled);
+[[nodiscard]] bool MagiskOffPending();
+void ConfirmMagisk(bool onInAndroid);  // the bridge, with the state Android reports
+// Android's last confirmation: Magisk at its next start or not; nullopt while a change waits for it.
+[[nodiscard]] std::optional<bool> MagiskInAndroid();
 
 // How long a Windows Hello verification is remembered for Android apps that ask for a fingerprint
 // (setting "HelloRemember", in minutes; 0 = ask every time, the default; kHelloUntilLocked = until

@@ -64,6 +64,7 @@
 11038=Android 설정
 11039=WSA-Next 업데이트…
 11040=업데이트 자동 확인
+11041=Magisk: su, Zygisk, 모듈
 
 # Buttons and labels
 12000=설치
@@ -197,6 +198,9 @@
 15026=Windows Hello 기억
 15027=Windows Hello로 한 번 확인하면 지문을 요구하는 Android 앱(예: 은행이나 증권사)이 선택한 시간 동안 다시 묻지 않고 열립니다. 그동안 이 PC를 사용하는 사람도 열 수 있습니다.\n\nWindows 잠금(Win+L), 로그인이 필요한 절전, 로그아웃은 항상 이를 끝냅니다. Android 앱용 루트(0)는 여전히 매번 묻습니다.\n\n이를 받아들이는 경우에만 본인 책임하에 켜세요.
 15028=기억
+15029=Magisk를 통한 루트
+15030=WSA-Next가 제작자의 GitHub 릴리스(topjohnwu/Magisk)에서 최신 Magisk를 내려받고, GitHub가 해당 파일에 제공하는 SHA-256으로 확인합니다. 이후 Android는 시작할 때마다 Magisk를 실행합니다. LSPosed 같은 Zygisk 모듈이 작동하고, 앱은 Magisk 앱에서 허용해 준 뒤에 su를 받습니다(Superuser 탭. 앱이 su를 실행해도 Magisk는 묻지 않습니다). 적용을 위해 Android가 한 번 다시 시작됩니다.\n\n어떤 앱이 루트를 가질지는 Windows Hello가 아니라 Magisk가 결정합니다. 명령 0은 계속 Windows Hello로 확인합니다. 서명된 Android 이미지는 변경되지 않습니다. 끄면 다음 Android 시작 때 Magisk가 제거되며, 모듈과 설정은 Android 데이터에 남습니다.
+15031=다운로드 후 켜기
 
 # Installation
 16000=Windows 확인 중
@@ -286,6 +290,10 @@
 17054=WSA가 Windows 사용자 {}에 대해 {}에서 등록되어 있습니다. 해당 파일과 Windows에서 필요한 항목은 유지됩니다. 그 계정에서 제거하세요.
 17055=Android 설정이 시작 메뉴에 있습니다: {}
 17056=WSA-Next 설치 프로그램 {} 다운로드 중 ({})
+17057=Magisk {} 다운로드 중 ({})
+17058=Magisk 모드가 켜졌습니다 (Magisk {}). Android는 다음 시작 때 적용합니다. 이 창이 열려 있으면 실행 중인 Android가 자동으로 다시 시작됩니다.
+17059=Magisk 모드가 꺼졌습니다. Android는 다음 시작 때 Magisk를 뺍니다. 이 창이 열려 있으면 실행 중인 Android가 자동으로 다시 시작됩니다.
+17060=Android가 새 Magisk 설정을 받았습니다: Android를 다시 시작하는 중입니다.
 
 # Errors
 18000=https:// 주소만 지원됩니다(http://는 localhost에서만).
@@ -315,6 +323,7 @@
 18026=Bluetooth 브리지 시작 중
 18027=WSA-Next 설치 프로그램 시작
 18028=다운로드한 WSA-Next 설치 프로그램이 WSA-Next 게시자의 서명을 받지 않았습니다. 삭제되었으며 실행되지 않았습니다.
+18029=GitHub에서 Magisk 릴리스를 찾을 수 없습니다 ({}).
 18030=압축을 풀기에 메모리가 부족합니다.
 18031=압축 데이터가 손상되었습니다({}).
 18032=압축 데이터가 너무 일찍 끝납니다.

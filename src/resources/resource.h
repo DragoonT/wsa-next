@@ -68,6 +68,7 @@
 #define IDS_START_ANDROID_SETTINGS       11038
 #define IDS_MI_UPDATE_APP                11039
 #define IDS_MI_UPDATE_CHECK              11040
+#define IDS_MI_ELEVATION_MAGISK          11041
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -202,6 +203,9 @@
 #define IDS_HELLO_REMEMBER_HEADING       15026
 #define IDS_HELLO_REMEMBER_TEXT          15027
 #define IDS_HELLO_REMEMBER_OK            15028
+#define IDS_MAGISK_HEADING               15029
+#define IDS_MAGISK_TEXT                  15030
+#define IDS_MAGISK_OK                    15031
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -291,6 +295,10 @@
 #define IDS_LOG_OTHER_USER_KEPT          17054
 #define IDS_LOG_SETTINGS_SHORTCUT        17055
 #define IDS_LOG_APP_DOWNLOAD             17056
+#define IDS_LOG_MAGISK_DOWNLOAD          17057
+#define IDS_LOG_MAGISK_ON                17058
+#define IDS_LOG_MAGISK_OFF               17059
+#define IDS_LOG_MAGISK_RESTART           17060
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -319,6 +327,7 @@
 #define IDS_CTX_BT_START                 18026
 #define IDS_CTX_SETUP                    18027
 #define IDS_APP_SETUP_UNSIGNED           18028
+#define IDS_MAGISK_NO_RELEASE            18029
 #define IDS_ZSTD_MEMORY                  18030
 #define IDS_ZSTD_ERROR                   18031
 #define IDS_ZSTD_TRUNCATED               18032

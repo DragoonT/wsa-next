@@ -64,6 +64,7 @@
 11038=Android 设置
 11039=更新 WSA-Next…
 11040=自动检查更新
+11041=Magisk：su、Zygisk 和模块
 
 # Buttons and labels
 12000=安装
@@ -197,6 +198,9 @@
 15026=记住 Windows Hello
 15027=使用 Windows Hello 确认一次后，要求指纹的 Android 应用（例如银行或券商）在所选时间内无需再次询问即可进入。在此期间使用这台电脑的任何人也能进入。\n\n锁定 Windows（Win+L）、需要登录的睡眠以及注销都会结束此状态。Android 应用的 root（0）仍会每次询问。\n\n仅在你接受这一点时开启，风险自负。
 15028=记住
+15029=通过 Magisk 获取 root
+15030=WSA-Next 会从作者在 GitHub 上的发布页（topjohnwu/Magisk）下载最新的 Magisk，并用 GitHub 为该文件列出的 SHA-256 进行校验。之后 Android 每次启动都会运行 Magisk：LSPosed 等 Zygisk 模块可以使用，应用在你于 Magisk 应用中授权后即可获得 su（“超级用户”标签页；应用运行 su 时 Magisk 不会询问）。Android 会重启一次以应用它。\n\n哪些应用拥有 root 由 Magisk 而不是 Windows Hello 决定；命令 0 仍会通过 Windows Hello 确认。已签名的 Android 映像保持不变。关闭后，Magisk 会在 Android 下次启动时移除；其模块和设置保留在 Android 数据中。
+15031=下载并开启
 
 # Installation
 16000=正在检查 Windows
@@ -286,6 +290,10 @@
 17054=WSA 已为 Windows 用户 {} 从 {} 注册：其文件及其在 Windows 中所需的内容将保留。请在该帐户中将其删除。
 17055=Android 设置已在“开始”菜单中：{}
 17056=正在下载 WSA-Next 安装程序 {} ({})
+17057=正在下载 Magisk {}（{}）
+17058=Magisk 模式已开启（Magisk {}）。Android 将在下次启动时应用；此窗口打开期间，正在运行的 Android 会自动重启。
+17059=Magisk 模式已关闭。Android 将在下次启动时移除 Magisk；此窗口打开期间，正在运行的 Android 会自动重启。
+17060=Android 已收到新的 Magisk 设置：正在重启 Android。
 
 # Errors
 18000=仅支持 https:// 地址（http:// 仅限 localhost）。
@@ -315,6 +323,7 @@
 18026=正在启动蓝牙桥
 18027=正在启动 WSA-Next 安装程序
 18028=下载的 WSA-Next 安装程序未经 WSA-Next 发布者签名。已将其删除，未运行。
+18029=在 GitHub 上找不到 Magisk 发布版本（{}）。
 18030=内存不足，无法解压。
 18031=压缩数据已损坏（{}）。
 18032=压缩数据过早结束。

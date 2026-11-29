@@ -158,7 +158,9 @@ bool MainWindow::Can(UINT command) const {
     case CmdTray: return !m_removing && Signature::OfficialFeatures();
     case CmdHelloRememberOff: case CmdHelloRemember5: case CmdHelloRemember30: case CmdHelloRememberLock:
         return !m_removing && Signature::OfficialFeatures();
-    case CmdElevationSu: return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled();
+    // Magisk brings its own su: the link to 0 stays off while Magisk mode is on.
+    case CmdElevationSu: return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled() && !Host::MagiskEnabled();
+    case CmdElevationMagisk: return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled();
     case CmdRegister: return !m_busy && ShowsGooglePlay() && Signature::OfficialFeatures();  // the host does it
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;
@@ -228,6 +230,15 @@ void MainWindow::UpdateBluetoothRunning() {
     if (waiting && Settings::ReadDword(kGooglePlayIdKnownSetting, 0) != 0) {
         waiting = false;
         SetStatus(Level::Info, Text::Get(IDS_STATUS_REGISTER));
+    }
+    // Magisk mode changed here: Android takes it at its next start, so once Android confirms it has
+    // the new state (the elevation bridge, Host::ConfirmMagisk), it restarts and opens again.
+    const std::optional<bool> magiskInAndroid = Host::MagiskInAndroid();
+    if (m_magiskRestart && !m_busy && magiskInAndroid && *magiskInAndroid == (Host::ElevationEnabled() && Host::MagiskEnabled())) {
+        m_magiskRestart = false;
+        m_magiskRelaunch = true;
+        Log(Level::Info, Text::Get(IDS_LOG_MAGISK_RESTART));
+        StopWsa();
     }
     if (running == m_btRunning && connected == m_btConnected && release == m_release && registered == m_googleRegistered &&
         waiting == m_googleWaiting)

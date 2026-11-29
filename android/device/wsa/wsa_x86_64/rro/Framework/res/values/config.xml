@@ -8,8 +8,8 @@
 
     <!-- Links opened from Android apps go to the Windows default browser: WSA's UserApp
          handles http(s) and custom tabs and forwards them to Windows. In WSA 2407 it got
-         the browser role as the only system browser; name it explicitly so that a
-         preinstalled browser (Chrome in the Google Play variant) does not take over. -->
+         the browser role as the only system browser. The Google Play variant, which has
+         Chrome, names Chrome instead (rro/GoogleServices); the user can switch either way. -->
     <string name="config_defaultBrowser" translatable="false">com.microsoft.windows.userapp</string>
 
     <!-- No screen-off fade: WSA's display has no panel to fade, and the fade's GL surface can

@@ -7,6 +7,13 @@
          that do not expect that, such as Samsung Health, crash and restart in a loop. -->
     <string name="config_systemActivityRecognizer" translatable="false">com.google.android.gms</string>
 
+    <!-- Chrome is the default browser here: links from Android apps open in Android, downloads
+         stay in Android, and sign-ins that leave an app for a web page come back to it (from
+         the Windows browser they cannot). Microsoft's forwarder to the Windows browser stays a
+         choice in Settings > Apps > Default apps > Browser app; a choice made there is kept.
+         Applied when the role has no holder yet: new installations, not upgrades. -->
+    <string name="config_defaultBrowser" translatable="false">com.android.chrome</string>
+
     <!-- Not config_deviceConfiguratorPackageName: with Play services as the device configurator
          Google treats this uncertified build as a GMS device under compliance rules, and the Play
          Store opened Google's "This device isn't Play Protect certified" block instead of its

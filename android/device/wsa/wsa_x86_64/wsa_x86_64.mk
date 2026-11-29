@@ -126,6 +126,12 @@ PRODUCT_PACKAGES_DEBUG += \
     wsa-zero \
     wsa-elevate-exec
 
+# Magisk mode, the other choice for root for apps in WSA-Next: the official Magisk (su with its
+# grant dialog, Zygisk, modules such as LSPosed) from /data/adb, started before zygote while
+# WSA-Next on Windows has it on (device/wsa/wsa_x86_64/magisk). The images stay as signed.
+PRODUCT_PACKAGES_DEBUG += \
+    wsa-magisk
+
 # App data backup (WSA 2407 had none): the backup service only starts when the device
 # declares the feature.
 PRODUCT_COPY_FILES += \
@@ -186,6 +192,10 @@ PRODUCT_EXTRA_VNDK_VERSIONS := 33
 # clean install.
 ifneq ($(wildcard vendor/wsa-keys/releasekey.x509.pem),)
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/wsa-keys/releasekey
+# The Bluetooth APEX's app names its own certificate (an AOSP test key), which the line above
+# does not reach; mac_permissions expects vendor/wsa-keys/bluetooth for seinfo "bluetooth".
+# Without this its process cannot get its SELinux context and Android's Bluetooth never starts.
+PRODUCT_CERTIFICATE_OVERRIDES += Bluetooth:wsa-next-bluetooth.certificate
 endif
 
 PRODUCT_NAME := wsa_x86_64

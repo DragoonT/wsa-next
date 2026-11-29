@@ -64,6 +64,7 @@
 11038=Android Ayarları
 11039=WSA-Next'i güncelle…
 11040=Güncellemeleri otomatik denetle
+11041=Magisk: su, Zygisk ve modüller
 
 # Buttons and labels
 12000=Yükle
@@ -197,6 +198,9 @@
 15026=Windows Hello'yu hatırla
 15027=Windows Hello ile bir kez onayladıktan sonra parmak izinizi isteyen Android uygulamaları (örneğin bir banka veya aracı kurum) seçtiğiniz süre boyunca yeniden sormadan girer. Bu sürede bu bilgisayarı kullanan herkes de girer.\n\nWindows'u kilitlemek (Win+L), oturum açmalı uyku ve oturumu kapatmak bunu her zaman sonlandırır. Android uygulamaları için root (0) yine her seferinde sorar.\n\nYalnızca bunu kabul ediyorsanız, sorumluluk size ait olmak üzere açın.
 15028=Hatırla
+15029=Magisk ile root
+15030=WSA-Next, en yeni Magisk'i yazarının GitHub'daki sürümlerinden (topjohnwu/Magisk) indirir ve GitHub'ın bu dosya için verdiği SHA-256 ile doğrular. Ardından Android, Magisk'i her açılışta başlatır: LSPosed gibi Zygisk modülleri çalışır ve uygulamalar, Magisk uygulamasında onlara izin verdiğinizde su alır (Superuser sekmesi; bir uygulama su çalıştırdığında Magisk bir şey sormaz). Android bunu almak için bir kez yeniden başlar.\n\nHangi uygulamaların root'a sahip olacağına Windows Hello değil Magisk karar verir; 0 komutu yine Windows Hello'ya sorar. İmzalı Android görüntüleri değişmeden kalır. Kapatmak, Magisk'i Android'in bir sonraki açılışında kaldırır; modülleri ve ayarları Android verilerinde kalır.
+15031=İndir ve aç
 
 # Installation
 16000=Windows denetleniyor
@@ -286,6 +290,10 @@
 17054=WSA, {} Windows kullanıcısı için {} konumundan kayıtlı: dosyaları ve Windows’ta ihtiyaç duyduğu şeyler kalır. Onu o hesapta kaldırın.
 17055=Android ayarları Başlat menüsünde: {}
 17056=WSA-Next Kurulumu {} indiriliyor ({})
+17057=Magisk {} indiriliyor ({})
+17058=Magisk modu açık (Magisk {}). Android bunu bir sonraki açılışta alır; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
+17059=Magisk modu kapalı. Android, Magisk'i bir sonraki açılışta bırakır; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
+17060=Android yeni Magisk ayarını aldı: Android yeniden başlatılıyor.
 
 # Errors
 18000=Yalnızca https:// adresleri desteklenir (http:// yalnızca localhost için).
@@ -315,6 +323,7 @@
 18026=Bluetooth köprüsü başlatılıyor
 18027=WSA-Next Kurulumu başlatılıyor
 18028=İndirilen WSA-Next Kurulumu, WSA-Next yayıncısı tarafından imzalanmamış. Silindi ve başlatılmadı.
+18029=GitHub'da Magisk sürümü bulunamadı ({}).
 18030=Açmak için yeterli bellek yok.
 18031=Sıkıştırılmış veri bozuk ({}).
 18032=Sıkıştırılmış veri çok erken bitiyor.

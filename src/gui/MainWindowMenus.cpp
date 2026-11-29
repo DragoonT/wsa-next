@@ -52,6 +52,7 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(android);
     item(android, CmdElevation, IDS_MI_ELEVATION);
     item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);
+    item(android, CmdElevationMagisk, IDS_MI_ELEVATION_MAGISK);
     m.AddSeparator(android);
     HMENU remember = m.AddSubmenu(android, Text::Get(IDS_MI_HELLO_REMEMBER));
     item(remember, CmdHelloRememberOff, IDS_MI_HELLO_REMEMBER_OFF, L"", true);
@@ -130,7 +131,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdViewLog: checked = m_logVisible; break;
             case CmdBtAutostart: checked = m_btAutostart; break;
             case CmdElevation: checked = Host::ElevationEnabled(); break;
-            case CmdElevationSu: checked = Host::ElevationSuEnabled(); break;
+            case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled(); break;
+            case CmdElevationMagisk: checked = Host::MagiskEnabled(); break;
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;

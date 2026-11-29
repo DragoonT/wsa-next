@@ -64,6 +64,7 @@
 11038=Nastavení Androidu
 11039=Aktualizovat WSA-Next…
 11040=Automaticky kontrolovat aktualizace
+11041=Magisk: su, Zygisk a moduly
 
 # Buttons and labels
 12000=Nainstalovat
@@ -197,6 +198,9 @@
 15026=Pamatovat Windows Hello
 15027=Po jednom potvrzení přes Windows Hello se aplikace pro Android, které žádají o otisk prstu (například banka nebo broker), po zvolenou dobu dostanou dovnitř bez dalšího dotazu. Kdokoli v té době použije tento počítač, dostane se dovnitř také.\n\nUzamčení Windows (Win+L), režim spánku s přihlášením a odhlášení to vždy ukončí. Root pro aplikace Androidu (0) se ptá i nadále pokaždé.\n\nZapněte to jen tehdy, pokud to přijímáte, na vlastní odpovědnost.
 15028=Pamatovat
+15029=Root přes Magisk
+15030=WSA-Next stáhne nejnovější Magisk z vydání jeho autora na GitHubu (topjohnwu/Magisk) a ověří ho podle SHA-256, kterou GitHub pro soubor uvádí. Android pak Magisk spustí při každém startu: moduly Zygisk, například LSPosed, fungují a aplikace dostanou su, jakmile jim ho povolíte v aplikaci Magisk (karta Superuser; Magisk se na nic neptá, když aplikace spustí su). Android se jednou restartuje, aby ho převzal.\n\nKteré aplikace mají root, rozhoduje Magisk, ne Windows Hello; příkaz 0 se dál ptá přes Windows Hello. Podepsané obrazy Androidu zůstávají beze změny. Vypnutí Magisk odstraní při příštím startu Androidu; jeho moduly a nastavení zůstanou v datech Androidu.
+15031=Stáhnout a zapnout
 
 # Installation
 16000=Kontrola Windows
@@ -286,6 +290,10 @@
 17054=WSA je registrován pro uživatele Windows {} ze složky {}: jeho soubory a to, co ve Windows potřebuje, zůstávají. Odeberte ho na tom účtu.
 17055=Nastavení Androidu jsou v nabídce Start: {}
 17056=Stahování instalátoru WSA-Next {} ({})
+17057=Stahování Magisku {} ({})
+17058=Režim Magisk je zapnutý (Magisk {}). Android ho převezme při příštím startu; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17059=Režim Magisk je vypnutý. Android Magisk při příštím startu vynechá; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17060=Android má nové nastavení Magisku: Android se restartuje.
 
 # Errors
 18000=Podporovány jsou jen adresy https:// (http:// jen pro localhost).
@@ -315,6 +323,7 @@
 18026=Spouštění mostu Bluetooth
 18027=Spouštění instalátoru WSA-Next
 18028=Stažený instalátor WSA-Next není podepsán vydavatelem WSA-Next. Byl odstraněn a nebyl spuštěn.
+18029=Na GitHubu nebylo nalezeno žádné vydání Magisku ({}).
 18030=Nedostatek paměti pro rozbalení.
 18031=Poškozená komprimovaná data ({}).
 18032=Komprimovaná data končí příliš brzy.

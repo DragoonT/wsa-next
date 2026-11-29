@@ -64,6 +64,7 @@
 11038=Setelan Android
 11039=Perbarui WSA-Next…
 11040=Periksa pembaruan secara otomatis
+11041=Magisk: su, Zygisk, dan modul
 
 # Buttons and labels
 12000=Instal
@@ -197,6 +198,9 @@
 15026=Ingat Windows Hello
 15027=Setelah sekali dikonfirmasi dengan Windows Hello, aplikasi Android yang meminta sidik jari Anda (misalnya bank atau broker) masuk tanpa bertanya lagi selama waktu yang dipilih. Siapa pun yang memakai PC ini selama itu juga bisa masuk.\n\nMengunci Windows (Win+L), tidur dengan masuk akun, dan keluar akun selalu mengakhirinya. Root untuk aplikasi Android (0) tetap bertanya setiap kali.\n\nAktifkan hanya jika Anda menerimanya, dengan tanggung jawab Anda sendiri.
 15028=Ingat
+15029=Root melalui Magisk
+15030=WSA-Next mengunduh Magisk terbaru dari rilis pembuatnya di GitHub (topjohnwu/Magisk) dan memeriksanya dengan SHA-256 yang dicantumkan GitHub untuk berkas itu. Setelah itu Android menjalankan Magisk setiap kali mulai: modul Zygisk seperti LSPosed berfungsi, dan aplikasi mendapat su setelah Anda memberikannya di aplikasi Magisk (tab Superuser; Magisk tidak menanyakan apa pun saat aplikasi menjalankan su). Android dimulai ulang sekali untuk menerapkannya.\n\nMagisk, bukan Windows Hello, yang menentukan aplikasi mana yang punya root; perintah 0 tetap meminta Windows Hello. Image Android yang ditandatangani tetap tidak berubah. Menonaktifkan Magisk menghapusnya pada mulai Android berikutnya; modul dan pengaturannya tetap ada di data Android.
+15031=Unduh dan aktifkan
 
 # Installation
 16000=Memeriksa Windows
@@ -286,6 +290,10 @@
 17054=WSA terdaftar untuk pengguna Windows {} dari {}: filenya dan yang dibutuhkannya di Windows tetap ada. Hapus di akun tersebut.
 17055=Setelan Android ada di menu Start: {}
 17056=Mengunduh Penyiapan WSA-Next {} ({})
+17057=Mengunduh Magisk {} ({})
+17058=Mode Magisk aktif (Magisk {}). Android menerapkannya pada mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang sendiri.
+17059=Mode Magisk nonaktif. Android melepas Magisk pada mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang sendiri.
+17060=Android sudah menerima pengaturan Magisk yang baru: memulai ulang Android.
 
 # Errors
 18000=Hanya alamat https:// yang didukung (http:// hanya untuk localhost).
@@ -315,6 +323,7 @@
 18026=Memulai jembatan Bluetooth
 18027=Menjalankan penyiapan WSA-Next
 18028=Penyiapan WSA-Next yang diunduh tidak ditandatangani oleh penerbit WSA-Next. File itu dihapus dan tidak dijalankan.
+18029=Tidak ada rilis Magisk yang ditemukan di GitHub ({}).
 18030=Memori tidak cukup untuk mengekstrak.
 18031=Data terkompresi rusak ({}).
 18032=Data terkompresi berakhir terlalu cepat.

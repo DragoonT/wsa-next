@@ -115,6 +115,7 @@
     <ClCompile Include="src\core\System.cpp" />
     <ClCompile Include="src\core\Uninstall.cpp" />
     <ClCompile Include="src\core\Update.cpp" />
+    <ClCompile Include="src\core\Magisk.cpp" />
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
     <ClCompile Include="src\gui\MainWindow.cpp" />

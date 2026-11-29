@@ -64,6 +64,7 @@
 11038=Android-Einstellungen
 11039=WSA-Next aktualisieren…
 11040=Automatisch nach Updates suchen
+11041=Magisk: su, Zygisk und Module
 
 # Buttons and labels
 12000=Installieren
@@ -197,6 +198,9 @@
 15026=Windows Hello merken
 15027=Nach einer Bestätigung mit Windows Hello kommen Android-Apps, die nach Ihrem Fingerabdruck fragen (zum Beispiel eine Bank oder ein Broker), für die gewählte Zeit ohne erneute Abfrage hinein. Wer diesen PC in dieser Zeit benutzt, kommt ebenfalls hinein.\n\nWindows sperren (Win+L), Energiesparmodus mit Anmeldung und Abmelden beenden das immer. Root für Android-Apps (0) fragt weiterhin jedes Mal.\n\nSchalten Sie es nur ein, wenn Sie das akzeptieren, auf eigene Verantwortung.
 15028=Merken
+15029=Root über Magisk
+15030=WSA-Next lädt das neueste Magisk aus den Releases seines Autors auf GitHub (topjohnwu/Magisk) herunter und prüft es gegen die SHA-256, die GitHub für die Datei angibt. Android startet Magisk dann bei jedem Start: Zygisk-Module wie LSPosed funktionieren, und Apps bekommen su, sobald Sie es ihnen in der Magisk-App freigeben (Tab Superuser; Magisk fragt nicht nach, wenn eine App su aufruft). Android startet dafür einmal neu.\n\nMagisk, nicht Windows Hello, entscheidet, welche Apps Root haben; der Befehl 0 fragt weiterhin Windows Hello. Die signierten Android-Images bleiben unverändert. Ausschalten entfernt Magisk beim nächsten Android-Start; seine Module und Einstellungen bleiben in den Android-Daten.
+15031=Herunterladen und einschalten
 
 # Installation
 16000=Windows wird geprüft
@@ -286,6 +290,10 @@
 17054=WSA ist für den Windows-Benutzer {} aus {} registriert: seine Dateien und was es in Windows braucht, bleiben. Entfernen Sie es in diesem Konto.
 17055=Die Android-Einstellungen sind im Startmenü: {}
 17056=WSA-Next Setup {} wird heruntergeladen ({})
+17057=Magisk {} wird heruntergeladen ({})
+17058=Magisk-Modus ist an (Magisk {}). Android übernimmt ihn beim nächsten Start; solange dieses Fenster offen ist, startet ein laufendes Android von selbst neu.
+17059=Magisk-Modus ist aus. Android lässt Magisk beim nächsten Start weg; solange dieses Fenster offen ist, startet ein laufendes Android von selbst neu.
+17060=Android hat die neue Magisk-Einstellung: Android wird neu gestartet.
 
 # Errors
 18000=Es werden nur https://-Adressen unterstützt (http:// nur für localhost).
@@ -315,6 +323,7 @@
 18026=Bluetooth-Brücke wird gestartet
 18027=Starten des WSA-Next-Setups
 18028=Das heruntergeladene WSA-Next Setup ist nicht vom Herausgeber von WSA-Next signiert. Es wurde gelöscht und nicht gestartet.
+18029=Kein Magisk-Release auf GitHub gefunden ({}).
 18030=Nicht genügend Arbeitsspeicher zum Entpacken.
 18031=Beschädigte komprimierte Daten ({}).
 18032=Die komprimierten Daten enden zu früh.

@@ -64,6 +64,7 @@
 11038=Cài đặt Android
 11039=Cập nhật WSA-Next…
 11040=Tự động kiểm tra bản cập nhật
+11041=Magisk: su, Zygisk và mô-đun
 
 # Buttons and labels
 12000=Cài đặt
@@ -197,6 +198,9 @@
 15026=Ghi nhớ Windows Hello
 15027=Sau một lần xác nhận bằng Windows Hello, các ứng dụng Android yêu cầu vân tay của bạn (ví dụ ngân hàng hoặc công ty môi giới) sẽ vào mà không hỏi lại trong khoảng thời gian đã chọn. Bất kỳ ai dùng máy tính này trong thời gian đó cũng vào được.\n\nKhóa Windows (Win+L), ngủ có yêu cầu đăng nhập và đăng xuất luôn kết thúc việc này. Root cho ứng dụng Android (0) vẫn hỏi mỗi lần.\n\nChỉ bật nếu bạn chấp nhận điều đó, tự chịu trách nhiệm.
 15028=Ghi nhớ
+15029=Root qua Magisk
+15030=WSA-Next tải Magisk mới nhất từ các bản phát hành của tác giả trên GitHub (topjohnwu/Magisk) và kiểm tra bằng SHA-256 mà GitHub công bố cho tệp đó. Sau đó Android khởi chạy Magisk mỗi lần khởi động: các mô-đun Zygisk như LSPosed hoạt động, và ứng dụng nhận su khi bạn cấp cho chúng trong ứng dụng Magisk (thẻ Superuser; Magisk không hỏi gì khi ứng dụng chạy su). Android khởi động lại một lần để áp dụng.\n\nMagisk, không phải Windows Hello, quyết định ứng dụng nào có root; lệnh 0 vẫn hỏi Windows Hello. Các image Android đã ký vẫn giữ nguyên. Tắt Magisk sẽ gỡ nó ở lần khởi động Android tiếp theo; mô-đun và cài đặt của nó vẫn nằm trong dữ liệu Android.
+15031=Tải về và bật
 
 # Installation
 16000=Đang kiểm tra Windows
@@ -286,6 +290,10 @@
 17054=WSA được đăng ký cho người dùng Windows {} từ {}: các tệp của nó và những gì nó cần trong Windows được giữ lại. Hãy gỡ bỏ nó trên tài khoản đó.
 17055=Cài đặt Android có trong menu Start: {}
 17056=Đang tải xuống Trình cài đặt WSA-Next {} ({})
+17057=Đang tải Magisk {} ({})
+17058=Chế độ Magisk đã bật (Magisk {}). Android áp dụng ở lần khởi động tiếp theo; khi cửa sổ này còn mở, Android đang chạy sẽ tự khởi động lại.
+17059=Chế độ Magisk đã tắt. Android bỏ Magisk ở lần khởi động tiếp theo; khi cửa sổ này còn mở, Android đang chạy sẽ tự khởi động lại.
+17060=Android đã nhận cài đặt Magisk mới: đang khởi động lại Android.
 
 # Errors
 18000=Chỉ hỗ trợ địa chỉ https:// (http:// chỉ cho localhost).
@@ -315,6 +323,7 @@
 18026=Đang khởi động cầu nối Bluetooth
 18027=Đang khởi động trình cài đặt WSA-Next
 18028=Trình cài đặt WSA-Next đã tải xuống không được nhà phát hành WSA-Next ký. Tệp đã bị xóa và không được chạy.
+18029=Không tìm thấy bản phát hành Magisk nào trên GitHub ({}).
 18030=Không đủ bộ nhớ để giải nén.
 18031=Dữ liệu nén bị hỏng ({}).
 18032=Dữ liệu nén kết thúc quá sớm.

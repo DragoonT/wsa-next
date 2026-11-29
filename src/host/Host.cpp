@@ -48,6 +48,10 @@ constexpr wchar_t kReloadEvent[] = L"Local\\WSA-Next.Host.Reload";
 constexpr wchar_t kBluetoothSetting[] = L"Bluetooth";
 constexpr wchar_t kElevationSetting[] = L"Elevation";
 constexpr wchar_t kElevationSuSetting[] = L"ElevationSu";
+constexpr wchar_t kMagiskSetting[] = L"ElevationMagisk";
+constexpr wchar_t kMagiskOffPendingSetting[] = L"MagiskOffPending";
+constexpr wchar_t kMagiskInAndroidSetting[] = L"MagiskInAndroid";  // as Android last confirmed
+constexpr std::uint32_t kMagiskUnconfirmed = 2;                     // changed since: Android has not said yet
 constexpr wchar_t kTraySetting[] = L"Tray";
 constexpr wchar_t kHelloRememberSetting[] = L"HelloRemember";
 constexpr wchar_t kOldAutostartTask[] = L"WSA-Next Bluetooth";  // before the host process (2026-11-20)
@@ -178,18 +182,24 @@ int RunBackground() {
             bridge = {};
         }
     };
-    bool su = ElevationSuEnabled();
+    // The elevation bridge and what it tells Android: "su for root apps", Magisk mode, or - with
+    // root off but a Magisk mode Android has not dropped yet - only that Magisk is off.
+    auto bridgeMode = [] {
+        const bool root = ElevationEnabled();
+        return Bio::Elevation::Mode{root && ElevationSuEnabled(), root && MagiskEnabled(), !root && MagiskOffPending()};
+    };
+    Bio::Elevation::Mode mode = bridgeMode();
     for (;;) {
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
-        if (const bool now = ElevationSuEnabled(); now != su) {
-            su = now;
-            if (elevation.joinable()) {  // reconnects below with the new setting
+        if (const Bio::Elevation::Mode now = bridgeMode(); now != mode) {
+            mode = now;
+            if (elevation.joinable()) {  // reconnects below with the new settings
                 elevation.request_stop();
                 elevation.join();
                 elevation = {};
             }
         }
-        follow(elevation, ElevationEnabled(), [su](std::stop_token stop) { Bio::Elevation::RunBridge(stop, su); });
+        follow(elevation, ElevationEnabled() || mode.cleanupOnly, [mode](std::stop_token stop) { Bio::Elevation::RunBridge(stop, mode); });
         if (TrayEnabled() && !tray) tray = std::make_unique<Tray>(stopEvent.get());
         else if (!TrayEnabled()) tray.reset();
         NotifyHostChanged();
@@ -274,6 +284,9 @@ Result<> SetBluetoothEnabled(bool enabled) {
 bool ElevationEnabled() { return Settings::ReadDword(kElevationSetting, 0) != 0; }
 
 Result<> SetElevationEnabled(bool enabled) {
+    // Root off also turns Magisk mode off in Android: the bridge stays until Android confirms.
+    if (!enabled && MagiskEnabled()) Settings::WriteDword(kMagiskOffPendingSetting, 1);
+    if (MagiskEnabled()) Settings::WriteDword(kMagiskInAndroidSetting, kMagiskUnconfirmed);
     Settings::WriteDword(kElevationSetting, enabled ? 1 : 0);
     if (Running()) {
         Signal(kReloadEvent);
@@ -288,6 +301,37 @@ Result<> SetElevationSuEnabled(bool enabled) {
     Settings::WriteDword(kElevationSuSetting, enabled ? 1 : 0);
     if (Running()) Signal(kReloadEvent);
     return {};
+}
+
+bool MagiskEnabled() { return Settings::ReadDword(kMagiskSetting, 0) != 0; }
+
+Result<> SetMagiskEnabled(bool enabled) {
+    if (!enabled && MagiskEnabled()) Settings::WriteDword(kMagiskOffPendingSetting, 1);
+    if (enabled) Settings::WriteDword(kMagiskOffPendingSetting, 0);
+    Settings::WriteDword(kMagiskInAndroidSetting, kMagiskUnconfirmed);
+    Settings::WriteDword(kMagiskSetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return Start();
+}
+
+bool MagiskOffPending() { return Settings::ReadDword(kMagiskOffPendingSetting, 0) != 0; }
+
+void ConfirmMagisk(bool onInAndroid) {
+    Settings::WriteDword(kMagiskInAndroidSetting, onInAndroid ? 1 : 0);
+    if (!onInAndroid && MagiskOffPending()) {
+        Settings::WriteDword(kMagiskOffPendingSetting, 0);
+        Signal(kReloadEvent);  // a bridge that ran only to say so stops
+    }
+    NotifyHostChanged();  // the window restarts Android once Android has what it needs
+}
+
+std::optional<bool> MagiskInAndroid() {
+    const std::uint32_t state = Settings::ReadDword(kMagiskInAndroidSetting, 0);
+    if (state == kMagiskUnconfirmed) return std::nullopt;
+    return state != 0;
 }
 
 std::uint32_t HelloRememberMinutes() { return Settings::ReadDword(kHelloRememberSetting, 0); }

@@ -36,6 +36,7 @@ enum Command : UINT {
     CmdSupport,   // the "Support" button on the menu bar's line
     CmdUpdateApp,    // Help > Update WSA-Next, and the button left of "Support" while a newer one is out
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
+    CmdElevationMagisk,  // Android > Magisk: root for apps through the official Magisk (core/Magisk.h)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };
@@ -52,6 +53,8 @@ struct DoneMessage {
     std::size_t leftovers = 0;                 // removal: items that could not be removed
     std::optional<Guest::VmStop> stop;         // stopping WSA (Install::Stop) instead
     bool setup = false;                        // WSA-Next's own update (Core::Update) instead
+    bool magisk = false;                       // the Magisk download of Magisk mode instead
+    std::wstring magiskVersion;
 };
 struct RefreshMessage {
     Core::SystemInfo system;

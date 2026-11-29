@@ -64,6 +64,7 @@
 11038=Ustawienia Androida
 11039=Aktualizuj WSA-Next…
 11040=Sprawdzaj aktualizacje automatycznie
+11041=Magisk: su, Zygisk i moduły
 
 # Buttons and labels
 12000=Zainstaluj
@@ -197,6 +198,9 @@
 15026=Pamiętaj Windows Hello
 15027=Po jednym potwierdzeniu Windows Hello aplikacje Androida, które proszą o odcisk palca (np. bank albo makler), wchodzą bez pytania przez wybrany czas. W tym czasie wejdzie też każdy, kto usiądzie przy tym komputerze.\n\nZablokowanie Windows (Win+L), uśpienie z logowaniem i wylogowanie zawsze to kończą. Root dla aplikacji Androida (0) nadal pyta za każdym razem.\n\nWłącz tylko wtedy, gdy to akceptujesz, na własną odpowiedzialność.
 15028=Pamiętaj
+15029=Root przez Magiska
+15030=WSA-Next pobierze najnowszego Magiska z wydań jego autora na GitHubie (topjohnwu/Magisk) i sprawdzi go z sumą SHA-256, którą GitHub podaje dla tego pliku. Android będzie wtedy uruchamiał Magiska przy każdym starcie: moduły Zygisk, np. LSPosed, będą działać, a aplikacje dostaną su, gdy nadasz im je w aplikacji Magisk (karta Superuser; Magisk o nic nie pyta, gdy aplikacja uruchamia su). Android raz uruchomi się ponownie, żeby go przyjąć.\n\nTo Magisk, nie Windows Hello, decyduje, które aplikacje mają roota; polecenie 0 dalej pyta Windows Hello. Podpisane obrazy Androida zostają nietknięte. Wyłączenie usuwa Magiska przy następnym starcie Androida; jego moduły i ustawienia zostają w danych Androida.
+15031=Pobierz i włącz
 
 # Installation
 16000=Sprawdzanie systemu Windows
@@ -286,6 +290,10 @@
 17054=WSA jest zarejestrowany dla użytkownika Windows {} z {}: jego pliki i to, czego potrzebuje w Windows, zostają. Usuń go na tamtym koncie.
 17055=Ustawienia Androida są w menu Start: {}
 17056=Pobieranie instalatora WSA-Next {} ({})
+17057=Pobieranie Magiska {} ({})
+17058=Tryb Magiska włączony (Magisk {}). Android przyjmie go przy następnym starcie; gdy to okno jest otwarte, działający Android sam uruchomi się ponownie.
+17059=Tryb Magiska wyłączony. Android porzuci Magiska przy następnym starcie; gdy to okno jest otwarte, działający Android sam uruchomi się ponownie.
+17060=Android ma nowe ustawienie Magiska: ponowne uruchamianie Androida.
 
 # Errors
 18000=Obsługiwane są tylko adresy https:// (http:// tylko dla localhost).
@@ -315,6 +323,7 @@
 18026=Uruchamianie mostka Bluetooth
 18027=Uruchamianie instalatora WSA-Next
 18028=Pobrany instalator WSA-Next nie jest podpisany przez wydawcę WSA-Next. Został usunięty i nie został uruchomiony.
+18029=Nie znaleziono wydania Magiska na GitHubie ({}).
 18030=Za mało pamięci do rozpakowania.
 18031=Uszkodzone dane skompresowane ({}).
 18032=Dane skompresowane kończą się za wcześnie.
