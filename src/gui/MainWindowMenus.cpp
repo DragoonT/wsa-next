@@ -4,6 +4,7 @@
 #include "gui/MainWindowDetail.h"
 #include "core/Update.h"
 #include "host/Host.h"
+#include "install/Package.h"
 #include "support/Text.h"
 #include <format>
 
@@ -49,6 +50,7 @@ void MainWindow::BuildMenus() {
     HMENU android = m.AddMenu(Text::Get(IDS_MENU_ANDROID));
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
     item(android, CmdRegister, IDS_TRAY_REGISTER);
+    item(android, CmdShareFolders, IDS_MI_SHARE_FOLDERS);
     m.AddSeparator(android);
     item(android, CmdElevation, IDS_MI_ELEVATION);
     item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);
@@ -133,6 +135,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdElevation: checked = Host::ElevationEnabled(); break;
             case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled(); break;
             case CmdElevationMagisk: checked = Host::MagiskEnabled(); break;
+            case CmdShareFolders: checked = Install::UserFolderSharing(); break;
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;

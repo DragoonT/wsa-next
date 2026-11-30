@@ -115,11 +115,16 @@ void MainWindow::UpdatePlan() {
     m_plan = m_manifest && m_system ? Core::MakePlan(*m_manifest, m_state, *m_system, m_folder) : Core::Plan{};
     const bool installedBefore = !m_state.components.empty();
     const bool upToDate = installedBefore && m_plan.UpToDate();
-    const UINT label = !installedBefore ? IDS_BTN_INSTALL : upToDate ? IDS_BTN_REINSTALL : IDS_BTN_UPDATE;
+    // An older release from the source is no update: nothing to do unless asked for (Roll back).
+    const bool older = installedBefore && m_plan.older;
+    const UINT label = !installedBefore ? IDS_BTN_INSTALL : older ? IDS_BTN_ROLLBACK : upToDate ? IDS_BTN_REINSTALL : IDS_BTN_UPDATE;
     SetWindowTextW(GetDlgItem(m_hwnd, CmdInstall), Text::Get(label).c_str());
-    m_looks[CmdInstall].icon = label == IDS_BTN_REINSTALL ? Icon::Repair : label == IDS_BTN_UPDATE ? Icon::Sync : Icon::Download;
-    m_looks[CmdInstall].kind = upToDate ? ButtonKind::Standard : ButtonKind::Accent;
-    m_looks[CmdLaunch].kind = upToDate ? ButtonKind::Accent : ButtonKind::Standard;
+    m_looks[CmdInstall].icon = label == IDS_BTN_REINSTALL ? Icon::Repair
+                               : label == IDS_BTN_UPDATE  ? Icon::Sync
+                               : label == IDS_BTN_ROLLBACK ? Icon::Undo
+                                                           : Icon::Download;
+    m_looks[CmdInstall].kind = upToDate || older ? ButtonKind::Standard : ButtonKind::Accent;
+    m_looks[CmdLaunch].kind = upToDate || older ? ButtonKind::Accent : ButtonKind::Standard;
     InvalidateRect(GetDlgItem(m_hwnd, CmdInstall), nullptr, FALSE);
     InvalidateRect(GetDlgItem(m_hwnd, CmdLaunch), nullptr, FALSE);
     InvalidateRect(m_hwnd, nullptr, FALSE);
@@ -134,6 +139,8 @@ void MainWindow::StatusFromPlan() {
         SetStatus(Level::Warning, Text::Format(IDS_APP_TOO_OLD, m_manifest->version, m_manifest->app->minimum));
     } else if (m_plan.UpToDate()) {
         SetStatus(Level::Success, Text::Format(IDS_STATUS_UPTODATE, m_manifest->version));
+    } else if (!m_state.components.empty() && m_plan.older) {
+        SetStatus(Level::Success, Text::Format(IDS_STATUS_NEWER, m_state.version, m_manifest->version));
     } else if (m_state.components.empty()) {
         SetStatus(Level::Info, Text::Format(IDS_STATUS_READY, m_manifest->version, FormatBytes(m_plan.downloadBytes)));
     } else {
@@ -161,6 +168,7 @@ bool MainWindow::Can(UINT command) const {
     // Magisk brings its own su: the link to 0 stays off while Magisk mode is on.
     case CmdElevationSu: return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled() && !Host::MagiskEnabled();
     case CmdElevationMagisk: return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled();
+    case CmdShareFolders: return !m_busy && m_system && m_system->package;  // WSA's own option: any build
     case CmdRegister: return !m_busy && ShowsGooglePlay() && Signature::OfficialFeatures();  // the host does it
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;
@@ -236,7 +244,7 @@ void MainWindow::UpdateBluetoothRunning() {
     const std::optional<bool> magiskInAndroid = Host::MagiskInAndroid();
     if (m_magiskRestart && !m_busy && magiskInAndroid && *magiskInAndroid == (Host::ElevationEnabled() && Host::MagiskEnabled())) {
         m_magiskRestart = false;
-        m_magiskRelaunch = true;
+        m_relaunchAfterStop = true;
         Log(Level::Info, Text::Get(IDS_LOG_MAGISK_RESTART));
         StopWsa();
     }

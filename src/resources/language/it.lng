@@ -17,7 +17,7 @@
 10009={}: {} (codice {})
 10010=errore sconosciuto
 10011=Avvia con diritti di amministratore
-10012=Impossibile creare la finestra principale (Direct2D non disponibile?).
+10012=Impossibile creare la finestra principale: {}
 10013=Lingua di Windows ({})
 10014=Continua
 10015=Lingua: {}
@@ -65,6 +65,7 @@
 11039=Aggiorna WSA-Next…
 11040=Cerca aggiornamenti automaticamente
 11041=Magisk: su, Zygisk e moduli
+11042=Condividi cartelle di Windows
 
 # Buttons and labels
 12000=Installa
@@ -76,6 +77,7 @@
 12006=Dona
 12007=Registra…
 12008=Aggiorna app
+12009=Torna indietro
 12010=Android 15 per Windows
 12011=Questo PC
 12012=Componenti
@@ -167,6 +169,8 @@
 14030=Avvio di Android - la pagina di Google si apre appena fornisce l'ID.
 14031=Il servizio in background di WSA-Next non è in esecuzione.
 14032=Windows Installer sta aggiornando WSA-Next a {}. Al termine WSA-Next si riaprirà.
+14033=È installata la {0}, più recente della {1} di questa origine. Niente da aggiornare.
+14034=niente: la versione installata è più recente
 
 # Dialogs
 15000=Versione personalizzata
@@ -201,6 +205,12 @@
 15029=Root tramite Magisk
 15030=WSA-Next scarica il Magisk più recente dalle release del suo autore su GitHub (topjohnwu/Magisk) e lo verifica con lo SHA-256 che GitHub indica per il file. Android avvia poi Magisk a ogni avvio: i moduli Zygisk come LSPosed funzionano e le app ottengono su quando lo concedi loro nell'app Magisk (scheda Superuser; Magisk non chiede nulla quando un'app esegue su). Android si riavvia una volta per adottarlo.\n\nÈ Magisk, non Windows Hello, a decidere quali app hanno il root; il comando 0 chiede ancora Windows Hello. Le immagini Android firmate restano invariate. Disattivare Magisk lo rimuove al prossimo avvio di Android; i suoi moduli e le impostazioni restano nei dati di Android.
 15031=Scarica e attiva
+15032=Condividere cartelle di Windows con Android
+15033=Android mostra la cartella di Windows {} come Windows nella sua memoria. Ogni app Android a cui consenti l'accesso alla memoria (file, foto, contenuti multimediali) potrà leggere e modificare i file al suo interno.\n\nÈ un'opzione di WSA stesso (Share user folders, sperimentale in WSA); un'altra cartella si sceglie nelle impostazioni di WSA. Android si riavvia per applicarla.
+15034=Condividi
+15035=Tornare a una versione precedente?
+15036=È installata la {0}. Questa origine offre la versione precedente {1}.\n\nTornando indietro vengono rimesse le immagini Android precedenti; app e dati restano. Fallo solo di proposito, per esempio per aggirare un problema della {0}. Se poi Android non si avvia, rimuovi WSA-Next insieme ai suoi dati e installalo di nuovo.
+15037=Torna indietro
 
 # Installation
 16000=Controllo di Windows
@@ -231,6 +241,7 @@
 16033=WSA è registrato per l’utente Windows {} da {}. Windows consente a un solo utente alla volta di registrare un WSA estratto: disinstallalo prima su quell’account (i dati Android possono essere conservati), poi installalo qui.
 16034=WSA è in esecuzione per l’utente Windows {}. Chiudilo su quell’account (Impostazioni WSA, Disattiva) e ripeti l’installazione.
 16035=La versione {} richiede WSA-Next {} o successivo: aggiorna prima WSA-Next.
+16036=Questa origine offre la {0}, precedente alla {1} installata. WSA-Next torna a una versione precedente solo se richiesto: Torna indietro nella finestra, oppure install --older.
 
 # Log
 17000={} {} avviato.
@@ -294,6 +305,9 @@
 17058=Modalità Magisk attiva (Magisk {}). Android la adotta al prossimo avvio; finché questa finestra è aperta, un Android in esecuzione si riavvia da solo.
 17059=Modalità Magisk disattivata. Android lascia Magisk al prossimo avvio; finché questa finestra è aperta, un Android in esecuzione si riavvia da solo.
 17060=Android ha la nuova impostazione di Magisk: riavvio di Android.
+17061=Le cartelle di Windows sono condivise con Android: appaiono come Windows nella sua memoria.
+17062=Le cartelle di Windows non sono più condivise con Android.
+17063=WSA è registrato da una cartella che non esiste più. Quella registrazione viene rimossa, i dati Android restano e WSA viene registrato di nuovo da qui.
 
 # Errors
 18000=Sono supportati solo indirizzi https:// (http:// solo per localhost).
@@ -332,6 +346,7 @@
 18042=L’archivio termina troppo presto.
 18043=L’archivio contiene una voce non supportata (tipo {}).
 18044=L’archivio contiene un percorso non sicuro: {}
+18045=Modifica dell'opzione di WSA Share user folders
 
 # Android
 19000=Android in WSA-Next ti chiede di verificare la tua identità.

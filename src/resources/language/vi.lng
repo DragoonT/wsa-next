@@ -17,7 +17,7 @@
 10009={}: {} (mã {})
 10010=lỗi không xác định
 10011=Chạy với quyền quản trị viên
-10012=Không thể tạo cửa sổ chính (Direct2D không khả dụng?).
+10012=Không thể tạo cửa sổ chính: {}
 10013=Ngôn ngữ Windows ({})
 10014=Tiếp tục
 10015=Ngôn ngữ: {}
@@ -65,6 +65,7 @@
 11039=Cập nhật WSA-Next…
 11040=Tự động kiểm tra bản cập nhật
 11041=Magisk: su, Zygisk và mô-đun
+11042=Chia sẻ thư mục Windows
 
 # Buttons and labels
 12000=Cài đặt
@@ -76,6 +77,7 @@
 12006=Ủng hộ
 12007=Đăng ký…
 12008=Cập nhật ứng dụng
+12009=Quay lại bản cũ
 12010=Android 15 cho Windows
 12011=Máy tính này
 12012=Thành phần
@@ -167,6 +169,8 @@
 14030=Đang khởi động Android - trang Google sẽ mở khi nó cung cấp ID.
 14031=Dịch vụ nền của WSA-Next không chạy.
 14032=Windows Installer đang cập nhật WSA-Next lên {}. WSA-Next sẽ mở lại khi hoàn tất.
+14033={0} đã được cài đặt, mới hơn {1} từ nguồn này. Không có gì để cập nhật.
+14034=không có: bản đã cài mới hơn
 
 # Dialogs
 15000=Bản phát hành tùy chỉnh
@@ -201,6 +205,12 @@
 15029=Root qua Magisk
 15030=WSA-Next tải Magisk mới nhất từ các bản phát hành của tác giả trên GitHub (topjohnwu/Magisk) và kiểm tra bằng SHA-256 mà GitHub công bố cho tệp đó. Sau đó Android khởi chạy Magisk mỗi lần khởi động: các mô-đun Zygisk như LSPosed hoạt động, và ứng dụng nhận su khi bạn cấp cho chúng trong ứng dụng Magisk (thẻ Superuser; Magisk không hỏi gì khi ứng dụng chạy su). Android khởi động lại một lần để áp dụng.\n\nMagisk, không phải Windows Hello, quyết định ứng dụng nào có root; lệnh 0 vẫn hỏi Windows Hello. Các image Android đã ký vẫn giữ nguyên. Tắt Magisk sẽ gỡ nó ở lần khởi động Android tiếp theo; mô-đun và cài đặt của nó vẫn nằm trong dữ liệu Android.
 15031=Tải về và bật
+15032=Chia sẻ thư mục Windows với Android
+15033=Android hiển thị thư mục Windows {} dưới tên Windows trong bộ nhớ của nó. Mọi ứng dụng Android mà bạn cho phép truy cập bộ nhớ (tệp, ảnh, phương tiện) đều có thể đọc và thay đổi các tệp trong đó.\n\nĐây là tùy chọn của chính WSA (Share user folders, thử nghiệm trong WSA); chọn thư mục khác trong Cài đặt WSA. Android khởi động lại để áp dụng.
+15034=Chia sẻ
+15035=Quay lại bản phát hành cũ hơn?
+15036={0} đã được cài đặt. Nguồn này cung cấp bản cũ hơn {1}.\n\nQuay lại bản cũ sẽ đặt các ảnh Android cũ hơn vào chỗ; ứng dụng và dữ liệu của bạn được giữ lại. Chỉ làm điều này có chủ đích, ví dụ để tránh một sự cố trong {0}. Nếu sau đó Android không khởi động, hãy gỡ WSA-Next cùng dữ liệu rồi cài đặt lại.
+15037=Quay lại bản cũ
 
 # Installation
 16000=Đang kiểm tra Windows
@@ -231,6 +241,7 @@
 16033=WSA được đăng ký cho người dùng Windows {} từ {}. Windows chỉ cho phép một người dùng mỗi lúc đăng ký WSA đã giải nén: hãy gỡ cài đặt trên tài khoản đó trước (có thể giữ dữ liệu Android), rồi cài đặt tại đây.
 16034=WSA đang chạy cho người dùng Windows {}. Hãy đóng nó trên tài khoản đó (Cài đặt WSA, Tắt) rồi cài đặt lại.
 16035=Bản phát hành {} cần WSA-Next {} trở lên: hãy cập nhật WSA-Next trước.
+16036=Nguồn này cung cấp {0}, cũ hơn bản {1} đã cài. WSA-Next chỉ quay lại bản phát hành cũ hơn khi được yêu cầu: Quay lại bản cũ trong cửa sổ, hoặc install --older.
 
 # Log
 17000={} {} đã khởi động.
@@ -294,6 +305,9 @@
 17058=Chế độ Magisk đã bật (Magisk {}). Android áp dụng ở lần khởi động tiếp theo; khi cửa sổ này còn mở, Android đang chạy sẽ tự khởi động lại.
 17059=Chế độ Magisk đã tắt. Android bỏ Magisk ở lần khởi động tiếp theo; khi cửa sổ này còn mở, Android đang chạy sẽ tự khởi động lại.
 17060=Android đã nhận cài đặt Magisk mới: đang khởi động lại Android.
+17061=Thư mục Windows đã được chia sẻ với Android: chúng xuất hiện dưới tên Windows trong bộ nhớ.
+17062=Thư mục Windows không còn được chia sẻ với Android.
+17063=WSA được đăng ký từ một thư mục không còn tồn tại. Bản đăng ký đó bị xóa, dữ liệu Android của bạn được giữ lại và WSA được đăng ký lại từ đây.
 
 # Errors
 18000=Chỉ hỗ trợ địa chỉ https:// (http:// chỉ cho localhost).
@@ -332,6 +346,7 @@
 18042=Kho lưu trữ kết thúc quá sớm.
 18043=Kho lưu trữ chứa mục không được hỗ trợ (loại {}).
 18044=Kho lưu trữ chứa đường dẫn không an toàn: {}
+18045=Thay đổi tùy chọn WSA Share user folders
 
 # Android
 19000=Android trong WSA-Next yêu cầu bạn xác minh danh tính.

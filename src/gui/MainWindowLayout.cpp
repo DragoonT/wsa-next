@@ -244,8 +244,9 @@ void MainWindow::PaintReleaseCard(Canvas& c) {
     label(m_rowDownload, IDS_LABEL_DOWNLOAD);
     std::wstring summary = L"\x2014";
     if (m_manifest)
-        summary = m_plan.UpToDate() ? Text::Get(IDS_SUMMARY_NONE)
-                                    : Text::Format(IDS_SUMMARY_DOWNLOAD, FormatBytes(m_plan.downloadBytes), FormatBytes(m_plan.diskBytes));
+        summary = m_plan.UpToDate()                         ? Text::Get(IDS_SUMMARY_NONE)
+                  : !m_state.components.empty() && m_plan.older ? Text::Get(IDS_SUMMARY_NEWER)
+                  : Text::Format(IDS_SUMMARY_DOWNLOAD, FormatBytes(m_plan.downloadBytes), FormatBytes(m_plan.diskBytes));
     c.Text(summary, {m_rowDownload.left + m_labelWidth, m_rowDownload.top, m_rowDownload.right, m_rowDownload.bottom}, Font::Body,
            Color::Text);
 

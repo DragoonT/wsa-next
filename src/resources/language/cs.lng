@@ -17,7 +17,7 @@
 10009={}: {} (kód {})
 10010=neznámá chyba
 10011=Spustit s právy správce
-10012=Hlavní okno se nepodařilo vytvořit (Direct2D není k dispozici?).
+10012=Hlavní okno se nepodařilo vytvořit: {}
 10013=Jazyk Windows ({})
 10014=Pokračovat
 10015=Jazyk: {}
@@ -65,6 +65,7 @@
 11039=Aktualizovat WSA-Next…
 11040=Automaticky kontrolovat aktualizace
 11041=Magisk: su, Zygisk a moduly
+11042=Sdílet složky Windows
 
 # Buttons and labels
 12000=Nainstalovat
@@ -76,6 +77,7 @@
 12006=Přispět
 12007=Zaregistrovat…
 12008=Aktualizovat aplikaci
+12009=Vrátit verzi
 12010=Android 15 pro Windows
 12011=Tento počítač
 12012=Součásti
@@ -167,6 +169,8 @@
 14030=Spouštím Android - stránka Googlu se otevře, jakmile předá ID.
 14031=Služba WSA-Next na pozadí neběží.
 14032=Instalační služba systému Windows aktualizuje WSA-Next na verzi {}. Po dokončení se WSA-Next znovu otevře.
+14033=Nainstalováno je {0}, novější než {1} z tohoto zdroje. Není co aktualizovat.
+14034=nic: nainstalované vydání je novější
 
 # Dialogs
 15000=Vlastní verze
@@ -201,6 +205,12 @@
 15029=Root přes Magisk
 15030=WSA-Next stáhne nejnovější Magisk z vydání jeho autora na GitHubu (topjohnwu/Magisk) a ověří ho podle SHA-256, kterou GitHub pro soubor uvádí. Android pak Magisk spustí při každém startu: moduly Zygisk, například LSPosed, fungují a aplikace dostanou su, jakmile jim ho povolíte v aplikaci Magisk (karta Superuser; Magisk se na nic neptá, když aplikace spustí su). Android se jednou restartuje, aby ho převzal.\n\nKteré aplikace mají root, rozhoduje Magisk, ne Windows Hello; příkaz 0 se dál ptá přes Windows Hello. Podepsané obrazy Androidu zůstávají beze změny. Vypnutí Magisk odstraní při příštím startu Androidu; jeho moduly a nastavení zůstanou v datech Androidu.
 15031=Stáhnout a zapnout
+15032=Sdílení složek Windows s Androidem
+15033=Android zobrazí složku Windows {} jako Windows ve svém úložišti. Každá aplikace pro Android, které povolíte přístup k úložišti (soubory, fotky, média), pak bude moci číst a měnit soubory v ní.\n\nJde o vlastní volbu WSA (Share user folders, v WSA experimentální); jinou složku zvolíte v nastavení WSA. Android se restartuje, aby ji převzal.
+15034=Sdílet
+15035=Vrátit se ke staršímu vydání?
+15036=Nainstalováno je {0}. Tento zdroj nabízí starší {1}.\n\nVrácení verze nasadí starší obrazy Androidu; vaše aplikace a data zůstanou. Dělejte to jen záměrně, například abyste obešli problém v {0}. Pokud se Android potom nespustí, odeberte WSA-Next i s daty a nainstalujte ho znovu.
+15037=Vrátit verzi
 
 # Installation
 16000=Kontrola Windows
@@ -231,6 +241,7 @@
 16033=WSA je registrován pro uživatele Windows {} ze složky {}. Windows dovoluje registrovat rozbalený WSA vždy jen jednomu uživateli: nejprve ho na tom účtu odinstalujte (data Androidu lze zachovat), pak ho nainstalujte zde.
 16034=WSA běží pro uživatele Windows {}. Zavřete ho na tom účtu (Nastavení WSA, Vypnout) a instalaci opakujte.
 16035=Vydání {} vyžaduje WSA-Next {} nebo novější: nejprve aktualizujte WSA-Next.
+16036=Tento zdroj nabízí {0}, starší než nainstalované {1}. WSA-Next se ke staršímu vydání vrací jen na požádání: Vrátit verzi v okně, nebo install --older.
 
 # Log
 17000={} {} spuštěn.
@@ -294,6 +305,9 @@
 17058=Režim Magisk je zapnutý (Magisk {}). Android ho převezme při příštím startu; dokud je toto okno otevřené, běžící Android se restartuje sám.
 17059=Režim Magisk je vypnutý. Android Magisk při příštím startu vynechá; dokud je toto okno otevřené, běžící Android se restartuje sám.
 17060=Android má nové nastavení Magisku: Android se restartuje.
+17061=Složky Windows jsou sdíleny s Androidem: zobrazují se jako Windows v jeho úložišti.
+17062=Složky Windows už nejsou s Androidem sdíleny.
+17063=WSA je registrován ze složky, která už neexistuje. Tato registrace se odstraní, data Androidu zůstanou a WSA se znovu zaregistruje odsud.
 
 # Errors
 18000=Podporovány jsou jen adresy https:// (http:// jen pro localhost).
@@ -332,6 +346,7 @@
 18042=Archiv končí příliš brzy.
 18043=Archiv obsahuje nepodporovanou položku (typ {}).
 18044=Archiv obsahuje nebezpečnou cestu: {}
+18045=Změna volby WSA Share user folders
 
 # Android
 19000=Android ve WSA-Next vás žádá o ověření totožnosti.

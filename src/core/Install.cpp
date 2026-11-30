@@ -246,6 +246,7 @@ bool InstalledState::EntriesComplete() const {
 
 Plan MakePlan(const Manifest& manifest, const InstalledState& state, const SystemInfo& system, const fs::path& folder) {
     Plan plan;
+    plan.older = !state.version.empty() && Update::CompareVersions(manifest.version, state.version) < 0;
     for (const Component& c : manifest.components) {
         if (c.optional && !(c.id == L"wsapatch" && system.NeedsPatch())) continue;
         const auto it = state.components.find(c.id);
@@ -283,6 +284,7 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
 
     InstalledState state = ReadState(folder);
     const Plan plan = MakePlan(manifest, state, system, folder);
+    if (plan.older && !options.allowOlder) return Fail(Text::Format(IDS_RELEASE_OLDER, manifest.version, state.version));
     if (plan.UpToDate()) log(Level::Info, Text::Format(IDS_LOG_UP_TO_DATE, manifest.version));
     else log(Level::Info, Text::Format(IDS_LOG_PLAN, manifest.version, FormatBytes(plan.downloadBytes), FormatBytes(plan.diskBytes)));
 
@@ -425,7 +427,13 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         Settings::WriteDword(Config::kEnabledVmp, 1);
         outcome.restartNeeded = *r;
     }
-    if (system.package && !system.package->developmentMode) {
+    if (system.package && system.package->location.empty()) {
+        // Registered from a folder that is gone (deleted by hand, or left by another WSA build):
+        // Windows refuses a new registration next to it (0x80070003, 0x80073CF9). It goes first,
+        // with the Android data kept (userdata.vhdx, the package's settings), as reported in #1.
+        log(Level::Warning, Text::Get(IDS_LOG_BROKEN_REGISTRATION));
+        if (auto r = Install::Unregister(*system.package, true); !r) return Fail(r.error());
+    } else if (system.package && !system.package->developmentMode) {
         // WSA from the Microsoft Store: a store package cannot be updated by a development registration.
         if (!cb.confirm(Text::Format(IDS_ASK_REPLACE_STORE, system.package->version))) return Fail(Text::Get(IDS_CANCELED));
         if (auto r = Install::Unregister(*system.package, true); !r) return Fail(r.error());

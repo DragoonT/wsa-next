@@ -22,9 +22,13 @@ MainWindow::~MainWindow() {
     // jthread joins here; the window is gone, so anything the worker still posts is freed by PostOwned.
 }
 
-bool MainWindow::Create(int showCommand) {
+Result<bool> MainWindow::Create(int showCommand) {
+    // One window per session: a second start brings the open one forward (also when it was hidden
+    // or minimized) and ends quietly. It used to report "could not be created", which looked like
+    // a Direct2D failure.
     if (HWND existing = FindWindowW(kClassName, nullptr)) {
         if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
+        else if (!IsWindowVisible(existing)) ShowWindow(existing, SW_SHOW);
         SetForegroundWindow(existing);
         return false;
     }
@@ -40,13 +44,13 @@ bool MainWindow::Create(int showCommand) {
                           m_smallIcon.put());
     wc.hIcon = m_icon ? m_icon.get() : LoadIconW(nullptr, IDI_APPLICATION);
     wc.hIconSm = m_smallIcon.get();
-    if (!RegisterClassExW(&wc)) return false;
-    if (!Graphics::Get().Ready()) return false;
+    if (!RegisterClassExW(&wc)) return Fail(ErrorText(L"RegisterClassExW", GetLastError()));
+    if (!Graphics::Get().Ready()) return Fail(Graphics::Get().Failure());
 
     m_taskbarCreated = RegisterWindowMessageW(L"TaskbarButtonCreated");
     m_hwnd = CreateWindowExW(0, kClassName, Config::kAppTitle, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 640,
                              720, nullptr, nullptr, m_instance, this);
-    if (!m_hwnd) return false;
+    if (!m_hwnd) return Fail(ErrorText(L"CreateWindowExW", GetLastError()));
     RestorePlacement(showCommand);
     Log(Level::Info, Text::Format(IDS_LOG_STARTED, Config::kAppTitle, Config::kAppVersion));
     Refresh();  // Windows and the release are read after the window is visible

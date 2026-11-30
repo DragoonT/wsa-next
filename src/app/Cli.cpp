@@ -56,7 +56,7 @@ struct Args {
     std::vector<std::wstring> positional;
     std::wstring source, dir;
     bool yes = false, filesOnly = false, keepDownloads = false, noProgress = false, all = false, listVms = false,
-         helloCheck = false, helloTest = false, fromSetup = false;
+         helloCheck = false, helloTest = false, fromSetup = false, older = false;
 };
 
 std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
@@ -73,6 +73,7 @@ std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
         if (name == L"--yes" || name == L"-y") { args.yes = true; continue; }
         if (name == L"--files-only") { args.filesOnly = true; continue; }
         if (name == L"--keep-downloads") { args.keepDownloads = true; continue; }
+        if (name == L"--older") { args.older = true; continue; }
         if (name == L"--no-progress") { args.noProgress = true; continue; }
         if (name == L"--all") { args.all = true; continue; }
         if (name == L"--from-setup") { args.fromSetup = true; continue; }
@@ -150,7 +151,8 @@ int Check(Console& con, const Args& args) {
         return kUnavailable;
     }
     const fs::path folder = FolderOf(args);
-    const Core::Plan plan = Core::MakePlan(*manifest, Core::ReadState(folder), Core::Inspect(), folder);
+    const Core::InstalledState state = Core::ReadState(folder);
+    const Core::Plan plan = Core::MakePlan(*manifest, state, Core::Inspect(), folder);
     con.Line(std::format(L"{} {}  {}  {}", manifest->name, manifest->version, manifest->android, manifest->variant));
     con.Line(std::format(L"Source  {}", url));
     con.Line(std::format(L"Folder  {}", folder.wstring()));
@@ -170,6 +172,10 @@ int Check(Console& con, const Args& args) {
     }
     con.Line();
     if (plan.UpToDate()) con.Status(Level::Success, L"up to date");
+    else if (plan.older)
+        con.Status(Level::Success, std::format(L"{} is installed, newer than this source's {}: nothing to update "
+                                               L"(\"install --older\" goes back to it, {} to download)",
+                                               state.version, manifest->version, FormatBytes(plan.downloadBytes)));
     else con.Line(std::format(L"To download: {}, unpacked: {}", FormatBytes(plan.downloadBytes), FormatBytes(plan.diskBytes)));
     return kOk;
 }
@@ -191,6 +197,7 @@ int Install(Console& con, const Args& args) {
     options.folder = FolderOf(args);
     options.registerPackage = !args.filesOnly;
     options.keepDownloads = args.keepDownloads;
+    options.allowOlder = args.older;
 
     Core::Callbacks cb;
     cb.progress = [&](const Core::Progress& p) {
@@ -595,6 +602,9 @@ std::wstring HelpText() {
         L"  elevation magisk on|off\n"
         L"                       root through the official Magisk instead (downloaded from topjohnwu's GitHub\n"
         L"                       releases and checked): su for the apps granted in Magisk, Zygisk, modules\n"
+        L"  share-folders [on|off]\n"
+        L"                       WSA's Share user folders: Android shows your Windows user folder as\n"
+        L"                       /sdcard/Windows (off by default; from Android's next start)\n"
         L"  launch               start Android (the Play Store, or Android's Settings)\n"
         L"  settings             open Android's own settings (networks, the SIM, apps, storage)\n"
         L"  register             register this PC with Google Play: the background host copies the device\n"
@@ -617,6 +627,8 @@ std::wstring HelpText() {
         L"  --dir <folder>       install folder (default {3})\n"
         L"  --files-only         install: files only, do not touch the Windows registration\n"
         L"  --keep-downloads     install: keep the compressed downloads\n"
+        L"  --older              install: go back to the source's release when it is older than the\n"
+        L"                       installed one (without it, an older release is not installed)\n"
         L"  --yes                install: accept the questions (developer mode, Virtual Machine Platform,\n"
         L"                       replacing WSA from the Microsoft Store); uninstall: confirm\n"
         L"  --no-progress        no progress bar\n"
@@ -656,6 +668,24 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"bluetooth") return Bluetooth(con, args);
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
+    if (args.command == L"share-folders") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Share user folders  {}", Install::UserFolderSharing() ? L"on (Android shows them as /sdcard/Windows)" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"share-folders: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Install::SetUserFolderSharing(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, value == L"on" ? L"Windows user folders are shared with Android from its next start (\"stop\" restarts it now)"
+                                                  : L"Windows user folders are no longer shared from Android's next start (\"stop\" restarts it now)");
+        return kOk;
+    }
     if (args.command == L"modem") return ModemCheck(con);
     if (args.command == L"verify") {
         // The background host's check, run here: the WSA package folder (or the given one).

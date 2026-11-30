@@ -69,6 +69,7 @@
 #define IDS_MI_UPDATE_APP                11039
 #define IDS_MI_UPDATE_CHECK              11040
 #define IDS_MI_ELEVATION_MAGISK          11041
+#define IDS_MI_SHARE_FOLDERS             11042
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -79,6 +80,7 @@
 #define IDS_BTN_SUPPORT                  12006
 #define IDS_BTN_REGISTER                 12007
 #define IDS_BTN_APP_UPDATE               12008
+#define IDS_BTN_ROLLBACK                 12009
 #define IDS_CARD_RELEASE                 12010
 #define IDS_CARD_SYSTEM                  12011
 #define IDS_CARD_COMPONENTS              12012
@@ -170,6 +172,8 @@
 #define IDS_STATUS_REGISTER_WAIT         14030
 #define IDS_STATUS_REGISTER_NOHOST       14031
 #define IDS_STATUS_APP_SETUP             14032
+#define IDS_STATUS_NEWER                 14033
+#define IDS_SUMMARY_NEWER                14034
 
 // Dialogs
 #define IDS_CUSTOM_HEADING               15000
@@ -206,6 +210,12 @@
 #define IDS_MAGISK_HEADING               15029
 #define IDS_MAGISK_TEXT                  15030
 #define IDS_MAGISK_OK                    15031
+#define IDS_SHARE_FOLDERS_HEADING        15032
+#define IDS_SHARE_FOLDERS_TEXT           15033
+#define IDS_SHARE_FOLDERS_OK             15034
+#define IDS_ROLLBACK_HEADING             15035
+#define IDS_ROLLBACK_TEXT                15036
+#define IDS_ROLLBACK_OK                  15037
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -236,6 +246,7 @@
 #define IDS_OTHER_USER_FOLDER            16033
 #define IDS_OTHER_USER_RUNNING           16034
 #define IDS_APP_TOO_OLD                  16035
+#define IDS_RELEASE_OLDER                16036
 // Log
 #define IDS_LOG_STARTED                  17000
 #define IDS_LOG_MANIFEST                 17001
@@ -299,6 +310,9 @@
 #define IDS_LOG_MAGISK_ON                17058
 #define IDS_LOG_MAGISK_OFF               17059
 #define IDS_LOG_MAGISK_RESTART           17060
+#define IDS_LOG_SHARE_FOLDERS_ON         17061
+#define IDS_LOG_SHARE_FOLDERS_OFF        17062
+#define IDS_LOG_BROKEN_REGISTRATION      17063
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -336,6 +350,7 @@
 #define IDS_TAR_TRUNCATED                18042
 #define IDS_TAR_TYPE                     18043
 #define IDS_TAR_UNSAFE                   18044
+#define IDS_CTX_FOLDER_SHARING           18045
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001

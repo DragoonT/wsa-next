@@ -17,7 +17,7 @@
 10009={}: {} (kode {})
 10010=kesalahan tidak diketahui
 10011=Mulai dengan hak administrator
-10012=Jendela utama tidak dapat dibuat (Direct2D tidak tersedia?).
+10012=Jendela utama tidak dapat dibuat: {}
 10013=Bahasa Windows ({})
 10014=Lanjutkan
 10015=Bahasa: {}
@@ -65,6 +65,7 @@
 11039=Perbarui WSA-Next…
 11040=Periksa pembaruan secara otomatis
 11041=Magisk: su, Zygisk, dan modul
+11042=Bagikan folder Windows
 
 # Buttons and labels
 12000=Instal
@@ -76,6 +77,7 @@
 12006=Donasi
 12007=Daftarkan…
 12008=Perbarui aplikasi
+12009=Kembalikan versi
 12010=Android 15 untuk Windows
 12011=PC ini
 12012=Komponen
@@ -167,6 +169,8 @@
 14030=Menjalankan Android - halaman Google terbuka begitu ID diberikan.
 14031=Layanan latar belakang WSA-Next tidak berjalan.
 14032=Windows Installer sedang memperbarui WSA-Next ke {}. WSA-Next akan terbuka lagi setelah selesai.
+14033={0} terpasang, lebih baru daripada {1} dari sumber ini. Tidak ada yang perlu diperbarui.
+14034=tidak ada: rilis yang terpasang lebih baru
 
 # Dialogs
 15000=Rilis kustom
@@ -201,6 +205,12 @@
 15029=Root melalui Magisk
 15030=WSA-Next mengunduh Magisk terbaru dari rilis pembuatnya di GitHub (topjohnwu/Magisk) dan memeriksanya dengan SHA-256 yang dicantumkan GitHub untuk berkas itu. Setelah itu Android menjalankan Magisk setiap kali mulai: modul Zygisk seperti LSPosed berfungsi, dan aplikasi mendapat su setelah Anda memberikannya di aplikasi Magisk (tab Superuser; Magisk tidak menanyakan apa pun saat aplikasi menjalankan su). Android dimulai ulang sekali untuk menerapkannya.\n\nMagisk, bukan Windows Hello, yang menentukan aplikasi mana yang punya root; perintah 0 tetap meminta Windows Hello. Image Android yang ditandatangani tetap tidak berubah. Menonaktifkan Magisk menghapusnya pada mulai Android berikutnya; modul dan pengaturannya tetap ada di data Android.
 15031=Unduh dan aktifkan
+15032=Bagikan folder Windows dengan Android
+15033=Android menampilkan folder Windows {} sebagai Windows di penyimpanannya. Setiap aplikasi Android yang Anda izinkan mengakses penyimpanan (file, foto, media) dapat membaca dan mengubah file di dalamnya.\n\nIni adalah opsi milik WSA sendiri (Share user folders, eksperimental di WSA); folder lain dipilih di Pengaturan WSA. Android dimulai ulang untuk menerapkannya.
+15034=Bagikan
+15035=Kembali ke rilis yang lebih lama?
+15036={0} terpasang. Sumber ini menawarkan {1} yang lebih lama.\n\nMengembalikan versi memasang image Android yang lebih lama; aplikasi dan data Anda tetap ada. Lakukan hanya dengan sengaja, misalnya untuk menghindari masalah di {0}. Jika Android tidak mau mulai setelahnya, hapus WSA-Next beserta datanya lalu pasang lagi.
+15037=Kembalikan versi
 
 # Installation
 16000=Memeriksa Windows
@@ -231,6 +241,7 @@
 16033=WSA terdaftar untuk pengguna Windows {} dari {}. Windows hanya mengizinkan satu pengguna pada satu waktu untuk mendaftarkan WSA yang tidak dikemas: copot pemasangannya dulu di akun tersebut (data Android dapat dipertahankan), lalu pasang di sini.
 16034=WSA sedang berjalan untuk pengguna Windows {}. Tutup di akun tersebut (Pengaturan WSA, Matikan) lalu pasang lagi.
 16035=Rilis {} memerlukan WSA-Next {} atau yang lebih baru: perbarui WSA-Next terlebih dahulu.
+16036=Sumber ini menawarkan {0}, lebih lama daripada {1} yang terpasang. WSA-Next kembali ke rilis yang lebih lama hanya jika diminta: Kembalikan versi di jendela, atau install --older.
 
 # Log
 17000={} {} dimulai.
@@ -294,6 +305,9 @@
 17058=Mode Magisk aktif (Magisk {}). Android menerapkannya pada mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang sendiri.
 17059=Mode Magisk nonaktif. Android melepas Magisk pada mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang sendiri.
 17060=Android sudah menerima pengaturan Magisk yang baru: memulai ulang Android.
+17061=Folder Windows dibagikan dengan Android: muncul sebagai Windows di penyimpanannya.
+17062=Folder Windows tidak lagi dibagikan dengan Android.
+17063=WSA terdaftar dari folder yang sudah tidak ada. Pendaftaran itu dihapus, data Android Anda tetap ada, dan WSA didaftarkan ulang dari sini.
 
 # Errors
 18000=Hanya alamat https:// yang didukung (http:// hanya untuk localhost).
@@ -332,6 +346,7 @@
 18042=Arsip berakhir terlalu cepat.
 18043=Arsip berisi entri yang tidak didukung (tipe {}).
 18044=Arsip berisi jalur yang tidak aman: {}
+18045=Mengubah opsi WSA Share user folders
 
 # Android
 19000=Android di WSA-Next meminta Anda memverifikasi identitas.

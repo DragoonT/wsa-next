@@ -33,7 +33,9 @@ public:
     MainWindow(const MainWindow&) = delete;
     MainWindow& operator=(const MainWindow&) = delete;
 
-    bool Create(int showCommand);
+    // true: the window is up; false: another WSA-Next window was brought forward instead;
+    // error: why the window could not be created.
+    Result<bool> Create(int showCommand);
     int Run();  // message loop
 
 private:
@@ -96,6 +98,7 @@ private:
     void UpdateApp();               // WSA-Next Setup of the newer version (core/Update.h)
     void ToggleMagisk();            // Magisk mode (core/Magisk.h)
     void OnMagiskDone(bool ok, bool canceled, const std::wstring& error, const std::wstring& version);
+    void ToggleShareFolders();      // WSA's "Share user folders" (install/Package.h)
     void OnSetupDone(bool ok, bool canceled, const std::wstring& error);
     [[nodiscard]] bool ShowsGooglePlay() const;  // the "This PC" card has the Google Play row
     void SetSource(const std::wstring& key);
@@ -156,7 +159,7 @@ private:
     bool m_googleWaiting = false;     // asked to register while Android had not handed over the ID yet
     std::wstring m_appUpdate;         // a newer WSA-Next the source offers, "" = none
     bool m_magiskRestart = false;     // Magisk mode changed: restart Android once Android confirms it
-    bool m_magiskRelaunch = false;    // ... and open Android again after that stop
+    bool m_relaunchAfterStop = false; // a setting Android reads at its start changed: open it again after the stop
     KernelHandle m_hostChanged;  // kHostChangedEvent
     HANDLE m_hostWait = nullptr;  // its thread-pool wait
 

@@ -17,7 +17,7 @@
 10009={}: {} (kod {})
 10010=bilinmeyen hata
 10011=Yönetici haklarıyla başlat
-10012=Ana pencere oluşturulamadı (Direct2D yok mu?).
+10012=Ana pencere oluşturulamadı: {}
 10013=Windows dili ({})
 10014=Devam
 10015=Dil: {}
@@ -65,6 +65,7 @@
 11039=WSA-Next'i güncelle…
 11040=Güncellemeleri otomatik denetle
 11041=Magisk: su, Zygisk ve modüller
+11042=Windows klasörlerini paylaş
 
 # Buttons and labels
 12000=Yükle
@@ -76,6 +77,7 @@
 12006=Bağış yap
 12007=Kaydet…
 12008=Uygulamayı güncelle
+12009=Eski sürüme dön
 12010=Windows için Android 15
 12011=Bu bilgisayar
 12012=Bileşenler
@@ -167,6 +169,8 @@
 14030=Android başlatılıyor - kimliği verdiğinde Google sayfası açılacak.
 14031=WSA-Next arka plan hizmeti çalışmıyor.
 14032=Windows Installer, WSA-Next'i {} sürümüne güncelliyor. İşlem bitince WSA-Next yeniden açılır.
+14033={0} yüklü ve bu kaynaktaki {1} sürümünden daha yeni. Güncellenecek bir şey yok.
+14034=yok: yüklü sürüm daha yeni
 
 # Dialogs
 15000=Özel sürüm
@@ -201,6 +205,12 @@
 15029=Magisk ile root
 15030=WSA-Next, en yeni Magisk'i yazarının GitHub'daki sürümlerinden (topjohnwu/Magisk) indirir ve GitHub'ın bu dosya için verdiği SHA-256 ile doğrular. Ardından Android, Magisk'i her açılışta başlatır: LSPosed gibi Zygisk modülleri çalışır ve uygulamalar, Magisk uygulamasında onlara izin verdiğinizde su alır (Superuser sekmesi; bir uygulama su çalıştırdığında Magisk bir şey sormaz). Android bunu almak için bir kez yeniden başlar.\n\nHangi uygulamaların root'a sahip olacağına Windows Hello değil Magisk karar verir; 0 komutu yine Windows Hello'ya sorar. İmzalı Android görüntüleri değişmeden kalır. Kapatmak, Magisk'i Android'in bir sonraki açılışında kaldırır; modülleri ve ayarları Android verilerinde kalır.
 15031=İndir ve aç
+15032=Windows klasörlerini Android ile paylaş
+15033=Android, {} Windows klasörünü depolamasında Windows adıyla gösterir. Depolamaya erişim izni verdiğiniz her Android uygulaması (dosyalar, fotoğraflar, medya) içindeki dosyaları okuyabilir ve değiştirebilir.\n\nBu, WSA'nın kendi seçeneğidir (Share user folders, WSA'da deneysel); başka bir klasörü WSA Ayarları'nda seçersiniz. Android bunu almak için yeniden başlar.
+15034=Paylaş
+15035=Daha eski bir sürüme dönülsün mü?
+15036={0} yüklü. Bu kaynak daha eski olan {1} sürümünü sunuyor.\n\nEski sürüme dönmek, eski Android görüntülerini yerine koyar; uygulamalarınız ve verileriniz kalır. Bunu yalnızca bilerek yapın, örneğin {0} sürümündeki bir sorundan kaçınmak için. Android bundan sonra başlamazsa WSA-Next'i verileriyle birlikte kaldırıp yeniden yükleyin.
+15037=Eski sürüme dön
 
 # Installation
 16000=Windows denetleniyor
@@ -231,6 +241,7 @@
 16033=WSA, {} Windows kullanıcısı için {} konumundan kayıtlı. Windows, paketten çıkarılmış bir WSA'yı aynı anda yalnızca bir kullanıcının kaydetmesine izin verir: önce o hesapta kaldırın (Android verileri korunabilir), sonra burada yükleyin.
 16034=WSA, {} Windows kullanıcısı için çalışıyor. O hesapta kapatın (WSA Ayarları, Kapat) ve yüklemeyi yeniden başlatın.
 16035={} sürümü WSA-Next {} veya daha yenisini gerektirir: önce WSA-Next'i güncelleyin.
+16036=Bu kaynak, yüklü {1} sürümünden daha eski olan {0} sürümünü sunuyor. WSA-Next yalnızca istendiğinde eski bir sürüme döner: penceredeki Eski sürüme dön veya install --older.
 
 # Log
 17000={} {} başlatıldı.
@@ -294,6 +305,9 @@
 17058=Magisk modu açık (Magisk {}). Android bunu bir sonraki açılışta alır; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
 17059=Magisk modu kapalı. Android, Magisk'i bir sonraki açılışta bırakır; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
 17060=Android yeni Magisk ayarını aldı: Android yeniden başlatılıyor.
+17061=Windows klasörleri Android ile paylaşılıyor: depolamasında Windows olarak görünürler.
+17062=Windows klasörleri artık Android ile paylaşılmıyor.
+17063=WSA artık var olmayan bir klasörden kayıtlı. Bu kayıt kaldırılır, Android verileriniz kalır ve WSA buradan yeniden kaydedilir.
 
 # Errors
 18000=Yalnızca https:// adresleri desteklenir (http:// yalnızca localhost için).
@@ -332,6 +346,7 @@
 18042=Arşiv çok erken bitiyor.
 18043=Arşiv desteklenmeyen bir girdi içeriyor (tür {}).
 18044=Arşiv güvensiz bir yol içeriyor: {}
+18045=WSA'nın Share user folders seçeneği değiştiriliyor
 
 # Android
 19000=WSA-Next içindeki Android kimliğinizi doğrulamanızı istiyor.

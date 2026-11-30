@@ -17,7 +17,7 @@
 10009={}: {} (kod {})
 10010=nieznany błąd
 10011=Uruchomienie z uprawnieniami administratora
-10012=Nie udało się utworzyć okna głównego (brak Direct2D?).
+10012=Nie udało się utworzyć okna głównego: {}
 10013=Język systemu Windows ({})
 10014=Dalej
 10015=Język: {}
@@ -65,6 +65,7 @@
 11039=Aktualizuj WSA-Next…
 11040=Sprawdzaj aktualizacje automatycznie
 11041=Magisk: su, Zygisk i moduły
+11042=Udostępnij foldery Windows
 
 # Buttons and labels
 12000=Zainstaluj
@@ -76,6 +77,7 @@
 12006=Wesprzyj
 12007=Zarejestruj…
 12008=Aktualizuj program
+12009=Cofnij wersję
 12010=Android 15 dla Windows
 12011=Ten komputer
 12012=Składniki
@@ -167,6 +169,8 @@
 14030=Uruchamiam Androida - strona Google otworzy się, gdy poda ID.
 14031=Usługa WSA-Next w tle nie działa.
 14032=Instalator Windows aktualizuje WSA-Next do wersji {}. Po zakończeniu WSA-Next otworzy się ponownie.
+14033=Zainstalowane jest {0}, nowsze niż {1} z tego źródła. Nie ma czego aktualizować.
+14034=nic: zainstalowane wydanie jest nowsze
 
 # Dialogs
 15000=Własne wydanie
@@ -201,6 +205,12 @@
 15029=Root przez Magiska
 15030=WSA-Next pobierze najnowszego Magiska z wydań jego autora na GitHubie (topjohnwu/Magisk) i sprawdzi go z sumą SHA-256, którą GitHub podaje dla tego pliku. Android będzie wtedy uruchamiał Magiska przy każdym starcie: moduły Zygisk, np. LSPosed, będą działać, a aplikacje dostaną su, gdy nadasz im je w aplikacji Magisk (karta Superuser; Magisk o nic nie pyta, gdy aplikacja uruchamia su). Android raz uruchomi się ponownie, żeby go przyjąć.\n\nTo Magisk, nie Windows Hello, decyduje, które aplikacje mają roota; polecenie 0 dalej pyta Windows Hello. Podpisane obrazy Androida zostają nietknięte. Wyłączenie usuwa Magiska przy następnym starcie Androida; jego moduły i ustawienia zostają w danych Androida.
 15031=Pobierz i włącz
+15032=Udostępnianie folderów Windows Androidowi
+15033=Android pokaże folder Windows {} jako Windows w swojej pamięci. Każda aplikacja Androida, której pozwolisz na dostęp do pamięci (pliki, zdjęcia, multimedia), będzie mogła czytać i zmieniać znajdujące się w nim pliki.\n\nTo własna opcja WSA (Share user folders, eksperymentalna w WSA); inny folder wybierzesz w Ustawieniach WSA. Android uruchomi się ponownie, żeby ją przyjąć.
+15034=Udostępnij
+15035=Wrócić do starszego wydania?
+15036=Zainstalowane jest {0}. To źródło oferuje starsze {1}.\n\nCofnięcie wersji wgra starsze obrazy Androida; aplikacje i dane zostaną. Rób to tylko celowo, na przykład żeby ominąć problem w {0}. Jeśli Android potem nie wystartuje, usuń WSA-Next razem z danymi i zainstaluj ponownie.
+15037=Cofnij wersję
 
 # Installation
 16000=Sprawdzanie systemu Windows
@@ -231,6 +241,7 @@
 16033=WSA jest zarejestrowany dla użytkownika Windows {} z folderu {}. Windows pozwala zarejestrować rozpakowany WSA tylko jednemu użytkownikowi naraz: najpierw odinstaluj go na tamtym koncie (dane Androida można zachować), potem zainstaluj tutaj.
 16034=WSA działa na koncie użytkownika Windows {}. Zamknij go tam (Ustawienia WSA, Wyłącz) i zainstaluj ponownie.
 16035=Wydanie {} wymaga WSA-Next {} lub nowszego: najpierw zaktualizuj WSA-Next.
+16036=To źródło oferuje {0}, starsze niż zainstalowane {1}. WSA-Next wraca do starszego wydania tylko na życzenie: Cofnij wersję w oknie albo install --older.
 
 # Log
 17000=Uruchomiono {} {}.
@@ -294,6 +305,9 @@
 17058=Tryb Magiska włączony (Magisk {}). Android przyjmie go przy następnym starcie; gdy to okno jest otwarte, działający Android sam uruchomi się ponownie.
 17059=Tryb Magiska wyłączony. Android porzuci Magiska przy następnym starcie; gdy to okno jest otwarte, działający Android sam uruchomi się ponownie.
 17060=Android ma nowe ustawienie Magiska: ponowne uruchamianie Androida.
+17061=Foldery Windows są udostępnione Androidowi: widać je jako Windows w jego pamięci.
+17062=Foldery Windows nie są już udostępniane Androidowi.
+17063=WSA jest zarejestrowany z folderu, którego już nie ma. Ta rejestracja zostaje usunięta, dane Androida zostają, a WSA jest rejestrowany ponownie stąd.
 
 # Errors
 18000=Obsługiwane są tylko adresy https:// (http:// tylko dla localhost).
@@ -332,6 +346,7 @@
 18042=Archiwum kończy się za wcześnie.
 18043=Archiwum zawiera nieobsługiwany wpis (typ {}).
 18044=Archiwum zawiera niebezpieczną ścieżkę: {}
+18045=Zmiana opcji WSA Share user folders
 
 # Android
 19000=Android w WSA-Next prosi o potwierdzenie Twojej tożsamości.

@@ -17,7 +17,7 @@
 10009={}：{}（代码 {}）
 10010=未知错误
 10011=以管理员权限启动
-10012=无法创建主窗口（Direct2D 不可用？）。
+10012=无法创建主窗口：{}
 10013=Windows 语言（{}）
 10014=继续
 10015=语言：{}
@@ -65,6 +65,7 @@
 11039=更新 WSA-Next…
 11040=自动检查更新
 11041=Magisk：su、Zygisk 和模块
+11042=共享 Windows 文件夹
 
 # Buttons and labels
 12000=安装
@@ -76,6 +77,7 @@
 12006=捐赠
 12007=注册…
 12008=更新应用
+12009=回退
 12010=适用于 Windows 的 Android 15
 12011=此电脑
 12012=组件
@@ -167,6 +169,8 @@
 14030=正在启动 Android - 它提供 ID 后将打开 Google 页面。
 14031=WSA-Next 后台服务未运行。
 14032=Windows Installer 正在将 WSA-Next 更新到 {}。完成后 WSA-Next 将重新打开。
+14033=已安装 {0}，比此来源的 {1} 更新。无需更新。
+14034=无：已安装的版本更新
 
 # Dialogs
 15000=自定义发行版
@@ -201,6 +205,12 @@
 15029=通过 Magisk 获取 root
 15030=WSA-Next 会从作者在 GitHub 上的发布页（topjohnwu/Magisk）下载最新的 Magisk，并用 GitHub 为该文件列出的 SHA-256 进行校验。之后 Android 每次启动都会运行 Magisk：LSPosed 等 Zygisk 模块可以使用，应用在你于 Magisk 应用中授权后即可获得 su（“超级用户”标签页；应用运行 su 时 Magisk 不会询问）。Android 会重启一次以应用它。\n\n哪些应用拥有 root 由 Magisk 而不是 Windows Hello 决定；命令 0 仍会通过 Windows Hello 确认。已签名的 Android 映像保持不变。关闭后，Magisk 会在 Android 下次启动时移除；其模块和设置保留在 Android 数据中。
 15031=下载并开启
+15032=与 Android 共享 Windows 文件夹
+15033=Android 会在其存储中将 Windows 文件夹 {} 显示为 Windows。你允许访问存储（文件、照片、媒体）的每个 Android 应用都将能够读取和更改其中的文件。\n\n这是 WSA 自身的选项（Share user folders，在 WSA 中为实验性功能）；可在 WSA 设置中选择其他文件夹。Android 会重启以应用此设置。
+15034=共享
+15035=回退到旧版本？
+15036=已安装 {0}。此来源提供较旧的 {1}。\n\n回退会换回较旧的 Android 映像；你的应用和数据会保留。仅在有意时这样做，例如为避开 {0} 中的问题。如果之后 Android 无法启动，请连同数据一起删除 WSA-Next，然后重新安装。
+15037=回退
 
 # Installation
 16000=正在检查 Windows
@@ -231,6 +241,7 @@
 16033=WSA 已为 Windows 用户 {} 从 {} 注册。Windows 同一时间只允许一个用户注册解压的 WSA：请先在该账户中卸载（可保留 Android 数据），然后在此安装。
 16034=WSA 正在 Windows 用户 {} 的账户中运行。请在该账户中关闭它（WSA 设置，关闭）后重新安装。
 16035=版本 {} 需要 WSA-Next {} 或更高版本：请先更新 WSA-Next。
+16036=此来源提供 {0}，比已安装的 {1} 旧。WSA-Next 仅在要求时才会回到旧版本：窗口中的“回退”，或 install --older。
 
 # Log
 17000={} {} 已启动。
@@ -294,6 +305,9 @@
 17058=Magisk 模式已开启（Magisk {}）。Android 将在下次启动时应用；此窗口打开期间，正在运行的 Android 会自动重启。
 17059=Magisk 模式已关闭。Android 将在下次启动时移除 Magisk；此窗口打开期间，正在运行的 Android 会自动重启。
 17060=Android 已收到新的 Magisk 设置：正在重启 Android。
+17061=Windows 文件夹已与 Android 共享：在其存储中显示为 Windows。
+17062=Windows 文件夹不再与 Android 共享。
+17063=WSA 注册自一个已不存在的文件夹。将移除该注册（保留你的 Android 数据），并从此处重新注册 WSA。
 
 # Errors
 18000=仅支持 https:// 地址（http:// 仅限 localhost）。
@@ -332,6 +346,7 @@
 18042=归档过早结束。
 18043=归档包含不受支持的条目（类型 {}）。
 18044=归档包含不安全的路径：{}
+18045=更改 WSA 的 Share user folders 选项
 
 # Android
 19000=WSA-Next 中的 Android 请求验证你的身份。

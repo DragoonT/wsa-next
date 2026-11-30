@@ -57,6 +57,9 @@ struct PlanItem {
 struct Plan {
     std::vector<PlanItem> items;
     std::uint64_t downloadBytes = 0, diskBytes = 0;
+    // The source offers an older release than the installed one (a mirror not synced yet, a local
+    // test release replaced): not an update, and installed only when asked for (Options::allowOlder).
+    bool older = false;
     [[nodiscard]] bool UpToDate() const;
 };
 // What has to be downloaded into `folder`. Optional components (wsapatch) only when `system` needs them.
@@ -66,6 +69,7 @@ struct Options {
     std::filesystem::path folder;
     bool registerPackage = true;   // false: files only (tests, offline preparation)
     bool keepDownloads = false;    // keep the .zst files after unpacking
+    bool allowOlder = false;       // install a release older than the installed one (Roll back, --older)
 };
 
 // Callbacks of a running installation. `confirm` asks the person (UI thread); false = stop.

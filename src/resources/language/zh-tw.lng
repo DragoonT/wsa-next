@@ -17,7 +17,7 @@
 10009={}：{}（代碼 {}）
 10010=未知錯誤
 10011=以系統管理員權限啟動
-10012=無法建立主視窗（Direct2D 無法使用？）。
+10012=無法建立主視窗：{}
 10013=Windows 語言（{}）
 10014=繼續
 10015=語言：{}
@@ -65,6 +65,7 @@
 11039=更新 WSA-Next…
 11040=自動檢查更新
 11041=Magisk：su、Zygisk 與模組
+11042=共用 Windows 資料夾
 
 # Buttons and labels
 12000=安裝
@@ -76,6 +77,7 @@
 12006=贊助
 12007=註冊…
 12008=更新應用程式
+12009=回復舊版
 12010=適用於 Windows 的 Android 15
 12011=這台電腦
 12012=元件
@@ -167,6 +169,8 @@
 14030=正在啟動 Android - 它提供 ID 後將開啟 Google 頁面。
 14031=WSA-Next 背景服務未執行。
 14032=Windows Installer 正在將 WSA-Next 更新至 {}。完成後 WSA-Next 會重新開啟。
+14033=已安裝 {0}，比此來源的 {1} 更新。沒有需要更新的項目。
+14034=無：已安裝的版本較新
 
 # Dialogs
 15000=自訂發行版
@@ -201,6 +205,12 @@
 15029=透過 Magisk 取得 root
 15030=WSA-Next 會從作者在 GitHub 上的發行頁（topjohnwu/Magisk）下載最新的 Magisk，並以 GitHub 為該檔案列出的 SHA-256 驗證。之後 Android 每次啟動都會執行 Magisk：LSPosed 等 Zygisk 模組可以運作，應用程式在你於 Magisk 應用程式中授權後即可取得 su（「超級使用者」分頁；應用程式執行 su 時 Magisk 不會詢問）。Android 會重新啟動一次以套用。\n\n哪些應用程式擁有 root 由 Magisk 而非 Windows Hello 決定；命令 0 仍會透過 Windows Hello 確認。已簽署的 Android 映像保持不變。關閉後，Magisk 會在 Android 下次啟動時移除；其模組與設定保留在 Android 資料中。
 15031=下載並開啟
+15032=與 Android 共用 Windows 資料夾
+15033=Android 會在其儲存空間中將 Windows 資料夾 {} 顯示為 Windows。你允許存取儲存空間（檔案、相片、媒體）的每個 Android 應用程式都能讀取及變更其中的檔案。\n\n這是 WSA 本身的選項（Share user folders，在 WSA 中為實驗性功能）；可在 WSA 設定中選擇其他資料夾。Android 會重新啟動以套用此設定。
+15034=共用
+15035=要回到舊版本嗎？
+15036=已安裝 {0}。此來源提供較舊的 {1}。\n\n回復舊版會換回較舊的 Android 映像；你的應用程式和資料會保留。請只在有意時這麼做，例如為了避開 {0} 的問題。如果之後 Android 無法啟動，請連同資料一起移除 WSA-Next，然後重新安裝。
+15037=回復舊版
 
 # Installation
 16000=正在檢查 Windows
@@ -231,6 +241,7 @@
 16033=WSA 已為 Windows 使用者 {} 從 {} 註冊。Windows 同一時間只允許一位使用者註冊解壓縮的 WSA：請先在該帳戶中解除安裝（可保留 Android 資料），然後在此安裝。
 16034=WSA 正在 Windows 使用者 {} 的帳戶中執行。請在該帳戶中關閉它（WSA 設定，關閉）後重新安裝。
 16035=版本 {} 需要 WSA-Next {} 或更新版本：請先更新 WSA-Next。
+16036=此來源提供 {0}，比已安裝的 {1} 舊。WSA-Next 只會在要求時回到舊版本：視窗中的「回復舊版」，或 install --older。
 
 # Log
 17000={} {} 已啟動。
@@ -294,6 +305,9 @@
 17058=Magisk 模式已開啟（Magisk {}）。Android 會在下次啟動時套用；此視窗開啟期間，執行中的 Android 會自動重新啟動。
 17059=Magisk 模式已關閉。Android 會在下次啟動時移除 Magisk；此視窗開啟期間，執行中的 Android 會自動重新啟動。
 17060=Android 已收到新的 Magisk 設定：正在重新啟動 Android。
+17061=Windows 資料夾已與 Android 共用：在其儲存空間中顯示為 Windows。
+17062=Windows 資料夾不再與 Android 共用。
+17063=WSA 註冊自一個已不存在的資料夾。將移除該註冊（保留你的 Android 資料），並從此處重新註冊 WSA。
 
 # Errors
 18000=僅支援 https:// 位址（http:// 僅限 localhost）。
@@ -332,6 +346,7 @@
 18042=封存過早結束。
 18043=封存包含不支援的項目（類型 {}）。
 18044=封存包含不安全的路徑：{}
+18045=變更 WSA 的 Share user folders 選項
 
 # Android
 19000=WSA-Next 中的 Android 要求驗證您的身分。

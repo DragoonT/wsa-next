@@ -90,8 +90,13 @@ std::optional<PackageInfo> FindWsa() {
             PackageInfo info;
             info.fullName = package.Id().FullName();
             info.version = VersionText(package.Id().Version());
-            info.location = std::wstring(package.InstalledLocation().Path());
             info.developmentMode = package.IsDevelopmentMode();
+            try {
+                info.location = std::wstring(package.InstalledLocation().Path());
+            } catch (const winrt::hresult_error&) {
+                // Registered from a folder that is gone: Windows keeps such a registration with an
+                // empty install location. It is still WSA's registration (an empty location).
+            }
             return info;
         }
     } catch (const winrt::hresult_error&) {
@@ -266,6 +271,53 @@ void DefaultWsaSettings() {
             if (!values.HasKey(name)) values.Insert(name, winrt::box_value(false));
     } catch (const winrt::hresult_error&) {
         // no data store yet: WSA keeps its own defaults
+    }
+}
+
+namespace {
+constexpr wchar_t kUserFolderSharing[] = L"UserFolderSharingEnabled";  // WSA Settings' own names
+constexpr wchar_t kCustomSharedFolder[] = L"CustomSharedUserFolderPath";
+}
+
+fs::path SharedUserFolder() {
+    try {
+        const auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                                .LocalSettings()
+                                .Values();
+        if (values.HasKey(kCustomSharedFolder)) {
+            const winrt::hstring custom = winrt::unbox_value_or<winrt::hstring>(values.Lookup(kCustomSharedFolder), {});
+            if (!custom.empty()) return fs::path(std::wstring(custom));
+        }
+    } catch (const winrt::hresult_error&) {
+        // no data store yet: the default below
+    }
+    PWSTR profile = nullptr;
+    fs::path folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &profile))) folder = profile;
+    CoTaskMemFree(profile);
+    return folder;
+}
+
+bool UserFolderSharing() {
+    try {
+        const auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                                .LocalSettings()
+                                .Values();
+        return values.HasKey(kUserFolderSharing) && winrt::unbox_value_or<bool>(values.Lookup(kUserFolderSharing), false);
+    } catch (const winrt::hresult_error&) {
+        return false;  // WSA not installed for this user: its default
+    }
+}
+
+Result<> SetUserFolderSharing(bool enabled) {
+    try {
+        auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                          .LocalSettings()
+                          .Values();
+        values.Insert(kUserFolderSharing, winrt::box_value(enabled));
+        return {};
+    } catch (const winrt::hresult_error& e) {
+        return Fail(ErrorText(Text::Get(IDS_CTX_FOLDER_SHARING), static_cast<unsigned long>(e.code())));
     }
 }
 

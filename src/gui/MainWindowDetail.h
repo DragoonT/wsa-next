@@ -37,6 +37,7 @@ enum Command : UINT {
     CmdUpdateApp,    // Help > Update WSA-Next, and the button left of "Support" while a newer one is out
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
     CmdElevationMagisk,  // Android > Magisk: root for apps through the official Magisk (core/Magisk.h)
+    CmdShareFolders,     // Android > Share Windows folders: WSA's "Share user folders" (/sdcard/Windows)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };

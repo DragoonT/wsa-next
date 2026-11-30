@@ -5,18 +5,22 @@
 #
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
+#                           [--overlay <dir>]
 #   --images    folder with system.vhdx, system_ext.vhdx and product.vhdx (tools/build.sh output)
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
 #   --kernel    optional replacement kernel bzImage (defaults to <wsa>/Tools/kernel)
 #   --out       output folder (manifest.json and the .zst files)
 #   --base-url  prefix for the component URLs in the manifest (default: relative to the manifest)
+#   --overlay   folder of files that replace files of the same name in the Windows package, such as
+#               the host graphics libraries built from source (ANGLE, Vulkan loader); each must
+#               replace an existing file, and its SHA256SUMS.txt must match
 #
 # Unchanged components keep their file: a .zst whose source has not changed since the last run
 # (same size and SHA-256 recorded in <out>/.sources) is not compressed again.
 set -euo pipefail
 
-IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH=
+IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY=
 while [[ $# -gt 0 ]]; do
     case $1 in
         --images) IMAGES=$2; shift 2 ;;
@@ -29,6 +33,7 @@ while [[ $# -gt 0 ]]; do
         --variant) VARIANT=$2; shift 2 ;;
         --base-url) BASE_URL=$2; shift 2 ;;
         --wsapatch) WSAPATCH=$2; shift 2 ;;
+        --overlay) OVERLAY=$2; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -91,6 +96,17 @@ mkdir -p "$STAGE"
     ! -path './pri/*' ! -path './xml/*' -print0) |
     (cd "$WSA" && xargs -0 cp --parents -t "$STAGE")
 [[ -f $STAGE/AppxManifest.xml ]] || { echo "no AppxManifest.xml in $WSA" >&2; exit 1; }
+if [[ -n $OVERLAY ]]; then
+    # Files built from source replace Microsoft's: checked against the overlay's own SHA256SUMS.txt,
+    # and only files the package already has (a typo must not add a stray DLL next to WsaClient).
+    [[ -f $OVERLAY/SHA256SUMS.txt ]] || { echo "no SHA256SUMS.txt in $OVERLAY" >&2; exit 1; }
+    (cd "$OVERLAY" && sha256sum --check --quiet SHA256SUMS.txt) || { echo "overlay checksums do not match" >&2; exit 1; }
+    while read -r _ name; do
+        [[ -f $STAGE/$name ]] || { echo "overlay $name replaces nothing in the Windows package" >&2; exit 1; }
+        cp "$OVERLAY/$name" "$STAGE/$name"
+        log "windows: $name from $(basename "$OVERLAY")"
+    done < "$OVERLAY/SHA256SUMS.txt"
+fi
 tar --format=pax --sort=name --owner=0 --group=0 --numeric-owner --mtime='2024-07-01 00:00Z' \
     --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime -C "$STAGE" -cf "$WORK/windows.tar" .
 # Metadata and the empty user data disk are part of Microsoft's package.

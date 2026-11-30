@@ -51,6 +51,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdElevation: ToggleElevation(); break;
     case CmdElevationSu: ToggleElevationSu(); break;
     case CmdElevationMagisk: ToggleMagisk(); break;
+    case CmdShareFolders: ToggleShareFolders(); break;
     case CmdHelloRememberOff: SetHelloRemember(0, IDS_MI_HELLO_REMEMBER_OFF); break;
     case CmdHelloRemember5: SetHelloRemember(5, IDS_MI_HELLO_REMEMBER_5); break;
     case CmdHelloRemember30: SetHelloRemember(30, IDS_MI_HELLO_REMEMBER_30); break;
@@ -116,12 +117,18 @@ void MainWindow::BeginWork() {
 
 void MainWindow::StartInstall() {
     if (!m_manifest) return;
+    // The source offers an older release: going back happens only when the person confirms it.
+    const bool older = !m_state.components.empty() && m_plan.older;
+    if (older && !Confirm(m_hwnd, Text::Get(IDS_ROLLBACK_HEADING), Text::Format(IDS_ROLLBACK_TEXT, m_state.version, m_manifest->version),
+                          Text::Get(IDS_ROLLBACK_OK), true))
+        return;
     m_removing = false;
     BeginWork();
 
     HWND hwnd = m_hwnd;
     Core::Options options;
     options.folder = m_folder;
+    options.allowOlder = older;
     m_worker = std::jthread([hwnd, manifest = *m_manifest, options](std::stop_token stop) {
         // The package manager's asynchronous operations block: a multithreaded apartment.
         const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -308,7 +315,7 @@ void MainWindow::OnStopDone(Guest::VmStop result) {
     SetStatus(level, Text::Get(id));
     UpdateControls();
     // Magisk mode changed: the Android that was running comes back with it (or without it).
-    if (std::exchange(m_magiskRelaunch, false) && (result == Guest::VmStop::ShutDown || result == Guest::VmStop::Terminated)) {
+    if (std::exchange(m_relaunchAfterStop, false) && (result == Guest::VmStop::ShutDown || result == Guest::VmStop::Terminated)) {
         if (auto r = Install::LaunchAndroidSettings(); !r) Log(Level::Error, r.error());
     }
 }
@@ -471,6 +478,29 @@ void MainWindow::OnMagiskDone(bool ok, bool canceled, const std::wstring& error,
     SetStatus(Level::Success, text);
     m_magiskRestart = true;
     UpdateControls();
+}
+
+// WSA's "Share user folders" (an experimental WSA option, off by default): Windows shares a folder
+// with Android, shown as /sdcard/Windows. Turning it on asks first, because every Android app
+// allowed into storage can then read and change those files. WSA reads it when the VM starts, so
+// a running Android restarts and opens again.
+void MainWindow::ToggleShareFolders() {
+    const bool enable = !Install::UserFolderSharing();
+    if (enable && !Confirm(m_hwnd, Text::Get(IDS_SHARE_FOLDERS_HEADING), Text::Format(IDS_SHARE_FOLDERS_TEXT, Install::SharedUserFolder().wstring()),
+                           Text::Get(IDS_SHARE_FOLDERS_OK), true))
+        return;
+    if (auto r = Install::SetUserFolderSharing(enable); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = Text::Get(enable ? IDS_LOG_SHARE_FOLDERS_ON : IDS_LOG_SHARE_FOLDERS_OFF);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    if (!m_busy && Guest::FindWsaVm()) {
+        m_relaunchAfterStop = true;
+        StopWsa();
+    }
 }
 
 // Remember Windows Hello for Android apps: off by default; turning it on asks first, because

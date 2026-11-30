@@ -13,6 +13,7 @@
 #include <wrl/client.h>
 #include <array>
 #include <functional>
+#include <string>
 #include <string_view>
 
 namespace WN::Ui {
@@ -85,6 +86,8 @@ class Graphics {
 public:
     static Graphics& Get();
     [[nodiscard]] bool Ready() const noexcept { return m_d2d && m_dwrite; }
+    // Why Ready() is false: the call that failed and its HRESULT; empty when ready.
+    [[nodiscard]] std::wstring Failure() const;
     [[nodiscard]] ID2D1Factory* D2D() const noexcept { return m_d2d.Get(); }
     [[nodiscard]] IDWriteFactory* DWrite() const noexcept { return m_dwrite.Get(); }
     ID2D1DCRenderTarget* Target();
@@ -107,6 +110,7 @@ private:
     ~Graphics();
     ComPtr<ID2D1Factory> m_d2d;
     ComPtr<IDWriteFactory> m_dwrite;
+    HRESULT m_d2dResult = S_OK, m_dwriteResult = S_OK;
     ComPtr<ID2D1DCRenderTarget> m_target;
     MemoryDc m_memDc;  // destroyed after the DIB is deselected (see ~Graphics)
     Gdi<HBITMAP> m_dib;

@@ -83,9 +83,11 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
     InitCommonControlsEx(&controls);
 
     WN::Ui::MainWindow window(instance);
-    if (!window.Create(showCommand)) {
-        MessageBoxW(nullptr, WN::Text::Get(IDS_ERR_WINDOW).c_str(), WN::Config::kAppTitle, MB_OK | MB_ICONERROR);
+    const auto created = window.Create(showCommand);
+    if (!created) {
+        MessageBoxW(nullptr, WN::Text::Format(IDS_ERR_WINDOW, created.error()).c_str(), WN::Config::kAppTitle, MB_OK | MB_ICONERROR);
         return 1;
     }
+    if (!*created) return 0;  // the open window was brought forward
     return window.Run();
 }

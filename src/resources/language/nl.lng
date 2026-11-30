@@ -17,7 +17,7 @@
 10009={}: {} (code {})
 10010=onbekende fout
 10011=Starten met beheerdersrechten
-10012=Het hoofdvenster kon niet worden gemaakt (Direct2D niet beschikbaar?).
+10012=Het hoofdvenster kon niet worden gemaakt: {}
 10013=Windows-taal ({})
 10014=Doorgaan
 10015=Taal: {}
@@ -65,6 +65,7 @@
 11039=WSA-Next bijwerken…
 11040=Automatisch op updates controleren
 11041=Magisk: su, Zygisk en modules
+11042=Windows-mappen delen
 
 # Buttons and labels
 12000=Installeren
@@ -76,6 +77,7 @@
 12006=Doneren
 12007=Registreren…
 12008=App bijwerken
+12009=Terugzetten
 12010=Android 15 voor Windows
 12011=Deze pc
 12012=Onderdelen
@@ -167,6 +169,8 @@
 14030=Android start - de pagina van Google opent zodra het de ID doorgeeft.
 14031=De achtergrondservice van WSA-Next draait niet.
 14032=Windows Installer werkt WSA-Next bij naar {}. Daarna wordt WSA-Next opnieuw geopend.
+14033={0} is geïnstalleerd, nieuwer dan {1} van deze bron. Niets bij te werken.
+14034=niets: de geïnstalleerde release is nieuwer
 
 # Dialogs
 15000=Eigen release
@@ -201,6 +205,12 @@
 15029=Root via Magisk
 15030=WSA-Next downloadt de nieuwste Magisk uit de releases van de maker op GitHub (topjohnwu/Magisk) en controleert die met de SHA-256 die GitHub voor het bestand vermeldt. Android start Magisk daarna bij elke start: Zygisk-modules zoals LSPosed werken, en apps krijgen su zodra u het ze in de Magisk-app toekent (tabblad Superuser; Magisk vraagt niets wanneer een app su uitvoert). Android start één keer opnieuw om het over te nemen.\n\nMagisk, niet Windows Hello, beslist welke apps root hebben; de opdracht 0 vraagt nog steeds om Windows Hello. De ondertekende Android-images blijven ongewijzigd. Uitschakelen verwijdert Magisk bij de volgende start van Android; de modules en instellingen blijven in de gegevens van Android.
 15031=Downloaden en inschakelen
+15032=Windows-mappen delen met Android
+15033=Android toont de Windows-map {} als Windows in zijn opslag. Elke Android-app die u toegang tot de opslag geeft (bestanden, foto's, media) kan dan de bestanden daarin lezen en wijzigen.\n\nDit is een eigen optie van WSA (Share user folders, experimenteel in WSA); een andere map kiest u in de WSA-instellingen. Android start opnieuw om die over te nemen.
+15034=Delen
+15035=Teruggaan naar een oudere release?
+15036={0} is geïnstalleerd. Deze bron biedt de oudere {1}.\n\nTerugzetten plaatst de oudere Android-images; uw apps en gegevens blijven. Doe dit alleen bewust, bijvoorbeeld om een probleem in {0} te omzeilen. Start Android daarna niet, verwijder WSA-Next dan met zijn gegevens en installeer het opnieuw.
+15037=Terugzetten
 
 # Installation
 16000=Windows controleren
@@ -231,6 +241,7 @@
 16033=WSA is geregistreerd voor de Windows-gebruiker {} vanuit {}. Windows staat maar één gebruiker tegelijk toe een uitgepakt WSA te registreren: verwijder het eerst op dat account (de Android-gegevens kunnen behouden blijven) en installeer het daarna hier.
 16034=WSA draait voor de Windows-gebruiker {}. Sluit het op dat account (WSA-instellingen, Uitschakelen) en installeer opnieuw.
 16035=Release {} vereist WSA-Next {} of nieuwer: werk eerst WSA-Next bij.
+16036=Deze bron biedt {0}, ouder dan de geïnstalleerde {1}. WSA-Next gaat alleen op verzoek terug naar een oudere release: Terugzetten in het venster, of install --older.
 
 # Log
 17000={} {} gestart.
@@ -294,6 +305,9 @@
 17058=Magisk-modus staat aan (Magisk {}). Android neemt het over bij de volgende start; zolang dit venster open is, start een draaiend Android vanzelf opnieuw.
 17059=Magisk-modus staat uit. Android laat Magisk weg bij de volgende start; zolang dit venster open is, start een draaiend Android vanzelf opnieuw.
 17060=Android heeft de nieuwe Magisk-instelling: Android wordt opnieuw gestart.
+17061=Windows-mappen worden gedeeld met Android: ze verschijnen als Windows in de opslag.
+17062=Windows-mappen worden niet meer gedeeld met Android.
+17063=WSA is geregistreerd vanuit een map die niet meer bestaat. Die registratie wordt verwijderd, uw Android-gegevens blijven en WSA wordt opnieuw geregistreerd vanuit deze map.
 
 # Errors
 18000=Alleen https://-adressen worden ondersteund (http:// alleen voor localhost).
@@ -332,6 +346,7 @@
 18042=Het archief eindigt te vroeg.
 18043=Het archief bevat een niet-ondersteund item (type {}).
 18044=Het archief bevat een onveilig pad: {}
+18045=Wijzigen van de WSA-optie Share user folders
 
 # Android
 19000=Android in WSA-Next vraagt je om je identiteit te bevestigen.

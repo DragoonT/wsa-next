@@ -130,7 +130,11 @@ named `su`; WSA-Next has none, so there is nothing to hide (see
 **5. Everyday things.** The WSA-Next icon in the notification area (next to the clock) shows
 what runs and has the switches. **Android › Android settings…** (also in the icon's menu, as
 **Android Settings** in the Start menu next to the Android apps, and `WSA-Next.exe settings`)
-opens Android's own settings: networks and the SIM, apps, storage, display. **File › Stop WSA**
+opens Android's own settings: networks and the SIM, apps, storage, display. **Android › Share
+Windows folders** (`WSA-Next.exe share-folders on`) turns on WSA's own "Share user folders", off
+by default and hidden among WSA's experimental features: Android then shows your Windows user
+folder as **Windows** in its storage, readable and writable by every app you let into storage;
+Android restarts to take it. **File › Stop WSA**
 frees the memory Android uses; it starts again with the next Android app. **File › Uninstall**
 removes WSA-Next and asks whether to keep your Android apps and data. When a newer Android
 release or a newer WSA-Next is out, the icon gets a small orange dot; the window then offers
@@ -158,11 +162,12 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Current ARM64-only apps built on Chromium (Microsoft Edge 157, with its sandboxed renderers) | works in the Google Play variant |
 | Notifications as Windows toasts | works |
 | Clipboard Windows to Android | works |
-| Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works |
+| Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Share Windows folders**; off by default) |
 | Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works |
 | GPU: OpenGL ES 3.0 (Microsoft translator to Direct3D), Vulkan 1.1 (gfxstream / Dozen) | works |
 | Hardware video decoding (H.264, HEVC, VP9, AV1 through the Windows host) | works |
 | Audio output and input | works |
+| Screen reader: WSA's own TalkBack, turned on and off with Windows Logo Key + Ctrl + T in any Android window, speaking with the voices of Windows | works (missing from the Android releases before 15.0.20261130.2) |
 | Crash reports and ANR traces in WSA's Windows diagnostics folder | works |
 | Google Play variant: Play services, Play Store, Chrome and Google WebView (x86 and x86_64), all kept current by Google Play; sign-in and new accounts; Google Password Manager for autofill and passkeys; font and emoji updates from Google | works |
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
@@ -235,7 +240,9 @@ WSA-Next.exe                         graphical interface (asks for administrator
 WSA-Next.exe status                  Windows, Virtual Machine Platform, developer mode, installed WSA
 WSA-Next.exe check  [--source s]     what the release offers and what would be downloaded, and
                                      whether a newer WSA-Next is out
-WSA-Next.exe install [--source s] [--dir folder] [--yes] [--files-only] [--keep-downloads]
+WSA-Next.exe install [--source s] [--dir folder] [--yes] [--files-only] [--keep-downloads] [--older]
+                                     --older: go back to a release older than the installed one
+                                     (without it an older source is reported, not installed)
 WSA-Next.exe uninstall [--all] --yes remove WSA-Next (keeping the Android data, or everything)
 WSA-Next.exe stop                    stop WSA and free its memory; nothing is removed
 WSA-Next.exe verify [folder]         check that the installed Android is an official release, unchanged
@@ -246,6 +253,7 @@ WSA-Next.exe hello remember [off|5|30|lock] [--yes]
 WSA-Next.exe elevation [on|off]      root for Android apps, every request confirmed with Windows Hello
 WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
+WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
 WSA-Next.exe launch                  start Android (opens the Play Store, or Android's Settings)
 WSA-Next.exe settings                open Android's own settings (networks, the SIM, apps, storage)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard
@@ -316,6 +324,19 @@ The official catalog check pins Certum's root keys (the SHA-256 of their public 
 their names, and holds the catalog open without write sharing while it is checked, so the bytes
 whose signature was verified are the bytes whose members are read. The publisher signature is a
 mark of origin and trust, not copy protection: anyone may build WSA-Next from these sources.
+
+**Going back to the previous release.** Every release is tested on the author's own PCs (a laptop
+with Intel Arc graphics, and one with an NVIDIA GeForce next to Intel graphics), but WSA-Next runs
+on far more combinations of graphics cards, drivers, Windows builds and displays than one person
+can check. So the previous Android release stays on GitHub in full, signed like the current one,
+as the pre-release `components-<version>` (one at a time: it is replaced when the next release
+comes out). If a new release works worse on your PC than the one before, choose **Source › Custom**,
+enter the previous release's `manifest.json`
+(`https://github.com/wesmar/wsa-next/releases/download/components-<version>/manifest.json`) and
+click **Roll back**, or run `WSA-Next.exe install --source <that address> --older`. The Android
+apps and their data stay. Please open an issue saying what went wrong and on which hardware, so
+the fix lands in the next release. Updates themselves never go back: when a source offers an
+older release than the installed one, WSA-Next reports that yours is newer and does nothing.
 
 ### Root for apps (`0`)
 
@@ -929,6 +950,11 @@ Not distributed; listed so that the design is understandable.
   * jump list changes wait until Windows has the app list, then go out once per package and
     one at a time (`JumpListQueue`, a class added by `patch_apk.sh`). A burst of them on the
     first start took every WsaClient worker; see *How it was made*.
+* **WSA's screen reader**: the TalkBack build of WSA 2407 (`com.google.android.accessibility.talkback`,
+  from Google's open source) in `/product` again, signed with the build's key. Windows Logo Key +
+  Ctrl + T makes SystemApp turn its service on or off, and it speaks through UserApp's
+  text-to-speech engine, which hands the text to the voices of Windows. Releases before
+  15.0.20261130.2 left it out, so the shortcut had nothing to turn on.
 * **system_ext extras**: init scripts, permission allowlists (plus
   `KILL_ALL_BACKGROUND_PROCESSES` for SystemUI; the vendor enforces privapp allowlists),
   Windows folder sharing helpers, and `logcat_forwarder` with Microsoft's protobuf-lite

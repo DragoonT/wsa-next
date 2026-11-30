@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "gui/Theme.h"
+#include "support/Common.h"
 #include <dwmapi.h>
 #include <uxtheme.h>
 #include <algorithm>
@@ -28,10 +29,16 @@ Graphics& Graphics::Get() {
 
 Graphics::Graphics() {
     D2D1_FACTORY_OPTIONS options{};
-    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), &options,
-                      reinterpret_cast<void**>(m_d2d.GetAddressOf()));
-    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                        reinterpret_cast<IUnknown**>(m_dwrite.GetAddressOf()));
+    m_d2dResult = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), &options,
+                                    reinterpret_cast<void**>(m_d2d.GetAddressOf()));
+    m_dwriteResult = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                         reinterpret_cast<IUnknown**>(m_dwrite.GetAddressOf()));
+}
+
+std::wstring Graphics::Failure() const {
+    if (!m_d2d) return ErrorText(L"D2D1CreateFactory", static_cast<unsigned long>(m_d2dResult));
+    if (!m_dwrite) return ErrorText(L"DWriteCreateFactory", static_cast<unsigned long>(m_dwriteResult));
+    return {};
 }
 
 Graphics::~Graphics() {

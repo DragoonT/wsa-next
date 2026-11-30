@@ -14,7 +14,7 @@ namespace WN::Install {
 struct PackageInfo {
     std::wstring fullName;
     std::wstring version;            // "2407.40000.4.0"
-    std::filesystem::path location;  // folder the package was registered from
+    std::filesystem::path location;  // folder the package was registered from; empty: that folder is gone
     bool developmentMode = false;    // registered from a folder (ours or another unpacked build)
 };
 
@@ -69,5 +69,14 @@ Result<> LaunchAndroid();
 // labels "Windows Subsystem for Android Settings" and lists nowhere else; starts Android if needed.
 Result<> LaunchAndroidSettings();
 Result<> OpenUri(const std::wstring& uri);  // also an Android app: "wsa://<package>"
+
+// WSA's "Share user folders" (WSA Settings > Advanced settings > Experimental features, off by
+// default): Windows shares the user's profile folder with Android (virtiofs tag "windows_user"),
+// which shows it as /sdcard/Windows. Read by WSA when the VM starts, so a change takes effect at
+// Android's next start. The same value WSA Settings writes (LocalSettings "UserFolderSharingEnabled").
+[[nodiscard]] bool UserFolderSharing();
+Result<> SetUserFolderSharing(bool enabled);
+// The folder it shares: the one chosen in WSA Settings ("Change folder"), else the user's profile.
+[[nodiscard]] std::filesystem::path SharedUserFolder();
 
 }  // namespace WN::Install
