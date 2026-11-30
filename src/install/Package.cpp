@@ -6,6 +6,8 @@
 #include "support/Text.h"
 #include <Windows.h>
 #include <ShlObj.h>
+#include <RestartManager.h>
+#pragma comment(lib, "rstrtmgr.lib")
 #include <sddl.h>
 #include <shellapi.h>
 #include <winrt/Windows.ApplicationModel.h>
@@ -247,11 +249,75 @@ KernelHandle StartShutdown(const fs::path& folder) {
 
 }  // namespace
 
-void Shutdown(const fs::path& folder, const LogFn& log) {
-    const KernelHandle process = StartShutdown(folder);
-    if (!process) return;
-    log(Text::Get(IDS_LOG_SHUTDOWN));
-    WaitForSingleObject(process.get(), 60000);
+void ReleaseFolder(const fs::path& folder) {
+    std::error_code ec;
+    // Windows compares file names ordinally without case (its own upper-case table), whatever
+    // the locale: so do these.
+    auto same = [](std::wstring_view a, std::wstring_view b) {
+        return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
+    };
+    const fs::path root = fs::absolute(folder, ec).lexically_normal();
+    std::wstring prefix = root.wstring();
+    while (!prefix.empty() && (prefix.back() == L'\\' || prefix.back() == L'/')) prefix.pop_back();  // "C:\...\WSA-Next\"
+    prefix += L'\\';
+    const std::wstring self = prefix + Config::kExeName;
+    auto inside = [&](std::wstring_view path) { return path.size() > prefix.size() && same(path.substr(0, prefix.size()), prefix); };
+
+    // The package's programs, libraries and disks: what a process can hold so that it cannot be
+    // replaced. Not only WSA's own processes hold them: the Hyper-V worker process of the VM
+    // (System32) loads the package's lxutil.dll and wsldevicehost.dll.
+    std::vector<std::wstring> files;
+    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+         it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        const std::wstring path = it->path().wstring();
+        const std::wstring extension = it->path().extension().wstring();
+        if ((same(extension, L".dll") || same(extension, L".exe") || same(extension, L".vhdx")) && !same(path, self)) files.push_back(path);
+    }
+    std::vector<DWORD> ids;
+    DWORD session = 0;
+    wchar_t key[CCH_RM_SESSION_KEY + 1]{};
+    if (!files.empty() && RmStartSession(&session, 0, key) == ERROR_SUCCESS) {
+        std::vector<LPCWSTR> names;
+        for (const auto& f : files) names.push_back(f.c_str());
+        UINT needed = 0, count = 0;
+        DWORD reasons = 0;
+        if (RmRegisterResources(session, static_cast<UINT>(names.size()), names.data(), 0, nullptr, 0, nullptr) == ERROR_SUCCESS &&
+            RmGetList(session, &needed, &count, nullptr, &reasons) == ERROR_MORE_DATA && needed) {
+            std::vector<RM_PROCESS_INFO> info(needed);
+            count = needed;
+            if (RmGetList(session, &needed, &count, info.data(), &reasons) == ERROR_SUCCESS)
+                for (UINT i = 0; i < count; ++i) ids.push_back(info[i].Process.dwProcessId);
+        }
+        RmEndSession(session);
+    }
+
+    // Each holder is awaited; only WSA's own programs (in the folder) are ended when they stay.
+    struct Holder {
+        KernelHandle process;
+        bool ours;
+    };
+    std::vector<Holder> holders;
+    for (const DWORD id : ids) {
+        if (id == GetCurrentProcessId() || holders.size() >= MAXIMUM_WAIT_OBJECTS) continue;
+        KernelHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE | PROCESS_TERMINATE, FALSE, id));
+        if (!process) process.reset(OpenProcess(SYNCHRONIZE, FALSE, id));  // a system process: awaited only
+        if (!process) continue;
+        wchar_t image[32768];
+        DWORD size = static_cast<DWORD>(std::size(image));
+        const bool known = QueryFullProcessImageNameW(process.get(), 0, image, &size) != FALSE;
+        const std::wstring path = known ? std::wstring(image, size) : std::wstring();
+        if (known && same(fs::path(path).filename().wstring(), Config::kExeName)) continue;  // this program, the host
+        holders.push_back({std::move(process), known && inside(path)});
+    }
+    if (holders.empty()) return;
+    std::vector<HANDLE> handles;
+    for (const auto& h : holders) handles.push_back(h.process.get());
+    const DWORD count = static_cast<DWORD>(handles.size());
+    if (WaitForMultipleObjects(count, handles.data(), TRUE, 20000) != WAIT_TIMEOUT) return;
+    for (const auto& h : holders)
+        if (h.ours && WaitForSingleObject(h.process.get(), 0) == WAIT_TIMEOUT) TerminateProcess(h.process.get(), ERROR_PROCESS_ABORTED);
+    WaitForMultipleObjects(count, handles.data(), TRUE, 10000);
 }
 
 Guest::VmStop Stop() {

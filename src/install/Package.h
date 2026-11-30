@@ -52,9 +52,11 @@ Result<> Unregister(const PackageInfo& package, bool keepData);
 // Other packages of the current user registered in development mode (they need developer mode).
 std::vector<std::wstring> OtherDevelopmentPackages();
 
-// Asks a running WSA to shut down (WsaClient /shutdown through the package's app execution alias)
-// and waits for it. `folder` (the install folder) is only its working directory.
-void Shutdown(const std::filesystem::path& folder, const LogFn& log);
+// Waits until no program in `folder` runs any more (WSA's own processes: a WsaClient for each
+// Android window, which keeps the package's DLLs open a moment after Android has shut down), and
+// ends those still running after 20 s: their files are about to be replaced. WSA-Next.exe itself
+// (this installer, the background host) is left alone.
+void ReleaseFolder(const std::filesystem::path& folder);
 
 // Stops WSA without removing anything, to free what its VM holds (memory, CPU): Android shuts
 // down the way WSA's own settings do it, the VM's end is awaited as a notification; a VM still

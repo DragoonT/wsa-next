@@ -164,7 +164,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Clipboard Windows to Android | works |
 | Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Share Windows folders**; off by default) |
 | Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works |
-| GPU: OpenGL ES 3.0 (Microsoft translator to Direct3D), Vulkan 1.1 (gfxstream / Dozen) | works |
+| GPU: OpenGL ES 3.0 through gfxstream and ANGLE M154 (built from source) to Direct3D 11; Vulkan 1.2 through gfxstream and Dozen to Direct3D 12 (off by default in WSA: Experimental features › Vulkan driver) | works |
 | Hardware video decoding (H.264, HEVC, VP9, AV1 through the Windows host) | works |
 | Audio output and input | works |
 | Screen reader: WSA's own TalkBack, turned on and off with Windows Logo Key + Ctrl + T in any Android window, speaking with the voices of Windows | works (missing from the Android releases before 15.0.20261130.2) |
@@ -676,6 +676,53 @@ it is present. That layer contains Microsoft's apps and libraries and code deriv
 them (see below), so it is **not** part of this repository. Without it the tree builds
 plain Android 15 images. Google's apps are not included either.
 
+## Host graphics libraries
+
+Android draws through gfxstream in `WsaClient.exe`: guest OpenGL ES goes to ANGLE on Direct3D 11,
+guest Vulkan to the Vulkan loader and Dozen on Direct3D 12. WSA 2407 shipped these as binaries
+from 2022 and 2023, some of them private Microsoft builds. Since Android 15.0.20261130.5 WSA-Next
+replaces the ones it can build from source (ANGLE M154, the Khronos Vulkan loader 1.4.363, the
+current `dxil.dll`): the same speed as Microsoft's builds in steady drawing, about a quarter more
+frames while a window is being resized, and three years of upstream fixes.
+
+<details>
+<summary><b>What was replaced, and why ANGLE needed a branch choice and a patch</b> (15.0.20261130.5)</summary>
+
+The libraries are laid over WSA's Windows package by `android/tools/package-release.sh --overlay`:
+
+| File | Source | Notes |
+|---|---|---|
+| `libEGL.dll`, `libGLESv2.dll` | ANGLE `chromium/8037` (M154), Clang | `angle_force_context_check_every_call=true` and [graphics/patches/angle-chromium-8037-context-switch-rebind.patch](graphics/patches/angle-chromium-8037-context-switch-rebind.patch); signed by WSA-Next's publisher |
+| `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
+| `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
+| `vulkan_dzn.dll`, `gfxstream_backend.dll` | WSA 2407 | not replaced yet |
+
+gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
+threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per
+device. ANGLE's own mode for such clients, `angle_force_context_check_every_call`, serializes the
+contexts and resyncs a context when another one made the last call. Two things had to be right for
+that:
+
+* **The branch.** ANGLE's main line is moving EGL from one global lock to per-display locks
+  (September to November 2026); there `eglMakeCurrent` on one thread no longer waits for another
+  thread's draw, and gfxstream crashed on its first guest frame. `chromium/8037` (M154) is the
+  newest milestone branch that still has the global lock.
+* **The patch.** The mode resynced every bound object on each context switch, and gfxstream
+  switches many times per frame: the WebGL Aquarium with 30000 fish ran at 23.4 fps against 31.2
+  with WSA 2407's ANGLE (Intel Arc 140V). The patch rebinds a context the way `eglMakeCurrent`
+  does (state bits, the backend's per-context caches and queries) and leaves the objects' own state
+  alone, which shared objects already report to every context that binds them: 30.4 fps.
+
+Resizing an Android Settings window for 4 s on the Intel Arc 140V drew 59 frames (median 105 ms
+per frame) against 46 (129 ms) with WSA 2407's libraries. Most of that time is the app laying
+itself out again at every new size, which no host library can remove.
+
+Checked on an Intel Arc 140V (a stress test with several apps, window resizing, video and WebGL:
+no `WsaClient` crash, the same memory use as before) and on a GeForce GTX 1650 with a UHD 630
+(Android starts on the GeForce; Chrome, YouTube, Minesweeper and the Play Store open and draw).
+
+</details>
+
 ## AOSP patches
 
 Every change to AOSP is a small patch in `android/patches/`, written for WSA and kept generic
@@ -685,6 +732,7 @@ where possible.
 |---|---|
 | `system/core` 0001 fs_mgr: resolve SCSI addresses | WSA's fstab names disks as `SCSI=h:c:t:l`; Microsoft's Android 13 fs_mgr resolved them through `/sys/bus/scsi/devices`. Needed for /vendor, /data and /metadata. |
 | `system/core` 0002 tombstoned: named temporary files | `/data/tombstones` is a virtiofs share without `O_TMPFILE`; Android 15 tombstoned aborted on every crash, so no crash report reached Windows. |
+| `system/core` 0003 tombstoned: named temporary file on any `O_TMPFILE` failure | WSA's virtiofs shares answer `O_TMPFILE` with `EIO`, not `EOPNOTSUPP`, so 0002 did not take effect and tombstoned still aborted on every native crash. |
 | `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
 | `frameworks/native` 0002 SurfaceFlinger: no present fences without a sync framework | WSA declares `ro.surface_flinger.running_without_sync_framework=true`: its composer returns no present fences. Android 15 decides whether present fences are reliable from a composer capability only, so every frame logged `trackPendingFrame: Invalid present fence` (about 60 lines a second) and apps were told display present times exist. Without a sync framework they are now treated as unreliable, as older SurfaceFlinger versions (`DispSync`) did. |
@@ -696,6 +744,7 @@ where possible.
 | `packages/modules/Connectivity` 0001 Ethernet capabilities on PC devices | WSA mirrors the host network into eth0 (Wi-Fi transport for app compatibility, metered, roaming). Android 14 limited this to automotive devices and a single transport. Restored for `FEATURE_PC` devices. |
 | `art` 0001 settle the JNI id type in translated child zygotes | A child zygote (an app's app zygote) returned from post-fork setup before choosing its final JNI id type, so it preloaded guest libraries with one JNI function table and its children switched to another one that the native bridge had never made callable from guest code. Chromium's sandboxed renderers crashed on their first JNI call. |
 | `art` 0002 nativeloader: an app on a system partition loads its own libraries | A class loader an app makes itself gets an isolated linker namespace that may load anything under `/data` and `/mnt/expand` (AOSP's workaround for apps that call `System.load()` with absolute paths). An app on a system partition keeps its libraries in its folder there: Chrome, which makes the class loaders of its isolated splits itself, crashed at start when integrated into `/product` (`libelements.so ... is not accessible for the namespace`) although its base loaded `libchrome.so` from the same APK. Such a namespace now also permits the folder of the calling APK when that is an app folder on a system partition - the app's own files and nothing else. |
+| `art` 0003 RegisterNatives: trampolines for guest code outside bridged namespaces | ART wrapped the function pointers of `RegisterNatives` for the native bridge only when the class's loader had a bridged library namespace. Android's frame pacing library Swappy (Unity and many other games) loads its own Java class from dex bytes and registers its native methods there, so ART kept raw ARM pointers and the Java thread that called them crashed (Candy Crush Saga, Subway Surfers). A pointer into memory the host may not execute is guest code and now gets the trampoline too. |
 | `frameworks/base` 0004 zygote: no seccomp for native bridge code | Guest code cannot install working seccomp filters: they check the guest architecture and system call numbers while the kernel sees the host's calls, so the first call after installation killed the process (Chromium's renderer sandbox, `SIGSYS`). In processes that run through a native bridge, `seccomp(2)` and `prctl(PR_SET_SECCOMP)` now fail as on a kernel without seccomp, after Android's own filters are in place. |
 | `system/sepolicy` 0001 hal_bluetooth: hardware rules for non-coredomain HALs only | WSA-Next's Bluetooth HAL is a platform (coredomain) process that bridges HCI over vsock and touches no sysfs, rfkill, uhid, UART or vendor property. Those rules are scoped to `{ hal_bluetooth -coredomain }`, so the HAL passes the coredomain neverallows without loosening them. |
 | `system/sepolicy` 0002 hal_telephony: hardware rules for non-coredomain HALs only | The same for the RIL, whose modem is reached over vsock: no radio or tty devices, EFS, sysfs or vendor shell. |

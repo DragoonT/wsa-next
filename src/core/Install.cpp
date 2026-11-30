@@ -367,8 +367,17 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
 
     // --- The switch: WSA must not use the disks while they are replaced ----------------------
     if (steps) {
-        if (system.package) Install::Shutdown(system.package->location, [&](std::wstring t) { log(Level::Info, std::move(t)); });
-        else if (forOtherUser && Guest::FindWsaVm()) return Fail(Text::Format(IDS_OTHER_USER_RUNNING, system.otherUser->user));  // started meanwhile
+        // WSA shuts down the way its own settings do it, and the VM's end is awaited (HCS
+        // notification; terminated after 30 s): until then the VM holds the disks. WsaClient (one
+        // per Android window) then holds the package's DLLs a moment longer, and replacing them
+        // meanwhile fails (access denied) whenever the Windows part changes.
+        if (system.package) {
+            log(Level::Info, Text::Get(IDS_LOG_SHUTDOWN));
+            (void)Install::Stop();
+        } else if (forOtherUser && Guest::FindWsaVm()) {
+            return Fail(Text::Format(IDS_OTHER_USER_RUNNING, system.otherUser->user));  // started meanwhile
+        }
+        Install::ReleaseFolder(folder);
         meter.Phase(Text::Get(IDS_PHASE_SWITCH), kDownloadShare + kUnpackShare);
         if (auto r = staged.Commit(); !r) return Fail(r.error());
         // The host checks the installed disks by their digests, taken here while unpacking. They

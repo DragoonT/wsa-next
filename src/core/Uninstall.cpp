@@ -56,10 +56,16 @@ bool PlainName(std::wstring_view name) {
 }
 
 // A running executable cannot be deleted: when `path` is this program (the installed copy runs
-// the removal), it goes at the next restart.
+// the removal), it goes at the next restart. Windows deletes such a file by its name, so it is
+// renamed out of the way first (allowed for a running program) and the renamed file is what
+// goes: a WSA-Next installed again before that restart puts a new WSA-Next.exe at the old name,
+// and a deletion scheduled for that name would take the new program with it.
 bool ScheduleIfSelf(const fs::path& path) {
     std::error_code ec;
-    return fs::equivalent(path, fs::path(ModulePath()), ec) && MoveFileExW(path.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+    if (!fs::equivalent(path, fs::path(ModulePath()), ec)) return false;
+    const fs::path aside = fs::path(path).concat(std::format(L".{:x}.old", GetTickCount64()));
+    if (!MoveFileExW(path.c_str(), aside.c_str(), 0)) return false;
+    return MoveFileExW(aside.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
 }
 
 std::wstring Join(const std::vector<std::wstring>& items) {
@@ -223,7 +229,10 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
     const fs::path data = Install::PackageDataFolder();
     if (ours) {
         phase(IDS_PHASE_UNREGISTER);
-        Install::Shutdown(folder, info);
+        // The VM's end is awaited (it holds the disks), then WsaClient's (it holds the DLLs).
+        info(Text::Get(IDS_LOG_SHUTDOWN));
+        (void)Install::Stop();
+        Install::ReleaseFolder(folder);
         if (auto r = Install::Unregister(*package, !everything); !r) return Fail(r.error());
         if (everything) {
             log(Level::Success, Text::Get(IDS_LOG_UNREGISTERED_ALL));
