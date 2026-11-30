@@ -24,6 +24,9 @@ enum : UINT {
     WM_APP_HOST_CHANGED,      // the background host signaled a change (support/HostEvents.h)
 };
 
+// Android > Memory for Android: the sizes offered, in GB, in the order of CmdMemory4 ... CmdMemory16.
+inline constexpr std::uint32_t kMemorySizesGb[] = {4, 6, 8, 12, 16};
+
 enum Command : UINT {
     CmdInstall = 1000, CmdCancel, CmdLaunch, CmdCheck, CmdOpenFolder, CmdChangeFolder, CmdExit,
     CmdSourceMenu, CmdSourceLocal, CmdSourceMirror, CmdSourceGitHub, CmdSourceCustom, CmdReleases,
@@ -38,6 +41,14 @@ enum Command : UINT {
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
     CmdElevationMagisk,  // Android > Magisk: root for apps through the official Magisk (core/Magisk.h)
     CmdShareFolders,     // Android > Share Windows folders: WSA's "Share user folders" (/sdcard/Windows)
+    CmdInstallApk,       // File > Install Android app: an .apk, .apks, .apkm or .xapk file (also dropped on the window)
+    CmdOpenSharedFolder, // Android > Open the shared folder (while Windows folders are shared)
+    CmdDeveloperMode,    // Android > Developer mode (adb): WSA's own option
+    CmdCopyAdb,          // Android > Copy the adb address (while developer mode is on)
+    CmdMemoryDefault, CmdMemory4, CmdMemory6, CmdMemory8, CmdMemory12, CmdMemory16,  // Android > Memory for Android
+    CmdBackup,           // File > Back up Android data (core/Backup.h)
+    CmdRestore,          // File > Restore Android data
+    CmdDiscardPrevious,  // File > Delete the data replaced by the last restore (while there is some)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };
@@ -56,6 +67,8 @@ struct DoneMessage {
     bool setup = false;                        // WSA-Next's own update (Core::Update) instead
     bool magisk = false;                       // the Magisk download of Magisk mode instead
     std::wstring magiskVersion;
+    bool backup = false, restore = false;      // Android's data copied out or back (core/Backup.h) instead
+    std::filesystem::path backupFolder;         // backup: the new backup's folder; restore: the one restored
 };
 struct RefreshMessage {
     Core::SystemInfo system;

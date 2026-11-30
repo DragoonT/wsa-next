@@ -41,15 +41,43 @@ else
 fi
 
 # Source patches: patches/<aosp project path>/*.patch, applied in name order.
-while IFS= read -r -d '' patch; do
-    rel=${patch#"$REPO/patches/"}
-    project=$(dirname "$rel")
-    if git -C "$AOSP/$project" apply --reverse --check "$patch" 2>/dev/null; then
-        continue  # already applied
-    fi
-    git -C "$AOSP/$project" apply "$patch"
-    log "applied $rel"
-done < <(find "$REPO/patches" -name '*.patch' -print0 2>/dev/null | sort -z)
+#
+# Whether a project has its patches already: all of them, undone newest first on copies of the
+# files they touch (the tree stays as it is). One by one is not enough: once a later patch changes
+# the lines an earlier one changed, the earlier one no longer reverses on its own.
+stack_applied() {  # stack_applied <project dir> <patch>...
+    local dir=$1 tmp file i
+    shift
+    tmp=$(mktemp -d)
+    while IFS= read -r file; do
+        if [[ ! -f $dir/$file ]]; then rm -rf "$tmp"; return 1; fi
+        mkdir -p "$tmp/$(dirname "$file")"
+        cp "$dir/$file" "$tmp/$file"
+    done < <(sed -n 's#^+++ b/##p' "$@" | cut -f1 | sort -u)  # a diff -u name may end in a tab and a date
+    for (( i = $#; i >= 1; i-- )); do
+        if ! (cd "$tmp" && git apply --reverse "${!i}" 2>/dev/null); then rm -rf "$tmp"; return 1; fi
+    done
+    rm -rf "$tmp"
+}
+mapfile -d '' patches < <(find "$REPO/patches" -name '*.patch' -print0 2>/dev/null | sort -z)
+declare -A seen=()
+for patch in "${patches[@]}"; do
+    project=$(dirname "${patch#"$REPO/patches/"}")
+    [[ -z ${seen[$project]:-} ]] || continue
+    seen[$project]=1
+    stack=()
+    for p in "${patches[@]}"; do
+        if [[ $(dirname "${p#"$REPO/patches/"}") == "$project" ]]; then stack+=("$p"); fi
+    done
+    if stack_applied "$AOSP/$project" "${stack[@]}"; then continue; fi
+    for p in "${stack[@]}"; do
+        if git -C "$AOSP/$project" apply --reverse --check "$p" 2>/dev/null; then
+            continue  # already applied
+        fi
+        git -C "$AOSP/$project" apply "$p"
+        log "applied ${p#"$REPO/patches/"}"
+    done
+done
 
 cd "$AOSP"
 set +u

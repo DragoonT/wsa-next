@@ -47,7 +47,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ControlFlowGuard>Guard</ControlFlowGuard>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party\zstd;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party\zstd;$(ProjectDir)third_party\puff;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /Brepro /experimental:deterministic /pathmap:$(ProjectDir)=. /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -118,6 +118,12 @@
     <ClCompile Include="src\core\Magisk.cpp" />
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
+    <ClCompile Include="src\gui\ApkDialog.cpp" />
+    <ClCompile Include="src\core\Backup.cpp" />
+    <ClCompile Include="src\apk\Zip.cpp" />
+    <ClCompile Include="src\apk\AppManifest.cpp" />
+    <ClCompile Include="src\apk\Bundle.cpp" />
+    <ClCompile Include="src\apk\Transfer.cpp" />
     <ClCompile Include="src\gui\MainWindow.cpp" />
     <ClCompile Include="src\gui\MainWindowCommands.cpp" />
     <ClCompile Include="src\gui\MainWindowLayout.cpp" />
@@ -139,6 +145,14 @@
     <ClCompile Include="src\support\Sha256.cpp" />
     <ClCompile Include="src\support\Text.cpp" />
     <ClCompile Include="src\support\Wmi.cpp" />
+    <!-- Raw deflate decoder for APK, .apks and .xapk files (Mark Adler's puff, zlib license). C, third-party warnings off. -->
+    <ClCompile Include="third_party\puff\puff.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <SDLCheck>false</SDLCheck>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+    </ClCompile>
     <!-- zstd decoder (BSD, generated from AOSP external/zstd by build/single_file_libs). C, third-party warnings off. -->
     <ClCompile Include="third_party\zstd\zstddeclib.c">
       <CompileAs>CompileAsC</CompileAs>
@@ -186,6 +200,12 @@
     <ClInclude Include="src\core\Update.h" />
     <ClInclude Include="src\host\Updates.h" />
     <ClInclude Include="src\gui\Dialogs.h" />
+    <ClInclude Include="src\gui\ApkDialog.h" />
+    <ClInclude Include="src\core\Backup.h" />
+    <ClInclude Include="src\apk\Zip.h" />
+    <ClInclude Include="src\apk\AppManifest.h" />
+    <ClInclude Include="src\apk\Bundle.h" />
+    <ClInclude Include="src\apk\Transfer.h" />
     <ClInclude Include="src\gui\MainWindow.h" />
     <ClInclude Include="src\gui\MainWindowDetail.h" />
     <ClInclude Include="src\gui\Menus.h" />
@@ -208,6 +228,7 @@
     <ClInclude Include="src\support\Text.h" />
     <ClInclude Include="src\support\Wmi.h" />
     <ClInclude Include="third_party\zstd\zstd.h" />
+    <ClInclude Include="third_party\puff\puff.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="src\resources\app.rc" />

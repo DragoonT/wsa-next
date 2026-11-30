@@ -87,4 +87,62 @@ constexpr uint8_t kRegistrationDone = 'O';  // not 'D': kDenied
 constexpr uint8_t kRegistrationNotShown = 'N';
 constexpr char kGsfIdOption[] = "--gsf-id";  // wsa-elevate-exec --gsf-id prints it
 
+// Installing Android apps from Windows (WSA-Next.exe install-apk, a double click on an .apk, .apks
+// or .xapk file): WSA-Next on Windows connects to vsock port "WSAP" and sends an InstallHeader,
+// the package name (for its OBB folder), then for each file an InstallFile, its name and its bytes.
+// The daemon takes connections from the Windows host only (peer CID 2) and hands the connection to
+// wsa-elevate-exec --install, which stores the files, installs the APKs with the package manager
+// (as `adb install-multiple` does) and moves the OBB files to Android/obb/<package>. It answers
+// kInstallReceived alone once every byte arrived, then the result: one status byte, a uint16
+// length and the package manager's message.
+// All numbers little-endian.
+constexpr uint32_t kInstallPort = 0x57534150;   // "WSAP"
+constexpr uint32_t kInstallMagic = 0x49415357;  // 'W','S','A','I'
+constexpr uint32_t kInstallVersion = 1;
+constexpr uint32_t kInstallMaxFiles = 64;
+constexpr uint32_t kInstallMaxName = 255;
+constexpr uint64_t kInstallMaxBytes = 16ULL << 30;  // in all
+constexpr char kInstallOption[] = "--install";
+
+struct InstallHeader {
+  uint32_t magic = kInstallMagic;
+  uint32_t version = kInstallVersion;
+  uint32_t count = 0;          // files that follow
+  uint32_t packageLength = 0;  // bytes of the package name right after this header
+};
+
+enum InstallKind : uint32_t {
+  kInstallApk = 0,  // the base APK or a split
+  kInstallObb = 1,  // an expansion file: Android/obb/<package>/<name>
+};
+
+struct InstallFile {
+  uint32_t kind = kInstallApk;
+  uint32_t nameLength = 0;  // then the name: [A-Za-z0-9._-], not starting with '.'
+  uint64_t size = 0;        // then that many bytes
+};
+
+enum InstallStatus : uint8_t {
+  kInstallReceived = 'R',  // every file arrived; the package manager installs them now
+  kInstallDone = 'O',
+  kInstallFailed = 'F',    // the package manager refused (its message follows)
+  kInstallInvalid = 'I',   // the request was malformed
+  kNotInstalled = 'N',     // a query: the package is not installed
+  kNotReady = 'U',         // a query: Android has not finished starting
+};
+
+// Which version of an app is installed, asked before the dialog on Windows shows: the same
+// connection with a QueryHeader (an InstallHeader with this magic and no files) and the package
+// name. The answer: kInstallDone with "<versionCode>\n<versionName>", or kNotInstalled, or
+// kNotReady - a query never waits for the end of the boot.
+constexpr uint32_t kQueryMagic = 0x51415357;  // 'W','S','A','Q'
+
+// The user's apps, managed from Windows (WSA-Next.exe apps, uninstall-apk, clear-data): the same
+// header with these magics; the package name is empty for the list. They wait for the end of the
+// boot as an installation does. Answers: kInstallDone with the list ("<package> <versionCode>"
+// lines) or the package manager's message, kInstallFailed with its message.
+constexpr uint32_t kListMagic = 0x4C415357;       // 'W','S','A','L'
+constexpr uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
+constexpr uint32_t kClearMagic = 0x43415357;      // 'W','S','A','C'
+
 }  // namespace wsa::elevate

@@ -16,6 +16,7 @@
 #include "support/Handle.h"
 #include "support/Text.h"
 #include <ShObjIdl.h>
+#include <shellapi.h>
 #include <filesystem>
 #include <optional>
 #include <stop_token>
@@ -99,6 +100,15 @@ private:
     void ToggleMagisk();            // Magisk mode (core/Magisk.h)
     void OnMagiskDone(bool ok, bool canceled, const std::wstring& error, const std::wstring& version);
     void ToggleShareFolders();      // WSA's "Share user folders" (install/Package.h)
+    void ToggleDeveloperMode();     // WSA's "Developer mode" (adb)
+    void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
+    void PickApk();                 // File > Install Android app
+    void OpenApk(const std::wstring& file);  // "WSA-Next.exe open-apk <file>" as a process of its own
+    void DroppedFiles(HDROP drop);  // files dropped on the window
+    void BackupData();              // File > Back up Android data
+    void RestoreData();             // File > Restore Android data
+    void DiscardPreviousData();     // File > Delete the data replaced by the last restore
+    void OnBackupDone(bool ok, bool canceled, bool restore, const std::filesystem::path& folder, const std::wstring& error);
     void OnSetupDone(bool ok, bool canceled, const std::wstring& error);
     [[nodiscard]] bool ShowsGooglePlay() const;  // the "This PC" card has the Google Play row
     void SetSource(const std::wstring& key);

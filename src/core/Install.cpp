@@ -166,6 +166,7 @@ Result<> InstallHost(const fs::path& folder, InstalledState& state, bool thisUse
                 if (it->path().extension() == L".lng") (void)ReplaceFile(it->path(), host / L"language" / it->path().filename());
         }
     }
+    Install::CancelPendingDeletions(host);  // left by an older WSA-Next removed before this installation
     if (fs::equivalent(folder, host, ec)) {
         state.entries[L"host"] = {Config::kExeName, L"language"};
         if (auto w = WriteState(folder, state); !w) return w;

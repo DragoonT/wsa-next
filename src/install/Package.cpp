@@ -249,6 +249,63 @@ KernelHandle StartShutdown(const fs::path& folder) {
 
 }  // namespace
 
+void CancelPendingDeletions(const fs::path& folder) {
+    constexpr wchar_t kKey[] = L"SYSTEM\\CurrentControlSet\\Control\\Session Manager";
+    constexpr wchar_t kValue[] = L"PendingFileRenameOperations";
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kKey, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
+    DWORD type = 0, size = 0;
+    if (RegQueryValueExW(key, kValue, nullptr, &type, nullptr, &size) != ERROR_SUCCESS || type != REG_MULTI_SZ || size < sizeof(wchar_t)) {
+        RegCloseKey(key);
+        return;
+    }
+    std::wstring data(size / sizeof(wchar_t), L'\0');
+    if (RegQueryValueExW(key, kValue, nullptr, &type, reinterpret_cast<BYTE*>(data.data()), &size) != ERROR_SUCCESS) {
+        RegCloseKey(key);
+        return;
+    }
+    data.resize(size / sizeof(wchar_t));
+    std::error_code ec;
+    std::wstring prefix = fs::absolute(folder, ec).lexically_normal().wstring();
+    while (!prefix.empty() && (prefix.back() == L'\\' || prefix.back() == L'/')) prefix.pop_back();
+    prefix += L'\\';
+    auto inside = [&](std::wstring_view path) {
+        return path.size() > prefix.size() &&
+               CompareStringOrdinal(path.data(), static_cast<int>(prefix.size()), prefix.data(), static_cast<int>(prefix.size()), TRUE) == CSTR_EQUAL;
+    };
+    // Pairs of strings: the file, then where it goes (empty: deleted). The list ends with an empty name.
+    std::wstring kept;
+    bool changed = false;
+    std::size_t pos = 0;
+    while (pos < data.size()) {
+        const std::size_t sourceEnd = data.find(L'\0', pos);
+        if (sourceEnd == std::wstring::npos || sourceEnd == pos) break;
+        const std::wstring source = data.substr(pos, sourceEnd - pos);
+        const std::size_t targetEnd = data.find(L'\0', sourceEnd + 1);
+        if (targetEnd == std::wstring::npos) break;
+        const std::wstring target = data.substr(sourceEnd + 1, targetEnd - sourceEnd - 1);
+        pos = targetEnd + 1;
+        const std::wstring path = source.starts_with(L"\\??\\") ? source.substr(4) : source;
+        if (target.empty() && inside(path) && fs::exists(path, ec)) {
+            changed = true;  // a file of ours that is there now: it stays
+            continue;
+        }
+        kept += source;
+        kept += L'\0';
+        kept += target;
+        kept += L'\0';
+    }
+    if (changed) {
+        if (kept.empty()) {
+            RegDeleteValueW(key, kValue);
+        } else {
+            kept += L'\0';
+            RegSetValueExW(key, kValue, 0, REG_MULTI_SZ, reinterpret_cast<const BYTE*>(kept.data()), static_cast<DWORD>(kept.size() * sizeof(wchar_t)));
+        }
+    }
+    RegCloseKey(key);
+}
+
 void ReleaseFolder(const fs::path& folder) {
     std::error_code ec;
     // Windows compares file names ordinally without case (its own upper-case table), whatever
@@ -387,6 +444,53 @@ Result<> SetUserFolderSharing(bool enabled) {
     }
 }
 
+bool DeveloperMode() {
+    try {
+        const auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                                .LocalSettings()
+                                .Values();
+        return values.HasKey(L"DeveloperModeEnabled") && winrt::unbox_value_or<bool>(values.Lookup(L"DeveloperModeEnabled"), false);
+    } catch (const winrt::hresult_error&) {
+        return false;
+    }
+}
+
+Result<> SetDeveloperMode(bool enabled) {
+    try {
+        auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                          .LocalSettings()
+                          .Values();
+        values.Insert(L"DeveloperModeEnabled", winrt::box_value(enabled));
+        return {};
+    } catch (const winrt::hresult_error& e) {
+        return Fail(ErrorText(Text::Get(IDS_MI_DEV_MODE), static_cast<unsigned long>(e.code())));
+    }
+}
+
+std::uint64_t VmMemory() {
+    try {
+        const auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                                .LocalSettings()
+                                .Values();
+        return values.HasKey(L"VMMemoryAllocation") ? winrt::unbox_value_or<std::uint64_t>(values.Lookup(L"VMMemoryAllocation"), 0) : 0;
+    } catch (const winrt::hresult_error&) {
+        return 0;
+    }
+}
+
+Result<> SetVmMemory(std::uint64_t bytes) {
+    try {
+        auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                          .LocalSettings()
+                          .Values();
+        if (bytes == 0) values.Remove(L"VMMemoryAllocation");  // WSA's default
+        else values.Insert(L"VMMemoryAllocation", winrt::box_value(bytes));
+        return {};
+    } catch (const winrt::hresult_error& e) {
+        return Fail(ErrorText(Text::Get(IDS_MI_MEMORY), static_cast<unsigned long>(e.code())));
+    }
+}
+
 namespace {
 
 // An Android app through WsaClient's execution alias ("/launch wsa://<package>"), started in the
@@ -423,6 +527,25 @@ Result<> LaunchAndroid() {
         googlePlay = std::regex_search(raw, variant, kVariant) && variant[1].str().find("Google") != std::string::npos;
     }
     return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings");
+}
+
+Result<> LaunchApp(const std::wstring& package) {
+    fs::path folder;
+    if (const auto wsa = FindWsa()) folder = wsa->location;
+    return LaunchAndroidApp(folder, package);
+}
+
+Result<> StartAndroid() {
+    const fs::path client = WsaClientAlias();
+    if (client.empty()) return Fail(Text::Get(IDS_APK_NO_WSA));
+    std::wstring command = std::format(L"\"{}\" /launch wsa://system", client.wstring());
+    STARTUPINFOW si{sizeof si};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+        return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"wsa://system"), GetLastError()));
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return {};
 }
 
 Result<> LaunchAndroidSettings() {

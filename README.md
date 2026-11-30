@@ -30,6 +30,9 @@ New to WSA? These are the steps and the commands, as they are typed. Run `WSA-Ne
 unpack `WSA-Next.zip`); it installs `WSA-Next.exe` and its 20 language files into
 `C:\Program Files\WSA-Next`, and `WSA-Next.exe` fetches the Android 15 images on its own.
 
+It needs 64-bit Windows 11, version 21H2 or newer: 26H2 is the current release it is tested on,
+and current Windows Insider builds work as well.
+
 **1. Install.** Run `WSA-Next.msi`, then press **Install** in WSA-Next. Windows asks for administrator rights;
 WSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows
 restarts once). When it is done, Android apps open as normal Windows windows.
@@ -158,6 +161,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Android apps as Windows windows (open, move, resize, close) | works: Windows animates opening, closing and minimizing as for its own windows, and an app that starts through a launcher trampoline (the Play Store) opens as one window, where it was last |
 | Launching apps from Windows (`wsa://package`), Start menu shortcuts after install | works |
 | APK install with Windows package verification | works |
+| Installing apps from Windows: a double click on an `.apk`, `.apks`, `.apkm` (split APKs) or `.xapk` file (with its OBB game data), without developer mode or adb | works from Android 15.0.20261130.10 and WSA-Next 0.1.5 (see [Android apps from Windows](#android-apps-from-windows)) |
 | ARM apps: 32-bit through Intel Houdini (WSA's vendor partition); 64-bit through Houdini, or Google's `ndk_translation` in the Google Play variant | works |
 | Current ARM64-only apps built on Chromium (Microsoft Edge 157, with its sandboxed renderers) | works in the Google Play variant |
 | Notifications as Windows toasts | works |
@@ -254,6 +258,14 @@ WSA-Next.exe elevation [on|off]      root for Android apps, every request confir
 WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
+WSA-Next.exe install-apk <file>      install or update an Android app from an .apk, .apks, .apkm or .xapk file
+WSA-Next.exe apk-info <file>         what install-apk would install: the app, its APKs and OBB files
+WSA-Next.exe apps                    the apps you installed: name, package, version code
+WSA-Next.exe uninstall-apk <package> --yes
+                                     remove such an app; clear-data <package> --yes clears its data
+WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next start
+WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
+WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
 WSA-Next.exe launch                  start Android (opens the Play Store, or Android's Settings)
 WSA-Next.exe settings                open Android's own settings (networks, the SIM, apps, storage)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard
@@ -261,6 +273,30 @@ WSA-Next.exe register                register this PC with Google Play: the devi
 WSA-Next.exe modem                   the PC's modem as Android sees it (SIM, network, stored messages)
 WSA-Next.exe lng-export|lng-check    language files (see Languages)
 ```
+
+**File › Back up Android data** (or `backup`) copies Android's data disks - `userdata` (apps,
+accounts, files) and `metadata`, from the WSA package's `LocalCache` - into a new folder
+`WSA-Next data <date>` with a `backup.json`, while WSA is stopped. **File › Restore Android data**
+(or `restore`) puts such a copy back after a confirmation; the data it replaces moves aside to
+`LocalCache\WSA-Next data before restore` (until the next restore), and comes back by itself when
+copying fails. Once Android works with the restored data, **File › Delete the data replaced by the
+last restore** (or `discard-previous --yes`) frees that space; the item shows only while there is
+something to delete. WSA 2407's disk layout does not encrypt `/data`, so a copy also starts on another
+PC; apps that keep keys in Android's keystore (banking apps) may ask to sign in again there.
+
+**Android › Developer mode (adb)** turns on WSA's own developer mode, after a question: adb then
+reaches Android at `127.0.0.1:58526` (**Copy the adb address**), any program on the PC can
+connect, and Android asks once to allow each new adb key. **Android › Open the shared folder**
+opens the Windows folder Android sees as `/sdcard/Windows` while folders are shared.
+**Android › Memory for Android** (or `memory 8`) sets the memory of WSA's VM: WSA's default or
+4 to 16 GB, always leaving Windows 4 GB (WSA's own `VMMemoryAllocation`, in bytes, the value WSA
+Settings writes for a custom size). These settings are WSA's and take effect when Android starts,
+so a running Android restarts.
+
+**File › Install Android app** (Ctrl+O), or dropping `.apk`, `.apks`, `.apkm` and `.xapk` files on
+the window, installs them as a double click does (see [Android apps from Windows](#android-apps-from-windows)).
+The window runs elevated and Explorer does not; it lets the drop's messages through
+(`ChangeWindowMessageFilterEx`), which Windows otherwise blocks between the two.
 
 **File › Stop WSA** (Ctrl+Shift+R, or `stop`) frees what WSA's virtual machine holds (memory,
 CPU) without uninstalling anything: Android shuts down the way WSA's own settings do it, the end
@@ -299,6 +335,50 @@ that replaces the previous one (no patches): Windows Installer keeps exactly one
 
 Pages the window or the host open (the releases, Google's registration page, **Donate**) open
 through Explorer: the browser runs with the user's rights, not elevated like WSA-Next.
+
+### Android apps from Windows
+
+WSA-Next Setup makes WSA-Next the program for `.apk`, `.apks`, `.apkm` and `.xapk` files (also listed in
+**Settings › Apps › Default apps › WSA-Next**). A double click shows the app's name, package,
+version and size; **Install** sends it to Android with a progress bar, and **Open** starts it
+afterwards. No developer mode, no adb, no network port: the file goes the way Windows Hello and
+Bluetooth go, over a Hyper-V socket.
+
+While Android runs, the dialog first asks it which version of the app is installed (the same
+connection, a question that takes a fraction of a second; WSA is never started just for it):
+a newer file offers **Update** with both versions shown, the same version **Reinstall**, and an
+older one only a warning, since Android does not replace an app with an older version and the
+file would travel for nothing. With Android off, the dialog asks nothing and simply installs.
+
+```
+WSA-Next.exe open-apk <file> (not elevated)
+    reads the file itself and streams its bytes through the named pipe WSA-Next.Apk.<session>
+background host (elevated, the same user only; medium integrity, no remote clients)
+    finds WSA's VM, starts Android when it is not running ("wsa://system"), connects
+    to vsock port "WSAP" and relays the bytes both ways; it never opens the user's files
+wsa-elevated in Android (connections from the Windows host only)
+    hands the connection to wsa-elevate-exec --install: the files go to /data/local/tmp,
+    the package manager installs them as `adb install-multiple` would, OBB files move to
+    Android/obb/<package> for the app, the package manager's answer goes back
+```
+
+What is installed from which file:
+
+| File | What WSA-Next takes from it |
+|---|---|
+| `.apk` | the APK |
+| `.apks` (bundletool, SAI) and `.apkm` (APKMirror, the current unencrypted ones) | the base APK and the split APKs (`splits/` of bundletool's output; its `standalones/` and `universal.apk` are skipped) |
+| `.xapk` (APKPure) | the APKs its `manifest.json` lists, and its expansion files (`Android/obb/<package>/*.obb`) |
+
+Of the native-code splits (`config.x86_64`, `config.arm64_v8a` ...) only those of the best ABI
+there is go in, x86-64 first, then x86, then ARM through the translator; every other split
+(screen densities, languages, feature modules) goes in as it is. The app's name comes from its
+manifest, or from `resources.arsc` when the manifest names a string resource. ZIP64 and
+deflated entries are read without any library beyond Mark Adler's `puff` (zlib license,
+`third_party/puff`). Updating an installed app works the same way; an app signed with another
+key is refused by Android, which says so in the dialog. `install-apk` does the same on the
+command line (elevated it reaches Android without the host), and `apk-info` shows what a file
+holds without installing it.
 
 ### Official builds and releases
 
@@ -584,6 +664,7 @@ flowchart LR
     HOST -->|"WSRL · AT commands"| RIL(["Cuttlefish RIL<br/>SIM · network · SMS"]):::droid
     HOST -->|"WSMM · one exchange per connection"| MMS(["wsa-mms<br/>MMS tunnel"]):::droid
     HOST -->|"WSRG · device ID"| REG(["wsa-elevated<br/>Google Play registration"]):::droid
+    HOST -->|"WSAP · app files, relayed for open-apk"| APK(["wsa-elevated<br/>app installer · package manager"]):::droid
 ```
 
 The disks, as WSA's VM sees them:
@@ -630,6 +711,7 @@ build.ps1                     builds WSA-Next.exe (/W4 /WX /sdl /guard:cf, CET, 
 build_msi.ps1                 builds WSA-Next.msi (20-language Setup Wizard) and WSA-Next.zip
 installer/msi-strings.json    localized strings for the 20-language Windows Installer wizard
 third_party/zstd/             zstd decoder (BSD), from AOSP's external/zstd
+third_party/puff/             raw deflate decoder for APK files (zlib license), from zlib's contrib/puff
 android/                      everything that builds the Android images
   device/wsa/wsa_x86_64/      device configuration
     wsa_x86_64.mk             product: generic system + WSA app set, separate system_ext/product
@@ -1325,7 +1407,8 @@ HALs, daemons and scripts (`android/`) - is released under the [MIT License](LIC
 Files whose header names another license keep it: the AOSP patches (`android/patches/`) change
 AOSP code and stay under the Apache License 2.0 of the code they change, as do the files that
 carry AOSP's Apache 2.0 header. The zstd decoder in `third_party/zstd` is BSD-licensed (its
-`LICENSE` is next to it). The application icon uses the Android robot, reproduced or modified
+`LICENSE` is next to it); Mark Adler's `puff` in `third_party/puff` is under the zlib license
+(in its `puff.h`). The application icon uses the Android robot, reproduced or modified
 from work created and shared by Google and used according to the terms of the Creative Commons
 3.0 Attribution License.
 

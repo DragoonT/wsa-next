@@ -3,6 +3,7 @@
 #include "app/Cli.h"
 #include "app/SetupActions.h"
 #include "host/Host.h"
+#include "gui/ApkDialog.h"
 #include "gui/MainWindow.h"
 #include "support/Common.h"
 #include "support/Config.h"
@@ -73,6 +74,15 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
     }
     // WSA-Next Setup's custom actions (LocalSystem, session 0): no console either.
     if (argv && argc > 2 && _wcsicmp(argv.get()[1], L"msi") == 0) return WN::SetupActions::Run(argc, argv.get());
+    // A double click on an .apk, .apks, .apkm or .xapk file (WSA-Next Setup's file types): a dialog in the
+    // user's language, not elevated - the background host takes the app to Android.
+    if (argv && argc == 3 && _wcsicmp(argv.get()[1], L"open-apk") == 0) {
+        WN::Text::UseSaved();
+        const ComApartment com;
+        const INITCOMMONCONTROLSEX controls{sizeof controls, ICC_STANDARD_CLASSES | ICC_PROGRESS_CLASS};
+        InitCommonControlsEx(&controls);
+        return WN::Ui::InstallApkDialog(argv.get()[2]);
+    }
     if (argv && argc > 1) return WN::Cli::Run(argc, argv.get());
 
     WN::Text::UseSaved();  // Windows language unless the user picked one

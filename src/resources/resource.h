@@ -70,6 +70,16 @@
 #define IDS_MI_UPDATE_CHECK              11040
 #define IDS_MI_ELEVATION_MAGISK          11041
 #define IDS_MI_SHARE_FOLDERS             11042
+#define IDS_MI_INSTALL_APK               11043
+#define IDS_MI_OPEN_SHARED               11044
+#define IDS_MI_DEV_MODE                  11045
+#define IDS_MI_COPY_ADB                  11046
+#define IDS_MI_BACKUP                    11047
+#define IDS_MI_RESTORE                   11048
+#define IDS_MI_MEMORY                    11049
+#define IDS_MI_MEMORY_DEFAULT            11050
+#define IDS_MI_MEMORY_GB                 11051
+#define IDS_MI_DISCARD_PREVIOUS          11052
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -216,6 +226,17 @@
 #define IDS_ROLLBACK_HEADING             15035
 #define IDS_ROLLBACK_TEXT                15036
 #define IDS_ROLLBACK_OK                  15037
+#define IDS_DEV_MODE_HEADING             15038
+#define IDS_DEV_MODE_TEXT                15039
+#define IDS_DEV_MODE_OK                  15040
+#define IDS_BACKUP_PICK                  15041
+#define IDS_RESTORE_PICK                 15042
+#define IDS_RESTORE_HEADING              15043
+#define IDS_RESTORE_TEXT                 15044
+#define IDS_RESTORE_OK                   15045
+#define IDS_DISCARD_HEADING              15046
+#define IDS_DISCARD_TEXT                 15047
+#define IDS_DISCARD_OK                   15048
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -313,6 +334,15 @@
 #define IDS_LOG_SHARE_FOLDERS_ON         17061
 #define IDS_LOG_SHARE_FOLDERS_OFF        17062
 #define IDS_LOG_BROKEN_REGISTRATION      17063
+#define IDS_LOG_DEV_MODE_ON              17064
+#define IDS_LOG_DEV_MODE_OFF             17065
+#define IDS_LOG_ADB_COPIED               17066
+#define IDS_LOG_BACKUP_START             17067
+#define IDS_LOG_BACKUP_DONE              17068
+#define IDS_LOG_RESTORE_DONE             17069
+#define IDS_LOG_MEMORY                   17070
+#define IDS_LOG_MEMORY_DEFAULT           17071
+#define IDS_LOG_DISCARDED                17072
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -351,6 +381,10 @@
 #define IDS_TAR_TYPE                     18043
 #define IDS_TAR_UNSAFE                   18044
 #define IDS_CTX_FOLDER_SHARING           18045
+#define IDS_BACKUP_COPYING               18046
+#define IDS_BACKUP_NO_DATA               18047
+#define IDS_BACKUP_NO_SPACE              18048
+#define IDS_BACKUP_NOT_ONE               18049
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001
@@ -374,4 +408,45 @@
 #define IDS_TRAY_REGISTER                19019
 #define IDS_TRAY_APP_AVAILABLE           19020
 #define IDS_TRAY_RELEASE_AVAILABLE       19021
+
+// Installing Android apps from Windows (open-apk, install-apk)
+#define IDS_APK_TITLE                    19100
+#define IDS_APK_QUESTION                 19101
+#define IDS_APK_DETAILS                  19102
+#define IDS_APK_VERSION                  19103
+#define IDS_APK_SPLITS                   19104
+#define IDS_APK_OBB                      19105
+#define IDS_APK_INSTALL                  19106
+#define IDS_APK_OPEN                     19107
+#define IDS_APK_INSTALLING               19108
+#define IDS_APK_CONNECTING               19109
+#define IDS_APK_STARTING                 19110
+#define IDS_APK_SENDING                  19111
+#define IDS_APK_PM                       19112
+#define IDS_APK_DONE                     19113
+#define IDS_APK_DONE_TEXT                19114
+#define IDS_APK_FAILED                   19115
+#define IDS_APK_UNREADABLE               19116
+#define IDS_APK_NO_HOST                  19117
+#define IDS_APK_NO_ANDROID               19118
+#define IDS_APK_LOST                     19119
+#define IDS_APK_NO_WSA                   19120
+#define IDS_APK_CTX_READ                 19121
+#define IDS_APK_BAD_ZIP                  19122
+#define IDS_APK_NO_MANIFEST              19123
+#define IDS_APK_BAD_MANIFEST             19124
+#define IDS_APK_NO_BASE                  19125
+#define IDS_APK_TOO_BIG                  19126
+#define IDS_APK_OTHER_PACKAGE            19127
+#define IDS_APK_BUSY                     19128
+#define IDS_APK_UPDATE_QUESTION          19129
+#define IDS_APK_SAME_QUESTION            19130
+#define IDS_APK_OLDER_QUESTION           19131
+#define IDS_APK_INSTALLED_VERSION        19132
+#define IDS_APK_OLDER_TEXT               19133
+#define IDS_APK_UPDATE                   19134
+#define IDS_APK_REINSTALL                19135
+#define IDS_APK_UPDATING                 19136
+#define IDS_APK_UPDATED                  19137
+#define IDS_APK_FILTER                   19138
 #endif

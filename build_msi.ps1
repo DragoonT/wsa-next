@@ -328,6 +328,30 @@ try {
     foreach ($c in 'CompStartMenu', 'CompDesktop') { Insert $db 'FeatureComponents' @('Feature_', 'Component_') @('MainFeature', $c) }
     Insert $db 'Registry' @('Registry', 'Root', 'Key', 'Name', 'Value', 'Component_') @('RegStartMenu', -1, $registryKey, 'StartMenuShortcut', '1', 'CompStartMenu')
     Insert $db 'Registry' @('Registry', 'Root', 'Key', 'Name', 'Value', 'Component_') @('RegDesktop', -1, $registryKey, 'DesktopShortcut', '1', 'CompDesktop')
+    # Android apps open with WSA-Next: a double click on an .apk, .apks, .apkm (split APKs) or .xapk file runs
+    # "WSA-Next.exe open-apk <file>" (a confirmation, then the background host installs it without
+    # developer mode or adb). Listed in Default apps through the Capabilities key; per machine (2: HKLM).
+    $progId = 'WSA-Next.AndroidApp'
+    $capabilities = 'Software\KVC\WSA-Next\Capabilities'
+    $registryColumns = @('Registry', 'Root', 'Key', 'Name', 'Value', 'Component_')
+    Insert $db 'Component' $componentColumns @('CompFileTypes', (NameGuid 'filetypes:android-apps'), 'INSTALLDIR', 260, $null, 'RegAppProgId')
+    Insert $db 'FeatureComponents' @('Feature_', 'Component_') @('MainFeature', 'CompFileTypes')
+    $typeRows = @(
+        @('RegAppProgId', "Software\Classes\$progId", $null, 'Android app'),
+        @('RegAppIcon', "Software\Classes\$progId\DefaultIcon", $null, '"[#WsaNextExe]",1'),
+        @('RegAppOpen', "Software\Classes\$progId\shell\open\command", $null, '"[#WsaNextExe]" open-apk "%1"'),
+        @('RegAppName', $capabilities, 'ApplicationName', 'WSA-Next'),
+        @('RegAppDesc', $capabilities, 'ApplicationDescription', $en.ShortcutDesc),
+        @('RegAppRegistered', 'Software\RegisteredApplications', 'WSA-Next', $capabilities),
+        @('RegApkMime', 'Software\Classes\.apk', 'Content Type', 'application/vnd.android.package-archive')
+    )
+    foreach ($ext in 'apk', 'apks', 'apkm', 'xapk') {
+        $typeRows += , @("RegExt_$ext", "Software\Classes\.$ext", $null, $progId)
+        $typeRows += , @("RegExtWith_$ext", "Software\Classes\.$ext\OpenWithProgids", $progId, 'WSA-Next')
+        $typeRows += , @("RegExtCap_$ext", "$capabilities\FileAssociations", ".$ext", $progId)
+    }
+    foreach ($r in $typeRows) { Insert $db 'Registry' $registryColumns @($r[0], 2, $r[1], $r[2], $r[3], 'CompFileTypes') }
+
     $shortcutColumns = @('Shortcut', 'Directory_', 'Name', 'Component_', 'Target', 'Arguments', 'Description', 'Hotkey', 'Icon_', 'IconIndex', 'ShowCmd', 'WkDir')
     Insert $db 'Shortcut' $shortcutColumns @('StartMenuShortcut', 'ProgramMenuFolder', 'WSA-Next', 'CompStartMenu', '[#WsaNextExe]', $null, $en.ShortcutDesc, $null, 'WsaNextIcon.ico', 0, 1, 'INSTALLDIR')
     Insert $db 'Shortcut' $shortcutColumns @('DesktopShortcut', 'DesktopFolder', 'WSA-Next', 'CompDesktop', '[#WsaNextExe]', $null, $en.ShortcutDesc, $null, 'WsaNextIcon.ico', 0, 1, 'INSTALLDIR')

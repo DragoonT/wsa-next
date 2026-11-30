@@ -1,6 +1,9 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "app/Cli.h"
 #include "app/Console.h"
+#include "apk/Bundle.h"
+#include "core/Backup.h"
+#include "apk/Transfer.h"
 #include "biometrics/HelloBridge.h"
 #include "biometrics/WindowsHello.h"
 #include "bluetooth/Bridge.h"
@@ -605,6 +608,24 @@ std::wstring HelpText() {
         L"  share-folders [on|off]\n"
         L"                       WSA's Share user folders: Android shows your Windows user folder as\n"
         L"                       /sdcard/Windows (off by default; from Android's next start)\n"
+        L"  install-apk <file>   install or update an Android app from an .apk, .apks or .apkm (split APKs) or\n"
+        L"                       .xapk file (with its OBB game data) through the background host: no developer\n"
+        L"                       mode, no adb; Android is started when it is not running\n"
+        L"  apk-info <file>      what install-apk would install from that file: the app, its APKs and OBBs\n"
+        L"  memory [default|<GB>]\n"
+        L"                       the memory of WSA's VM (WSA's own setting), from Android's next start\n"
+        L"  apps                 the apps installed by the user: name, package, version code\n"
+        L"  uninstall-apk <package> --yes\n"
+        L"                       remove such an app (with its data)\n"
+        L"  clear-data <package> --yes\n"
+        L"                       clear an app's data, as Android's Settings > Apps > Storage does\n"
+        L"  backup <folder>      copy Android's data (apps, accounts, files) into a new folder there; WSA\n"
+        L"                       stops while its disks are copied (administrator)\n"
+        L"  restore <folder> --yes\n"
+        L"                       put such a backup in place of Android's data; the replaced data stays in\n"
+        L"                       LocalCache\\WSA-Next data before restore until the next restore (administrator)\n"
+        L"  discard-previous --yes\n"
+        L"                       delete that replaced data once the restored Android works\n"
         L"  launch               start Android (the Play Store, or Android's Settings)\n"
         L"  settings             open Android's own settings (networks, the SIM, apps, storage)\n"
         L"  register             register this PC with Google Play: the background host copies the device\n"
@@ -635,6 +656,56 @@ std::wstring HelpText() {
         L"\n"
         L"Exit codes: 0 ok, 1 failed, 2 usage, 3 unavailable, 4 canceled, 5 restart Windows to finish\n",
         Config::kAppTitle, Config::kAppVersion, Config::kExeName, Core::DefaultFolder().wstring());
+}
+
+// An Android app from an .apk, .apks, .apkm or .xapk file, through the background host (or, elevated,
+// straight to Android).
+int InstallApk(Console& con, const Args& args) {
+    auto bundle = Apk::Bundle::Open(args.positional[0]);
+    if (!bundle) {
+        con.Status(Level::Error, bundle.error());
+        return kFailed;
+    }
+    con.Line(std::format(L"{}  {}  {} ({})", bundle->label, bundle->package, bundle->versionName, bundle->versionCode));
+    con.Line(std::format(L"{} APK file(s), {} expansion file(s), {}", bundle->ApkCount(), bundle->ObbCount(), FormatBytes(bundle->TotalBytes())));
+    if (!IsElevated() && !Apk::HostListening()) {
+        con.Status(Level::Error, Text::Get(IDS_APK_NO_HOST));
+        return kUnavailable;
+    }
+    bool known = false;
+    if (const auto installed = Apk::QueryInstalled(bundle->package, known)) {
+        con.Line(Text::Format(IDS_APK_INSTALLED_VERSION, std::format(L"{} ({})", installed->name, installed->code)));
+        if (bundle->versionCode < installed->code) {
+            con.Status(Level::Error, Text::Get(IDS_APK_OLDER_TEXT));
+            return kFailed;
+        }
+    }
+    con.set_progress_enabled(!args.noProgress);
+    bool bar = false;
+    std::optional<Apk::Stage> last;
+    auto result = Apk::Install(
+        *bundle,
+        [&](Apk::Stage stage, std::uint64_t done, std::uint64_t total) {
+            if (stage == Apk::Stage::Sending && total) {
+                con.Progress(L"Sending", static_cast<double>(done) / static_cast<double>(total), std::format(L"{} / {}", FormatBytes(done), FormatBytes(total)));
+                bar = true;
+            } else if (stage != last) {
+                if (bar) con.EndProgress();
+                bar = false;
+                con.Status(Level::Info, Text::Get(stage == Apk::Stage::StartingAndroid ? IDS_APK_STARTING
+                                                  : stage == Apk::Stage::Installing   ? IDS_APK_PM
+                                                                                      : IDS_APK_CONNECTING));
+            }
+            last = stage;
+        },
+        {});
+    if (bar) con.EndProgress();
+    if (!result) {
+        con.Status(Level::Error, result.error());
+        return kFailed;
+    }
+    con.Status(Level::Success, Text::Format(IDS_APK_DONE, bundle->label));
+    return kOk;
 }
 
 int Run(int argc, wchar_t** argv) {
@@ -685,6 +756,156 @@ int Run(int argc, wchar_t** argv) {
         con.Status(Level::Success, value == L"on" ? L"Windows user folders are shared with Android from its next start (\"stop\" restarts it now)"
                                                   : L"Windows user folders are no longer shared from Android's next start (\"stop\" restarts it now)");
         return kOk;
+    }
+    if (args.command == L"discard-previous") {
+        const std::uint64_t bytes = Core::Backup::PreviousBytes();
+        if (bytes == 0) {
+            con.Status(Level::Info, L"no data from before a restore is kept");
+            return kOk;
+        }
+        if (!args.yes) {
+            con.Status(Level::Error, std::format(L"{} from before the last restore is kept in {}: add --yes to delete it", FormatBytes(bytes),
+                                                 (Core::Backup::DataFolder() / Core::Backup::kPreviousFolder).wstring()));
+            return kUsage;
+        }
+        if (auto r = Core::Backup::DiscardPrevious(); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Format(IDS_LOG_DISCARDED, FormatBytes(bytes)));
+        return kOk;
+    }
+    if (args.command == L"backup" || args.command == L"restore") {
+        const bool restore = args.command == L"restore";
+        if (args.positional.size() != 1) {
+            con.Err(std::format(L"{} needs a folder\n", args.command));
+            return kUsage;
+        }
+        if (!IsElevated()) {
+            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+            return kUnavailable;
+        }
+        if (restore) {
+            const auto info = Core::Backup::Read(args.positional[0]);
+            if (!info) {
+                con.Status(Level::Error, Text::Format(IDS_BACKUP_NOT_ONE, args.positional[0]));
+                return kFailed;
+            }
+            con.Line(std::format(L"Backup of {} (Android {}, {})", info->created, info->release, FormatBytes(info->bytes)));
+            if (!args.yes) {
+                con.Status(Level::Error, L"restoring replaces Android's data: add --yes to confirm");
+                return kUsage;
+            }
+        }
+        con.set_progress_enabled(!args.noProgress);
+        const auto progress = [&](const Core::Progress& p) {
+            if (p.total) con.Progress(p.phase, static_cast<double>(p.done) / static_cast<double>(p.total), std::format(L"{} / {}", FormatBytes(p.done), FormatBytes(p.total)));
+        };
+        if (restore) {
+            auto r = Core::Backup::Restore(args.positional[0], progress, {});
+            con.EndProgress();
+            if (!r) {
+                con.Status(Level::Error, r.error());
+                return kFailed;
+            }
+            con.Status(Level::Success, Text::Format(IDS_LOG_RESTORE_DONE, (Core::Backup::DataFolder() / Core::Backup::kPreviousFolder).wstring()));
+            return kOk;
+        }
+        const Core::InstalledState state = Core::ReadState(Core::DefaultFolder());
+        auto r = Core::Backup::Save(args.positional[0], state.version, progress, {});
+        con.EndProgress();
+        if (!r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        const auto info = Core::Backup::Read(*r);
+        con.Status(Level::Success, Text::Format(IDS_LOG_BACKUP_DONE, r->wstring(), FormatBytes(info ? info->bytes : 0)));
+        return kOk;
+    }
+    if (args.command == L"memory") {
+        // WSA's VM memory: shown, or set in GB ("default": WSA's own choice).
+        if (args.positional.empty()) {
+            const std::uint64_t bytes = Install::VmMemory();
+            con.Line(std::format(L"Memory for Android: {}", bytes ? FormatBytes(bytes) : std::wstring(L"WSA's default")));
+            return kOk;
+        }
+        const std::wstring value = args.positional[0];
+        std::uint64_t bytes = 0;
+        if (value != L"default") {
+            wchar_t* end = nullptr;
+            const unsigned long long gb = std::wcstoull(value.c_str(), &end, 10);
+            MEMORYSTATUSEX status{sizeof status};
+            if (!end || *end || gb < 2 || !GlobalMemoryStatusEx(&status) || (gb << 30) + (4ULL << 30) > status.ullTotalPhys) {
+                con.Err(L"memory takes \"default\" or a size in GB that leaves Windows 4 GB\n");
+                return kUsage;
+            }
+            bytes = gb << 30;
+        }
+        if (auto r = Install::SetVmMemory(bytes); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, bytes ? Text::Format(IDS_LOG_MEMORY, FormatBytes(bytes)) : Text::Get(IDS_LOG_MEMORY_DEFAULT));
+        return kOk;
+    }
+    if (args.command == L"apps") {
+        if (!IsElevated() && !Apk::HostListening()) {
+            con.Status(Level::Error, Text::Get(IDS_APK_NO_HOST));
+            return kUnavailable;
+        }
+        auto apps = Apk::ListApps({});
+        if (!apps) {
+            con.Status(Level::Error, apps.error());
+            return kFailed;
+        }
+        for (const Apk::AppEntry& app : *apps)
+            con.Line(std::format(L"{:<32} {:<48} {}", app.label.empty() ? L"-" : app.label, app.package, app.versionCode));
+        con.Line(std::format(L"{} app(s) installed by the user", apps->size()));
+        return kOk;
+    }
+    if (args.command == L"uninstall-apk" || args.command == L"clear-data") {
+        const bool clear = args.command == L"clear-data";
+        if (args.positional.size() != 1) {
+            con.Err(std::format(L"{} needs a package name (see: apps)\n", args.command));
+            return kUsage;
+        }
+        if (!args.yes) {
+            con.Status(Level::Error, std::format(L"{} {}: add --yes to confirm", clear ? L"clearing the data of" : L"removing", args.positional[0]));
+            return kUsage;
+        }
+        if (!IsElevated() && !Apk::HostListening()) {
+            con.Status(Level::Error, Text::Get(IDS_APK_NO_HOST));
+            return kUnavailable;
+        }
+        auto r = clear ? Apk::ClearAppData(args.positional[0], {}) : Apk::UninstallApp(args.positional[0], {});
+        if (!r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, std::format(L"{}: {}", args.positional[0], *r));
+        return kOk;
+    }
+    if (args.command == L"apk-info") {
+        if (args.positional.size() != 1) {
+            con.Err(L"apk-info needs an .apk, .apks, .apkm or .xapk file\n");
+            return kUsage;
+        }
+        auto bundle = Apk::Bundle::Open(args.positional[0]);
+        if (!bundle) {
+            con.Status(Level::Error, bundle.error());
+            return kFailed;
+        }
+        con.Line(std::format(L"Name      {}\nPackage   {}\nVersion   {} ({})", bundle->label, bundle->package, bundle->versionName, bundle->versionCode));
+        for (const Apk::Part& part : bundle->parts)
+            con.Line(std::format(L"  {:<40} {:>12}  {}", part.name, FormatBytes(part.size), part.entry.empty() ? L"(the file)" : FromUtf8(part.entry)));
+        return kOk;
+    }
+    if (args.command == L"install-apk") {
+        if (args.positional.size() != 1) {
+            con.Err(L"install-apk needs an .apk, .apks, .apkm or .xapk file\n");
+            return kUsage;
+        }
+        return InstallApk(con, args);
     }
     if (args.command == L"modem") return ModemCheck(con);
     if (args.command == L"verify") {

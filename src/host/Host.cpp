@@ -2,11 +2,13 @@
 #include <winsock2.h>
 #include <Windows.h>
 #include <shellapi.h>
+#include <ShlObj.h>
 #include "host/Host.h"
 #include "host/Guest.h"
 #include "host/Registration.h"
 #include "host/Tray.h"
 #include "host/Updates.h"
+#include "apk/Transfer.h"
 #include "biometrics/ElevationBridge.h"
 #include "biometrics/HelloBridge.h"
 #include "core/Install.h"
@@ -120,6 +122,20 @@ Result<ComPtr<ITaskFolder>> RootFolder() {
     return root;
 }
 
+// WSA-Next Setup registers .apk, .apks and .xapk as registry values, which Explorer does not
+// watch, and its own actions run in session 0, out of Explorer's reach. Setup starts this host in
+// the user's session right after it: once for every WSA-Next.exe it installs, the host tells
+// Explorer, so that the files' icons and "Open with" are current at once.
+void NotifyFileTypes(const std::filesystem::path& exe) {
+    constexpr wchar_t kNotified[] = L"FileTypesNotified";
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(exe.c_str(), GetFileExInfoStandard, &data)) return;
+    const DWORD stamp = data.ftLastWriteTime.dwLowDateTime ^ data.ftLastWriteTime.dwHighDateTime ^ data.nFileSizeLow;
+    if (Settings::ReadDword(kNotified, 0) == stamp) return;
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    Settings::WriteDword(kNotified, stamp);
+}
+
 }  // namespace
 
 int RunBackground() {
@@ -129,6 +145,16 @@ int RunBackground() {
     const KernelHandle reloadEvent(CreateEventW(nullptr, FALSE, FALSE, kReloadEvent));
     if (!stopEvent || !reloadEvent) return 1;
     ResetEvent(stopEvent.get());
+    // Run from the installed copy: a deletion at the next start that an older WSA-Next scheduled for
+    // these files (removed, then installed again before a restart) must not take them.
+    {
+        std::error_code ec;
+        const std::filesystem::path folder = Core::HostFolder();
+        if (std::filesystem::equivalent(ModulePath(), folder / Config::kExeName, ec)) {
+            Install::CancelPendingDeletions(folder);
+            NotifyFileTypes(folder / Config::kExeName);
+        }
+    }
     if (!Signature::OfficialFeatures()) {
         Bt::Log("host: this WSA-Next.exe is not an official build (no publisher signature): "
                 "Bluetooth and Windows Hello for Android are not available");
@@ -167,6 +193,8 @@ int RunBackground() {
     std::jthread registration = StartBridge([](std::stop_token stop) { RunRegistration(stop); });
     // The PC's modem as Android's SIM, network and SMS (ends at once on a PC without one).
     std::jthread modem = StartBridge([](std::stop_token stop) { Tel::RunBridge(stop); });
+    // Android apps installed from Windows (a double click on an .apk): this host relays them.
+    std::jthread apps = StartBridge([](std::stop_token stop) { Apk::RunRelay(stop); });
     // A newer WSA-Next or Android release: the icon's dot (host/Updates.h).
     std::jthread updates = StartBridge([](std::stop_token stop) { RunUpdateCheck(stop); });
     std::jthread bluetooth, elevation;
@@ -221,6 +249,7 @@ int RunBackground() {
     elevation = {};  // stops and joins the bridges
     bluetooth = {};
     modem = {};
+    apps = {};
     registration = {};
     hello = {};
     NotifyHostChanged();

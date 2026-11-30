@@ -1,11 +1,13 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 // Main window: what is known about Windows and the release, what is possible right now,
 // status and log.
+#include "install/Package.h"
 #include "gui/MainWindow.h"
 #include "gui/MainWindowDetail.h"
 #include "app/Cli.h"
 #include "bluetooth/Bridge.h"
 #include "bluetooth/Log.h"
+#include "core/Backup.h"
 #include "core/Release.h"
 #include "core/Update.h"
 #include "support/Signature.h"
@@ -169,6 +171,20 @@ bool MainWindow::Can(UINT command) const {
     case CmdElevationSu: return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled() && !Host::MagiskEnabled();
     case CmdElevationMagisk: return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled();
     case CmdShareFolders: return !m_busy && m_system && m_system->package;  // WSA's own option: any build
+    case CmdInstallApk: return !m_busy && m_system && m_system->package;
+    case CmdBackup:
+    case CmdRestore: return !m_busy && m_system && m_system->package;
+    case CmdDiscardPrevious: return !m_busy && Core::Backup::PreviousBytes() > 0;
+    case CmdOpenSharedFolder: return m_system && m_system->package && Install::UserFolderSharing();
+    case CmdDeveloperMode: return !m_busy && m_system && m_system->package;
+    case CmdCopyAdb: return m_system && m_system->package && Install::DeveloperMode();
+    case CmdMemoryDefault: return !m_busy && m_system && m_system->package;
+    case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16: {
+        // Windows keeps 4 GB for itself.
+        MEMORYSTATUSEX status{sizeof status};
+        const std::uint64_t size = std::uint64_t{kMemorySizesGb[command - CmdMemory4]} << 30;
+        return !m_busy && m_system && m_system->package && GlobalMemoryStatusEx(&status) && size + (4ULL << 30) <= status.ullTotalPhys;
+    }
     case CmdRegister: return !m_busy && ShowsGooglePlay() && Signature::OfficialFeatures();  // the host does it
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;

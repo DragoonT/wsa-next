@@ -39,4 +39,8 @@ userdebug_or_eng(`
   domain_auto_trans(wsa_elevated, wsa_elevate_exec, su)
   # Signals of the client, and a hangup when it goes away, reach the process group of the command.
   allow wsa_elevated su:process { signal sigkill sigstop };
+  # Apps installed from Windows: wsa-elevate-exec --install reads the vsock connection of the
+  # Windows host (port "WSAP"), accepted by the daemon, as its descriptors 0 and 1.
+  allow su wsa_elevated:fd use;
+  allow su wsa_elevated:vsock_socket { read write getattr getopt shutdown };
 ')

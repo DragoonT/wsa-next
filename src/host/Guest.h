@@ -34,6 +34,12 @@ std::wstring ComputeSystemsJson();
 void Serve(std::uint32_t port, const char* peerName, const std::function<void(std::uintptr_t socket, std::stop_token)>& session,
            std::stop_token stop);
 
+// One connection to the guest's vsock `port` (a SOCKET; INVALID_SOCKET when `stop` is requested or
+// `limitMs` passes): waits for WSA's VM, looked for every few seconds - `vmMissing` runs once when
+// it is not running, to start it - and for Android to listen there, the attempts paced by the
+// connect timeout. The caller has called WSAStartup. Administrator.
+std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& vmMissing);
+
 // Ends WSA's VM. `request` asks Android to shut down (without waiting for it); the end of the VM
 // is an HCS notification. A VM still running after `graceMs` is terminated (like a power cut).
 enum class VmStop { NotRunning, ShutDown, Terminated, Failed };

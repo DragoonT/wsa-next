@@ -58,6 +58,12 @@ std::vector<std::wstring> OtherDevelopmentPackages();
 // (this installer, the background host) is left alone.
 void ReleaseFolder(const std::filesystem::path& folder);
 
+// Windows deletes files at the next start by their names (PendingFileRenameOperations). A deletion
+// of a file of `folder` that exists now (left by the removal of an older WSA-Next, or by Windows
+// Installer for a file that was in use) would take the program installed since: such entries go.
+// Administrator.
+void CancelPendingDeletions(const std::filesystem::path& folder);
+
 // Stops WSA without removing anything, to free what its VM holds (memory, CPU): Android shuts
 // down the way WSA's own settings do it, the VM's end is awaited as a notification; a VM still
 // running after 30 s is terminated. WSA starts again with the next Android app. Administrator.
@@ -71,6 +77,10 @@ Result<> LaunchAndroid();
 // labels "Windows Subsystem for Android Settings" and lists nowhere else; starts Android if needed.
 Result<> LaunchAndroidSettings();
 Result<> OpenUri(const std::wstring& uri);  // also an Android app: "wsa://<package>"
+// An Android app by its package name (starts Android first when it is not running).
+Result<> LaunchApp(const std::wstring& package);
+// Starts Android without showing an app ("wsa://system"), for work that needs it running.
+Result<> StartAndroid();
 
 // WSA's "Share user folders" (WSA Settings > Advanced settings > Experimental features, off by
 // default): Windows shares the user's profile folder with Android (virtiofs tag "windows_user"),
@@ -80,5 +90,17 @@ Result<> OpenUri(const std::wstring& uri);  // also an Android app: "wsa://<pack
 Result<> SetUserFolderSharing(bool enabled);
 // The folder it shares: the one chosen in WSA Settings ("Change folder"), else the user's profile.
 [[nodiscard]] std::filesystem::path SharedUserFolder();
+
+// WSA's "Developer mode" (WSA Settings > Advanced settings; off in WSA-Next by default): adb reaches
+// Android at kAdbAddress, and Android asks to allow every new adb key. Read when the VM starts.
+inline constexpr wchar_t kAdbAddress[] = L"127.0.0.1:58526";
+[[nodiscard]] bool DeveloperMode();
+Result<> SetDeveloperMode(bool enabled);
+
+// WSA's "Memory allocated to Windows Subsystem for Android" (WSA Settings > System): the VM's
+// memory in bytes (LocalSettings "VMMemoryAllocation", UInt64), 0 for WSA's own default (no value).
+// Read when the VM starts.
+[[nodiscard]] std::uint64_t VmMemory();
+Result<> SetVmMemory(std::uint64_t bytes);
 
 }  // namespace WN::Install

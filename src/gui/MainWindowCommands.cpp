@@ -6,6 +6,7 @@
 #include "gui/Dialogs.h"
 #include "bluetooth/Log.h"
 #include "host/Host.h"
+#include "core/Backup.h"
 #include "core/Magisk.h"
 #include "core/Uninstall.h"
 #include "core/Update.h"
@@ -52,6 +53,19 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdElevationSu: ToggleElevationSu(); break;
     case CmdElevationMagisk: ToggleMagisk(); break;
     case CmdShareFolders: ToggleShareFolders(); break;
+    case CmdInstallApk: PickApk(); break;
+    case CmdBackup: BackupData(); break;
+    case CmdRestore: RestoreData(); break;
+    case CmdDiscardPrevious: DiscardPreviousData(); break;
+    case CmdOpenSharedFolder: ShellExecuteW(m_hwnd, L"open", Install::SharedUserFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
+    case CmdDeveloperMode: ToggleDeveloperMode(); break;
+    case CmdMemoryDefault: SetVmMemory(0); break;
+    case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16:
+        SetVmMemory(std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30);
+        break;
+    case CmdCopyAdb:
+        if (CopyToClipboard(m_hwnd, Install::kAdbAddress)) Log(Level::Success, Text::Format(IDS_LOG_ADB_COPIED, Install::kAdbAddress));
+        break;
     case CmdHelloRememberOff: SetHelloRemember(0, IDS_MI_HELLO_REMEMBER_OFF); break;
     case CmdHelloRemember5: SetHelloRemember(5, IDS_MI_HELLO_REMEMBER_5); break;
     case CmdHelloRemember30: SetHelloRemember(30, IDS_MI_HELLO_REMEMBER_30); break;
@@ -501,6 +515,209 @@ void MainWindow::ToggleShareFolders() {
         m_relaunchAfterStop = true;
         StopWsa();
     }
+}
+
+// WSA's developer mode: adb at 127.0.0.1:58526. Turning it on asks first (any program on this PC
+// may then talk to adb; Android still asks to allow each new adb key). WSA reads it when its VM
+// starts, so a running Android restarts, as for the shared folders.
+void MainWindow::ToggleDeveloperMode() {
+    const bool enable = !Install::DeveloperMode();
+    if (enable && !Confirm(m_hwnd, Text::Get(IDS_DEV_MODE_HEADING), Text::Format(IDS_DEV_MODE_TEXT, Install::kAdbAddress), Text::Get(IDS_DEV_MODE_OK), true))
+        return;
+    if (auto r = Install::SetDeveloperMode(enable); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = enable ? Text::Format(IDS_LOG_DEV_MODE_ON, Install::kAdbAddress) : Text::Get(IDS_LOG_DEV_MODE_OFF);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    if (!m_busy && Guest::FindWsaVm()) {
+        m_relaunchAfterStop = true;
+        StopWsa();
+    }
+}
+
+// The memory of WSA's VM (WSA's own setting, as in WSA Settings > System), from Android's next start:
+// a running Android restarts.
+void MainWindow::SetVmMemory(std::uint64_t bytes) {
+    if (bytes == Install::VmMemory()) return;
+    if (auto r = Install::SetVmMemory(bytes); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = bytes ? Text::Format(IDS_LOG_MEMORY, FormatBytes(bytes)) : Text::Get(IDS_LOG_MEMORY_DEFAULT);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    if (!m_busy && Guest::FindWsaVm()) {
+        m_relaunchAfterStop = true;
+        StopWsa();
+    }
+}
+
+// Android apps: each file in a "WSA-Next.exe open-apk" process of its own (the dialog of a double
+// click), so that this window stays free while it installs.
+void MainWindow::OpenApk(const std::wstring& file) {
+    const std::wstring self = ModulePath();
+    std::wstring command = std::format(L"\"{}\" open-apk \"{}\"", self, file);
+    STARTUPINFOW si{sizeof si};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(self.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        Log(Level::Error, ErrorText(Text::Format(IDS_APK_CTX_READ, std::filesystem::path(file).filename().wstring()), GetLastError()));
+        return;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
+void MainWindow::PickApk() {
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf())))) return;
+    const std::wstring name = Text::Get(IDS_APK_FILTER);
+    const COMDLG_FILTERSPEC filter[] = {{name.c_str(), L"*.apk;*.apks;*.apkm;*.xapk"}};
+    dialog->SetFileTypes(1, filter);
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_ALLOWMULTISELECT);
+    dialog->SetTitle(Text::Get(IDS_APK_TITLE).c_str());
+    if (FAILED(dialog->Show(m_hwnd))) return;
+    ComPtr<IShellItemArray> items;
+    DWORD count = 0;
+    if (FAILED(dialog->GetResults(items.GetAddressOf())) || FAILED(items->GetCount(&count))) return;
+    for (DWORD i = 0; i < count; ++i) {
+        ComPtr<IShellItem> item;
+        PWSTR path = nullptr;
+        if (FAILED(items->GetItemAt(i, item.GetAddressOf())) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) continue;
+        OpenApk(path);
+        CoTaskMemFree(path);
+    }
+}
+
+namespace {
+
+std::optional<std::filesystem::path> PickFolder(HWND owner, const std::wstring& title) {
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf())))) return std::nullopt;
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dialog->SetTitle(title.c_str());
+    if (FAILED(dialog->Show(owner))) return std::nullopt;
+    ComPtr<IShellItem> item;
+    PWSTR path = nullptr;
+    if (FAILED(dialog->GetResult(item.GetAddressOf())) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) return std::nullopt;
+    std::filesystem::path chosen = path;
+    CoTaskMemFree(path);
+    return chosen;
+}
+
+}  // namespace
+
+// Android's data (core/Backup.h): WSA stops, its disks are copied with the progress bar.
+void MainWindow::BackupData() {
+    const auto parent = PickFolder(m_hwnd, Text::Get(IDS_BACKUP_PICK));
+    if (!parent) return;
+    BeginWork();
+    Log(Level::Info, Text::Get(IDS_LOG_BACKUP_START));
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd, parent = *parent, release = m_state.version](std::stop_token stop) {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto result = Core::Backup::Save(
+            parent, release, [hwnd](const Core::Progress& p) { PostOwned(hwnd, WM_APP_PROGRESS, std::make_unique<Core::Progress>(p)); }, stop);
+        auto done = std::make_unique<DoneMessage>();
+        done->backup = true;
+        done->ok = result.has_value();
+        done->canceled = stop.stop_requested();
+        if (result) done->backupFolder = *result;
+        else done->error = result.error();
+        if (SUCCEEDED(com)) CoUninitialize();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::RestoreData() {
+    const auto folder = PickFolder(m_hwnd, Text::Get(IDS_RESTORE_PICK));
+    if (!folder) return;
+    const auto info = Core::Backup::Read(*folder);
+    if (!info) {
+        const std::wstring text = Text::Format(IDS_BACKUP_NOT_ONE, folder->wstring());
+        Log(Level::Error, text);
+        SetStatus(Level::Error, text);
+        return;
+    }
+    const std::wstring previous = (Core::Backup::DataFolder() / Core::Backup::kPreviousFolder).wstring();
+    if (!Confirm(m_hwnd, Text::Get(IDS_RESTORE_HEADING),
+                 Text::Format(IDS_RESTORE_TEXT, info->created, info->release.empty() ? Text::Get(IDS_UNKNOWN) : info->release, FormatBytes(info->bytes), previous),
+                 Text::Get(IDS_RESTORE_OK), true))
+        return;
+    BeginWork();
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd, folder = *folder](std::stop_token stop) {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto result = Core::Backup::Restore(
+            folder, [hwnd](const Core::Progress& p) { PostOwned(hwnd, WM_APP_PROGRESS, std::make_unique<Core::Progress>(p)); }, stop);
+        auto done = std::make_unique<DoneMessage>();
+        done->restore = true;
+        done->ok = result.has_value();
+        done->canceled = stop.stop_requested();
+        done->backupFolder = folder;
+        if (!result) done->error = result.error();
+        if (SUCCEEDED(com)) CoUninitialize();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+// The safety net a restoration left (the data it replaced), deleted after a question.
+void MainWindow::DiscardPreviousData() {
+    const std::uint64_t bytes = Core::Backup::PreviousBytes();
+    if (bytes == 0) return;
+    const std::wstring folder = (Core::Backup::DataFolder() / Core::Backup::kPreviousFolder).wstring();
+    if (!Confirm(m_hwnd, Text::Get(IDS_DISCARD_HEADING), Text::Format(IDS_DISCARD_TEXT, FormatBytes(bytes), folder), Text::Get(IDS_DISCARD_OK), true))
+        return;
+    if (auto r = Core::Backup::DiscardPrevious(); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = Text::Format(IDS_LOG_DISCARDED, FormatBytes(bytes));
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    UpdateControls();
+}
+
+void MainWindow::OnBackupDone(bool ok, bool canceled, bool restore, const std::filesystem::path& folder, const std::wstring& error) {
+    m_busy = false;
+    m_failed = !ok && !canceled;
+    m_finished = ok;
+    m_progress.permille = 1000;
+    StartAnimation();
+    SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
+    Level level = Level::Success;
+    std::wstring text;
+    if (!ok) {
+        level = canceled ? Level::Warning : Level::Error;
+        text = canceled ? Text::Get(IDS_CANCELED) : error;
+    } else if (restore) {
+        text = Text::Format(IDS_LOG_RESTORE_DONE, (Core::Backup::DataFolder() / Core::Backup::kPreviousFolder).wstring());
+    } else {
+        std::uint64_t bytes = 0;
+        if (const auto info = Core::Backup::Read(folder)) bytes = info->bytes;
+        text = Text::Format(IDS_LOG_BACKUP_DONE, folder.wstring(), FormatBytes(bytes));
+    }
+    Log(level, text);
+    SetStatus(level, text);
+    UpdateControls();
+}
+
+void MainWindow::DroppedFiles(HDROP drop) {
+    const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+    for (UINT i = 0; i < count; ++i) {
+        const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+        std::wstring path(length, L'\0');
+        if (DragQueryFileW(drop, i, path.data(), length + 1) == length) OpenApk(path);
+    }
+    DragFinish(drop);
 }
 
 // Remember Windows Hello for Android apps: off by default; turning it on asks first, because

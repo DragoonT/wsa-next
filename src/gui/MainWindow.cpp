@@ -9,6 +9,7 @@
 #include "support/Settings.h"
 #include "support/Text.h"
 #include <windowsx.h>
+#include <shellapi.h>
 #include <algorithm>
 #include <cmath>
 
@@ -121,6 +122,13 @@ void MainWindow::OnCreate() {
     // Windows Hello (and Bluetooth when it is on) for Android: the background host keeps serving
     // them after this window closes.
     if (auto r = Host::Start(); !r) Log(Level::Warning, r.error());
+
+    // Android apps dropped on the window install as on a double click. This window runs elevated
+    // and Explorer does not: Windows drops nothing across that line unless the window lets the
+    // drop's messages through.
+    DragAcceptFiles(m_hwnd, TRUE);
+    for (const UINT message : {static_cast<UINT>(WM_DROPFILES), static_cast<UINT>(WM_COPYDATA), 0x0049u /* WM_COPYGLOBALDATA */})
+        ChangeWindowMessageFilterEx(m_hwnd, message, MSGFLT_ALLOW, nullptr);
 }
 
 LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
@@ -135,6 +143,9 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_ERASEBKGND:
         return 1;
+    case WM_DROPFILES:
+        DroppedFiles(reinterpret_cast<HDROP>(wParam));
+        return 0;
     case WM_PAINT:
         Paint();
         return 0;
@@ -267,6 +278,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (m_worker.joinable()) m_worker.join();  // the worker has finished its job by now
         if (done->stop) OnStopDone(*done->stop);
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
+        else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
         else if (done->magisk) OnMagiskDone(done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->removal) OnUninstallDone(done->ok, done->everything, done->restart, done->leftovers, done->error);
         else OnInstallDone(done->ok, done->canceled, done->restart, done->error);

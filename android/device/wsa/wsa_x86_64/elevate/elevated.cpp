@@ -372,6 +372,48 @@ RegistrationLink& RegistrationHost() {
   return *link;
 }
 
+// Apps installed from Windows (vsock port "WSAP", protocol.h): one installation at a time, each
+// in wsa-elevate-exec --install, whose descriptors 0 and 1 are the connection. Only the Windows
+// host may connect (an Android process would have the local CID).
+void ServeInstalls() {
+  const int listener = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  sockaddr_vm addr{};
+  addr.svm_family = AF_VSOCK;
+  addr.svm_cid = VMADDR_CID_ANY;
+  addr.svm_port = kInstallPort;
+  if (listener < 0 || bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(listener, 4) != 0) {
+    ALOGE("Cannot listen on install vsock port 0x%08x: %s", kInstallPort, strerror(errno));
+    return;
+  }
+  for (;;) {
+    sockaddr_vm peer{};
+    socklen_t size = sizeof peer;
+    const int fd = accept4(listener, reinterpret_cast<sockaddr*>(&peer), &size, SOCK_CLOEXEC);
+    if (fd < 0) continue;
+    if (peer.svm_cid != VMADDR_CID_HOST) {
+      ALOGW("Install connection from CID %u refused", peer.svm_cid);
+      close(fd);
+      continue;
+    }
+    ALOGI("Installing apps from Windows");
+    const pid_t child = fork();
+    if (child == 0) {
+      if (dup2(fd, 0) < 0 || dup2(fd, 1) < 0) _exit(126);  // dup2 clears close-on-exec
+      syscall(__NR_close_range, 3, ~0U, 0);
+      char launcher[] = "wsa-elevate-exec", option[sizeof kInstallOption];
+      memcpy(option, kInstallOption, sizeof option);
+      char* argv[] = {launcher, option, nullptr};
+      char* envp[] = {nullptr};
+      execve(kLauncher, argv, envp);
+      _exit(127);
+    }
+    close(fd);
+    int status = 0;
+    if (child > 0) (void)TEMP_FAILURE_RETRY(waitpid(child, &status, 0));
+    ALOGI("Installation from Windows ended (status 0x%x)", status);
+  }
+}
+
 // The packages of an app uid ("com.termux"; several for a shared uid), from packages.list.
 std::string Packages(uid_t uid) {
   if (uid == 0) return "root";
@@ -645,6 +687,7 @@ int main() {
   SetSuLink(false);  // until a bridge says otherwise
   Host().Start();
   RegistrationHost().Start();
+  std::thread(ServeInstalls).detach();
   ALOGI("ready");
   for (;;) {
     const int client = TEMP_FAILURE_RETRY(accept4(listener, nullptr, nullptr, SOCK_CLOEXEC));

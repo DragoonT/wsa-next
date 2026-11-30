@@ -9,6 +9,7 @@
 #include "support/Handle.h"
 #include "support/HostEvents.h"
 #include "support/Json.h"
+#include <algorithm>
 #include <string>
 
 #pragma comment(lib, "computecore.lib")
@@ -205,6 +206,28 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
         NotifyHostChanged();
     }
     WSACleanup();
+}
+
+std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& vmMissing) {
+    const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
+    const ULONGLONG deadline = GetTickCount64() + limitMs;
+    bool told = false;
+    for (ULONGLONG now = GetTickCount64(); !stop.stop_requested() && now < deadline; now = GetTickCount64()) {
+        const auto vm = FindWsaVm();
+        if (!vm) {
+            if (!told && vmMissing) vmMissing();
+            told = true;
+            WaitForSingleObject(stopEvent.get(), static_cast<DWORD>(std::min<ULONGLONG>(kVmLookupMs, deadline - now)));
+            continue;
+        }
+        const SOCKET s = Connect(vm->id, port);
+        if (s != INVALID_SOCKET) return static_cast<std::uintptr_t>(s);
+        // Android boots (nothing listens yet): the rest of the attempt, so that retries stay paced.
+        const ULONGLONG spent = GetTickCount64() - now;
+        if (spent < kConnectTimeoutMs) WaitForSingleObject(stopEvent.get(), static_cast<DWORD>(kConnectTimeoutMs - spent));
+    }
+    return static_cast<std::uintptr_t>(INVALID_SOCKET);
 }
 
 VmStop StopVm(const std::function<void()>& request, unsigned graceMs) {

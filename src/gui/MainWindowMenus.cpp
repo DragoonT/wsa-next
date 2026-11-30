@@ -24,8 +24,13 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(file);
     item(file, CmdLaunch, IDS_MI_LAUNCH, L"Ctrl+R");
     item(file, CmdStopWsa, IDS_MI_STOP_WSA, L"Ctrl+Shift+R");
+    item(file, CmdInstallApk, IDS_MI_INSTALL_APK, L"Ctrl+O");
     item(file, CmdOpenFolder, IDS_MI_OPEN_FOLDER);
     item(file, CmdChangeFolder, IDS_MI_CHANGE_FOLDER);
+    m.AddSeparator(file);
+    item(file, CmdBackup, IDS_MI_BACKUP);
+    item(file, CmdRestore, IDS_MI_RESTORE);
+    item(file, CmdDiscardPrevious, IDS_MI_DISCARD_PREVIOUS);
     m.AddSeparator(file);
     item(file, CmdUninstall, IDS_MI_UNINSTALL);
     m.AddSeparator(file);
@@ -51,6 +56,14 @@ void MainWindow::BuildMenus() {
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
     item(android, CmdRegister, IDS_TRAY_REGISTER);
     item(android, CmdShareFolders, IDS_MI_SHARE_FOLDERS);
+    item(android, CmdOpenSharedFolder, IDS_MI_OPEN_SHARED);
+    m.AddSeparator(android);
+    item(android, CmdDeveloperMode, IDS_MI_DEV_MODE);
+    item(android, CmdCopyAdb, IDS_MI_COPY_ADB);
+    HMENU memory = m.AddSubmenu(android, Text::Get(IDS_MI_MEMORY));
+    item(memory, CmdMemoryDefault, IDS_MI_MEMORY_DEFAULT, L"", true);
+    for (std::size_t i = 0; i < std::size(kMemorySizesGb); ++i)
+        m.AddItem(memory, static_cast<UINT>(CmdMemory4 + i), Text::Format(IDS_MI_MEMORY_GB, kMemorySizesGb[i]), {}, true);
     m.AddSeparator(android);
     item(android, CmdElevation, IDS_MI_ELEVATION);
     item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);
@@ -101,6 +114,7 @@ void MainWindow::BuildMenus() {
 void MainWindow::BuildAccelerators() {
     ACCEL keys[] = {
         {FVIRTKEY | FCONTROL, 'I', CmdInstall}, {FVIRTKEY, VK_F5, CmdCheck},          {FVIRTKEY | FCONTROL, 'R', CmdLaunch},
+        {FVIRTKEY | FCONTROL, 'O', CmdInstallApk},
         {FVIRTKEY | FCONTROL, 'Q', CmdExit},    {FVIRTKEY | FCONTROL, 'E', CmdSourceCustom}, {FVIRTKEY | FCONTROL, 'L', CmdViewLog},
         {FVIRTKEY, VK_F1, CmdHelpCli},          {FVIRTKEY | FCONTROL, 'B', CmdBtStart},      {FVIRTKEY | FCONTROL | FSHIFT, 'R', CmdStopWsa},
     };
@@ -113,6 +127,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
     const bool automatic = Text::Automatic();
     const std::wstring language = Text::Current();
     const std::uint32_t remember = Host::HelloRememberMinutes();
+    const std::uint64_t memory = Install::VmMemory();
     for (int i = 0; i < GetMenuItemCount(menu); ++i) {
         const UINT id = GetMenuItemID(menu, i);
         if (id == static_cast<UINT>(-1) || id == 0) continue;  // separator or submenu
@@ -136,6 +151,11 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled(); break;
             case CmdElevationMagisk: checked = Host::MagiskEnabled(); break;
             case CmdShareFolders: checked = Install::UserFolderSharing(); break;
+            case CmdDeveloperMode: checked = Install::DeveloperMode(); break;
+            case CmdMemoryDefault: checked = memory == 0; break;
+            case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16:
+                checked = memory == std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30;
+                break;
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;

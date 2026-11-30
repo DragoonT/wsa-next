@@ -25,23 +25,40 @@
 //
 // prints the Google Services Framework ID from Play services' Checkin.xml and nothing else
 // (for WSA-Next's registration app, protocol.h); exits 1 while there is none.
+//
+//   wsa-elevate-exec --install
+//
+// installs the apps WSA-Next on Windows sends on descriptor 0, a vsock connection of port "WSAP"
+// (protocol.h), and answers on it.
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <chrono>
 #include <string>
 #include <string_view>
+#include <vector>
+
+#include <android-base/properties.h>
+
+#include "protocol.h"
 
 namespace {
 
@@ -106,11 +123,360 @@ int PrintGsfId() {
   }
 }
 
+// --- --install --------------------------------------------------------------------------------
+
+using namespace wsa::elevate;
+
+constexpr char kStagingRoot[] = "/data/local/tmp";  // where `adb install` puts its files too
+constexpr char kObbRoot[] = "/data/media/0/Android/obb";
+constexpr gid_t kExtObbGroup = 1079;  // AID_EXT_OBB_RW, the group of Android/obb/<package>
+
+bool ReadAll(int fd, void* data, size_t size) {
+  auto* p = static_cast<uint8_t*>(data);
+  while (size) {
+    const ssize_t n = TEMP_FAILURE_RETRY(read(fd, p, size));
+    if (n <= 0) return false;
+    p += n;
+    size -= static_cast<size_t>(n);
+  }
+  return true;
+}
+
+bool WriteAll(int fd, const void* data, size_t size) {
+  const auto* p = static_cast<const uint8_t*>(data);
+  while (size) {
+    const ssize_t n = TEMP_FAILURE_RETRY(write(fd, p, size));
+    if (n <= 0) return false;
+    p += n;
+    size -= static_cast<size_t>(n);
+  }
+  return true;
+}
+
+void Answer(uint8_t status, std::string message) {
+  if (message.size() > 0xFFFF) message.resize(0xFFFF);  // the length is a uint16
+  std::string out(1, static_cast<char>(status));
+  out += static_cast<char>(message.size() & 0xFF);
+  out += static_cast<char>(message.size() >> 8);
+  out += message;
+  (void)WriteAll(1, out.data(), out.size());
+}
+
+bool ValidName(const std::string& name) {
+  if (name.empty() || name.size() > kInstallMaxName || name[0] == '.') return false;
+  for (const char c : name)
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-')) return false;
+  return true;
+}
+
+bool ValidPackage(const std::string& name) {
+  if (name.empty() || name.size() > kInstallMaxName || name.find('.') == std::string::npos) return false;
+  for (const char c : name)
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_')) return false;
+  return true;
+}
+
+void RemoveTree(const std::string& dir) {
+  if (DIR* d = opendir(dir.c_str())) {
+    while (const dirent* e = readdir(d)) {
+      const std::string name = e->d_name;
+      if (name != "." && name != "..") unlink((dir + "/" + name).c_str());
+    }
+    closedir(d);
+  }
+  rmdir(dir.c_str());
+}
+
+// Runs a program, its output (stdout and stderr) collected up to `limit` bytes (the rest is read
+// and dropped); the exit status, -1 when it did not run.
+int Run(const std::vector<std::string>& args, std::string& output, size_t limit = 64 * 1024) {
+  int out[2];
+  if (pipe2(out, O_CLOEXEC) != 0) return -1;
+  const pid_t child = fork();
+  if (child == 0) {
+    const int null = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    if (null < 0 || dup2(null, 0) < 0 || dup2(out[1], 1) < 0 || dup2(out[1], 2) < 0) _exit(126);
+    std::vector<char*> argv;
+    for (const std::string& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+    argv.push_back(nullptr);
+    char path[] = "PATH=/system/bin:/system/xbin";
+    char* envp[] = {path, nullptr};
+    execve(argv[0], argv.data(), envp);
+    _exit(127);
+  }
+  close(out[1]);
+  if (child < 0) {
+    close(out[0]);
+    return -1;
+  }
+  char buffer[1024];
+  ssize_t n = 0;
+  while ((n = TEMP_FAILURE_RETRY(read(out[0], buffer, sizeof buffer))) > 0)
+    if (output.size() < limit) output.append(buffer, static_cast<size_t>(n));
+  close(out[0]);
+  int status = 0;
+  if (TEMP_FAILURE_RETRY(waitpid(child, &status, 0)) != child) return -1;
+  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+std::string Trimmed(std::string text) {
+  while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
+  return text;
+}
+
+// A copy of `from` at `to`, on the disk before it returns (errno set when it fails).
+bool CopyFile(const std::string& from, const std::string& to) {
+  const int in = open(from.c_str(), O_RDONLY | O_CLOEXEC);
+  if (in < 0) return false;
+  const int out = open(to.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+  if (out < 0) {
+    const int saved = errno;
+    close(in);
+    errno = saved;
+    return false;
+  }
+  std::vector<uint8_t> buffer(1 << 20);
+  ssize_t n = 0;
+  bool ok = true;
+  while (ok && (n = TEMP_FAILURE_RETRY(read(in, buffer.data(), buffer.size()))) > 0) ok = WriteAll(out, buffer.data(), static_cast<size_t>(n));
+  ok = ok && n == 0 && fsync(out) == 0;
+  const int saved = errno;
+  close(in);
+  if (close(out) != 0) ok = false;
+  errno = ok ? 0 : saved;
+  return ok;
+}
+
+// An expansion file goes where the app looks for it: Android/obb/<package>, owned by the app and
+// the ext_obb group as Android's own storage gives it to an app, labelled for external storage.
+bool PlaceObb(const std::string& package, const std::string& from, const std::string& name, std::string& error) {
+  struct stat app {};
+  if (stat(("/data/data/" + package).c_str(), &app) != 0) {
+    error = "The app's data folder is missing after its installation";
+    return false;
+  }
+  const std::string dir = std::string(kObbRoot) + "/" + package;
+  if ((mkdir(dir.c_str(), 0700) != 0 && errno != EEXIST) || chmod(dir.c_str(), 02770) != 0) {
+    error = std::string("Cannot create ") + dir + ": " + strerror(errno);
+    return false;
+  }
+  const std::string to = dir + "/" + name;
+  // Moved when it can be; WSA mounts the shared storage on its own (rename: EXDEV), so mostly copied.
+  if (rename(from.c_str(), to.c_str()) != 0) {
+    if (errno != EXDEV || !CopyFile(from, to)) {
+      error = std::string("Cannot place the expansion file ") + name + ": " + strerror(errno);
+      unlink(to.c_str());
+      return false;
+    }
+    unlink(from.c_str());
+  }
+  if (chown(dir.c_str(), app.st_uid, kExtObbGroup) != 0 || chown(to.c_str(), app.st_uid, kExtObbGroup) != 0 || chmod(to.c_str(), 0660) != 0) {
+    error = std::string("Cannot give the expansion file to the app: ") + strerror(errno);
+    return false;
+  }
+  std::string output;
+  (void)Run({"/system/bin/restorecon", "-R", dir}, output);
+  return true;
+}
+
+// The installed version of `package` from the package manager's dump: in the block
+// "Package [<package>]", "versionCode=<n> minSdk=..." and "versionName=<text>".
+int AnswerQuery(const std::string& package) {
+  if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::seconds(2))) {
+    Answer(kNotReady, "");
+    return 0;
+  }
+  std::string output;
+  const int code = Run({"/system/bin/dumpsys", "package", package}, output, 8 << 20);
+  const size_t block = output.find("Package [" + package + "]");
+  if (code != 0 || block == std::string::npos) {
+    Answer(kNotInstalled, "");
+    return 0;
+  }
+  auto field = [&](const std::string& key) -> std::string {
+    size_t at = output.find(key, block);
+    if (at == std::string::npos) return {};
+    at += key.size();
+    return output.substr(at, output.find_first_of(" \r\n", at) - at);
+  };
+  const std::string versionCode = field("versionCode="), versionName = field("versionName=");
+  if (versionCode.empty() || versionCode.find_first_not_of("0123456789") != std::string::npos) {
+    Answer(kNotInstalled, "");
+    return 0;
+  }
+  Answer(kInstallDone, versionCode + "\n" + versionName);
+  return 0;
+}
+
+// The user's apps (installed by them, not with the image) with their version codes.
+int AnswerList() {
+  std::string output;
+  const int code = Run({"/system/bin/cmd", "package", "list", "packages", "-3", "--show-versioncode"}, output, 1 << 20);
+  if (code != 0) {
+    Answer(kInstallFailed, Trimmed(output));
+    return 1;
+  }
+  // "package:<name> versionCode:<n>" lines -> "<name> <n>"
+  std::string list;
+  size_t at = 0;
+  while (at < output.size()) {
+    const size_t end = output.find('\n', at);
+    std::string line = output.substr(at, end == std::string::npos ? std::string::npos : end - at);
+    at = end == std::string::npos ? output.size() : end + 1;
+    if (line.rfind("package:", 0) != 0) continue;
+    line.erase(0, 8);
+    const size_t version = line.find(" versionCode:");
+    if (version != std::string::npos) line.replace(version, 13, " ");
+    list += Trimmed(line) + "\n";
+  }
+  Answer(kInstallDone, list);
+  return 0;
+}
+
+// An app removed, or its data cleared, by the package manager.
+int AnswerManage(const char* what, const std::string& package) {
+  std::string output;
+  const int code = Run({"/system/bin/cmd", "package", what, package}, output);
+  output = Trimmed(output);
+  const bool ok = code == 0 && output.find("Success") != std::string::npos;
+  Answer(ok ? kInstallDone : kInstallFailed, output.empty() ? "The package manager did not run" : output);
+  return ok ? 0 : 1;
+}
+
+int InstallFromHost() {
+  InstallHeader header;
+  if (!ReadAll(0, &header, sizeof header)) return 1;  // the host went away
+  const bool query = header.magic == kQueryMagic, list = header.magic == kListMagic;
+  const bool manage = header.magic == kUninstallMagic || header.magic == kClearMagic;
+  if (!query && !list && !manage && (header.magic != kInstallMagic || header.count == 0 || header.count > kInstallMaxFiles)) {
+    Answer(kInstallInvalid, "Unsupported request");
+    return 1;
+  }
+  if (header.version != kInstallVersion || (!list && header.packageLength == 0) || header.packageLength > kInstallMaxName) {
+    Answer(kInstallInvalid, "Unsupported request");
+    return 1;
+  }
+  std::string package(header.packageLength, '\0');
+  if (!package.empty() && (!ReadAll(0, package.data(), package.size()) || !ValidPackage(package))) {
+    Answer(kInstallInvalid, "Invalid package name");
+    return 1;
+  }
+  if (query) return AnswerQuery(package);
+  if (list || manage) {
+    if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
+      Answer(kInstallFailed, "Android did not finish starting");
+      return 1;
+    }
+    if (list) return AnswerList();
+    return AnswerManage(header.magic == kUninstallMagic ? "uninstall" : "clear", package);
+  }
+
+  // A folder of its own, only for root, removed whatever happens.
+  const std::string staging = std::string(kStagingRoot) + "/wsa-next-install-" + std::to_string(getpid());
+  RemoveTree(staging);
+  if (mkdir(staging.c_str(), 0700) != 0) {
+    Answer(kInstallFailed, std::string("Cannot create ") + staging + ": " + strerror(errno));
+    return 1;
+  }
+  struct Staged {
+    InstallKind kind;
+    std::string name, path;
+  };
+  std::vector<Staged> files;
+  uint64_t total = 0;
+  std::vector<uint8_t> buffer(1 << 20);
+  for (uint32_t i = 0; i < header.count; ++i) {
+    InstallFile file;
+    if (!ReadAll(0, &file, sizeof file) || (file.kind != kInstallApk && file.kind != kInstallObb) || file.nameLength == 0 ||
+        file.nameLength > kInstallMaxName || file.size > kInstallMaxBytes - total) {
+      RemoveTree(staging);
+      Answer(kInstallInvalid, "Invalid file entry");
+      return 1;
+    }
+    std::string name(file.nameLength, '\0');
+    if (!ReadAll(0, name.data(), name.size()) || !ValidName(name)) {
+      RemoveTree(staging);
+      Answer(kInstallInvalid, "Invalid file name");
+      return 1;
+    }
+    for (const Staged& s : files)
+      if (s.name == name) {
+        RemoveTree(staging);
+        Answer(kInstallInvalid, "A file name repeats: " + name);
+        return 1;
+      }
+    const std::string path = staging + "/" + name;
+    const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    bool ok = fd >= 0;
+    for (uint64_t left = file.size; ok && left;) {
+      const size_t chunk = static_cast<size_t>(std::min<uint64_t>(left, buffer.size()));
+      ok = ReadAll(0, buffer.data(), chunk) && WriteAll(fd, buffer.data(), chunk);
+      left -= chunk;
+    }
+    if (fd >= 0 && close(fd) != 0) ok = false;
+    if (!ok) {
+      RemoveTree(staging);
+      Answer(kInstallFailed, std::string("Receiving ") + name + " failed: " + strerror(errno));
+      return 1;
+    }
+    total += file.size;
+    files.push_back({static_cast<InstallKind>(file.kind), name, path});
+  }
+  const uint8_t received = kInstallReceived;
+  (void)WriteAll(1, &received, 1);
+
+  // wsa-elevated listens from early in the boot, the package manager comes with system_server:
+  // WSA-Next may have started Android for this very installation. A property wait, no polling.
+  if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
+    RemoveTree(staging);
+    Answer(kInstallFailed, "Android did not finish starting");
+    return 1;
+  }
+
+  // The package manager reads the files from this root process (as from `adb install-multiple`).
+  std::vector<std::string> args = {"/system/bin/cmd", "package", "install", "-r"};
+  for (const Staged& s : files)
+    if (s.kind == kInstallApk) args.push_back(s.path);
+  if (args.size() == 4) {
+    RemoveTree(staging);
+    Answer(kInstallInvalid, "No APK to install");
+    return 1;
+  }
+  std::string output;
+  const int code = Run(args, output);
+  output = Trimmed(output);
+  if (code != 0 || output.find("Success") == std::string::npos) {
+    RemoveTree(staging);
+    Answer(kInstallFailed, output.empty() ? "The package manager did not run" : output);
+    return 1;
+  }
+  for (const Staged& s : files) {
+    if (s.kind != kInstallObb) continue;
+    std::string error;
+    if (!PlaceObb(package, s.path, s.name, error)) {
+      RemoveTree(staging);
+      Answer(kInstallFailed, error);
+      return 1;
+    }
+  }
+  RemoveTree(staging);
+  Answer(kInstallDone, output);
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   if (getuid() != 0) return 126;
   if (argc == 2 && strcmp(argv[1], "--gsf-id") == 0) return PrintGsfId();
+  if (argc == 2 && strcmp(argv[1], kInstallOption) == 0) {
+    signal(SIGPIPE, SIG_IGN);
+    const gid_t rootGroup = 0;
+    setgroups(1, &rootGroup);
+    umask(077);
+    if (chdir("/") != 0) return 126;
+    return InstallFromHost();
+  }
   if (argc < 8) return 126;
   const int pidfd = ParseInt(argv[1]);
   const int fds[3] = {ParseInt(argv[2]), ParseInt(argv[3]), ParseInt(argv[4])};
