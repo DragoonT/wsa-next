@@ -196,7 +196,7 @@ mainly for ARM-only apps and games.
 ## The installer (`WSA-Next.exe`)
 
 `WSA-Next.exe` installs and updates WSA-Next: one native C++23 executable (no runtime, about
-1.8 MB) with a Direct2D interface (Windows 11 dark theme, Mica, per-monitor DPI) and the same
+2 MB) with a Direct2D interface (Windows 11 dark theme, Mica, per-monitor DPI) and the same
 functions on the command line. It reads a release **manifest**, downloads only the components
 that changed, checks them, unpacks them and registers WSA with Windows.
 
