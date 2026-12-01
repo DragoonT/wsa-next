@@ -31,7 +31,9 @@ unpack `WSA-Next.zip`); it installs `WSA-Next.exe` and its 20 language files int
 `C:\Program Files\WSA-Next`, and `WSA-Next.exe` fetches the Android 15 images on its own.
 
 It needs 64-bit Windows 11, version 21H2 or newer: 26H2 is the current release it is tested on,
-and current Windows Insider builds work as well.
+and current Windows Insider builds work as well. Still on Windows 10 (version 2004 or newer)? A
+separate, legacy build installs the same Android release:
+[WSA-Next for Windows 10](https://github.com/wesmar/wsa-next/releases/tag/windows10).
 
 **1. Install.** Run `WSA-Next.msi`, then press **Install** in WSA-Next. Windows asks for administrator rights;
 WSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows
