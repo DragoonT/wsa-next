@@ -6,8 +6,6 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 STRINGTABLE
 BEGIN
     // General
-    IDS_ON                           "on"
-    IDS_OFF                          "off"
     IDS_UNKNOWN                      "unknown"
     IDS_OK                           "OK"
     IDS_CANCEL                       "Cancel"
@@ -196,7 +194,6 @@ BEGIN
     IDS_ABOUT_TEXT                   "{0} {1}\nWindows Subsystem for Android with Android 15, built from AOSP, on Microsoft's WSA 2407 platform.\n\n{2}\nhttps://github.com/{3}\n\nAndroid is a trademark of Google LLC. Windows Subsystem for Android is a product of Microsoft Corporation; WSA-Next is not affiliated with either."
     IDS_CLI_HEADING                  "Command line"
     IDS_FOLDER_PICK                  "Install folder for WSA-Next"
-    IDS_DONE_HEADING                 "WSA-Next is installed"
     IDS_RESTART_HEADING              "Restart needed"
     IDS_RESTART_OK                   "Restart now"
     IDS_HELP_MESSAGE                 "{} also runs from a command prompt or a script. The command line is always English, so its output can be parsed."
@@ -223,9 +220,6 @@ BEGIN
     IDS_ROLLBACK_HEADING             "Go back to an older release?"
     IDS_ROLLBACK_TEXT                "{0} is installed. This source offers the older {1}.\n\nRolling back puts the older Android images in place; your apps and data stay. Do it on purpose only, for example to step around a problem in {0}. If Android does not start afterwards, remove WSA-Next with its data and install again."
     IDS_ROLLBACK_OK                  "Roll back"
-    IDS_DEV_MODE_HEADING             "Turn on WSA's developer mode?"
-    IDS_DEV_MODE_TEXT                "adb then reaches Android at {}: any program on this PC can connect to it, and Android asks once to allow each new adb key.\n\nTurn it on only while you use adb. Android restarts to take it."
-    IDS_DEV_MODE_OK                  "Turn on"
     IDS_BACKUP_PICK                  "Choose where the backup of Android's data goes"
     IDS_RESTORE_PICK                 "Choose a backup folder (WSA-Next data …)"
     IDS_RESTORE_HEADING              "Restore Android's data?"

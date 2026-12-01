@@ -5,8 +5,6 @@
 #locale=cs
 
 # General
-10000=zap.
-10001=vyp.
 10002=neznámé
 10003=OK
 10004=Zrušit
@@ -185,7 +183,6 @@
 15009={0} {1}\nPodsystém Windows pro Android s Androidem 15, sestavený z AOSP, na platformě Microsoft WSA 2407.\n\n{2}\nhttps://github.com/{3}\n\nAndroid je ochranná známka společnosti Google LLC. Windows Subsystem for Android je produkt společnosti Microsoft Corporation; WSA-Next není s žádnou z těchto společností spojen.
 15010=Příkazový řádek
 15011=Instalační složka WSA-Next
-15012=WSA-Next je nainstalován
 15013=Je nutný restart
 15014=Restartovat nyní
 15015={} funguje také z příkazového řádku a ve skriptech. Příkazový řádek je vždy anglicky, aby bylo možné jeho výstup strojově zpracovat.
@@ -308,6 +305,8 @@
 17061=Složky Windows jsou sdíleny s Androidem: zobrazují se jako Windows v jeho úložišti.
 17062=Složky Windows už nejsou s Androidem sdíleny.
 17063=WSA je registrován ze složky, která už neexistuje. Tato registrace se odstraní, data Androidu zůstanou a WSA se znovu zaregistruje odsud.
+17064=Vývojářský režim je zapnutý: adb connect {}
+17065=Vývojářský režim je vypnutý: adb už se k Androidu nepřipojí.
 
 # Errors
 18000=Podporovány jsou jen adresy https:// (http:// jen pro localhost).
@@ -415,11 +414,6 @@
 11044=Otevřít sdílenou složku
 11045=Vývojářský režim (adb)
 11046=Kopírovat adresu adb
-15038=Zapnout vývojářský režim WSA?
-15039=adb pak dosáhne na Android na adrese {}: připojit se může jakýkoli program v tomto počítači a Android se jednou zeptá na povolení každého nového klíče adb.\n\nZapínejte ho jen po dobu práce s adb. Android se restartuje, aby ho převzal.
-15040=Zapnout
-17064=Vývojářský režim je zapnutý: adb connect {}
-17065=Vývojářský režim je vypnutý: adb už se k Androidu nepřipojí.
 17066=Zkopírováno do schránky: {}
 19138=Aplikace pro Android (.apk, .apks, .apkm, .xapk)
 11047=Zálohovat data Androidu…

@@ -612,6 +612,9 @@ std::wstring HelpText() {
         L"                       .xapk file (with its OBB game data) through the background host: no developer\n"
         L"                       mode, no adb; Android is started when it is not running\n"
         L"  apk-info <file>      what install-apk would install from that file: the app, its APKs and OBBs\n"
+        L"  developer-mode [on|off|settings]\n"
+        L"                       WSA's developer mode (adb at 127.0.0.1:58526): on/off from Android's next\n"
+        L"                       start; settings opens WSA Settings' page, which switches it at once\n"
         L"  memory [default|<GB>]\n"
         L"                       the memory of WSA's VM (WSA's own setting), from Android's next start\n"
         L"  apps                 the apps installed by the user: name, package, version code\n"
@@ -820,6 +823,36 @@ int Run(int argc, wchar_t** argv) {
         }
         const auto info = Core::Backup::Read(*r);
         con.Status(Level::Success, Text::Format(IDS_LOG_BACKUP_DONE, r->wstring(), FormatBytes(info ? info->bytes : 0)));
+        return kOk;
+    }
+    if (args.command == L"developer-mode") {
+        // WSA's developer mode (adb at 127.0.0.1:58526): shown, switched without restarting Android
+        // (the setting, applied to a running Android at once, adb relayed by the background host), or
+        // WSA Settings' developer page opened (WSA's own switch, on the same setting).
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Developer mode (adb {}): {}", Install::kAdbAddress, Install::DeveloperMode() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value == L"settings") {
+            if (auto r = Install::OpenWsaDeveloperSettings(); !r) {
+                con.Status(Level::Error, r.error());
+                return kFailed;
+            }
+            return kOk;
+        }
+        if (value != L"on" && value != L"off") {
+            con.Err(L"developer-mode takes on, off or settings\n");
+            return kUsage;
+        }
+        const bool enable = value == L"on";
+        const auto r = Host::SetDeveloperMode(enable);
+        if (!r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, enable ? Text::Format(IDS_LOG_DEV_MODE_ON, Install::kAdbAddress) : Text::Get(IDS_LOG_DEV_MODE_OFF));
+        if (!*r && Guest::FindWsaVm()) con.Line(L"Android takes it at its next start (it is still starting, or its release predates the switch).");
         return kOk;
     }
     if (args.command == L"memory") {

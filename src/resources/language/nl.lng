@@ -5,8 +5,6 @@
 #locale=nl
 
 # General
-10000=aan
-10001=uit
 10002=onbekend
 10003=OK
 10004=Annuleren
@@ -185,7 +183,6 @@
 15009={0} {1}\nWindows-subsysteem voor Android met Android 15, gebouwd vanuit AOSP, op het WSA 2407-platform van Microsoft.\n\n{2}\nhttps://github.com/{3}\n\nAndroid is een handelsmerk van Google LLC. Windows Subsystem for Android is een product van Microsoft Corporation; WSA-Next is met geen van beide verbonden.
 15010=Opdrachtregel
 15011=Installatiemap voor WSA-Next
-15012=WSA-Next is geïnstalleerd
 15013=Opnieuw opstarten vereist
 15014=Nu opnieuw opstarten
 15015={} werkt ook vanaf een opdrachtprompt en in scripts. De opdrachtregel is altijd in het Engels, zodat de uitvoer automatisch kan worden verwerkt.
@@ -308,6 +305,8 @@
 17061=Windows-mappen worden gedeeld met Android: ze verschijnen als Windows in de opslag.
 17062=Windows-mappen worden niet meer gedeeld met Android.
 17063=WSA is geregistreerd vanuit een map die niet meer bestaat. Die registratie wordt verwijderd, uw Android-gegevens blijven en WSA wordt opnieuw geregistreerd vanuit deze map.
+17064=Ontwikkelaarsmodus is aan: adb connect {}
+17065=Ontwikkelaarsmodus is uit: adb bereikt Android niet meer.
 
 # Errors
 18000=Alleen https://-adressen worden ondersteund (http:// alleen voor localhost).
@@ -415,11 +414,6 @@
 11044=De gedeelde map openen
 11045=Ontwikkelaarsmodus (adb)
 11046=Het adb-adres kopiëren
-15038=De ontwikkelaarsmodus van WSA inschakelen?
-15039=adb bereikt Android dan op {}: elk programma op deze pc kan verbinden, en Android vraagt één keer of elke nieuwe adb-sleutel is toegestaan.\n\nSchakel hem alleen in zolang je adb gebruikt. Android start opnieuw om hem over te nemen.
-15040=Inschakelen
-17064=Ontwikkelaarsmodus is aan: adb connect {}
-17065=Ontwikkelaarsmodus is uit: adb bereikt Android niet meer.
 17066=Gekopieerd naar het klembord: {}
 19138=Android-apps (.apk, .apks, .apkm, .xapk)
 11047=Back-up van Android-gegevens…

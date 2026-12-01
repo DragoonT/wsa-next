@@ -41,6 +41,22 @@ constexpr std::uint8_t kEvtEncryptionChange = 0x08;
 constexpr std::uint16_t kRemoteNameRequest = 0x0419, kRemoteNameRequestCancel = 0x041A;
 constexpr std::uint8_t kEvtRemoteNameRequestComplete = 0x07, kPageTimeout = 0x04;
 
+// Classic (BR/EDR) commands: connections, security, per-connection settings.
+constexpr std::uint16_t kCreateConnection = 0x0405, kCreateConnectionCancel = 0x0408, kLinkKeyReply = 0x040B, kLinkKeyNegativeReply = 0x040C,
+                        kPinCodeReply = 0x040D, kPinCodeNegativeReply = 0x040E, kChangePacketType = 0x040F, kAuthenticationRequested = 0x0411,
+                        kSetEncryption = 0x0413, kReadRemoteFeatures = 0x041B, kReadRemoteExtendedFeatures = 0x041C, kReadClockOffset = 0x041F,
+                        kIoCapabilityReply = 0x042B, kUserConfirmationReply = 0x042C, kUserConfirmationNegativeReply = 0x042D,
+                        kUserPasskeyReply = 0x042E, kUserPasskeyNegativeReply = 0x042F, kIoCapabilityNegativeReply = 0x0434, kSniffMode = 0x0803,
+                        kExitSniffMode = 0x0804, kRoleDiscovery = 0x0809, kReadLinkPolicy = 0x080C, kWriteLinkPolicy = 0x080D,
+                        kSniffSubrating = 0x0811, kWriteFlushTimeout = 0x0C28, kReadSupervisionTimeout = 0x0C36,
+                        kWriteSupervisionTimeout = 0x0C37, kReadEncryptionKeySize = 0x1408;
+constexpr std::uint8_t kEvtInquiryResult = 0x02, kEvtConnectionComplete = 0x03, kEvtReadRemoteFeaturesComplete = 0x0B, kEvtModeChange = 0x14,
+                       kEvtReadClockOffsetComplete = 0x1C, kEvtPacketTypeChanged = 0x1D, kEvtInquiryResultWithRssi = 0x22,
+                       kEvtReadRemoteExtendedFeaturesComplete = 0x23, kEvtExtendedInquiryResult = 0x2F;
+constexpr std::uint8_t kConnectionExists = 0x0B, kEvtRemoteHostFeaturesNotification = 0x3D;
+// The remote device's host features (LMP page 1): Secure Simple Pairing.
+constexpr std::uint64_t kRemoteHostFeatures = 0x01;
+
 // The device name in advertising data (Complete or Shortened Local Name), empty when absent.
 std::string AdvertisedName(std::span<const std::uint8_t> data) {
     std::string shortened;
@@ -82,21 +98,29 @@ struct HciStatus {
 }  // namespace
 
 Controller::Controller(SendFn send, std::uint64_t address)
-    : m_send(std::move(send)), m_address(address), m_scanner([this](const Advertisement& a) { OnAdvertisement(a); }) {
+    : m_send(std::move(send)),
+      m_address(address),
+      m_scanner([this](const Advertisement& a) { OnAdvertisement(a); }),
+      m_inquirer([this](const ClassicDevice& d) { OnClassicDevice(d); }) {
     BuildCommandTable();
 }
 
 Controller::~Controller() {
     m_scanner.Stop();
-    m_inquiry.request_stop();
+    StopInquiry();
     CancelConnect();
+    m_classicCancel = true;
     if (m_connector.joinable()) m_connector.join();
+    if (m_classicConnector.joinable()) m_classicConnector.join();
     std::map<std::uint16_t, Link> links;
+    std::map<std::uint16_t, ClassicEntry> classic;
     {
         std::lock_guard guard(m_linksLock);
         links.swap(m_links);
+        classic.swap(m_classic);
     }
     for (auto& [handle, link] : links) link.link->Close();  // the host is gone: release the devices
+    for (auto& [handle, link] : classic) link.link->Close();
     // Links closing on their own threads may still call back: wait until they are closed.
     std::unique_lock guard(m_retiringLock);
     m_retired.wait(guard, [this] { return m_retiring == 0; });
@@ -124,6 +148,7 @@ void Controller::BuildCommandTable() {
         {0x0C01, ok},  // set event mask
         {0x0C03, &Controller::Reset},
         {0x0C05, ok},  // set event filter
+        {0x0C12, &Controller::DeleteStoredLinkKey},
         {0x0C13, &Controller::WriteLocalName},
         {0x0C14, &Controller::ReadLocalName},
         {0x0C16, ok},  // write connection accept timeout
@@ -132,6 +157,7 @@ void Controller::BuildCommandTable() {
         {0x0C1A, ok},  // write scan enable
         {0x0C1C, ok},  // write page scan activity
         {0x0C1E, ok},  // write inquiry scan activity
+        {0x0C20, ok},  // write authentication enable (Windows authenticates the real link)
         {0x0C23, &Controller::ReadClassOfDevice},
         {0x0C24, ok},  // write class of device
         {0x0C25, &Controller::ReadVoiceSetting},
@@ -141,7 +167,8 @@ void Controller::BuildCommandTable() {
         {0x0C39, &Controller::ReadCurrentIacLap},
         {0x0C3A, ok},  // write current IAC LAP
         {0x0C43, ok},  // write inquiry scan type
-        {0x0C45, ok},  // write inquiry mode
+        {0x0C44, &Controller::ReadInquiryMode},
+        {0x0C45, &Controller::WriteInquiryMode},
         {0x0C47, ok},  // write page scan type
         {0x0C52, ok},  // write extended inquiry response
         {0x0C56, ok},  // write simple pairing mode
@@ -191,6 +218,13 @@ void Controller::BuildCommandTable() {
     for (std::uint16_t opcode : {kLeCreateConnection, kDisconnect, kLeReadRemoteFeatures, kReadRemoteVersion, kLeConnectionUpdate, kLeStartEncryption,
                                  kRemoteNameRequest, kRemoteNameRequestCancel})
         mark(opcode);
+    for (std::uint16_t opcode :
+         {kCreateConnection, kCreateConnectionCancel, kLinkKeyReply, kLinkKeyNegativeReply, kPinCodeReply, kPinCodeNegativeReply, kChangePacketType,
+          kAuthenticationRequested, kSetEncryption, kReadRemoteFeatures, kReadRemoteExtendedFeatures, kReadClockOffset, kIoCapabilityReply,
+          kUserConfirmationReply, kUserConfirmationNegativeReply, kUserPasskeyReply, kUserPasskeyNegativeReply, kIoCapabilityNegativeReply,
+          kSniffMode, kExitSniffMode, kRoleDiscovery, kReadLinkPolicy, kWriteLinkPolicy, kSniffSubrating, kWriteFlushTimeout,
+          kReadSupervisionTimeout, kWriteSupervisionTimeout, kReadEncryptionKeySize})
+        mark(opcode);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -202,37 +236,19 @@ void Controller::OnCommand(std::span<const std::uint8_t> packet) {
     const auto opcode = static_cast<std::uint16_t>(packet[0] | (packet[1] << 8));
     const auto params = packet.subspan(3, std::min<std::size_t>(packet[2], packet.size() - 3));
 
-    if (opcode == kInquiry) {  // classic discovery: nothing to find yet, end it after its length
-        const std::uint8_t length = params.size() >= 4 ? params[3] : 1;
-        Bytes status;
-        status.u8(Hci::kEvtCommandStatus).u8(4).u8(Hci::kSuccess).u8(1).u16(opcode);
-        m_send(Hci::PacketType::Event, status.take());
-        const auto duration = std::chrono::milliseconds(std::min<int>(length * 1280, 10240));
-        if (m_inquiry.joinable()) {  // a new inquiry replaces one still running
-            m_inquiry.request_stop();
-            m_inquiry.join();
-        }
-        m_inquiry = std::jthread([this, duration](std::stop_token stop) {
-            // The inquiry length is the protocol's own timeout; a cancellation ends the wait at once.
-            std::mutex lock;
-            std::condition_variable_any nothing;
-            std::unique_lock guard(lock);
-            (void)nothing.wait_for(guard, stop, duration, [] { return false; });
-            if (stop.stop_requested()) return;
-            Bytes complete;
-            complete.u8(Hci::kEvtInquiryComplete).u8(1).u8(Hci::kSuccess);
-            m_send(Hci::PacketType::Event, complete.take());
-        });
+    if (opcode == kInquiry) {
+        CommandStatus(opcode, Hci::kSuccess);
+        StartInquiry(params);
         return;
     }
     if (opcode == kInquiryCancel) {
-        m_inquiry.request_stop();
-        if (m_inquiry.joinable()) m_inquiry.join();
+        StopInquiry();
         CommandComplete(opcode, Hci::kSuccess, {});
         return;
     }
 
     try {
+        if (OnClassicCommand(opcode, params)) return;
         if (OnConnectionCommand(opcode, params)) return;
     } catch (const std::out_of_range&) {
         CommandStatus(opcode, Hci::kInvalidParameters);
@@ -274,15 +290,11 @@ void Controller::OnAcl(std::span<const std::uint8_t> packet) {
     if (handle == 0xFFFF) return;
     // The packet is "transmitted" at once: give the host its buffer credit back.
     Event(kEvtNumberOfCompletedPackets, Bytes().u8(1).u16(handle).u16(1).data());
-    std::optional<L2capFrame> frame;
-    LeLink* link = nullptr;
-    {
-        std::lock_guard guard(m_linksLock);
-        const auto it = m_links.find(handle);
-        if (it == m_links.end()) return;
-        frame = it->second.reassembler.Feed(packet);
-        link = it->second.link.get();
-        if (frame) link->OnFrame(frame->cid, std::move(frame->payload));
+    std::lock_guard guard(m_linksLock);
+    if (const auto it = m_links.find(handle); it != m_links.end()) {
+        if (auto frame = it->second.reassembler.Feed(packet)) it->second.link->OnFrame(frame->cid, std::move(frame->payload));
+    } else if (const auto classic = m_classic.find(handle); classic != m_classic.end()) {
+        if (auto frame = classic->second.reassembler.Feed(packet)) classic->second.link->OnFrame(frame->cid, std::move(frame->payload));
     }
 }
 
@@ -317,7 +329,8 @@ bool Controller::OnConnectionCommand(std::uint16_t opcode, std::span<const std::
         return true;
     }
     case kRemoteNameRequest: {
-        // Answered from what the devices advertise (no classic paging through Windows).
+        // Answered from what the devices advertise or the inquiry found, else from what Windows
+        // knows of the device (a paired one).
         Reader r(params);
         const std::uint64_t peer = r.le(6);
         std::string name;
@@ -326,12 +339,30 @@ bool Controller::OnConnectionCommand(std::uint16_t opcode, std::span<const std::
             if (const auto it = m_names.find(peer); it != m_names.end()) name = it->second;
         }
         CommandStatus(opcode, Hci::kSuccess);
-        Bytes complete;
-        complete.u8(name.empty() ? kPageTimeout : Hci::kSuccess).le(peer, 6);
-        std::vector<std::uint8_t> field(248, 0);
-        std::copy_n(name.begin(), std::min<std::size_t>(name.size(), 247), field.begin());
-        complete.raw(field);
-        Event(kEvtRemoteNameRequestComplete, complete.data());
+        auto answer = [this, peer](const std::string& found) {
+            // A name request pages the device over BR/EDR, which tells the host its host features
+            // (Secure Simple Pairing): without them Android falls back to legacy PIN pairing. This
+            // holds for a dual-mode device Android saw only over LE as well.
+            if (!found.empty()) Event(kEvtRemoteHostFeaturesNotification, Bytes().le(peer, 6).le(kRemoteHostFeatures, 8).data());
+            Bytes complete;
+            complete.u8(found.empty() ? kPageTimeout : Hci::kSuccess).le(peer, 6);
+            std::vector<std::uint8_t> field(248, 0);
+            std::copy_n(found.begin(), std::min<std::size_t>(found.size(), 247), field.begin());
+            complete.raw(field);
+            Event(kEvtRemoteNameRequestComplete, complete.data());
+        };
+        if (!name.empty()) {
+            answer(name);
+        } else {
+            Background([this, peer, answer] {
+                const std::string found = ClassicLink::WindowsName(peer);
+                if (!found.empty()) {
+                    std::lock_guard guard(m_lock);
+                    m_names[peer] = found;
+                }
+                answer(found);
+            });
+        }
         return true;
     }
     case kRemoteNameRequestCancel: {
@@ -407,11 +438,7 @@ void Controller::LeCreateConnection(std::span<const std::uint8_t> params) {
             std::unique_lock guard(m_connectLock);
             m_connectChanged.wait(guard, [this] { return m_connectCancel.load(); });
         } else {
-            {
-                std::lock_guard guard(m_linksLock);
-                handle = m_nextHandle;
-                m_nextHandle = static_cast<std::uint16_t>(m_nextHandle >= 0x0EFF ? 0x0040 : m_nextHandle + 1);
-            }
+            handle = NewHandle();
             Log("le: connecting to {:012X}", peer);
             auto send = [this, handle](std::uint16_t cid, std::vector<std::uint8_t> payload) {
                 for (auto& packet : AclPackets(handle, cid, payload, kLeAclLength)) m_send(Hci::PacketType::Acl, std::move(packet));
@@ -465,12 +492,15 @@ std::vector<std::uint8_t> Controller::LeCreateConnectionCancel(std::span<const s
 void Controller::Disconnect(std::span<const std::uint8_t> params) {
     Reader r(params);
     const std::uint16_t handle = static_cast<std::uint16_t>(r.u16() & 0x0FFF);
-    std::unique_ptr<LeLink> link;
+    std::shared_ptr<void> link;
     {
         std::lock_guard guard(m_linksLock);
         if (const auto it = m_links.find(handle); it != m_links.end()) {
             link = std::move(it->second.link);
             m_links.erase(it);
+        } else if (const auto classic = m_classic.find(handle); classic != m_classic.end()) {
+            link = std::move(classic->second.link);
+            m_classic.erase(classic);
         }
     }
     if (!link) {
@@ -478,7 +508,7 @@ void Controller::Disconnect(std::span<const std::uint8_t> params) {
         return;
     }
     CommandStatus(kDisconnect, Hci::kSuccess);
-    Log("le: disconnecting handle 0x{:04X}", handle);
+    Log("hci: disconnecting handle 0x{:04X}", handle);
     DestroyLater(std::move(link));
     Event(kEvtDisconnectionComplete, Bytes().u8(Hci::kSuccess).u16(handle).u8(kLocalHostTerminated).data());
 }
@@ -497,15 +527,25 @@ void Controller::OnLinkClosed(std::uint16_t handle, std::uint8_t reason) {
     Event(kEvtDisconnectionComplete, Bytes().u8(Hci::kSuccess).u16(handle).u8(reason).data());
 }
 
-// Closing a link waits for its thread and WinRT; never do that on the HCI or a WinRT thread.
-void Controller::DestroyLater(std::unique_ptr<LeLink> link) {
+// Closing a link waits for its threads and WinRT; never do that on the HCI or a WinRT thread.
+// (An LeLink or a ClassicLink: its own destructor closes it.)
+void Controller::DestroyLater(std::shared_ptr<void> link) {
     if (!link) return;
+    Background([link = std::move(link)]() mutable {
+        link.reset();  // after this the link never calls back
+    });
+}
+
+// Work that may block on Windows (and calls back into the controller) on a thread of its own;
+// the destructor waits for it.
+void Controller::Background(std::function<void()> work) {
     {
         std::lock_guard guard(m_retiringLock);
         ++m_retiring;
     }
-    std::thread([this, link = std::move(link)]() mutable {
-        link.reset();  // after this the link never calls back
+    std::thread([this, work = std::move(work)]() mutable {
+        work();
+        work = nullptr;
         // Notified under the lock: the destructor cannot return (and free the lock) before.
         std::lock_guard guard(m_retiringLock);
         if (--m_retiring == 0) m_retired.notify_all();
@@ -514,7 +554,15 @@ void Controller::DestroyLater(std::unique_ptr<LeLink> link) {
 
 bool Controller::HasLink(std::uint16_t handle) {
     std::lock_guard guard(m_linksLock);
-    return m_links.contains(handle & 0x0FFF);
+    return m_links.contains(handle & 0x0FFF) || m_classic.contains(handle & 0x0FFF);
+}
+
+std::uint16_t Controller::NewHandle() {
+    std::lock_guard guard(m_linksLock);
+    std::uint16_t handle = m_nextHandle;
+    while (m_links.contains(handle) || m_classic.contains(handle)) handle = static_cast<std::uint16_t>(handle >= 0x0EFF ? 0x0040 : handle + 1);
+    m_nextHandle = static_cast<std::uint16_t>(handle >= 0x0EFF ? 0x0040 : handle + 1);
+    return handle;
 }
 
 std::vector<std::uint8_t> Controller::ReadRssi(std::span<const std::uint8_t> params) {
@@ -523,13 +571,289 @@ std::vector<std::uint8_t> Controller::ReadRssi(std::span<const std::uint8_t> par
     std::uint64_t address = 0;
     {
         std::lock_guard guard(m_linksLock);
-        const auto it = m_links.find(handle);
-        if (it == m_links.end()) throw HciStatus{kUnknownConnection};
-        address = it->second.address;
+        if (const auto it = m_links.find(handle); it != m_links.end()) address = it->second.address;
+        else if (const auto classic = m_classic.find(handle); classic != m_classic.end()) address = classic->second.address;
+        else throw HciStatus{kUnknownConnection};
     }
     std::lock_guard guard(m_lock);
     const auto rssi = m_lastRssi.find(address);
     return Bytes().u16(handle).u8(static_cast<std::uint8_t>(rssi != m_lastRssi.end() ? rssi->second : -60)).take();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Classic (BR/EDR)
+// ---------------------------------------------------------------------------------------------
+
+void Controller::StartInquiry(std::span<const std::uint8_t> params) {
+    // LAP (3), length in 1.28 s units, the number of responses (0: unlimited).
+    const std::uint8_t length = params.size() >= 4 ? params[3] : 8;
+    const std::size_t limit = params.size() >= 5 ? params[4] : 0;
+    StopInquiry();  // a new inquiry replaces one still running
+    {
+        std::lock_guard guard(m_lock);
+        m_inquiring = true;
+        m_inquiryLimit = limit;
+        m_inquiryReported.clear();
+    }
+    m_inquirer.Start();
+    const auto duration = std::chrono::milliseconds(std::clamp<int>(length, 1, 0x30) * 1280);
+    m_inquiry = std::jthread([this, duration](std::stop_token stop) {
+        // The inquiry length is the protocol's own timeout; a cancellation ends the wait at once.
+        std::mutex lock;
+        std::condition_variable_any nothing;
+        std::unique_lock guard(lock);
+        (void)nothing.wait_for(guard, stop, duration, [] { return false; });
+        if (stop.stop_requested()) return;
+        m_inquirer.Stop();
+        {
+            std::lock_guard state(m_lock);
+            m_inquiring = false;
+        }
+        Event(Hci::kEvtInquiryComplete, Bytes().u8(Hci::kSuccess).data());
+    });
+}
+
+void Controller::StopInquiry() {
+    m_inquiry.request_stop();
+    if (m_inquiry.joinable()) m_inquiry.join();
+    m_inquirer.Stop();
+    std::lock_guard guard(m_lock);
+    m_inquiring = false;
+}
+
+void Controller::OnClassicDevice(const ClassicDevice& device) {
+    std::uint8_t mode = 0;
+    {
+        std::lock_guard guard(m_lock);
+        m_lastRssi[device.address] = device.rssi;
+        if (!device.name.empty()) m_names[device.address] = device.name;
+        if (!m_inquiring || !m_inquiryReported.insert(device.address).second) return;
+        if (m_inquiryLimit && m_inquiryReported.size() > m_inquiryLimit) return;
+        mode = m_inquiryMode;
+    }
+    Log("inquiry: {:012X} \"{}\" class 0x{:06X}{}", device.address, device.name, device.classOfDevice, device.paired ? " (paired with Windows)" : "");
+    constexpr std::uint8_t kPageScanR1 = 0x01;
+    Bytes result;
+    result.u8(1).le(device.address, 6).u8(kPageScanR1);
+    if (mode == 0) {
+        result.u8(0).u8(0).le(device.classOfDevice, 3).u16(0);
+        Event(kEvtInquiryResult, result.data());
+        return;
+    }
+    result.u8(0).le(device.classOfDevice, 3).u16(0).u8(static_cast<std::uint8_t>(device.rssi));
+    if (mode == 1) {
+        Event(kEvtInquiryResultWithRssi, result.data());
+        return;
+    }
+    // Extended inquiry response: the complete local name, zero-padded to 240 bytes.
+    std::vector<std::uint8_t> eir(240, 0);
+    const std::size_t nameLength = std::min<std::size_t>(device.name.size(), 238);
+    if (nameLength) {
+        eir[0] = static_cast<std::uint8_t>(nameLength + 1);
+        eir[1] = 0x09;
+        std::copy_n(device.name.begin(), nameLength, eir.begin() + 2);
+    }
+    result.raw(eir);
+    Event(kEvtExtendedInquiryResult, result.data());
+}
+
+void Controller::CreateConnection(std::span<const std::uint8_t> params) {
+    Reader r(params);
+    const std::uint64_t peer = r.le(6);  // the packet types, page scan mode and clock offset do not matter to Windows
+    {
+        std::lock_guard guard(m_linksLock);
+        for (const auto& [handle, entry] : m_classic)
+            if (entry.address == peer) {
+                CommandStatus(kCreateConnection, kConnectionExists);
+                return;
+            }
+    }
+    if (m_classicConnecting.exchange(true)) {
+        CommandStatus(kCreateConnection, Hci::kCommandDisallowed);
+        return;
+    }
+    m_classicCancel = false;
+    m_classicPeer = peer;
+    CommandStatus(kCreateConnection, Hci::kSuccess);
+    if (m_classicConnector.joinable()) m_classicConnector.join();  // the previous attempt has reported already
+    const unsigned generation = m_generation;
+    m_classicConnector = std::jthread([this, generation, peer](std::stop_token) {
+        const std::uint16_t handle = NewHandle();
+        Log("classic: connecting to {:012X}", peer);
+        auto send = [this, handle](std::uint16_t cid, std::vector<std::uint8_t> payload) {
+            for (auto& packet : AclPackets(handle, cid, payload, kAclLength)) m_send(Hci::PacketType::Acl, std::move(packet));
+        };
+        auto event = [this](std::uint8_t code, std::vector<std::uint8_t> eventParams) { Event(code, eventParams); };
+        std::uint8_t status = kPageTimeout;
+        std::unique_ptr<ClassicLink> link = ClassicLink::Connect(peer, handle, send, event, status);
+        if (link && m_classicCancel) {
+            DestroyLater(std::move(link));
+            status = kUnknownConnection;
+        }
+        if (generation != m_generation) {  // a reset came in between: nobody waits for this
+            DestroyLater(std::move(link));
+            m_classicConnecting = false;
+            return;
+        }
+        const bool connected = link != nullptr;
+        if (connected) {
+            std::lock_guard guard(m_linksLock);
+            m_classic[handle] = ClassicEntry{std::move(link), {}, peer};
+            Log("classic: connected to {:012X} as handle 0x{:04X}", peer, handle);
+        } else {
+            Log("classic: connection to {:012X} not established (status 0x{:02X})", peer, status);
+        }
+        Event(kEvtConnectionComplete, Bytes().u8(status).u16(connected ? handle : 0).le(peer, 6).u8(0x01 /* ACL */).u8(0x00).data());
+        m_classicConnecting = false;
+    });
+}
+
+bool Controller::OnClassicCommand(std::uint16_t opcode, std::span<const std::uint8_t> params) {
+    Reader r(params);
+    // The link of a connection handle or a device address; called with m_linksLock held.
+    auto byHandle = [this](std::uint16_t handle) -> ClassicLink* {
+        const auto it = m_classic.find(handle & 0x0FFF);
+        return it == m_classic.end() ? nullptr : it->second.link.get();
+    };
+    auto byAddress = [this](std::uint64_t address) -> ClassicLink* {
+        for (auto& [handle, entry] : m_classic)
+            if (entry.address == address) return entry.link.get();
+        return nullptr;
+    };
+    // Replies to the controller's security questions: Command Complete with the address, then
+    // the link carries on.
+    auto reply = [&](auto&& action) {
+        const std::uint64_t peer = r.le(6);
+        CommandComplete(opcode, Hci::kSuccess, Bytes().le(peer, 6).data());
+        std::lock_guard guard(m_linksLock);
+        if (ClassicLink* link = byAddress(peer)) action(*link);
+        return true;
+    };
+    // A command answered with Command Status and then its own event, for a classic handle.
+    auto withLink = [&](std::uint16_t handle, auto&& eventOf) {
+        bool known = false;
+        {
+            std::lock_guard guard(m_linksLock);
+            known = byHandle(handle) != nullptr;
+        }
+        CommandStatus(opcode, known ? Hci::kSuccess : kUnknownConnection);
+        if (known) eventOf();
+        return true;
+    };
+    // A per-connection setting answered with Command Complete: status, handle (and `extra`).
+    auto setting = [&](std::uint16_t handle, std::vector<std::uint8_t> extra) {
+        bool known = false;
+        {
+            std::lock_guard guard(m_linksLock);
+            known = byHandle(handle) != nullptr || m_links.contains(handle & 0x0FFF);
+        }
+        Bytes answer;
+        answer.u16(handle);
+        if (known) answer.raw(extra);
+        Bytes event;
+        event.u8(Hci::kEvtCommandComplete).u8(static_cast<std::uint8_t>(4 + answer.size())).u8(1).u16(opcode).u8(known ? Hci::kSuccess : kUnknownConnection).raw(answer.data());
+        m_send(Hci::PacketType::Event, event.take());
+        return true;
+    };
+
+    switch (opcode) {
+    case kCreateConnection: CreateConnection(params); return true;
+    case kCreateConnectionCancel: {
+        const std::uint64_t peer = r.le(6);
+        const bool pending = m_classicConnecting && m_classicPeer == peer;
+        if (pending) m_classicCancel = true;
+        Bytes event;
+        event.u8(Hci::kEvtCommandComplete).u8(10).u8(1).u16(opcode).u8(pending ? Hci::kSuccess : kUnknownConnection).le(peer, 6);
+        m_send(Hci::PacketType::Event, event.take());
+        return true;
+    }
+    case kAuthenticationRequested: {
+        const std::uint16_t handle = r.u16();
+        std::lock_guard guard(m_linksLock);
+        ClassicLink* link = byHandle(handle);
+        CommandStatus(opcode, link ? Hci::kSuccess : kUnknownConnection);
+        if (link) link->Authenticate();
+        return true;
+    }
+    case kSetEncryption: {
+        // The radio link is Windows'; Windows encrypts it with the device. Report what Android asked.
+        const std::uint16_t handle = r.u16();
+        const std::uint8_t enable = r.u8();
+        return withLink(handle, [&] { Event(kEvtEncryptionChange, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).u8(enable ? 0x01 : 0x00).data()); });
+    }
+    case kLinkKeyReply: return reply([](ClassicLink& link) { link.LinkKeyReply(true); });
+    case kLinkKeyNegativeReply: return reply([](ClassicLink& link) { link.LinkKeyReply(false); });
+    case kIoCapabilityReply: return reply([](ClassicLink& link) { link.IoCapabilityReply(true); });
+    case kIoCapabilityNegativeReply: return reply([](ClassicLink& link) { link.IoCapabilityReply(false); });
+    case kUserConfirmationReply: return reply([](ClassicLink& link) { link.UserConfirmation(true); });
+    case kUserConfirmationNegativeReply: return reply([](ClassicLink& link) { link.UserConfirmation(false); });
+    case kUserPasskeyReply:
+    case kUserPasskeyNegativeReply: return reply([](ClassicLink&) {});  // never asked: Windows' passkeys come as PIN requests
+    case kPinCodeReply: {
+        const std::uint64_t peer = r.le(6);
+        const std::size_t length = std::min<std::size_t>(r.u8(), 16);
+        const auto pin = r.bytes(16);
+        CommandComplete(opcode, Hci::kSuccess, Bytes().le(peer, 6).data());
+        std::lock_guard guard(m_linksLock);
+        if (ClassicLink* link = byAddress(peer)) link->PinCode(std::string(pin.begin(), pin.begin() + static_cast<std::ptrdiff_t>(length)));
+        return true;
+    }
+    case kPinCodeNegativeReply: return reply([](ClassicLink& link) { link.PinCode(std::nullopt); });
+    case kReadRemoteFeatures: {
+        const std::uint16_t handle = r.u16();
+        return withLink(handle, [&] { Event(kEvtReadRemoteFeaturesComplete, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).le(kLmpFeaturesPage0, 8).data()); });
+    }
+    case kReadRemoteExtendedFeatures: {
+        const std::uint16_t handle = r.u16();
+        const std::uint8_t page = r.u8();
+        const std::uint64_t features = page == 0 ? kLmpFeaturesPage0 : page == 1 ? kRemoteHostFeatures : 0;
+        return withLink(handle, [&] {
+            Event(kEvtReadRemoteExtendedFeaturesComplete, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).u8(page).u8(1).le(features, 8).data());
+        });
+    }
+    case kReadClockOffset: {
+        const std::uint16_t handle = r.u16();
+        return withLink(handle, [&] { Event(kEvtReadClockOffsetComplete, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).u16(0).data()); });
+    }
+    case kChangePacketType: {
+        const std::uint16_t handle = r.u16(), types = r.u16();
+        return withLink(handle, [&] { Event(kEvtPacketTypeChanged, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).u16(types).data()); });
+    }
+    case kSniffMode: {
+        const std::uint16_t handle = r.u16(), maxInterval = r.u16();
+        return withLink(handle, [&] { Event(kEvtModeChange, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).u8(0x02).u16(maxInterval).data()); });
+    }
+    case kExitSniffMode: {
+        const std::uint16_t handle = r.u16();
+        return withLink(handle, [&] { Event(kEvtModeChange, Bytes().u8(Hci::kSuccess).u16(handle & 0x0FFF).u8(0x00).u16(0).data()); });
+    }
+    case kRoleDiscovery: return setting(r.u16(), {0x00});  // central
+    case kReadLinkPolicy: return setting(r.u16(), Bytes().u16(0x0005).take());  // role switch, sniff
+    case kReadSupervisionTimeout: return setting(r.u16(), Bytes().u16(0x7D00).take());
+    case kReadEncryptionKeySize: return setting(r.u16(), {16});
+    case kWriteLinkPolicy:
+    case kSniffSubrating:
+    case kWriteFlushTimeout:
+    case kWriteSupervisionTimeout: return setting(r.u16(), {});
+    default: return false;
+    }
+}
+
+// The controller keeps no link keys (Android's stack holds them): nothing to delete.
+std::vector<std::uint8_t> Controller::DeleteStoredLinkKey(std::span<const std::uint8_t>) { return Bytes().u16(0).take(); }
+
+std::vector<std::uint8_t> Controller::ReadInquiryMode(std::span<const std::uint8_t>) {
+    std::lock_guard guard(m_lock);
+    return {m_inquiryMode};
+}
+
+std::vector<std::uint8_t> Controller::WriteInquiryMode(std::span<const std::uint8_t> params) {
+    Reader r(params);
+    const std::uint8_t mode = r.u8();
+    if (mode > 2) throw HciStatus{Hci::kInvalidParameters};
+    std::lock_guard guard(m_lock);
+    m_inquiryMode = mode;
+    return {};
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -596,21 +920,25 @@ std::vector<std::uint8_t> Controller::Ok(std::span<const std::uint8_t>) { return
 
 std::vector<std::uint8_t> Controller::Reset(std::span<const std::uint8_t>) {
     m_scanner.Stop();
-    m_inquiry.request_stop();
+    StopInquiry();
     // Connections end with a reset (the HAL sends one when Bluetooth is turned off); a connection
     // attempt in progress is dropped without an event (its generation is gone).
     ++m_generation;
     CancelConnect();
+    m_classicCancel = true;
     {
         std::lock_guard guard(m_linksLock);
         for (auto& entry : m_links) DestroyLater(std::move(entry.second.link));
+        for (auto& entry : m_classic) DestroyLater(std::move(entry.second.link));
         m_links.clear();
+        m_classic.clear();
     }
     std::lock_guard guard(m_lock);
     m_scanning = false;
     m_filterDuplicates = false;
     m_activeScan = true;
     m_reported.clear();
+    m_inquiryMode = 0;
     Log("hci: reset");
     return {};
 }

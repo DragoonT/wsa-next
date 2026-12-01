@@ -4,6 +4,7 @@
 #include <shellapi.h>
 #include <ShlObj.h>
 #include "host/Host.h"
+#include "host/AdbRelay.h"
 #include "host/Guest.h"
 #include "host/Registration.h"
 #include "host/Tray.h"
@@ -197,7 +198,8 @@ int RunBackground() {
     std::jthread apps = StartBridge([](std::stop_token stop) { Apk::RunRelay(stop); });
     // A newer WSA-Next or Android release: the icon's dot (host/Updates.h).
     std::jthread updates = StartBridge([](std::stop_token stop) { RunUpdateCheck(stop); });
-    std::jthread bluetooth, elevation;
+    std::atomic<bool> adbEnded{false};
+    std::jthread bluetooth, elevation, adb;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
     // A bridge that follows its setting: started when turned on, stopped (and joined) when off.
@@ -219,6 +221,17 @@ int RunBackground() {
     Bio::Elevation::Mode mode = bridgeMode();
     for (;;) {
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
+        // adb on 127.0.0.1:58526 while WSA's developer mode is on. The relay ends at once while WSA's
+        // own WsaClient holds the port (it serves adb itself then), and at the next adb client once
+        // WSA Settings turned the mode off: each reload tries again.
+        if (adbEnded.exchange(false) && adb.joinable()) {
+            adb.join();
+            adb = {};
+        }
+        follow(adb, Install::DeveloperMode(), [&adbEnded](std::stop_token stop) {
+            Adb::RunRelay(stop);
+            adbEnded = true;
+        });
         if (const Bio::Elevation::Mode now = bridgeMode(); now != mode) {
             mode = now;
             if (elevation.joinable()) {  // reconnects below with the new settings
@@ -308,6 +321,14 @@ Result<> SetBluetoothEnabled(bool enabled) {
         return {};
     }
     return Start();
+}
+
+Result<bool> SetDeveloperMode(bool enabled) {
+    if (auto r = Install::SetDeveloperMode(enabled); !r) return std::unexpected(r.error());
+    const bool live = Apk::ApplyDeveloperMode(enabled);
+    if (Running()) Signal(kReloadEvent);  // the adb relay follows the setting
+    else if (enabled) (void)Start();
+    return live;
 }
 
 bool ElevationEnabled() { return Settings::ReadDword(kElevationSetting, 0) != 0; }

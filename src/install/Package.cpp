@@ -467,6 +467,8 @@ Result<> SetDeveloperMode(bool enabled) {
     }
 }
 
+Result<> OpenWsaDeveloperSettings() { return OpenUri(L"wsa-settings:developers"); }
+
 std::uint64_t VmMemory() {
     try {
         const auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)

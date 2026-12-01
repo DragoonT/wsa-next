@@ -8,8 +8,6 @@
 #define IDI_ANDROID_SETTINGS 2  // the Start menu entry for Android's Settings (icon number 1)
 
 // General
-#define IDS_ON                           10000
-#define IDS_OFF                          10001
 #define IDS_UNKNOWN                      10002
 #define IDS_OK                           10003
 #define IDS_CANCEL                       10004
@@ -198,7 +196,6 @@
 #define IDS_ABOUT_TEXT                   15009
 #define IDS_CLI_HEADING                  15010
 #define IDS_FOLDER_PICK                  15011
-#define IDS_DONE_HEADING                 15012
 #define IDS_RESTART_HEADING              15013
 #define IDS_RESTART_OK                   15014
 #define IDS_HELP_MESSAGE                 15015
@@ -226,9 +223,6 @@
 #define IDS_ROLLBACK_HEADING             15035
 #define IDS_ROLLBACK_TEXT                15036
 #define IDS_ROLLBACK_OK                  15037
-#define IDS_DEV_MODE_HEADING             15038
-#define IDS_DEV_MODE_TEXT                15039
-#define IDS_DEV_MODE_OK                  15040
 #define IDS_BACKUP_PICK                  15041
 #define IDS_RESTORE_PICK                 15042
 #define IDS_RESTORE_HEADING              15043

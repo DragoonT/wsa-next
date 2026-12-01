@@ -5,8 +5,6 @@
 #locale=id
 
 # General
-10000=aktif
-10001=nonaktif
 10002=tidak diketahui
 10003=OK
 10004=Batal
@@ -185,7 +183,6 @@
 15009={0} {1}\nWindows Subsystem untuk Android dengan Android 15, dibangun dari AOSP, di platform WSA 2407 milik Microsoft.\n\n{2}\nhttps://github.com/{3}\n\nAndroid adalah merek dagang Google LLC. Windows Subsystem for Android adalah produk Microsoft Corporation; WSA-Next tidak berafiliasi dengan keduanya.
 15010=Baris perintah
 15011=Folder instalasi WSA-Next
-15012=WSA-Next sudah terinstal
 15013=Perlu mulai ulang
 15014=Mulai ulang sekarang
 15015={} juga berjalan dari command prompt dan skrip. Baris perintah selalu berbahasa Inggris agar keluarannya dapat diproses secara otomatis.
@@ -308,6 +305,8 @@
 17061=Folder Windows dibagikan dengan Android: muncul sebagai Windows di penyimpanannya.
 17062=Folder Windows tidak lagi dibagikan dengan Android.
 17063=WSA terdaftar dari folder yang sudah tidak ada. Pendaftaran itu dihapus, data Android Anda tetap ada, dan WSA didaftarkan ulang dari sini.
+17064=Mode pengembang aktif: adb connect {}
+17065=Mode pengembang nonaktif: adb tidak lagi menjangkau Android.
 
 # Errors
 18000=Hanya alamat https:// yang didukung (http:// hanya untuk localhost).
@@ -415,11 +414,6 @@
 11044=Buka folder bersama
 11045=Mode pengembang (adb)
 11046=Salin alamat adb
-15038=Aktifkan mode pengembang WSA?
-15039=adb lalu menjangkau Android di {}: program apa pun di PC ini dapat terhubung, dan Android meminta izin sekali untuk setiap kunci adb baru.\n\nAktifkan hanya selama Anda memakai adb. Android dimulai ulang untuk menerapkannya.
-15040=Aktifkan
-17064=Mode pengembang aktif: adb connect {}
-17065=Mode pengembang nonaktif: adb tidak lagi menjangkau Android.
 17066=Disalin ke papan klip: {}
 19138=Aplikasi Android (.apk, .apks, .apkm, .xapk)
 11047=Cadangkan data Android…

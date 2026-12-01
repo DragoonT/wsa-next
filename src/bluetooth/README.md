@@ -2,7 +2,9 @@
 
 Gives Android in WSA the PC's own Bluetooth adapter - no USB dongle. Any BLE device Windows can
 see works, including devices Windows has no driver for (scales, sensors, beacons, OBD-II BLE
-adapters, fitness bands): WinRT exposes their advertisements and every GATT service.
+adapters, fitness bands): WinRT exposes their advertisements and every GATT service. Classic
+devices are found by Windows' own inquiry, paired by Windows, and their RFCOMM services (serial
+port, companion app channels) reach Android through Windows' RFCOMM sockets.
 Part of `WSA-Next.exe` (`WSA-Next.exe bluetooth`), free like the rest of WSA-Next.
 
 ```
@@ -11,7 +13,8 @@ Android apps -> Android Bluetooth stack (com.android.bluetooth, unchanged)
              == H4 over a Hyper-V socket (the HAL listens on vsock port 0x57534254 "WSBT",
                 the bridge connects when WSA's VM is up) ==
              -> Controller: an emulated Bluetooth controller
-             -> WinRT: BluetoothLEAdvertisementWatcher, BluetoothLEDevice / GATT
+             -> WinRT: BluetoothLEAdvertisementWatcher, BluetoothLEDevice / GATT,
+                DeviceWatcher (classic inquiry), BluetoothDevice / RfcommDeviceService, pairing
              -> the PC's adapter
 ```
 
@@ -23,6 +26,10 @@ Android apps -> Android Bluetooth stack (com.android.bluetooth, unchanged)
 | Controller | `Controller.*`, `Hci.*`, `Bytes.h` | dual-mode Bluetooth 4.2 identity (LMP page 0 of RootCanal's CSR preset, Apache 2.0), BD_ADDR = the PC's adapter, supported-commands mask built from the implemented handlers (`Opcodes.inc`, generated from RootCanal's `hci_packets.pdl`) |
 | LE scanning | `Scanner.*` | advertisements -> LE Advertising Reports (AD structures rebuilt from WinRT data sections, 31 bytes max) |
 | LE links | `LeLink.*`, `L2cap.*` | LE Create Connection -> `BluetoothLEDevice` + `GattSession` (MaintainConnection); a snapshot of the GATT database with the device's handles answers discovery; reads, writes (also prepared/long), CCCD writes -> WinRT subscriptions -> notifications/indications; one worker thread per link keeps ATT in order; ACL reassembly/fragmentation and Number of Completed Packets credits; HCI Reset closes all links |
+| Classic discovery | `Inquiry.*` | HCI Inquiry -> a device watcher on Bluetooth association endpoints (Windows runs the inquiry) -> (Extended) Inquiry Results with name and class of device; devices paired with Windows are listed while in reach; Remote Name Request also sends the Remote Host Supported Features notification (also for a dual-mode device Android saw only over LE), without which Android falls back to legacy PIN pairing |
+| Classic links | `ClassicLink.*` | Create Connection -> `BluetoothDevice`; L2CAP signaling for PSM 1 (SDP) and 3 (RFCOMM), other PSMs refused; pairing: Windows pairs for real (`DeviceInformationCustomPairing`) and its ceremony is mirrored to Android as Secure Simple Pairing (Just Works, the number to compare, the passkey to type on the device, or a PIN typed in Android), and Android's answer goes to Windows; a link key Android keeps is accepted while Windows' pairing stands |
+| SDP | `Sdp.*` | the device's RFCOMM services (`GetRfcommServicesAsync`) with their raw SDP attributes as records; Service Search, Service Attribute and Service Search Attribute with continuation; headset, hands-free, A2DP, AVRCP, HID and device ID records stay with Windows |
+| RFCOMM | `Rfcomm.*` | the device's side of the multiplexer: frames and FCS, parameter negotiation, modem status, port negotiation, credit-based flow control; each DLC is a Windows `StreamSocket` to the same service of the device (reader and writer threads; Android's credits pace the reader) |
 | Log | `Log.*` | `%LOCALAPPDATA%\WSA-Next\bluetooth.log` plus the console |
 
 | Background and autostart | `src/host/Host.*` | the bridge runs in WSA-Next's background host (`WSA-Next.exe host --background`, one per session, mutex `Local\WSA-Next.Host`, events `...Host.Stop` / `...Host.Reload`) next to the Windows Hello bridge; it runs while the setting `Bluetooth` is 1; Task Scheduler task "WSA-Next" starts the host at logon with the highest privileges |
@@ -48,7 +55,15 @@ Ways to run it:
    primary services, battery level read by UUID - the real 85 % -, characteristic discovery,
    disconnection)*
 3. Pairing: SMP emulated towards Android, the real pairing done by Windows.
-4. Classic Bluetooth: RFCOMM / SPP through `RfcommDeviceService` (paired devices).
+4. Classic Bluetooth: inquiry, pairing, SDP and RFCOMM through Windows. *(verified in WSA:
+   Android's discovery lists classic devices with names and classes; bonding with a phone paired
+   with Windows; SDP after bonding returns the phone's nine RFCOMM services; an RFCOMM socket
+   reaches Windows' connect; with Windows' socket pointed at a local echo server for the test,
+   an Android RFCOMM socket connected in 0.2 s and 2 MB went both ways with matching checksums.
+   Headphones paired with Windows (Jabra Evolve 65 TE): bonded in Android's Bluetooth settings
+   in 4 s with Secure Simple Pairing, Android only asking to confirm; their RFCOMM services are
+   headset and hands-free, which stay with Windows.)*
 
 Windows keeps HID over GATT (0x1812) for itself: keyboards, mice and gamepads keep working
-through Windows input instead. Audio stays with Windows as well.
+through Windows input instead. Audio stays with Windows as well: headset, hands-free, A2DP and
+AVRCP records are not offered to Android, which connects only a device's RFCOMM services.

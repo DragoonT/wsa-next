@@ -5,8 +5,6 @@
 #locale=vi
 
 # General
-10000=bật
-10001=tắt
 10002=không rõ
 10003=OK
 10004=Hủy
@@ -185,7 +183,6 @@
 15009={0} {1}\nHệ thống con Windows dành cho Android với Android 15, biên dịch từ AOSP, trên nền tảng WSA 2407 của Microsoft.\n\n{2}\nhttps://github.com/{3}\n\nAndroid là nhãn hiệu của Google LLC. Windows Subsystem for Android là sản phẩm của Microsoft Corporation; WSA-Next không liên kết với công ty nào trong hai công ty này.
 15010=Dòng lệnh
 15011=Thư mục cài đặt WSA-Next
-15012=WSA-Next đã được cài đặt
 15013=Cần khởi động lại
 15014=Khởi động lại ngay
 15015={} cũng chạy được từ dấu nhắc lệnh và trong tập lệnh. Dòng lệnh luôn bằng tiếng Anh để có thể xử lý kết quả đầu ra tự động.
@@ -308,6 +305,8 @@
 17061=Thư mục Windows đã được chia sẻ với Android: chúng xuất hiện dưới tên Windows trong bộ nhớ.
 17062=Thư mục Windows không còn được chia sẻ với Android.
 17063=WSA được đăng ký từ một thư mục không còn tồn tại. Bản đăng ký đó bị xóa, dữ liệu Android của bạn được giữ lại và WSA được đăng ký lại từ đây.
+17064=Đã bật chế độ nhà phát triển: adb connect {}
+17065=Đã tắt chế độ nhà phát triển: adb không còn kết nối tới Android.
 
 # Errors
 18000=Chỉ hỗ trợ địa chỉ https:// (http:// chỉ cho localhost).
@@ -415,11 +414,6 @@
 11044=Mở thư mục dùng chung
 11045=Chế độ nhà phát triển (adb)
 11046=Sao chép địa chỉ adb
-15038=Bật chế độ nhà phát triển của WSA?
-15039=Khi đó adb kết nối tới Android tại {}: mọi chương trình trên PC này đều có thể kết nối, và Android hỏi một lần để cho phép mỗi khóa adb mới.\n\nChỉ bật trong lúc dùng adb. Android khởi động lại để áp dụng.
-15040=Bật
-17064=Đã bật chế độ nhà phát triển: adb connect {}
-17065=Đã tắt chế độ nhà phát triển: adb không còn kết nối tới Android.
 17066=Đã sao chép vào bảng tạm: {}
 19138=Ứng dụng Android (.apk, .apks, .apkm, .xapk)
 11047=Sao lưu dữ liệu Android…

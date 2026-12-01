@@ -50,6 +50,11 @@ Result<std::vector<AppEntry>> ListApps(std::stop_token stop);
 Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop);
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop);
 
+// WSA's developer mode applied to a running Android at once, as WSA's own switch does it
+// (Developer options and adb; adbd listens on vsock 5555). False when Android does not run or is
+// still starting, or its release has no such request: WSA applies the setting at Android's start.
+bool ApplyDeveloperMode(bool enabled);
+
 // Whether the background host of this session takes installations (its pipe exists).
 [[nodiscard]] bool HostListening();
 

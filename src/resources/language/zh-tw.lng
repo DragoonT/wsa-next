@@ -5,8 +5,6 @@
 #locale=zh-tw,zh-hant,zh-hant-tw,zh-hk,zh-hant-hk,zh-mo,zh-hant-mo
 
 # General
-10000=開
-10001=關
 10002=未知
 10003=確定
 10004=取消
@@ -185,7 +183,6 @@
 15009={0} {1}\n適用於 Android 的 Windows 子系統，搭載以 AOSP 建置的 Android 15，執行於 Microsoft 的 WSA 2407 平台。\n\n{2}\nhttps://github.com/{3}\n\nAndroid 是 Google LLC 的商標。Windows Subsystem for Android 是 Microsoft Corporation 的產品；WSA-Next 與這兩家公司均無關聯。
 15010=命令列
 15011=WSA-Next 安裝資料夾
-15012=WSA-Next 已安裝
 15013=需要重新啟動
 15014=立即重新啟動
 15015={} 也可在命令提示字元與指令碼中執行。命令列一律使用英文，以便程式剖析其輸出。
@@ -308,6 +305,8 @@
 17061=Windows 資料夾已與 Android 共用：在其儲存空間中顯示為 Windows。
 17062=Windows 資料夾不再與 Android 共用。
 17063=WSA 註冊自一個已不存在的資料夾。將移除該註冊（保留你的 Android 資料），並從此處重新註冊 WSA。
+17064=開發人員模式已開啟: adb connect {}
+17065=開發人員模式已關閉: adb 不再連線到 Android。
 
 # Errors
 18000=僅支援 https:// 位址（http:// 僅限 localhost）。
@@ -415,11 +414,6 @@
 11044=開啟共用資料夾
 11045=開發人員模式 (adb)
 11046=複製 adb 位址
-15038=要開啟 WSA 的開發人員模式嗎?
-15039=之後 adb 可透過 {} 連線到 Android:這台電腦上的任何程式都能連線,Android 會對每個新的 adb 金鑰詢問一次是否允許。\n\n只在使用 adb 時開啟。Android 會重新啟動以套用此設定。
-15040=開啟
-17064=開發人員模式已開啟: adb connect {}
-17065=開發人員模式已關閉: adb 不再連線到 Android。
 17066=已複製到剪貼簿: {}
 19138=Android 應用程式 (.apk, .apks, .apkm, .xapk)
 11047=備份 Android 資料…

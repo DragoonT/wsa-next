@@ -343,11 +343,41 @@ int AnswerManage(const char* what, const std::string& package) {
   return ok ? 0 : 1;
 }
 
+// WSA's developer mode as its own switch applies it (protocol.h, kDeveloperMagic).
+int AnswerDeveloper(bool enabled) {
+  if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::seconds(2))) {
+    Answer(kNotReady, "");
+    return 0;
+  }
+  const std::string value = enabled ? "1" : "0";
+  std::string output;
+  for (const char* setting : {"development_settings_enabled", "adb_enabled"}) {
+    if (Run({"/system/bin/cmd", "settings", "put", "global", setting, value}, output) != 0) {
+      Answer(kInstallFailed, Trimmed(output).empty() ? std::string("Cannot set ") + setting : Trimmed(output));
+      return 1;
+    }
+  }
+  (void)Run({"/system/bin/cmd", "settings", "put", "global", "adb_wifi_enabled", "0"}, output);
+  (void)Run({"/system/bin/cmd", "package", enabled ? "enable" : "disable",
+             "com.android.settings/com.android.settings.Settings$DevelopmentSettingsActivity"},
+            output);
+  Answer(kInstallDone, "");
+  return 0;
+}
+
 int InstallFromHost() {
   InstallHeader header;
   if (!ReadAll(0, &header, sizeof header)) return 1;  // the host went away
   const bool query = header.magic == kQueryMagic, list = header.magic == kListMagic;
   const bool manage = header.magic == kUninstallMagic || header.magic == kClearMagic;
+  const bool developer = header.magic == kDeveloperMagic;
+  if (developer) {
+    if (header.version != kInstallVersion || header.packageLength != 0 || header.count > 1) {
+      Answer(kInstallInvalid, "Unsupported request");
+      return 1;
+    }
+    return AnswerDeveloper(header.count == 1);
+  }
   if (!query && !list && !manage && (header.magic != kInstallMagic || header.count == 0 || header.count > kInstallMaxFiles)) {
     Answer(kInstallInvalid, "Unsupported request");
     return 1;

@@ -5,8 +5,6 @@
 #locale=ko
 
 # General
-10000=켜짐
-10001=꺼짐
 10002=알 수 없음
 10003=확인
 10004=취소
@@ -185,7 +183,6 @@
 15009={0} {1}\nAOSP에서 빌드한 Android 15를 탑재한 Windows Subsystem for Android로, Microsoft의 WSA 2407 플랫폼을 기반으로 합니다.\n\n{2}\nhttps://github.com/{3}\n\nAndroid는 Google LLC의 상표입니다. Windows Subsystem for Android는 Microsoft Corporation의 제품이며, WSA-Next는 두 회사와 관련이 없습니다.
 15010=명령줄
 15011=WSA-Next 설치 폴더
-15012=WSA-Next가 설치되었습니다
 15013=다시 시작 필요
 15014=지금 다시 시작
 15015={}은(는) 명령 프롬프트와 스크립트에서도 실행됩니다. 출력을 자동으로 처리할 수 있도록 명령줄은 항상 영어입니다.
@@ -308,6 +305,8 @@
 17061=Windows 폴더가 Android와 공유됩니다: 저장소에 Windows로 표시됩니다.
 17062=Windows 폴더가 더 이상 Android와 공유되지 않습니다.
 17063=WSA가 더 이상 존재하지 않는 폴더에서 등록되어 있습니다. 이 등록을 제거하고(Android 데이터는 유지됨) 여기에서 WSA를 다시 등록합니다.
+17064=개발자 모드 켜짐: adb connect {}
+17065=개발자 모드 꺼짐: adb가 더 이상 Android에 연결되지 않습니다.
 
 # Errors
 18000=https:// 주소만 지원됩니다(http://는 localhost에서만).
@@ -415,11 +414,6 @@
 11044=공유 폴더 열기
 11045=개발자 모드(adb)
 11046=adb 주소 복사
-15038=WSA 개발자 모드를 켤까요?
-15039=그러면 adb가 {}에서 Android에 연결됩니다. 이 PC의 모든 프로그램이 연결할 수 있으며, Android는 새 adb 키마다 한 번 허용 여부를 묻습니다.\n\nadb를 사용하는 동안에만 켜 두세요. 적용하려면 Android가 다시 시작됩니다.
-15040=켜기
-17064=개발자 모드 켜짐: adb connect {}
-17065=개발자 모드 꺼짐: adb가 더 이상 Android에 연결되지 않습니다.
 17066=클립보드에 복사됨: {}
 19138=Android 앱(.apk, .apks, .apkm, .xapk)
 11047=Android 데이터 백업…

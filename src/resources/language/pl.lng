@@ -5,8 +5,6 @@
 #locale=pl
 
 # General
-10000=wł.
-10001=wył.
 10002=nieznany
 10003=OK
 10004=Anuluj
@@ -185,7 +183,6 @@
 15009={0} {1}\nPodsystem Windows dla Androida z Androidem 15, zbudowanym z AOSP, na platformie WSA 2407 firmy Microsoft.\n\n{2}\nhttps://github.com/{3}\n\nAndroid jest znakiem towarowym Google LLC. Windows Subsystem for Android jest produktem Microsoft Corporation; WSA-Next nie jest powiązany z żadną z tych firm.
 15010=Wiersz poleceń
 15011=Folder instalacji WSA-Next
-15012=WSA-Next jest zainstalowany
 15013=Wymagane ponowne uruchomienie
 15014=Uruchom ponownie teraz
 15015={} działa także z wiersza poleceń i w skryptach. Wiersz poleceń jest zawsze po angielsku, żeby jego wyniki dało się przetwarzać.
@@ -308,6 +305,8 @@
 17061=Foldery Windows są udostępnione Androidowi: widać je jako Windows w jego pamięci.
 17062=Foldery Windows nie są już udostępniane Androidowi.
 17063=WSA jest zarejestrowany z folderu, którego już nie ma. Ta rejestracja zostaje usunięta, dane Androida zostają, a WSA jest rejestrowany ponownie stąd.
+17064=Tryb deweloperski włączony: adb connect {}
+17065=Tryb deweloperski wyłączony: adb nie łączy się już z Androidem.
 
 # Errors
 18000=Obsługiwane są tylko adresy https:// (http:// tylko dla localhost).
@@ -415,11 +414,6 @@
 11044=Otwórz folder współdzielony
 11045=Tryb deweloperski (adb)
 11046=Kopiuj adres adb
-15038=Włączyć tryb deweloperski WSA?
-15039=adb połączy się wtedy z Androidem pod adresem {}: może to zrobić każdy program na tym komputerze, a Android raz zapyta o zgodę dla każdego nowego klucza adb.\n\nWłączaj go tylko na czas pracy z adb. Android uruchomi się ponownie, żeby go przyjąć.
-15040=Włącz
-17064=Tryb deweloperski włączony: adb connect {}
-17065=Tryb deweloperski wyłączony: adb nie łączy się już z Androidem.
 17066=Skopiowano do schowka: {}
 19138=Aplikacje Androida (.apk, .apks, .apkm, .xapk)
 11047=Kopia zapasowa danych Androida…

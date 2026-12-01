@@ -5,8 +5,6 @@
 #locale=pt,pt-br,pt-pt
 
 # General
-10000=ativado
-10001=desativado
 10002=desconhecido
 10003=OK
 10004=Cancelar
@@ -185,7 +183,6 @@
 15009={0} {1}\nSubsistema do Windows para Android com Android 15, compilado a partir do AOSP, na plataforma WSA 2407 da Microsoft.\n\n{2}\nhttps://github.com/{3}\n\nAndroid é uma marca registrada da Google LLC. O Windows Subsystem for Android é um produto da Microsoft Corporation; o WSA-Next não é afiliado a nenhuma das duas.
 15010=Linha de comando
 15011=Pasta de instalação do WSA-Next
-15012=O WSA-Next está instalado
 15013=Reinicialização necessária
 15014=Reiniciar agora
 15015={} também funciona no prompt de comando e em scripts. A linha de comando está sempre em inglês, para que sua saída possa ser processada automaticamente.
@@ -308,6 +305,8 @@
 17061=As pastas do Windows estão compartilhadas com o Android: aparecem como Windows no armazenamento.
 17062=As pastas do Windows não são mais compartilhadas com o Android.
 17063=O WSA está registrado a partir de uma pasta que não existe mais. Esse registro é removido, seus dados do Android ficam e o WSA é registrado novamente a partir daqui.
+17064=Modo de desenvolvedor ativado: adb connect {}
+17065=Modo de desenvolvedor desativado: o adb não alcança mais o Android.
 
 # Errors
 18000=Somente endereços https:// são compatíveis (http:// somente para localhost).
@@ -415,11 +414,6 @@
 11044=Abrir a pasta compartilhada
 11045=Modo de desenvolvedor (adb)
 11046=Copiar o endereço do adb
-15038=Ativar o modo de desenvolvedor do WSA?
-15039=O adb então alcança o Android em {}: qualquer programa deste PC pode se conectar, e o Android pergunta uma vez se permite cada nova chave do adb.\n\nAtive-o só enquanto usar o adb. O Android reinicia para aplicá-lo.
-15040=Ativar
-17064=Modo de desenvolvedor ativado: adb connect {}
-17065=Modo de desenvolvedor desativado: o adb não alcança mais o Android.
 17066=Copiado para a área de transferência: {}
 19138=Apps Android (.apk, .apks, .apkm, .xapk)
 11047=Fazer backup dos dados do Android…

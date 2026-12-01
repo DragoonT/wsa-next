@@ -92,10 +92,14 @@ Result<> SetUserFolderSharing(bool enabled);
 [[nodiscard]] std::filesystem::path SharedUserFolder();
 
 // WSA's "Developer mode" (WSA Settings > Advanced settings; off in WSA-Next by default): adb reaches
-// Android at kAdbAddress, and Android asks to allow every new adb key. Read when the VM starts.
+// Android at kAdbAddress. SetDeveloperMode writes the setting, which WSA reads when Android starts;
+// Host::SetDeveloperMode also applies it to a running Android and relays adb (host/AdbRelay.h).
+// WSA Settings switches the same setting through WsaClient's private COM interface, which only it
+// can use; OpenWsaDeveloperSettings opens that page.
 inline constexpr wchar_t kAdbAddress[] = L"127.0.0.1:58526";
 [[nodiscard]] bool DeveloperMode();
 Result<> SetDeveloperMode(bool enabled);
+Result<> OpenWsaDeveloperSettings();
 
 // WSA's "Memory allocated to Windows Subsystem for Android" (WSA Settings > System): the VM's
 // memory in bytes (LocalSettings "VMMemoryAllocation", UInt64), 0 for WSA's own default (no value).

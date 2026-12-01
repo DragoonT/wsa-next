@@ -107,11 +107,11 @@ PRODUCT_COPY_FILES += \
 # calls for good if it is turned on (android/patches/device/google/cuttlefish/0002).
 PRODUCT_SYSTEM_PROPERTIES += ro.com.android.mobiledata=false
 
-# adb lets in only computers the user allowed ("Allow debugging?"), as on a user build. AOSP
-# sets this on user builds only, and on this debuggable build it matters more: Microsoft's vendor
-# init starts adbd on every debuggable build whatever WSA's developer mode says, WsaClient
-# forwards port 58526 on all addresses, and Microsoft's package opens that port to the private
-# network - without it, any computer on a home network had a root shell (adb root).
+# adbd sends every new computer's key to the framework (AOSP sets this on user builds only).
+# The framework's confirmation component is Microsoft's AdbPromptRedirector, which allows every
+# key on a debuggable build, so adb is open to whoever reaches it: WSA-Next's developer mode
+# switch keeps it on 127.0.0.1, WSA Settings' switch lets WsaClient forward port 58526 on all
+# addresses.
 PRODUCT_SYSTEM_PROPERTIES += ro.adb.secure=1
 
 # Device-wide init actions of WSA-Next (the serial console shell of debuggable builds is stopped).

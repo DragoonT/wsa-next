@@ -109,7 +109,17 @@
     <ClInclude Include="src\bluetooth\Crypto.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClCompile Include="src\bluetooth\H4.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClCompile Include="src\bluetooth\Hci.cpp"><Filter>Bluetooth</Filter></ClCompile>
+    <ClCompile Include="src\host\AdbRelay.cpp"><Filter>Host</Filter></ClCompile>
+    <ClInclude Include="src\host\AdbRelay.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\Guest.cpp"><Filter>Host</Filter></ClCompile>
+    <ClCompile Include="src\bluetooth\ClassicLink.cpp"><Filter>Bluetooth</Filter></ClCompile>
+    <ClInclude Include="src\bluetooth\ClassicLink.h"><Filter>Bluetooth</Filter></ClInclude>
+    <ClCompile Include="src\bluetooth\Inquiry.cpp"><Filter>Bluetooth</Filter></ClCompile>
+    <ClInclude Include="src\bluetooth\Inquiry.h"><Filter>Bluetooth</Filter></ClInclude>
+    <ClCompile Include="src\bluetooth\Rfcomm.cpp"><Filter>Bluetooth</Filter></ClCompile>
+    <ClInclude Include="src\bluetooth\Rfcomm.h"><Filter>Bluetooth</Filter></ClInclude>
+    <ClCompile Include="src\bluetooth\Sdp.cpp"><Filter>Bluetooth</Filter></ClCompile>
+    <ClInclude Include="src\bluetooth\Sdp.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClCompile Include="src\bluetooth\L2cap.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClCompile Include="src\bluetooth\LeLink.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClInclude Include="src\bluetooth\L2cap.h"><Filter>Bluetooth</Filter></ClInclude>

@@ -5,8 +5,6 @@
 #locale=tr
 
 # General
-10000=açık
-10001=kapalı
 10002=bilinmiyor
 10003=Tamam
 10004=İptal
@@ -185,7 +183,6 @@
 15009={0} {1}\nAOSP'den derlenmiş Android 15 ile Android için Windows Alt Sistemi, Microsoft'un WSA 2407 platformu üzerinde.\n\n{2}\nhttps://github.com/{3}\n\nAndroid, Google LLC'nin ticari markasıdır. Windows Subsystem for Android, Microsoft Corporation'ın bir ürünüdür; WSA-Next bunların hiçbiriyle bağlantılı değildir.
 15010=Komut satırı
 15011=WSA-Next yükleme klasörü
-15012=WSA-Next yüklü
 15013=Yeniden başlatma gerekli
 15014=Şimdi yeniden başlat
 15015={} komut isteminden ve betiklerden de çalışır. Çıktısı işlenebilsin diye komut satırı her zaman İngilizcedir.
@@ -308,6 +305,8 @@
 17061=Windows klasörleri Android ile paylaşılıyor: depolamasında Windows olarak görünürler.
 17062=Windows klasörleri artık Android ile paylaşılmıyor.
 17063=WSA artık var olmayan bir klasörden kayıtlı. Bu kayıt kaldırılır, Android verileriniz kalır ve WSA buradan yeniden kaydedilir.
+17064=Geliştirici modu açık: adb connect {}
+17065=Geliştirici modu kapalı: adb artık Android’e ulaşmıyor.
 
 # Errors
 18000=Yalnızca https:// adresleri desteklenir (http:// yalnızca localhost için).
@@ -415,11 +414,6 @@
 11044=Paylaşılan klasörü aç
 11045=Geliştirici modu (adb)
 11046=adb adresini kopyala
-15038=WSA geliştirici modu açılsın mı?
-15039=adb bu durumda Android’e {} adresinden ulaşır: bu bilgisayardaki her program bağlanabilir ve Android her yeni adb anahtarı için bir kez izin ister.\n\nYalnızca adb kullandığınız sürece açın. Android bunu uygulamak için yeniden başlar.
-15040=Aç
-17064=Geliştirici modu açık: adb connect {}
-17065=Geliştirici modu kapalı: adb artık Android’e ulaşmıyor.
 17066=Panoya kopyalandı: {}
 19138=Android uygulamaları (.apk, .apks, .apkm, .xapk)
 11047=Android verilerini yedekle…

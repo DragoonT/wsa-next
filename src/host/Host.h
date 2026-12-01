@@ -38,6 +38,12 @@ void Reload();       // the running host reads its settings again (and its icon 
 [[nodiscard]] bool BluetoothEnabled();
 Result<> SetBluetoothEnabled(bool enabled);
 
+// WSA's developer mode (adb) from WSA-Next, without restarting Android: the setting WSA reads at
+// Android's start (DeveloperModeEnabled, the one WSA Settings switches), applied to a running
+// Android at once, and this host's adb relay on 127.0.0.1:58526, which follows the setting.
+// True when a running Android took it at once.
+Result<bool> SetDeveloperMode(bool enabled);
+
 // Root for Android apps, each request confirmed with Windows Hello (setting "Elevation", off by
 // default): applied to the running host like Bluetooth.
 [[nodiscard]] bool ElevationEnabled();

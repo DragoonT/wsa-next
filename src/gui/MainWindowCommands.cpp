@@ -517,14 +517,13 @@ void MainWindow::ToggleShareFolders() {
     }
 }
 
-// WSA's developer mode: adb at 127.0.0.1:58526. Turning it on asks first (any program on this PC
-// may then talk to adb; Android still asks to allow each new adb key). WSA reads it when its VM
-// starts, so a running Android restarts, as for the shared folders.
+// WSA's developer mode (adb at 127.0.0.1:58526), switched without restarting Android (#7): WSA's
+// own setting, applied to a running Android at once, and adb relayed by the background host from
+// this PC only. WSA Settings' switch works side by side on the same setting. The menu's check
+// mark shows it.
 void MainWindow::ToggleDeveloperMode() {
     const bool enable = !Install::DeveloperMode();
-    if (enable && !Confirm(m_hwnd, Text::Get(IDS_DEV_MODE_HEADING), Text::Format(IDS_DEV_MODE_TEXT, Install::kAdbAddress), Text::Get(IDS_DEV_MODE_OK), true))
-        return;
-    if (auto r = Install::SetDeveloperMode(enable); !r) {
+    if (auto r = Host::SetDeveloperMode(enable); !r) {
         Log(Level::Error, r.error());
         SetStatus(Level::Error, r.error());
         return;
@@ -532,10 +531,6 @@ void MainWindow::ToggleDeveloperMode() {
     const std::wstring text = enable ? Text::Format(IDS_LOG_DEV_MODE_ON, Install::kAdbAddress) : Text::Get(IDS_LOG_DEV_MODE_OFF);
     Log(Level::Success, text);
     SetStatus(Level::Success, text);
-    if (!m_busy && Guest::FindWsaVm()) {
-        m_relaunchAfterStop = true;
-        StopWsa();
-    }
 }
 
 // The memory of WSA's VM (WSA's own setting, as in WSA Settings > System), from Android's next start:

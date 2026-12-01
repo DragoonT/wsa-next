@@ -32,6 +32,7 @@ constexpr std::uint32_t kQueryMagic = 0x51415357;    // 'W','S','A','Q'
 constexpr std::uint32_t kListMagic = 0x4C415357;     // 'W','S','A','L'
 constexpr std::uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr std::uint32_t kClearMagic = 0x43415357;    // 'W','S','A','C'
+constexpr std::uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
 constexpr std::uint32_t kInstallVersion = 1;
 constexpr char kReceived = 'R', kDone = 'O', kNotInstalled = 'N';
 // Client -> host on the pipe, first: what it wants. An installation may start Android; a query
@@ -458,6 +459,27 @@ Result<std::vector<AppEntry>> ListApps(std::stop_token stop) {
 Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop) { return Request(kUninstallMagic, package, stop); }
 
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop) { return Request(kClearMagic, package, stop); }
+
+bool ApplyDeveloperMode(bool enabled) {
+    WSADATA wsa{};
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    struct WsaExit {
+        ~WsaExit() { WSACleanup(); }
+    } wsaExit;
+    auto channel = OpenChannel(true, [](Stage, std::uint64_t, std::uint64_t) {}, 0, {});  // never starts Android
+    if (!channel) return false;
+    std::string head;
+    PutU32(head, kDeveloperMagic);
+    PutU32(head, kInstallVersion);
+    PutU32(head, enabled ? 1 : 0);
+    PutU32(head, 0);
+    char status = 0;
+    std::uint8_t length[2] = {};
+    if (!(*channel)->Write(head.data(), head.size()) || !(*channel)->Read(&status, 1) || !(*channel)->Read(length, 2)) return false;
+    std::string text(static_cast<std::size_t>(length[0] | length[1] << 8), '\0');
+    if (!text.empty() && !(*channel)->Read(text.data(), text.size())) return false;
+    return status == kDone;
+}
 
 bool HostListening() {
     const std::wstring name = PipeName(OwnSession());

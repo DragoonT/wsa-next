@@ -5,8 +5,6 @@
 #locale=zh-cn,zh-hans,zh-hans-cn,zh-sg,zh-hans-sg
 
 # General
-10000=开
-10001=关
 10002=未知
 10003=确定
 10004=取消
@@ -185,7 +183,6 @@
 15009={0} {1}\n适用于 Android 的 Windows 子系统，搭载基于 AOSP 构建的 Android 15，运行于 Microsoft 的 WSA 2407 平台。\n\n{2}\nhttps://github.com/{3}\n\nAndroid 是 Google LLC 的商标。Windows Subsystem for Android 是 Microsoft Corporation 的产品；WSA-Next 与这两家公司均无关联。
 15010=命令行
 15011=WSA-Next 安装文件夹
-15012=WSA-Next 已安装
 15013=需要重启
 15014=立即重启
 15015={} 也可在命令提示符和脚本中运行。命令行始终使用英文，以便程序解析其输出。
@@ -308,6 +305,8 @@
 17061=Windows 文件夹已与 Android 共享：在其存储中显示为 Windows。
 17062=Windows 文件夹不再与 Android 共享。
 17063=WSA 注册自一个已不存在的文件夹。将移除该注册（保留你的 Android 数据），并从此处重新注册 WSA。
+17064=开发者模式已打开: adb connect {}
+17065=开发者模式已关闭: adb 不再连接 Android。
 
 # Errors
 18000=仅支持 https:// 地址（http:// 仅限 localhost）。
@@ -415,11 +414,6 @@
 11044=打开共享文件夹
 11045=开发者模式 (adb)
 11046=复制 adb 地址
-15038=要打开 WSA 的开发者模式吗?
-15039=之后 adb 可通过 {} 连接 Android:此电脑上的任何程序都能连接,Android 会对每个新的 adb 密钥询问一次是否允许。\n\n只在使用 adb 时打开。Android 将重新启动以应用此设置。
-15040=打开
-17064=开发者模式已打开: adb connect {}
-17065=开发者模式已关闭: adb 不再连接 Android。
 17066=已复制到剪贴板: {}
 19138=Android 应用 (.apk, .apks, .apkm, .xapk)
 11047=备份 Android 数据…

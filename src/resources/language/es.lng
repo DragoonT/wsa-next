@@ -5,8 +5,6 @@
 #locale=es
 
 # General
-10000=activado
-10001=desactivado
 10002=desconocido
 10003=Aceptar
 10004=Cancelar
@@ -185,7 +183,6 @@
 15009={0} {1}\nSubsistema de Windows para Android con Android 15, compilado a partir de AOSP, sobre la plataforma WSA 2407 de Microsoft.\n\n{2}\nhttps://github.com/{3}\n\nAndroid es una marca comercial de Google LLC. Windows Subsystem for Android es un producto de Microsoft Corporation; WSA-Next no está afiliado a ninguna de las dos.
 15010=Línea de comandos
 15011=Carpeta de instalación de WSA-Next
-15012=WSA-Next está instalado
 15013=Se necesita reiniciar
 15014=Reiniciar ahora
 15015={} también funciona desde un símbolo del sistema y en scripts. La línea de comandos siempre está en inglés para que su salida pueda procesarse automáticamente.
@@ -308,6 +305,8 @@
 17061=Las carpetas de Windows se comparten con Android: aparecen como Windows en su almacenamiento.
 17062=Las carpetas de Windows ya no se comparten con Android.
 17063=WSA está registrado desde una carpeta que ya no existe. Ese registro se elimina, tus datos de Android se conservan y WSA se vuelve a registrar desde aquí.
+17064=Modo de desarrollador activado: adb connect {}
+17065=Modo de desarrollador desactivado: adb ya no llega a Android.
 
 # Errors
 18000=Solo se admiten direcciones https:// (http:// solo para localhost).
@@ -415,11 +414,6 @@
 11044=Abrir la carpeta compartida
 11045=Modo de desarrollador (adb)
 11046=Copiar la dirección de adb
-15038=¿Activar el modo de desarrollador de WSA?
-15039=adb llegará entonces a Android en {}: cualquier programa de este PC puede conectarse, y Android pregunta una vez si permite cada nueva clave de adb.\n\nActívalo solo mientras uses adb. Android se reinicia para aplicarlo.
-15040=Activar
-17064=Modo de desarrollador activado: adb connect {}
-17065=Modo de desarrollador desactivado: adb ya no llega a Android.
 17066=Copiado al portapapeles: {}
 19138=Aplicaciones de Android (.apk, .apks, .apkm, .xapk)
 11047=Copia de seguridad de los datos de Android…

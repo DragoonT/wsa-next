@@ -145,4 +145,12 @@ constexpr uint32_t kListMagic = 0x4C415357;       // 'W','S','A','L'
 constexpr uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr uint32_t kClearMagic = 0x43415357;      // 'W','S','A','C'
 
+// WSA's developer mode switched from WSA-Next while Android runs (no restart): the same header
+// with this magic, `count` 1 (on) or 0 (off) and no package name. Android gets what WSA's own
+// switch gives it (Microsoft's SettingsRedirectionHandler.setDeveloperMode): Developer options
+// and adb on or off, adb over Wi-Fi off; adbd listens on vsock 5555 (WSA's vendor init), which
+// WSA-Next's host relays to 127.0.0.1:58526. Answers: kInstallDone, kNotReady (Android is still
+// starting: WSA applies its setting itself when it has), kInstallFailed with the message.
+constexpr uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
+
 }  // namespace wsa::elevate

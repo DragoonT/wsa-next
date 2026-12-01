@@ -5,8 +5,6 @@
 #locale=de
 
 # General
-10000=an
-10001=aus
 10002=unbekannt
 10003=OK
 10004=Abbrechen
@@ -185,7 +183,6 @@
 15009={0} {1}\nWindows-Subsystem für Android mit Android 15, aus AOSP gebaut, auf Microsofts WSA-2407-Plattform.\n\n{2}\nhttps://github.com/{3}\n\nAndroid ist eine Marke von Google LLC. Windows Subsystem for Android ist ein Produkt der Microsoft Corporation; WSA-Next steht mit keinem der beiden Unternehmen in Verbindung.
 15010=Befehlszeile
 15011=Installationsordner für WSA-Next
-15012=WSA-Next ist installiert
 15013=Neustart erforderlich
 15014=Jetzt neu starten
 15015={} läuft auch in einer Eingabeaufforderung und in Skripten. Die Befehlszeile ist immer englisch, damit ihre Ausgabe automatisch ausgewertet werden kann.
@@ -308,6 +305,8 @@
 17061=Windows-Ordner sind für Android freigegeben: Sie erscheinen als Windows in seinem Speicher.
 17062=Windows-Ordner sind nicht mehr für Android freigegeben.
 17063=WSA ist aus einem Ordner registriert, den es nicht mehr gibt. Diese Registrierung wird entfernt, Ihre Android-Daten bleiben, und WSA wird von hier neu registriert.
+17064=Entwicklermodus ist an: adb connect {}
+17065=Entwicklermodus ist aus: adb erreicht Android nicht mehr.
 
 # Errors
 18000=Es werden nur https://-Adressen unterstützt (http:// nur für localhost).
@@ -415,11 +414,6 @@
 11044=Freigegebenen Ordner öffnen
 11045=Entwicklermodus (adb)
 11046=adb-Adresse kopieren
-15038=Den Entwicklermodus von WSA einschalten?
-15039=adb erreicht Android dann unter {}: Jedes Programm auf diesem PC kann sich verbinden, und Android fragt einmal, ob jeder neue adb-Schlüssel erlaubt ist.\n\nSchalten Sie ihn nur ein, solange Sie adb verwenden. Android startet neu, um ihn zu übernehmen.
-15040=Einschalten
-17064=Entwicklermodus ist an: adb connect {}
-17065=Entwicklermodus ist aus: adb erreicht Android nicht mehr.
 17066=In die Zwischenablage kopiert: {}
 19138=Android-Apps (.apk, .apks, .apkm, .xapk)
 11047=Android-Daten sichern…

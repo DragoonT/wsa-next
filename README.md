@@ -103,6 +103,10 @@ Android apps (`0`) still asks every time.
 
 **3. Bluetooth for Android** (optional): menu **Bluetooth › Start**. Android then sees your PC's
 Bluetooth adapter: scan for a BLE device (a smart band, a sensor, a scale) from an Android app.
+Classic devices work too: pair them in Android's Bluetooth settings (Windows pairs with them at
+the same time and Android asks for the same code), and apps that talk over RFCOMM, such as
+serial port terminals, OBD-II adapters and the companion apps of headphones, reach them. Audio
+and hands-free stay with Windows.
 
 **4. Root for Android apps** (optional, off by default): menu **Android › Root for apps**, or
 
@@ -175,7 +179,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Crash reports and ANR traces in WSA's Windows diagnostics folder | works |
 | Google Play variant: Play services, Play Store, Chrome and Google WebView (x86 and x86_64), all kept current by Google Play; sign-in and new accounts; Google Password Manager for autofill and passkeys; font and emoji updates from Google | works |
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
-| Bluetooth | in progress: the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth (RFCOMM) not yet (WSA 2407 has no Bluetooth) |
+| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); audio, hands-free and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
@@ -264,6 +268,8 @@ WSA-Next.exe apps                    the apps you installed: name, package, vers
 WSA-Next.exe uninstall-apk <package> --yes
                                      remove such an app; clear-data <package> --yes clears its data
 WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next start
+WSA-Next.exe developer-mode [on|off|settings]
+                                     WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
 WSA-Next.exe launch                  start Android (opens the Play Store, or Android's Settings)
@@ -284,14 +290,18 @@ last restore** (or `discard-previous --yes`) frees that space; the item shows on
 something to delete. WSA 2407's disk layout does not encrypt `/data`, so a copy also starts on another
 PC; apps that keep keys in Android's keystore (banking apps) may ask to sign in again there.
 
-**Android › Developer mode (adb)** turns on WSA's own developer mode, after a question: adb then
-reaches Android at `127.0.0.1:58526` (**Copy the adb address**), any program on the PC can
-connect, and Android asks once to allow each new adb key. **Android › Open the shared folder**
+**Android › Developer mode (adb)** turns adb on or off while Android runs, without a restart:
+WSA-Next sets WSA's own developer mode, Android takes it at once (Developer options and adb, as
+from WSA Settings), and the background host relays adb from this PC only, at `127.0.0.1:58526`
+(**Copy the adb address**); `adb connect` also starts Android when it is not running. WSA Settings'
+switch works side by side on the same setting, and the menu's check mark shows it.
+`developer-mode on|off` does the same from a terminal, `developer-mode settings` opens WSA
+Settings' developer page. **Android › Open the shared folder**
 opens the Windows folder Android sees as `/sdcard/Windows` while folders are shared.
 **Android › Memory for Android** (or `memory 8`) sets the memory of WSA's VM: WSA's default or
 4 to 16 GB, always leaving Windows 4 GB (WSA's own `VMMemoryAllocation`, in bytes, the value WSA
-Settings writes for a custom size). These settings are WSA's and take effect when Android starts,
-so a running Android restarts.
+Settings writes for a custom size). WSA reads it when Android starts, so a running Android
+restarts.
 
 **File › Install Android app** (Ctrl+O), or dropping `.apk`, `.apks`, `.apkm` and `.xapk` files on
 the window, installs them as a double click does (see [Android apps from Windows](#android-apps-from-windows)).
@@ -655,7 +665,7 @@ flowchart LR
     classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
     classDef hw fill:#2e1065,stroke:#a78bfa,stroke-width:1.5px,color:#ede9fe
 
-    API(["Windows APIs<br/>WinRT Bluetooth LE · UserConsentVerifier<br/>mbnapi · ConnectivityManager · SMS router"]):::hw
+    API(["Windows APIs<br/>WinRT Bluetooth LE and RFCOMM · UserConsentVerifier<br/>mbnapi · ConnectivityManager · SMS router"]):::hw
     HOST(["WSA-Next background host<br/>started at logon · checks the release first"]):::win
     API --- HOST
     HOST -->|"WSBT · HCI in H4 framing"| BT(["Bluetooth HAL<br/>IBluetoothHci"]):::droid
@@ -853,11 +863,13 @@ where possible.
 * Consent defaults (set once at first boot, later user choices are kept): Play Protect
   scanning on and consented, backup on; sending unknown apps to Google and background
   Wi-Fi / Bluetooth scanning off. Location follows the Windows setting.
-* adb asks before it lets a computer in (`ro.adb.secure=1`, Android's "Allow debugging?"
-  dialog), as on a user build. It matters more here than on a phone: Microsoft's vendor init
-  starts adbd on every debuggable build regardless of WSA's developer mode, WsaClient forwards
-  port 58526 on all addresses, and Microsoft's package opens that port to the private network.
-  Without the confirmation any computer on a home network had a root shell (`adb root`).
+* adb lets in any computer that reaches it, with root (`adb root`): `ro.adb.secure=1` sends
+  each new key to the framework's confirmation component, and Microsoft's `AdbPromptRedirector`
+  there allows every key on a debuggable build. Android stops adbd while developer mode is off.
+  WSA-Next's switch serves adb on `127.0.0.1:58526` through its background host, and WsaClient
+  then opens no listener of its own, so only this PC reaches adb. Turned on in WSA Settings
+  instead, developer mode lets WsaClient forward port 58526 on all addresses, and Microsoft's
+  package opens that port to the private network.
 * Debuggable builds start a shell on the serial console, and Android then posts "Serial
   console enabled - performance is impacted", which WSA shows as a Windows notification after
   every start. `init/init.wsa-next.rc` stops that shell; adb and `0` are the ways in.
@@ -1374,11 +1386,12 @@ Debugging notes:
   future releases track upstream 6.18 LTS updates.
 * Android 18: parallel porting begins as soon as Android 18 lands in AOSP (potentially as early
   as February 2027), aiming for a working release by late summer 2027 with GPU/NPU acceleration,
-  classic Bluetooth (RFCOMM), built-in laptop sensors, cameras, WWAN and native ARM64 builds.
+  built-in laptop sensors, cameras, WWAN and native ARM64 builds.
 * Bluetooth, which WSA never had, with the PC's own adapter (no USB passthrough or extra
   hardware): LE scanning, GATT and pairing work through the bridge in `WSA-Next.exe`, which
-  implements the controller on top of the Windows Bluetooth APIs; classic Bluetooth (RFCOMM) is
-  next. The Android Bluetooth stack runs in user space and needs no `CONFIG_BT`.
+  implements the controller on top of the Windows Bluetooth APIs; classic discovery and pairing
+  work as well, RFCOMM channels are being tested with more devices. The Android Bluetooth stack
+  runs in user space and needs no `CONFIG_BT`.
 * MMS notices that arrive while Android is off (see *Telephony, the limits and edge cases*).
 * Optional stable IP address for the Android side.
 
