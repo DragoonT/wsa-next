@@ -674,7 +674,8 @@ flowchart LR
     HOST -->|"WSRL · AT commands"| RIL(["Cuttlefish RIL<br/>SIM · network · SMS"]):::droid
     HOST -->|"WSMM · one exchange per connection"| MMS(["wsa-mms<br/>MMS tunnel"]):::droid
     HOST -->|"WSRG · device ID"| REG(["wsa-elevated<br/>Google Play registration"]):::droid
-    HOST -->|"WSAP · app files, relayed for open-apk"| APK(["wsa-elevated<br/>app installer · package manager"]):::droid
+    HOST -->|"WSAP · app files, relayed for open-apk · developer mode"| APK(["wsa-elevated<br/>app installer · package manager · developer mode"]):::droid
+    HOST -->|"vsock 5555 · adb from 127.0.0.1:58526"| ADB(["adbd<br/>while developer mode is on"]):::droid
 ```
 
 The disks, as WSA's VM sees them:
