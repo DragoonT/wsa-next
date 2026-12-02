@@ -203,8 +203,8 @@ mainly for ARM-only apps and games.
 ## The installer (`WSA-Next.exe`)
 
 `WSA-Next.exe` installs and updates WSA-Next: one native C++23 executable (no runtime, about
-2 MB) with a Direct2D interface (Windows 11 dark theme, Mica, per-monitor DPI) and the same
-functions on the command line. It reads a release **manifest**, downloads only the components
+2 MB) with a Direct2D interface (Windows 11 light and dark themes, Mica, per-monitor DPI) and
+the same functions on the command line. It reads a release **manifest**, downloads only the components
 that changed, checks them, unpacks them and registers WSA with Windows.
 
 ```mermaid
@@ -312,6 +312,17 @@ restarts.
 the window, installs them as a double click does (see [Android apps from Windows](#android-apps-from-windows)).
 The window runs elevated and Explorer does not; it lets the drop's messages through
 (`ChangeWindowMessageFilterEx`), which Windows otherwise blocks between the two.
+
+**Apps** on the menu bar's line (or **View › Android apps**, Ctrl+P) slides in a panel with the
+Android apps: the ones you installed apart from the ones that came with Android, with their
+icons. Type to search; open, uninstall or clear an app's data, show it in Google Play, put a
+shortcut on the desktop or copy its package name; drop app files on it to install them. The
+list comes from WSA's Start menu entries and from Android (`cmd package list packages
+--show-label`, a frameworks patch); the panel never starts Android, and while Android is off it
+remembers which apps were yours.
+
+**View › Theme** follows the Windows app mode (light or dark, switching along with it) or pins
+Light or Dark.
 
 **File › Stop WSA** (Ctrl+Shift+R, or `stop`) frees what WSA's virtual machine holds (memory,
 CPU) without uninstalling anything: Android shuts down the way WSA's own settings do it, the end
