@@ -30,6 +30,8 @@
     <ClCompile Include="src\gui\Dialogs.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\ApkDialog.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\AppsPanel.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClCompile Include="src\gui\Accessibility.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClCompile Include="src\gui\Tooltip.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\core\Backup.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\apk\Zip.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppManifest.cpp"><Filter>Android apps</Filter></ClCompile>
@@ -37,6 +39,7 @@
     <ClCompile Include="src\apk\Transfer.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="third_party\puff\puff.c"><Filter>Third party</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindow.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClCompile Include="src\gui\MainWindowAccess.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindowCommands.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindowLayout.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindowMenus.cpp"><Filter>GUI</Filter></ClCompile>
@@ -70,6 +73,8 @@
     <ClInclude Include="src\gui\Dialogs.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\ApkDialog.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\AppsPanel.h"><Filter>GUI</Filter></ClInclude>
+    <ClInclude Include="src\gui\Accessibility.h"><Filter>GUI</Filter></ClInclude>
+    <ClInclude Include="src\gui\Tooltip.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\core\Backup.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\apk\Zip.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppManifest.h"><Filter>Android apps</Filter></ClInclude>

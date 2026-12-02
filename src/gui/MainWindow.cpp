@@ -100,6 +100,8 @@ void MainWindow::OnCreate() {
         CreateButton(m_hwnd, static_cast<int>(b.id), b.text ? Text::Get(b.text).c_str() : L"");
         m_looks[b.id] = b.look;
     }
+    DescribeButtons();
+    m_access.Attach(m_hwnd, *this);  // screen readers (MainWindowAccess.cpp)
     m_log.Create(m_hwnd, kIdLog);
     m_apps.Create(m_hwnd, kIdApps);
     m_logVisible = Settings::ReadDword(L"LogVisible", 0) != 0;
@@ -138,6 +140,15 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (m_taskbar && FAILED(m_taskbar->HrInit())) m_taskbar.Reset();
         return 0;
     }
+    // The keyboard goes back where it was when the window was left (a dialog, another program),
+    // before screen readers are told that the window itself has it.
+    if (message == WM_SETFOCUS && m_focusBefore && IsChild(m_hwnd, m_focusBefore) && IsWindowVisible(m_focusBefore) &&
+        IsWindowEnabled(m_focusBefore)) {
+        SetFocus(m_focusBefore);
+        return 0;
+    }
+    m_tips.Handle(m_hwnd, message, wParam, lParam);  // only watches
+    if (LRESULT result = 0; m_access.Handle(message, wParam, lParam, result)) return result;
     switch (message) {
     case WM_CREATE:
         OnCreate();
@@ -158,8 +169,13 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         // Wide enough for the menu bar and the buttons on its line ("Apps", "Update app", "Support")
         // side by side, in every language.
         const float columns = m_appUpdate.empty() ? 2.0f : 3.0f;
-        const float line = m_menu.Bounds().right + m_fonts.F(16) + columns * (ButtonWidth() + m_fonts.F(kGap)) + m_fonts.F(kMargin + kPad);
-        RECT r{0, 0, std::max<LONG>(m_fonts.S(560), static_cast<LONG>(std::ceil(line))), static_cast<LONG>(m_fonts.F(ContentHeight(false)))};
+        // Beside them, the apps panel while it is open, at its narrowest.
+        const float line = m_menu.Bounds().right + m_fonts.F(16) + columns * (ButtonWidth() + m_fonts.F(kGap)) + m_fonts.F(kMargin + kPad) +
+                           (m_apps.IsOpen() ? m_fonts.F(kAppsMinW) : 0);
+        // Tall enough for every card's rows, and for the log too while it is open.
+        const float height = ContentHeight(false) + (m_logVisible ? kLogMinH + 4 : 0);
+        const LONG least = m_fonts.S(560) + (m_apps.IsOpen() ? m_fonts.S(static_cast<int>(kAppsMinW)) : 0);
+        RECT r{0, 0, std::max<LONG>(least, static_cast<LONG>(std::ceil(line))), static_cast<LONG>(std::ceil(m_fonts.F(height)))};
         AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, m_fonts.dpi());
         info->ptMinTrackSize = {r.right - r.left, r.bottom - r.top};
         return 0;
@@ -175,9 +191,17 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
         return 0;
     }
+    case WM_DISPLAYCHANGE:
+        // Posted: Windows moves the windows off an unplugged screen around this message.
+        PostMessageW(m_hwnd, WM_APP_SCREENS_CHANGED, 0, 0);
+        return DefWindowProcW(m_hwnd, message, wParam, lParam);
+    case WM_APP_SCREENS_CHANGED:
+        KeepOnScreen();
+        return 0;
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
     case WM_DWMCOMPOSITIONCHANGED:
+        if (message == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA) PostMessageW(m_hwnd, WM_APP_SCREENS_CHANGED, 0, 0);  // the taskbar
         // Windows' light / dark app mode ("ImmersiveColorSet") or high contrast: with "Follow
         // Windows" the palette changes with it, everything else repaints on the same one.
         if (RefreshTheme()) {
@@ -257,6 +281,8 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (LOWORD(wParam) != WA_INACTIVE) {
             UpdateBluetoothRunning();
             if (m_apps.IsOpen()) m_apps.Reload();
+        } else if (HWND focus = GetFocus(); focus && IsChild(m_hwnd, focus)) {
+            m_focusBefore = focus;  // WM_SETFOCUS returns it there
         }
         return DefWindowProcW(m_hwnd, message, wParam, lParam);
     case WM_TIMER:
@@ -291,7 +317,8 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         m_progress = *p;
         if (p->permille < 0) SetTaskbar(TBPF_INDETERMINATE);
         else SetTaskbar(TBPF_NORMAL, p->permille);
-        SetStatus(Level::Info, ProgressText(*p));
+        SetStatus(Level::Info, ProgressText(*p), false);  // too often to read out: AnnounceProgress
+        AnnounceProgress(*p);
         StartAnimation();
         return 0;
     }
@@ -322,6 +349,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_DESTROY:
         KillTimer(m_hwnd, kAnimationTimer);
+        m_access.Detach();
         if (m_hostWait) {
             UnregisterWaitEx(m_hostWait, INVALID_HANDLE_VALUE);  // waits for a callback in flight
             m_hostWait = nullptr;

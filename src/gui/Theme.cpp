@@ -198,6 +198,14 @@ void Canvas::Text(std::wstring_view text, const D2D1_RECT_F& r, Font font, D2D1_
                              : align == Align::Right ? DWRITE_TEXT_ALIGNMENT_TRAILING
                                                      : DWRITE_TEXT_ALIGNMENT_LEADING);
     m_rt.DrawText(text.data(), static_cast<UINT32>(text.size()), format, r, Brush(c), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    if (m_cut && TextWidth(m_fonts, font, text) > r.right - r.left + 0.5f) {
+        D2D1_RECT_F shown = r;
+        if (!m_clips.empty()) {
+            const D2D1_RECT_F& clip = m_clips.back();
+            shown = {std::max(r.left, clip.left), std::max(r.top, clip.top), std::min(r.right, clip.right), std::min(r.bottom, clip.bottom)};
+        }
+        if (shown.right > shown.left && shown.bottom > shown.top) m_cut->push_back({shown, std::wstring(text)});
+    }
 }
 
 namespace {
@@ -246,8 +254,20 @@ float Canvas::Paragraph(std::wstring_view text, const D2D1_RECT_F& r, Font font,
     return m.height;
 }
 
-void Canvas::PushClip(const D2D1_RECT_F& r) { m_rt.PushAxisAlignedClip(r, D2D1_ANTIALIAS_MODE_ALIASED); }
-void Canvas::PopClip() { m_rt.PopAxisAlignedClip(); }
+void Canvas::PushClip(const D2D1_RECT_F& r) {
+    m_rt.PushAxisAlignedClip(r, D2D1_ANTIALIAS_MODE_ALIASED);
+    D2D1_RECT_F clip = r;
+    if (!m_clips.empty()) {
+        const D2D1_RECT_F& outer = m_clips.back();
+        clip = {std::max(r.left, outer.left), std::max(r.top, outer.top), std::min(r.right, outer.right), std::min(r.bottom, outer.bottom)};
+    }
+    m_clips.push_back(clip);
+}
+
+void Canvas::PopClip() {
+    m_rt.PopAxisAlignedClip();
+    if (!m_clips.empty()) m_clips.pop_back();
+}
 
 // ---------------------------------------------------------------------------
 // Paint

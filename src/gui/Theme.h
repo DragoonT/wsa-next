@@ -15,6 +15,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace WN::Ui {
 
@@ -139,6 +140,12 @@ private:
 
 enum class Align { Left, Center, Right };
 
+// A single line drawn shorter than it is (with an ellipsis): where it shows, and all of it.
+struct CutText {
+    D2D1_RECT_F rect;
+    std::wstring text;
+};
+
 class Canvas {
 public:
     Canvas(ID2D1RenderTarget& target, const Fonts& fonts);
@@ -158,12 +165,16 @@ public:
     float ParagraphHeight(std::wstring_view text, float width, Font font);
     void PushClip(const D2D1_RECT_F& r);
     void PopClip();
+    // While set, Text lists here what it cuts short - the part that shows (gui/Tooltip.h).
+    void CollectCut(std::vector<CutText>* cut) noexcept { m_cut = cut; }
 
 private:
     ID2D1SolidColorBrush* Brush(D2D1_COLOR_F c);
     ID2D1RenderTarget& m_rt;
     const Fonts& m_fonts;
     ComPtr<ID2D1SolidColorBrush> m_brush;
+    std::vector<CutText>* m_cut = nullptr;
+    std::vector<D2D1_RECT_F> m_clips;  // PushClip's, each within the one before
 };
 
 // Text width without a render target (layout and menus measure before painting).

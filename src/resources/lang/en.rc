@@ -486,4 +486,6 @@ BEGIN
     IDS_LOG_APP_CLEAR_FAILED         "The data of {} was not cleared: {}"
     IDS_LOG_APP_SHORTCUT             "A shortcut to {} is on the desktop."
     IDS_LOG_APP_COPIED               "Copied: {}"
+    IDS_ACC_PROGRESS                 "Progress"
+    IDS_ACC_MORE                     "More actions"
 END

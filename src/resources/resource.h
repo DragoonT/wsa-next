@@ -491,4 +491,8 @@
 #define IDS_LOG_APP_CLEAR_FAILED         19223
 #define IDS_LOG_APP_SHORTCUT             19224
 #define IDS_LOG_APP_COPIED               19225
+
+// Screen readers (gui/Accessibility)
+#define IDS_ACC_PROGRESS                 19300
+#define IDS_ACC_MORE                     19301
 #endif

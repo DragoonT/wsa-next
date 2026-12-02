@@ -485,3 +485,5 @@
 17075=Android 的图形将从下次启动时恢复为 OpenGL ES 3.0。
 17076=适用于 Android 应用的 Vulkan 将从 Android 下次启动时开启（实验性）。
 17077=适用于 Android 应用的 Vulkan 将从 Android 下次启动时关闭。
+19300=进度
+19301=更多操作

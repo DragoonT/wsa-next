@@ -192,6 +192,7 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
     std::vector<Service> services;
     std::vector<Attribute> attributes;  // sorted by handle
     std::atomic<std::uint16_t> mtu{23};  // set by the worker, read by value-changed handlers
+    unsigned writesLogged = 0;           // the worker's: the first writes go to the log with their bytes
     // Prepared writes per handle, handles in the order of their first Prepare Write.
     std::vector<std::pair<std::uint16_t, std::vector<std::pair<std::uint16_t, std::vector<std::uint8_t>>>>> prepared;
     std::size_t preparedBytes = 0;
@@ -613,7 +614,13 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
             return false;
         };
         if (!a) return fail(kInvalidHandle);
-        Log("att {:012X}: write{} {} ({} bytes)", address, request ? "" : " command", Describe(handle), value.size());
+        // The first writes of a link with their bytes: what an app asks a device decides what it expects back.
+        if (writesLogged < 16) {
+            ++writesLogged;
+            Log("att {:012X}: write{} {} ({} bytes) {}", address, request ? "" : " command", Describe(handle), value.size(), Hex(value.data(), value.size(), 24));
+        } else {
+            Log("att {:012X}: write{} {} ({} bytes)", address, request ? "" : " command", Describe(handle), value.size());
+        }
         // Service and declaration attributes are read-only (and a service may have no characteristic).
         if (a->kind != Kind::Value && a->kind != Kind::Descriptor) return fail(kWriteNotPermitted);
         Characteristic& ch = services[a->service].characteristics[a->characteristic];
@@ -665,7 +672,8 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
                 if (self->closing) return;
                 auto value = ToBytes(args.CharacteristicValue());
                 if (logged->fetch_add(1) < 8)
-                    Log("att {:012X}: {} 0x{:04x} ({} bytes)", self->address, opcode == kIndication ? "indication" : "notification", handle, value.size());
+                    Log("att {:012X}: {} 0x{:04x} ({} bytes) {}", self->address, opcode == kIndication ? "indication" : "notification", handle, value.size(),
+                        Hex(value.data(), value.size(), 24));
                 value.resize(std::min<std::size_t>(value.size(), self->mtu - 3u));
                 self->Deliver(opcode, Bytes().u8(opcode).u16(handle).raw(value).take());
             });
@@ -680,6 +688,13 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
         if (pdu.size() < 4) return;
         const std::uint8_t code = pdu[0], id = pdu[1];
         if (code == 0x01 || code == 0x13 || code == 0x15 || code == 0x18) return;  // reject, responses
+        // An app's own L2CAP channel (BluetoothDevice.createL2capChannel) asks here: LE credit based
+        // (0x14) or enhanced credit based (0x17) connection, SPSM first. Not bridged yet.
+        const std::uint16_t spsm = pdu.size() >= 6 ? static_cast<std::uint16_t>(pdu[4] | (pdu[5] << 8)) : 0;
+        if (code == 0x14 || code == 0x17)
+            Log("l2cap {:012X}: Android opens an LE channel to SPSM 0x{:04X}, not bridged", address, spsm);
+        else
+            Log("l2cap {:012X}: LE signaling 0x{:02X} not understood", address, code);
         Send(kCidLeSignaling, Bytes().u8(0x01).u8(id).u16(2).u16(0x0000).take());  // command not understood
     }
 

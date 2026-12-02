@@ -19,7 +19,45 @@ HINSTANCE Instance() { return GetModuleHandleW(nullptr); }
 // ---------------------------------------------------------------------------
 HWND g_hotButton = nullptr;
 
-LRESULT CALLBACK ButtonProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR) {
+// A button as screen readers see it: its text as the name, a click as Invoke, and what its owner
+// adds (DescribeButton). A provider of its own, so the owner can add a pressed or expanded state.
+class ButtonAccess final : public Access::Content {
+public:
+    explicit ButtonAccess(HWND button) : m_button(button) { window.Attach(button, *this); }
+
+    void AccessRoot(Access::Element& root) override {
+        wchar_t text[256]{};
+        GetWindowTextW(m_button, text, static_cast<int>(std::size(text)));
+        root.role = Access::Role::Button;
+        root.name = Access::Plain(text);
+        root.enabled = IsWindowEnabled(m_button) != FALSE;
+        root.focusable = true;
+        root.invoke = true;
+        if (describe) describe(root);
+    }
+    void AccessAction(int, Access::Action action, const std::wstring&) override {
+        if (action == Access::Action::Focus) {
+            SetFocus(m_button);
+            return;
+        }
+        Access::Element root;
+        AccessRoot(root);
+        if ((action == Access::Action::Expand && root.expanded == true) || (action == Access::Action::Collapse && root.expanded != true)) return;
+        if (!IsWindowEnabled(m_button) || !IsWindowVisible(m_button)) return;
+        // What a click does, without moving the focus.
+        SendMessageW(GetParent(m_button), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(m_button), BN_CLICKED), reinterpret_cast<LPARAM>(m_button));
+    }
+
+    std::function<void(Access::Element&)> describe;
+    Access::Window window;
+
+private:
+    HWND m_button;
+};
+
+LRESULT CALLBACK ButtonProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    auto* access = reinterpret_cast<ButtonAccess*>(data);
+    if (LRESULT result = 0; access && access->window.Handle(message, wParam, lParam, result)) return result;
     switch (message) {
     case WM_MOUSEMOVE:
         if (g_hotButton != hwnd) {
@@ -47,9 +85,15 @@ LRESULT CALLBACK ButtonProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_NCDESTROY:
         if (g_hotButton == hwnd) g_hotButton = nullptr;
         RemoveWindowSubclass(hwnd, ButtonProc, id);
+        delete access;  // detaches from UI Automation
         break;
     }
     return DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+ButtonAccess* AccessOf(HWND button) {
+    DWORD_PTR data = 0;
+    return button && GetWindowSubclass(button, ButtonProc, 1, &data) ? reinterpret_cast<ButtonAccess*>(data) : nullptr;
 }
 
 D2D1_COLOR_F Mix(D2D1_COLOR_F c, float alpha) { return {c.r, c.g, c.b, c.a * alpha}; }
@@ -71,8 +115,17 @@ HWND CreateButton(HWND parent, int id, const wchar_t* text) {
     // (hover, a new text) must not draw over the panel.
     HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS | BS_OWNERDRAW, 0, 0, 10, 10, parent,
                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), Instance(), nullptr);
-    if (b) SetWindowSubclass(b, ButtonProc, 1, 0);
+    if (b) SetWindowSubclass(b, ButtonProc, 1, reinterpret_cast<DWORD_PTR>(new ButtonAccess(b)));
     return b;
+}
+
+void DescribeButton(HWND button, std::function<void(Access::Element&)> describe) {
+    if (ButtonAccess* access = AccessOf(button)) access->describe = std::move(describe);
+}
+
+const Access::Window* ButtonAccessibility(HWND button) {
+    const ButtonAccess* access = AccessOf(button);
+    return access ? &access->window : nullptr;
 }
 
 void DrawButton(const DRAWITEMSTRUCT& dis, const Fonts& f, const ButtonLook& look) {
@@ -258,8 +311,9 @@ T* FromWindow(HWND hwnd, UINT message, LPARAM lParam) {
 // ---------------------------------------------------------------------------
 HWND LogView::Create(HWND parent, int id) {
     RegisterClassOnce(kLogClass, Proc);
-    m_hwnd = CreateWindowExW(0, kLogClass, L"Log", WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS, 0, 0, 10, 10, parent,
+    m_hwnd = CreateWindowExW(0, kLogClass, Text::Get(IDS_BTN_LOG).c_str(), WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS, 0, 0, 10, 10, parent,
                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), Instance(), this);
+    if (m_hwnd) m_access.Attach(m_hwnd, *this);
     return m_hwnd;
 }
 
@@ -277,17 +331,107 @@ LRESULT CALLBACK LogView::Proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lP
 void LogView::Append(Level level, std::wstring text) {
     SYSTEMTIME t{};
     GetLocalTime(&t);
-    constexpr std::size_t kMaxLines = 5000;
-    if (m_lines.size() >= kMaxLines) m_lines.erase(m_lines.begin(), m_lines.begin() + kMaxLines / 10);
+    constexpr std::size_t kMaxLines = 5000, kDrop = kMaxLines / 10;
+    const bool cursorAtEnd = m_cursor >= 0 && static_cast<std::size_t>(m_cursor) + 1 == m_lines.size();
+    if (m_lines.size() >= kMaxLines) {
+        m_lines.erase(m_lines.begin(), m_lines.begin() + kDrop);
+        m_firstId += static_cast<int>(kDrop);
+        if (m_cursor >= 0) m_cursor = std::max<std::ptrdiff_t>(0, m_cursor - static_cast<std::ptrdiff_t>(kDrop));
+    }
     m_lines.push_back({std::format(L"{:02}:{:02}:{:02}", t.wHour, t.wMinute, t.wSecond), std::move(text), level});
     if (m_hwnd && IsWindowVisible(m_hwnd)) InvalidateRect(m_hwnd, nullptr, FALSE);
+    m_access.ChildrenChanged();
+    if (cursorAtEnd) {  // the cursor stays on the newest line; a screen reader in the log reads it
+        m_cursor = static_cast<std::ptrdiff_t>(m_lines.size()) - 1;
+        m_access.FocusChanged();
+    }
 }
 
 void LogView::Clear() {
+    m_firstId += static_cast<int>(m_lines.size());
     m_lines.clear();
     m_scroll = {};
     m_follow = true;
+    m_cursor = -1;
     if (m_hwnd) InvalidateRect(m_hwnd, nullptr, FALSE);
+    m_access.ChildrenChanged();
+    m_access.FocusChanged();
+}
+
+float LogView::LineHeight(const Line& line) const { return line.height > 0 ? line.height : m_fonts.F(17); }
+
+float LogView::LineTop(std::size_t index) const {
+    float y = m_fonts.F(6);
+    for (std::size_t i = 0; i < index && i < m_lines.size(); ++i) y += LineHeight(m_lines[i]);
+    return y;
+}
+
+std::ptrdiff_t LogView::LineAt(float y) const {
+    float top = m_fonts.F(6) - m_scroll.offset;
+    for (std::size_t i = 0; i < m_lines.size(); ++i) {
+        const float h = LineHeight(m_lines[i]);
+        if (y >= top && y < top + h) return static_cast<std::ptrdiff_t>(i);
+        top += h;
+    }
+    return -1;
+}
+
+void LogView::MoveCursor(std::ptrdiff_t to) {
+    if (m_lines.empty()) return;
+    m_cursor = std::clamp<std::ptrdiff_t>(to, 0, static_cast<std::ptrdiff_t>(m_lines.size()) - 1);
+    const float top = LineTop(static_cast<std::size_t>(m_cursor));
+    m_scroll.EnsureVisible(top - m_fonts.F(4), top + LineHeight(m_lines[static_cast<std::size_t>(m_cursor)]) + m_fonts.F(4));
+    m_follow = m_scroll.offset >= m_scroll.Max() - 1;
+    InvalidateRect(m_hwnd, nullptr, FALSE);
+    m_access.FocusChanged();
+}
+
+void LogView::AccessRoot(Access::Element& root) {
+    root.role = Access::Role::List;
+    root.name = Text::Get(IDS_BTN_LOG);
+}
+
+void LogView::AccessElements(std::vector<Access::Element>& out) {
+    RECT client{};
+    GetClientRect(m_hwnd, &client);
+    if (m_lines.empty()) {
+        Access::Element empty;
+        empty.id = 1;
+        empty.name = Text::Get(IDS_LOG_EMPTY);
+        empty.bounds = client;
+        out.push_back(std::move(empty));
+        return;
+    }
+    out.reserve(m_lines.size());
+    float top = m_fonts.F(6) - m_scroll.offset;
+    const LONG right = client.right - m_fonts.S(14);
+    for (std::size_t i = 0; i < m_lines.size(); ++i) {
+        const Line& l = m_lines[i];
+        const float h = LineHeight(l);
+        Access::Element e;
+        e.id = m_firstId + static_cast<int>(i);
+        e.role = Access::Role::ListItem;
+        e.name = l.text;
+        e.help = l.time;
+        e.position = static_cast<int>(i) + 1;
+        e.count = static_cast<int>(m_lines.size());
+        e.focusable = true;
+        e.bounds = {m_fonts.S(4), static_cast<LONG>(top), right, static_cast<LONG>(top + h)};
+        e.offscreen = top + h <= 0 || top >= static_cast<float>(client.bottom);
+        out.push_back(std::move(e));
+        top += h;
+    }
+}
+
+int LogView::AccessFocus() {
+    return m_cursor >= 0 && static_cast<std::size_t>(m_cursor) < m_lines.size() ? m_firstId + static_cast<int>(m_cursor) : 0;
+}
+
+void LogView::AccessAction(int id, Access::Action action, const std::wstring&) {
+    const std::ptrdiff_t index = static_cast<std::ptrdiff_t>(id) - m_firstId;
+    if (index < 0 || index >= static_cast<std::ptrdiff_t>(m_lines.size())) return;
+    if (action == Access::Action::Focus || action == Access::Action::Select || action == Access::Action::ScrollIntoView) MoveCursor(index);
+    if (action == Access::Action::Focus) SetFocus(m_hwnd);  // after: the focus lands on that line
 }
 
 std::wstring LogView::Text() const {
@@ -298,7 +442,9 @@ std::wstring LogView::Text() const {
 
 void LogView::Relayout() {
     m_measuredWidth = -1;
-    if (m_hwnd) InvalidateRect(m_hwnd, nullptr, FALSE);
+    if (!m_hwnd) return;
+    SetWindowTextW(m_hwnd, Text::Get(IDS_BTN_LOG).c_str());
+    InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
 void LogView::Measure(Canvas* c) {
@@ -333,9 +479,12 @@ void LogView::Paint() {
         const auto& f = m_fonts;
         const float right = static_cast<float>(client.right) - f.F(14);
         float y = f.F(6) - m_scroll.offset;
+        const bool focused = GetFocus() == m_hwnd;
         c.PushClip(ToF(client));
-        for (const auto& l : m_lines) {
+        for (std::size_t i = 0; i < m_lines.size(); ++i) {
+            const Line& l = m_lines[i];
             if (y + l.height >= 0 && y <= static_cast<float>(client.bottom)) {
+                if (focused && static_cast<std::ptrdiff_t>(i) == m_cursor) c.Fill({f.F(4), y, right + f.F(4), y + l.height}, Color::Selected, f.F(4));
                 const D2D1_COLOR_F color = l.level == Level::Error     ? Color::Critical
                                            : l.level == Level::Warning ? Color::Caution
                                            : l.level == Level::Success ? Color::Success
@@ -357,6 +506,7 @@ LRESULT LogView::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         m_follow = m_scroll.offset >= m_scroll.Max() - 1;
         InvalidateRect(m_hwnd, nullptr, FALSE);
     };
+    if (LRESULT result = 0; m_access.Handle(message, wParam, lParam, result)) return result;
     switch (message) {
     case WM_ERASEBKGND:
         return 1;
@@ -366,25 +516,32 @@ LRESULT LogView::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_SIZE:
         InvalidateRect(m_hwnd, nullptr, FALSE);
         return 0;
+    case WM_SETFOCUS:
+        if (m_cursor < 0 && !m_lines.empty()) m_cursor = static_cast<std::ptrdiff_t>(m_lines.size()) - 1;  // the newest line
+        InvalidateRect(m_hwnd, nullptr, FALSE);  // UI Automation asks which line has the focus itself
+        return 0;
+    case WM_KILLFOCUS:
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+        return 0;
     case WM_GETDLGCODE:
         return DLGC_WANTARROWS;
     case WM_KEYDOWN: {
-        const float line = m_fonts.F(17);
         if (wParam == 'C' && (GetKeyState(VK_CONTROL) & 0x8000)) {
             CopyToClipboard(m_hwnd, Text());
             return 0;
         }
-        const float before = m_scroll.offset;
+        const std::ptrdiff_t page = std::max<std::ptrdiff_t>(1, static_cast<std::ptrdiff_t>(m_scroll.view / m_fonts.F(17)) - 1);
+        const std::ptrdiff_t last = static_cast<std::ptrdiff_t>(m_lines.size()) - 1;
+        const std::ptrdiff_t at = m_cursor < 0 ? last : m_cursor;
         switch (wParam) {
-        case VK_UP: m_scroll.ScrollTo(m_scroll.offset - line); break;
-        case VK_DOWN: m_scroll.ScrollTo(m_scroll.offset + line); break;
-        case VK_PRIOR: m_scroll.ScrollTo(m_scroll.offset - m_scroll.view); break;
-        case VK_NEXT: m_scroll.ScrollTo(m_scroll.offset + m_scroll.view); break;
-        case VK_HOME: m_scroll.ScrollTo(0); break;
-        case VK_END: m_scroll.ScrollTo(m_scroll.Max()); break;
+        case VK_UP: MoveCursor(at - 1); break;
+        case VK_DOWN: MoveCursor(at + 1); break;
+        case VK_PRIOR: MoveCursor(at - page); break;
+        case VK_NEXT: MoveCursor(at + page); break;
+        case VK_HOME: MoveCursor(0); break;
+        case VK_END: MoveCursor(last); break;
         default: return DefWindowProcW(m_hwnd, message, wParam, lParam);
         }
-        if (m_scroll.offset != before) changed();
         return 0;
     }
     case WM_LBUTTONDOWN: {
@@ -393,9 +550,14 @@ LRESULT LogView::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (m_scroll.MouseDown(p, client, m_fonts)) {
             SetCapture(m_hwnd);
             changed();
+        } else if (const std::ptrdiff_t line = LineAt(static_cast<float>(p.y)); line >= 0) {
+            MoveCursor(line);
         }
         return 0;
     }
+    case WM_DESTROY:
+        m_access.Detach();
+        return 0;
     case WM_MOUSEMOVE: {
         TRACKMOUSEEVENT tme{sizeof tme, TME_LEAVE, m_hwnd, 0};
         TrackMouseEvent(&tme);

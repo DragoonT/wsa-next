@@ -30,8 +30,41 @@ void PaintMenuFrame(HWND hwnd, HDC dc) {
     RestoreDC(dc, saved);
 }
 
+// Between the columns of a long menu (MFT_MENUBREAK) and under a shorter column no item paints,
+// and Windows leaves that space black: it is filled from the palette, around the items. `origin`:
+// the client area's top left in `dc` (under WM_PRINT, the window's DC).
+void PaintMenuGaps(HWND hwnd, HDC dc, POINT origin) {
+    HMENU menu = reinterpret_cast<HMENU>(SendMessageW(hwnd, MN_GETHMENU, 0, 0));
+    const int count = menu ? GetMenuItemCount(menu) : 0;
+    if (count <= 0) return;
+    const int saved = SaveDC(dc);
+    bool known = true;
+    for (int i = 0; i < count && known; ++i) {
+        RECT item{};
+        known = GetMenuItemRect(nullptr, menu, static_cast<UINT>(i), &item) != FALSE;
+        MapWindowPoints(nullptr, hwnd, reinterpret_cast<POINT*>(&item), 2);
+        ExcludeClipRect(dc, item.left + origin.x, item.top + origin.y, item.right + origin.x, item.bottom + origin.y);
+    }
+    if (known) {  // without every item's place, nothing: the fill would cover items
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        OffsetRect(&client, origin.x, origin.y);
+        const Gdi<HBRUSH> fill(CreateSolidBrush(ToColorRef(Color::Flyout)));
+        FillRect(dc, &client, fill.get());
+    }
+    RestoreDC(dc, saved);
+}
+
 LRESULT CALLBACK MenuFrameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR) {
     switch (message) {
+    case WM_PAINT: {
+        const LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
+        if (HDC dc = GetDC(hwnd)) {
+            PaintMenuGaps(hwnd, dc, {0, 0});
+            ReleaseDC(hwnd, dc);
+        }
+        return result;
+    }
     case WM_NCPAINT:
         if (HDC dc = GetWindowDC(hwnd)) {
             PaintMenuFrame(hwnd, dc);
@@ -41,6 +74,13 @@ LRESULT CALLBACK MenuFrameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lP
     case WM_PRINT: {  // the menu's fade-in animation paints through WM_PRINT
         const LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
         if (lParam & PRF_NONCLIENT) PaintMenuFrame(hwnd, reinterpret_cast<HDC>(wParam));
+        if (lParam & PRF_CLIENT) {
+            RECT window{};
+            GetWindowRect(hwnd, &window);
+            POINT origin{0, 0};
+            ClientToScreen(hwnd, &origin);
+            PaintMenuGaps(hwnd, reinterpret_cast<HDC>(wParam), {origin.x - window.left, origin.y - window.top});
+        }
         return result;
     }
     case WM_NCDESTROY:
@@ -139,11 +179,11 @@ void MenuBar::OnMenuSelect(WPARAM wParam, LPARAM lParam) {
     m_selectionIsSubmenu = HIWORD(wParam) != 0xFFFF && (HIWORD(wParam) & MF_POPUP);
 }
 
-void MenuBar::AddSeparator(HMENU menu) {
-    auto data = std::make_unique<Data>(Data{{}, {}, true, false});
+void MenuBar::AddSeparator(HMENU menu, bool blank, bool column) {
+    auto data = std::make_unique<Data>(Data{{}, {}, true, false, false, blank});
     MENUITEMINFOW item{sizeof item};
     item.fMask = MIIM_FTYPE | MIIM_DATA;
-    item.fType = MFT_OWNERDRAW | MFT_SEPARATOR;
+    item.fType = MFT_OWNERDRAW | MFT_SEPARATOR | (column ? MFT_MENUBREAK : 0);
     item.dwItemData = reinterpret_cast<ULONG_PTR>(data.get());
     InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &item);
     m_data.push_back(std::move(data));
@@ -303,7 +343,7 @@ void MenuBar::Measure(MEASUREITEMSTRUCT& mis) const {
     if (!data) return;
     if (data->separator) {
         mis.itemWidth = static_cast<UINT>(m_fonts.S(40));
-        mis.itemHeight = static_cast<UINT>(m_fonts.S(9));
+        mis.itemHeight = static_cast<UINT>(m_fonts.S(data->blank ? 30 : 9));  // blank: an item's height
         return;
     }
     const float text = TextWidth(m_fonts, Font::Body, data->text);
@@ -323,6 +363,7 @@ void MenuBar::Draw(const DRAWITEMSTRUCT& dis) const {
     Ui::Paint(dis.hDC, dis.rcItem, f, [&](Canvas& c) {
         const D2D1_RECT_F r = ToF(dis.rcItem);
         c.Clear(Color::Flyout);
+        if (data->blank) return;
         if (data->separator) {
             const float y = std::floor((r.top + r.bottom) / 2) + 0.5f;
             c.Line({r.left + f.F(4), y}, {r.right - f.F(4), y}, Color::FlyoutStroke);

@@ -27,7 +27,9 @@ public:
     // `column` starts a new column (long lists such as the languages).
     void AddItem(HMENU menu, UINT id, std::wstring text, std::wstring shortcut = {}, bool radio = false, bool column = false);
     HMENU AddSubmenu(HMENU menu, std::wstring text);
-    void AddSeparator(HMENU menu);
+    // blank: an empty row as high as an item (evens up the columns of a long menu);
+    // column: it starts a new column.
+    void AddSeparator(HMENU menu, bool blank = false, bool column = false);
     void Remeasure();  // after a DPI change (Windows caches owner-draw item sizes)
     void Reset();      // drops every menu (language or theme switch); build them again afterwards
 
@@ -36,6 +38,12 @@ public:
     void Paint(Canvas& c) const;
     [[nodiscard]] D2D1_RECT_F Bounds() const;
     [[nodiscard]] int HitTest(POINT client) const;
+    // For screen readers: the menus on the bar (labels without '&'), and the one open now (-1: none).
+    [[nodiscard]] std::size_t MenuCount() const noexcept { return m_tops.size(); }
+    [[nodiscard]] const std::wstring& MenuLabel(std::size_t index) const { return m_tops[index].label; }
+    [[nodiscard]] wchar_t MenuMnemonic(std::size_t index) const { return m_tops[index].mnemonic; }
+    [[nodiscard]] D2D1_RECT_F MenuRect(std::size_t index) const { return m_tops[index].rect; }
+    [[nodiscard]] int OpenMenu() const noexcept { return m_open; }
     bool SetHot(int index);  // true = repaint needed
 
     // Modal menu loop; the chosen command is posted to `owner` as WM_COMMAND afterwards.
@@ -52,7 +60,7 @@ public:
 private:
     struct Data {
         std::wstring text, shortcut;
-        bool separator = false, radio = false, submenu = false;
+        bool separator = false, radio = false, submenu = false, blank = false;
     };
     struct Top {
         std::wstring label;

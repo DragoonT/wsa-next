@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "gui/Dialogs.h"
+#include "gui/Accessibility.h"
 #include "gui/Theme.h"
 #include "gui/Widgets.h"
 #include "support/Config.h"
@@ -56,7 +57,7 @@ std::optional<std::wstring> BrowseFile(HWND owner, const wchar_t* filter, const 
     return result;
 }
 
-class Dialog {
+class Dialog : private Access::Content {
 public:
     Dialog(HWND owner, const DialogSpec& spec) : m_owner(owner), m_spec(spec) {}
 
@@ -126,6 +127,7 @@ private:
                                         10, m_hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFieldBase + i)), nullptr, nullptr);
             if (!field.cue.empty()) SendMessageW(edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(field.cue.c_str()));
             SendMessageW(edit, EM_SETLIMITTEXT, 4096, 0);
+            Access::NameControl(edit, field.label);  // the label above it is drawn
             m_edits.push_back(edit);
             HWND browse = nullptr;
             if (field.filter) {
@@ -139,6 +141,7 @@ private:
                                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 0, 0,
                                      10, 10, m_hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kMonospace)), nullptr, nullptr);
             SetWindowTheme(m_mono, L"DarkMode_Explorer", nullptr);
+            Access::NameControl(m_mono, m_spec.heading);
             std::wstring text;
             for (wchar_t c : m_spec.monospace) {  // the EDIT control wants CRLF
                 if (c == L'\n') text += L'\r';
@@ -281,6 +284,8 @@ private:
             if (auto error = m_spec.validate(values)) {
                 m_error = *error;
                 InvalidateRect(m_hwnd, nullptr, FALSE);
+                m_access.ChildrenChanged();
+                m_access.Announce(m_error, Access::Speech::Important);
                 return;
             }
         }
@@ -288,10 +293,53 @@ private:
         m_done = true;
     }
 
+    // Screen readers: a dialog named by its heading, read whole as it opens; the edit fields carry
+    // their drawn labels as names.
+    void AccessRoot(Access::Element& root) override {
+        root.name = m_spec.heading;
+        root.dialog = true;
+    }
+    void AccessElements(std::vector<Access::Element>& out) override {
+        auto text = [&](int id, Access::Role role, const std::wstring& name, const D2D1_RECT_F& r) {
+            Access::Element e;
+            e.id = id;
+            e.role = role;
+            e.name = name;
+            e.level = 1;
+            e.bounds = {static_cast<LONG>(r.left), static_cast<LONG>(r.top), static_cast<LONG>(r.right), static_cast<LONG>(r.bottom)};
+            out.push_back(std::move(e));
+        };
+        auto window = [&](int id, HWND hwnd, const std::wstring& name) {
+            if (!hwnd) return;
+            Access::Element e;
+            e.id = id;
+            e.role = Access::Role::Window;
+            e.hwnd = hwnd;
+            e.name = name;
+            out.push_back(std::move(e));
+        };
+        text(1, Access::Role::Heading, m_spec.heading, m_headingRect);
+        if (!m_spec.message.empty()) text(2, Access::Role::Text, m_spec.message, m_messageRect);
+        for (std::size_t i = 0; i < m_edits.size(); ++i) {
+            window(100 + static_cast<int>(i), m_edits[i], m_spec.fields[i].label);
+            window(200 + static_cast<int>(i), m_browse[i], {});
+        }
+        window(300, m_mono, m_spec.heading);
+        if (!m_error.empty()) text(3, Access::Role::Text, m_error, m_errorRect);
+        for (std::size_t i = 0; i < m_buttons.size(); ++i) window(400 + static_cast<int>(i), m_buttons[i], {});
+    }
+
     LRESULT Handle(UINT message, WPARAM wParam, LPARAM lParam) {
+        if (LRESULT result = 0; m_access.Handle(message, wParam, lParam, result)) return result;
         switch (message) {
         case WM_CREATE:
             Build();
+            m_access.Attach(m_hwnd, *this);
+            return 0;
+        case WM_DESTROY:
+            m_access.Detach();
+            for (HWND edit : m_edits) Access::NameControl(edit, {});
+            if (m_mono) Access::NameControl(m_mono, {});
             return 0;
         case WM_ERASEBKGND:
             return 1;
@@ -356,6 +404,7 @@ private:
     std::wstring m_error;
     DialogResult m_result;
     bool m_done = false;
+    Access::Window m_access;
 };
 
 }  // namespace

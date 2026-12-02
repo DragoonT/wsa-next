@@ -1,9 +1,11 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 // Controls drawn with the Direct2D canvas: owner-drawn push buttons and the log view. All of them are real child windows, so Tab, focus and keyboard work as usual.
 #pragma once
+#include "gui/Accessibility.h"
 #include "gui/Theme.h"
 #include "support/Common.h"
 #include <Windows.h>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,6 +30,10 @@ struct ButtonLook {
 
 HWND CreateButton(HWND parent, int id, const wchar_t* text);
 void DrawButton(const DRAWITEMSTRUCT& dis, const Fonts& fonts, const ButtonLook& look);
+// Screen readers: what a button says besides its text (a note, pressed or expanded), set by its owner.
+void DescribeButton(HWND button, std::function<void(Access::Element&)> describe);
+// The button's UI Automation side, for the events of what DescribeButton adds (element 0: the button).
+[[nodiscard]] const Access::Window* ButtonAccessibility(HWND button);
 
 // Common icon code points (Segoe Fluent Icons / Segoe MDL2 Assets).
 namespace Icon {
@@ -64,8 +70,10 @@ struct Scroller {
 
 // ---------------------------------------------------------------------------
 // Log view: timestamped, coloured, wrapped lines. Ctrl+C / context menu copy the whole log.
+// The keyboard moves a line cursor (marked while the log has the focus); screen readers read the
+// line under it, and a new line as it arrives while the cursor is on the last one.
 // ---------------------------------------------------------------------------
-class LogView {
+class LogView : private Access::Content {
 public:
     explicit LogView(const Fonts& fonts) : m_fonts(fonts) {}
     LogView(const LogView&) = delete;
@@ -78,7 +86,7 @@ public:
     void Clear();
     [[nodiscard]] std::wstring Text() const;
     [[nodiscard]] std::size_t Count() const noexcept { return m_lines.size(); }
-    void Relayout();
+    void Relayout();  // DPI or language changed
 
 private:
     struct Line {
@@ -90,6 +98,16 @@ private:
     LRESULT Handle(UINT, WPARAM, LPARAM);
     void Measure(Canvas* c);
     void Paint();
+    [[nodiscard]] float LineHeight(const Line& line) const;
+    [[nodiscard]] float LineTop(std::size_t index) const;  // in the scrolled content
+    [[nodiscard]] std::ptrdiff_t LineAt(float y) const;    // client y, -1: none
+    void MoveCursor(std::ptrdiff_t to);                     // a line (clamped), shown and read out
+
+    // Screen readers: the log is a list of its lines.
+    void AccessRoot(Access::Element& root) override;
+    void AccessElements(std::vector<Access::Element>& out) override;
+    int AccessFocus() override;
+    void AccessAction(int id, Access::Action action, const std::wstring& value) override;
 
     const Fonts& m_fonts;
     HWND m_hwnd = nullptr;
@@ -97,6 +115,9 @@ private:
     float m_measuredWidth = -1;
     bool m_follow = true;  // stay at the bottom while new lines arrive
     Scroller m_scroll;
+    std::ptrdiff_t m_cursor = -1;  // the line under the keyboard cursor
+    int m_firstId = 2;             // screen readers' id of m_lines[0] (1: the "empty" text)
+    Access::Window m_access;
 };
 
 // Copies text to the clipboard (CF_UNICODETEXT).

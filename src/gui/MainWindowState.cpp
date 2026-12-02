@@ -111,6 +111,7 @@ void MainWindow::OnRefreshed(Core::SystemInfo system, std::optional<Core::Manife
     StatusFromPlan();
     Layout();  // the components card grows with the release
     UpdateControls();
+    m_access.ChildrenChanged();
 }
 
 void MainWindow::UpdatePlan() {
@@ -225,7 +226,8 @@ void MainWindow::UpdateControls() {
     }
 }
 
-void MainWindow::SetStatus(Level level, std::wstring text) {
+void MainWindow::SetStatus(Level level, std::wstring text, bool announce) {
+    if (announce && (text != m_status || level != m_statusLevel)) Announce(level, text);
     m_statusLevel = level;
     m_status = std::move(text);
     const RECT r{static_cast<LONG>(m_statusRect.left), static_cast<LONG>(m_statusRect.top), static_cast<LONG>(m_statusRect.right),
@@ -274,6 +276,7 @@ void MainWindow::UpdateBluetoothRunning() {
     if (running == m_btRunning && connected == m_btConnected && release == m_release && registered == m_googleRegistered &&
         waiting == m_googleWaiting)
         return;
+    const bool toggled = running != m_btRunning;
     m_btRunning = running;
     m_btConnected = connected;
     m_release = release;
@@ -281,6 +284,8 @@ void MainWindow::UpdateBluetoothRunning() {
     m_googleWaiting = waiting;
     UpdateControls();
     InvalidateRect(GetDlgItem(m_hwnd, CmdBtToggle), nullptr, FALSE);
+    if (toggled) ButtonStateChanged(CmdBtToggle);
+    m_access.ChildrenChanged();  // the rows of "This PC" (Bluetooth's among them)
     const RECT r{static_cast<LONG>(m_systemCard.left), static_cast<LONG>(m_systemCard.top), static_cast<LONG>(m_systemCard.right),
                  static_cast<LONG>(m_systemCard.bottom)};
     InvalidateRect(m_hwnd, &r, FALSE);

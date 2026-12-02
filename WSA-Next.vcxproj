@@ -126,12 +126,15 @@
     <ClCompile Include="src\gui\Dialogs.cpp" />
     <ClCompile Include="src\gui\ApkDialog.cpp" />
     <ClCompile Include="src\gui\AppsPanel.cpp" />
+    <ClCompile Include="src\gui\Accessibility.cpp" />
+    <ClCompile Include="src\gui\Tooltip.cpp" />
     <ClCompile Include="src\core\Backup.cpp" />
     <ClCompile Include="src\apk\Zip.cpp" />
     <ClCompile Include="src\apk\AppManifest.cpp" />
     <ClCompile Include="src\apk\Bundle.cpp" />
     <ClCompile Include="src\apk\Transfer.cpp" />
     <ClCompile Include="src\gui\MainWindow.cpp" />
+    <ClCompile Include="src\gui\MainWindowAccess.cpp" />
     <ClCompile Include="src\gui\MainWindowCommands.cpp" />
     <ClCompile Include="src\gui\MainWindowLayout.cpp" />
     <ClCompile Include="src\gui\MainWindowMenus.cpp" />
@@ -215,6 +218,8 @@
     <ClInclude Include="src\gui\Dialogs.h" />
     <ClInclude Include="src\gui\ApkDialog.h" />
     <ClInclude Include="src\gui\AppsPanel.h" />
+    <ClInclude Include="src\gui\Accessibility.h" />
+    <ClInclude Include="src\gui\Tooltip.h" />
     <ClInclude Include="src\core\Backup.h" />
     <ClInclude Include="src\apk\Zip.h" />
     <ClInclude Include="src\apk\AppManifest.h" />

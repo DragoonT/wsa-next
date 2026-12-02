@@ -6,6 +6,7 @@
 #include "host/Host.h"
 #include "install/Package.h"
 #include "support/Text.h"
+#include <algorithm>
 #include <format>
 
 namespace WN::Ui {
@@ -91,16 +92,26 @@ void MainWindow::BuildMenus() {
     item(theme, CmdThemeLight, IDS_MI_THEME_LIGHT, L"", true);
     item(theme, CmdThemeDark, IDS_MI_THEME_DARK, L"", true);
     // Language: follow Windows, or English (built in) / one of the language files, each named in itself
-    // and with its coverage, so a half-done translation is visible. Long lists continue in columns.
+    // and with its coverage, so a half-done translation is visible. A long list is shared evenly
+    // among columns (kRows at most each) laid out as a grid: every column starts with two rows -
+    // "Windows language" and a line in the first, an empty row and a line in the others - so the
+    // languages stand row by row.
     HMENU language = m.AddSubmenu(view, Text::Get(IDS_MI_LANGUAGE));
     m_languages = Text::Available();
+    const std::size_t count = std::min<std::size_t>(m_languages.size(), CmdLanguageLast - CmdLanguageFirst + 1);
+    constexpr std::size_t kRows = 12;
+    const std::size_t columns = std::max<std::size_t>(1, (count + kRows - 1) / kRows);
+    const std::size_t rows = std::max<std::size_t>(1, (count + columns - 1) / columns);
     m.AddItem(language, CmdLanguageAuto, Text::Format(IDS_LANGUAGE_AUTO, LanguageName(Text::Detect())), {}, true);
     m.AddSeparator(language);
-    constexpr std::size_t kPerColumn = 20;
-    for (std::size_t i = 0; i < m_languages.size() && CmdLanguageFirst + i <= CmdLanguageLast; ++i) {
+    for (std::size_t i = 0; i < count; ++i) {
+        if (i > 0 && i % rows == 0) {
+            m.AddSeparator(language, true, true);
+            m.AddSeparator(language);
+        }
         const Text::Language& l = m_languages[i];
         m.AddItem(language, static_cast<UINT>(CmdLanguageFirst + i), l.name, l.code == L"en" ? std::wstring() : std::format(L"{}%", l.Coverage()),
-                  true, i > 0 && i % kPerColumn == 0);
+                  true);
     }
 
     HMENU help = m.AddMenu(Text::Get(IDS_MENU_HELP));

@@ -14,6 +14,7 @@
 #include <cmath>
 #include <format>
 #include <tuple>
+#include <unordered_set>
 
 #pragma comment(lib, "windowscodecs.lib")
 
@@ -24,7 +25,6 @@ namespace {
 constexpr wchar_t kClass[] = L"WSANext.AppsPanel";
 constexpr UINT WM_APPS_LOADED = WM_APP + 40;   // lParam: AppsPanel::Loaded*
 constexpr UINT WM_APPS_MANAGED = WM_APP + 41;  // lParam: Managed*
-constexpr UINT_PTR kSlideTimer = 1;
 constexpr ULONGLONG kSlideMs = 180;
 constexpr std::size_t kMaxFilter = 40;
 // The user's packages as an Android that ran listed them last ("\n" between): the split between the
@@ -32,8 +32,13 @@ constexpr std::size_t kMaxFilter = 40;
 constexpr wchar_t kUserAppsSetting[] = L"UserApps";
 
 // Layout, DIP
-constexpr float kWidth = 360, kPad = 16, kHeaderH = 56, kSearchH = 34, kSectionH = 34, kRowH = 52;
-constexpr float kIcon = 32, kAction = 30, kDropH = 64, kShadow = 14;
+constexpr float kPad = 16, kHeaderH = 56, kSearchH = 34, kSectionH = 34, kRowH = 52;
+constexpr float kIcon = 32, kAction = 30, kDropH = 64, kCorner = 8;  // kCorner: the main window's cards
+
+// Screen readers' element ids. An app: kAccApp + 4 * a slot from its package (the same app keeps
+// its id when the list is read again), its buttons +1 open, +2 uninstall, +3 more.
+enum : int { kAccHeading = 1, kAccRefresh, kAccClose, kAccSearch, kAccNote, kAccList, kAccEmpty, kAccDrop, kAccSection = 10 };
+constexpr int kAccApp = 0x10000;
 
 struct Managed {
     std::wstring package;
@@ -129,6 +134,7 @@ HWND AppsPanel::Create(HWND parent, int id) {
     m_hwnd = CreateWindowExW(0, kClass, Text::Get(IDS_APPS_TITLE).c_str(), WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, 0, 0, 10, 10, parent,
                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), this);
     if (!m_hwnd) return nullptr;
+    m_access.Attach(m_hwnd, *this);
     // Android apps dropped on the panel install as on the window (which runs elevated: the drop's
     // messages are let through as there).
     DragAcceptFiles(m_hwnd, TRUE);
@@ -156,80 +162,25 @@ LRESULT CALLBACK AppsPanel::Proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
 }
 
 // ---------------------------------------------------------------------------
-// Sliding
+// Beside the cards
 // ---------------------------------------------------------------------------
-RECT AppsPanel::Frame(float shown) const {
-    const int area = m_area.right - m_area.left;
-    const int width = std::max(std::min(m_fonts.S(static_cast<int>(kWidth)), area - m_fonts.S(64)), std::min(area, m_fonts.S(240)));
-    const int left = m_area.right - static_cast<int>(std::lround(static_cast<float>(width) * shown));
-    return {left, m_area.top, left + width, m_area.bottom};
-}
-
-RECT AppsPanel::ShadowStrip(float shown) const {
-    const RECT frame = Frame(shown);
-    return {frame.left - m_fonts.S(static_cast<int>(kShadow)), frame.top, frame.left, frame.bottom};
-}
-
-void AppsPanel::Position() {
-    const RECT r = Frame(m_shown);
-    SetWindowPos(m_hwnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
-}
-
 void AppsPanel::Place(const RECT& area) {
     m_area = area;
-    if (m_hwnd && m_shown > 0) Position();
+    if (m_hwnd && m_open)
+        SetWindowPos(m_hwnd, HWND_TOP, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOACTIVATE);
 }
 
 void AppsPanel::Open(bool open) {
     if (!m_hwnd || open == m_open) return;
     m_open = open;
     if (open) {
-        Position();  // just off the right edge, from where it slides in
         ShowWindow(m_hwnd, SW_SHOWNA);
         SetFocus(m_hwnd);  // typing filters at once
         Reload();
-    }
-    m_from = m_shown;
-    m_slideStart = GetTickCount64();
-    BOOL animate = TRUE;
-    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
-    if (animate) {
-        SetTimer(m_hwnd, kSlideTimer, 10, nullptr);
     } else {
-        m_slideStart -= kSlideMs;
-        Step();
+        ShowWindow(m_hwnd, SW_HIDE);
     }
-    if (m_hooks.toggled) m_hooks.toggled(open);
-}
-
-void AppsPanel::Step() {
-    const float t = std::min(1.0f, static_cast<float>(GetTickCount64() - m_slideStart) / static_cast<float>(kSlideMs));
-    const float eased = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
-    const float target = m_open ? 1.0f : 0.0f;
-    const RECT before = ShadowStrip(m_shown);
-    m_shown = t >= 1.0f ? target : m_from + (target - m_from) * eased;
-    InvalidateRect(m_parent, &before, FALSE);
-    Position();
-    const RECT after = ShadowStrip(m_shown);
-    InvalidateRect(m_parent, &after, FALSE);
-    if (t >= 1.0f) {
-        KillTimer(m_hwnd, kSlideTimer);
-        if (!m_open) ShowWindow(m_hwnd, SW_HIDE);
-    }
-}
-
-void AppsPanel::PaintShadow(Canvas& c) const {
-    if (m_shown <= 0) return;
-    const RECT s = ShadowStrip(m_shown);
-    const D2D1_GRADIENT_STOP stops[] = {{0.0f, Black(0.0f)}, {1.0f, Black(DarkTheme() ? 0.30f : 0.10f)}};
-    ComPtr<ID2D1GradientStopCollection> collection;
-    ComPtr<ID2D1LinearGradientBrush> brush;
-    auto& rt = c.target();
-    if (FAILED(rt.CreateGradientStopCollection(stops, 2, collection.GetAddressOf())) ||
-        FAILED(rt.CreateLinearGradientBrush({{static_cast<float>(s.left), 0}, {static_cast<float>(s.right), 0}}, collection.Get(),
-                                            brush.GetAddressOf())))
-        return;
-    rt.FillRectangle(ToF(s), brush.Get());
+    if (m_hooks.toggled) m_hooks.toggled(open);  // the window makes room and places the panel (Place)
 }
 
 // ---------------------------------------------------------------------------
@@ -369,6 +320,7 @@ void AppsPanel::BuildRows() {
     m_scroll.view = m_list.bottom - m_list.top;
     m_scroll.Clamp();
     if (m_selected >= static_cast<std::ptrdiff_t>(m_rows.size())) m_selected = -1;
+    m_access.ChildrenChanged(kAccList);
 }
 
 const AppsPanel::App* AppsPanel::Selected() const {
@@ -379,6 +331,7 @@ const AppsPanel::App* AppsPanel::Selected() const {
 
 void AppsPanel::Select(std::ptrdiff_t index, bool ensureVisible) {
     if (index < 0 || index >= static_cast<std::ptrdiff_t>(m_rows.size()) || m_rows[static_cast<std::size_t>(index)].section >= 0) return;
+    const bool changed = index != m_selected;
     m_selected = index;
     if (ensureVisible) {
         const Row& row = m_rows[static_cast<std::size_t>(index)];
@@ -387,6 +340,10 @@ void AppsPanel::Select(std::ptrdiff_t index, bool ensureVisible) {
         m_scroll.EnsureVisible(first ? row.top - m_fonts.F(kSectionH) : row.top, row.top + row.height);
     }
     InvalidateRect(m_hwnd, nullptr, FALSE);
+    if (changed && Access::ClientsListening()) {
+        m_access.Selected(AppIds()[m_rows[static_cast<std::size_t>(index)].app]);
+        m_access.FocusChanged();
+    }
 }
 
 // The selection `steps` apps down (negative: up), stopping at the ends.
@@ -411,6 +368,10 @@ void AppsPanel::FilterChanged() {
     m_selected = -1;
     Move(1);
     InvalidateRect(m_hwnd, nullptr, FALSE);
+    if (m_selected < 0) {  // nothing matches: the focus is on the search field
+        m_access.FocusChanged();
+        if (m_loaded && !m_filter.empty()) m_access.Announce(Text::Format(IDS_APPS_NO_MATCH, m_filter), Access::Speech::Polite);
+    }
 }
 
 void AppsPanel::Paste() {
@@ -433,7 +394,6 @@ void AppsPanel::Relayout() {
     const int px = m_fonts.S(static_cast<int>(kIcon));
     const bool icons = px != m_iconPx;
     m_iconPx = px;
-    if (m_shown > 0) Position();
     LayoutParts();
     BuildRows();
     SetWindowTextW(m_hwnd, Text::Get(IDS_APPS_TITLE).c_str());
@@ -680,11 +640,15 @@ void AppsPanel::Paint() {
     PaintScope ps(m_hwnd);
     RECT client{};
     GetClientRect(m_hwnd, &client);
+    m_tips.Cut().clear();
     Ui::Paint(ps.dc(), client, m_fonts, [&](Canvas& c) {
+        c.CollectCut(&m_tips.Cut());
         const auto& f = m_fonts;
-        const float H = static_cast<float>(client.bottom), p = f.F(kPad);
-        c.Clear(Color::Flyout);
-        c.Line({0.5f, 0}, {0.5f, H}, Color::FlyoutStroke);
+        const float W = static_cast<float>(client.right), H = static_cast<float>(client.bottom), p = f.F(kPad);
+        // A card like the main window's: its colour over the window's background (Mica shows through).
+        c.Clear(Graphics::Get().Base());
+        c.Fill({0, 0, W, H}, Color::Card, f.F(kCorner));
+        c.Stroke({0, 0, W, H}, Color::CardStroke, f.F(kCorner));
 
         // Header: title and count, refresh and close.
         const std::wstring title = Text::Get(IDS_APPS_TITLE);
@@ -754,6 +718,8 @@ void AppsPanel::Paint() {
 // Input
 // ---------------------------------------------------------------------------
 LRESULT AppsPanel::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
+    m_tips.Handle(m_hwnd, message, wParam, lParam);  // only watches
+    if (LRESULT result = 0; m_access.Handle(message, wParam, lParam, result)) return result;
     switch (message) {
     case WM_ERASEBKGND:
         return 1;
@@ -765,13 +731,10 @@ LRESULT AppsPanel::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         BuildRows();
         InvalidateRect(m_hwnd, nullptr, FALSE);
         return 0;
-    case WM_TIMER:
-        if (wParam == kSlideTimer) Step();
-        return 0;
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
         m_focused = message == WM_SETFOCUS;
-        InvalidateRect(m_hwnd, nullptr, FALSE);
+        InvalidateRect(m_hwnd, nullptr, FALSE);  // UI Automation asks which element has the focus itself
         return 0;
     case WM_GETDLGCODE: {
         // Arrows and typing for the list; Enter, Esc, Delete and Backspace too (the dialog manager of
@@ -910,11 +873,8 @@ LRESULT AppsPanel::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_CONTEXTMENU: {
         POINT s{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
         if (s.x == -1 && s.y == -1) {  // keyboard: at the selected app's "More" button
-            if (!Selected()) return 0;
-            Select(m_selected, true);
-            const D2D1_RECT_F r = ActionRect(RowTop(static_cast<std::size_t>(m_selected)), m_rows[static_cast<std::size_t>(m_selected)].height, 0);
-            s = {static_cast<LONG>(r.left), static_cast<LONG>(r.bottom)};
-            ClientToScreen(m_hwnd, &s);
+            if (Selected()) ShowMenu(static_cast<std::size_t>(m_selected));
+            return 0;
         } else {
             POINT p = s;
             ScreenToClient(m_hwnd, &p);
@@ -939,10 +899,168 @@ LRESULT AppsPanel::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     case WM_DESTROY:
-        KillTimer(m_hwnd, kSlideTimer);
+        m_access.Detach();
         return 0;
     }
     return DefWindowProcW(m_hwnd, message, wParam, lParam);
+}
+
+// ---------------------------------------------------------------------------
+// Screen readers
+// ---------------------------------------------------------------------------
+std::vector<int> AppsPanel::AppIds() const {
+    std::vector<int> ids;
+    ids.reserve(m_apps.size());
+    std::unordered_set<int> taken;
+    for (const App& app : m_apps) {
+        int id = kAccApp + 4 * static_cast<int>(std::hash<std::wstring>{}(app.package) % 0x1FFFFF);
+        while (!taken.insert(id).second) id += 4;  // two packages in one slot: the later one (by label) moves on
+        ids.push_back(id);
+    }
+    return ids;
+}
+
+std::ptrdiff_t AppsPanel::RowOfApp(std::size_t app) const {
+    for (std::size_t i = 0; i < m_rows.size(); ++i)
+        if (m_rows[i].section < 0 && m_rows[i].app == app) return static_cast<std::ptrdiff_t>(i);
+    return -1;
+}
+
+void AppsPanel::ShowMenu(std::size_t row) {
+    Select(static_cast<std::ptrdiff_t>(row), true);
+    const D2D1_RECT_F r = ActionRect(RowTop(row), m_rows[row].height, 0);
+    POINT s{static_cast<LONG>(r.left), static_cast<LONG>(r.bottom)};
+    ClientToScreen(m_hwnd, &s);
+    if (m_hooks.menu) m_hooks.menu(s);
+}
+
+void AppsPanel::AccessElements(std::vector<Access::Element>& out) {
+    const auto& f = m_fonts;
+    auto add = [&](int id, int parent, Access::Role role, std::wstring name, const D2D1_RECT_F& r) -> Access::Element& {
+        Access::Element e;
+        e.id = id;
+        e.parent = parent;
+        e.role = role;
+        e.name = std::move(name);
+        e.bounds = {std::lround(r.left), std::lround(r.top), std::lround(r.right), std::lround(r.bottom)};
+        out.push_back(std::move(e));
+        return out.back();
+    };
+    std::wstring title = Text::Get(IDS_APPS_TITLE);
+    if (m_loaded) title += std::format(L" ({})", m_apps.size());
+    add(kAccHeading, 0, Access::Role::Heading, title, {f.F(kPad), m_header.top, m_refresh.left, m_header.bottom}).level = 1;
+    {
+        auto& refresh = add(kAccRefresh, 0, Access::Role::Button, Text::Get(IDS_MI_APPS_REFRESH), m_refresh);
+        refresh.invoke = true;
+        refresh.enabled = !m_loading;
+    }
+    add(kAccClose, 0, Access::Role::Button, Text::Get(IDS_CLOSE), m_close).invoke = true;
+    {
+        auto& search = add(kAccSearch, 0, Access::Role::Edit, Text::Get(IDS_APPS_SEARCH), m_search);
+        search.value = m_filter;
+        search.editable = search.focusable = true;
+    }
+    if (const std::wstring note = NoteText(); !note.empty()) add(kAccNote, 0, Access::Role::Text, note, m_note);
+    add(kAccList, 0, Access::Role::List, Text::Get(IDS_APPS_TITLE), m_list).selectable = true;
+    if (m_rows.empty()) {
+        const std::wstring empty = !m_loaded           ? Text::Get(IDS_APPS_LOADING)
+                                   : !m_filter.empty() ? Text::Format(IDS_APPS_NO_MATCH, m_filter)
+                                                       : Text::Get(IDS_APPS_NONE);
+        add(kAccEmpty, kAccList, Access::Role::Text, empty, {m_list.left, m_list.top, m_list.right, m_list.top + f.F(60)});
+    }
+    const std::vector<int> ids = AppIds();
+    int group = kAccList, position = 0, count = 0;
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        const Row& row = m_rows[i];
+        const float top = RowTop(i);
+        const bool hidden = top + row.height <= m_list.top || top >= m_list.bottom;
+        if (row.section >= 0) {  // a section: a group with its apps
+            group = kAccSection + row.section;
+            position = 0;
+            count = static_cast<int>(row.app);
+            const UINT name = row.section == 0 ? IDS_APPS_USER : row.section == 1 ? IDS_APPS_BUILTIN : IDS_APPS_ALL;
+            add(group, kAccList, Access::Role::Group, std::format(L"{} ({})", Text::Get(name), row.app),
+                {m_list.left, top, m_list.right, top + row.height + static_cast<float>(count) * f.F(kRowH)});
+            continue;
+        }
+        const App& app = m_apps[row.app];
+        const int id = ids[row.app];
+        {
+            auto& item = add(id, group, Access::Role::ListItem, app.label, {f.F(6), top, m_list.right - f.F(12), top + row.height});
+            item.help = app.package;
+            item.status = app.busy;
+            item.position = ++position;
+            item.count = count;
+            item.selectable = item.focusable = true;
+            item.selected = static_cast<std::ptrdiff_t>(i) == m_selected;
+            item.invoke = !app.shortcut.empty() && app.busy.empty();
+            item.offscreen = hidden;
+        }
+        if (!app.busy.empty()) continue;
+        // Its buttons (drawn under the mouse and on the selected app; Enter, Delete and the menu key do the same).
+        auto button = [&](int part, int slot, UINT text) {
+            auto& b = add(id + part, id, Access::Role::Button, Text::Get(text), ActionRect(top, row.height, slot));
+            b.invoke = true;
+            b.offscreen = hidden;
+        };
+        if (!app.shortcut.empty()) button(1, 2, IDS_MI_APP_LAUNCH);
+        if (app.user) button(2, 1, IDS_MI_APP_UNINSTALL);
+        button(3, 0, IDS_ACC_MORE);
+    }
+    add(kAccDrop, 0, Access::Role::Button, Text::Get(IDS_APPS_DROP), m_drop).invoke = true;
+}
+
+int AppsPanel::AccessFocus() {
+    if (!Selected()) return kAccSearch;  // typing filters the list
+    return AppIds()[m_rows[static_cast<std::size_t>(m_selected)].app];
+}
+
+void AppsPanel::AccessAction(int id, Access::Action action, const std::wstring& value) {
+    using Access::Action;
+    switch (id) {
+    case kAccRefresh:
+        if (action == Action::Invoke) Run(AppAction::Refresh);
+        return;
+    case kAccClose:
+        if (action == Action::Invoke) Open(false);
+        return;
+    case kAccDrop:
+        if (action == Action::Invoke && m_hooks.pick) m_hooks.pick();
+        return;
+    case kAccSearch:
+        if (action == Action::SetValue) {
+            m_filter.clear();
+            for (wchar_t ch : value)
+                if (ch >= 0x20 && ch != 0x7F && m_filter.size() < kMaxFilter) m_filter += ch;
+            FilterChanged();
+        } else if (action == Action::Focus) {
+            SetFocus(m_hwnd);
+        }
+        return;
+    default: break;
+    }
+    if (id < kAccApp) return;
+    const int part = (id - kAccApp) % 4, base = id - part;
+    const std::vector<int> ids = AppIds();
+    const auto it = std::ranges::find(ids, base);
+    if (it == ids.end()) return;
+    const std::ptrdiff_t row = RowOfApp(static_cast<std::size_t>(it - ids.begin()));
+    if (row < 0) return;
+    if (action == Action::ScrollIntoView) {
+        const Row& r = m_rows[static_cast<std::size_t>(row)];
+        m_scroll.EnsureVisible(r.top, r.top + r.height);
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+        return;
+    }
+    if (part == 3 && action == Action::Invoke) {
+        ShowMenu(static_cast<std::size_t>(row));
+        return;
+    }
+    Select(row, true);
+    if (action == Action::Focus) SetFocus(m_hwnd);  // after: the focus lands on the app
+    if (action != Action::Invoke) return;
+    if (part == 2) Run(AppAction::Uninstall);
+    else Run(AppAction::Launch);
 }
 
 }  // namespace WN::Ui

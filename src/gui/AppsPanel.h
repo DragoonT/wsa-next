@@ -1,5 +1,5 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
-// The apps panel: a pane that slides in from the window's right edge over the cards and lists the
+// The apps panel: a card beside the others, at the window's right (the window grows for it), lists the
 // Android apps - the ones the user installed (green) apart from those that came with Android
 // (blue). Launch, uninstall, clear data, the app's Google Play page, a desktop shortcut, the
 // package name; Android apps dropped on the panel (or chosen from its drop area) install.
@@ -11,6 +11,7 @@
 // clears the filter or closes the panel.
 #pragma once
 #include "gui/Theme.h"
+#include "gui/Tooltip.h"
 #include "gui/Widgets.h"
 #include "support/Common.h"
 #include <Windows.h>
@@ -28,7 +29,7 @@ namespace WN::Ui {
 
 enum class AppAction { Launch, Uninstall, ClearData, Store, Shortcut, CopyName, Refresh };
 
-class AppsPanel {
+class AppsPanel : private Access::Content {
 public:
     struct Hooks {
         std::function<void(Level, const std::wstring&)> log;  // into the window's log and status line
@@ -47,9 +48,8 @@ public:
     [[nodiscard]] HWND hwnd() const noexcept { return m_hwnd; }
 
     [[nodiscard]] bool IsOpen() const noexcept { return m_open; }
-    void Open(bool open);               // slides in (and reads the apps) or out
-    void Place(const RECT& area);       // the part of the parent's client area the panel covers when open
-    void PaintShadow(Canvas& c) const;  // by the parent: the panel's shadow on the window, left of it
+    void Open(bool open);          // shows it (and reads the apps) or hides it
+    void Place(const RECT& area);  // where it stands in the parent while open
     void Reload();                      // reads the apps again (Android started, an app installed)
     void Relayout();                    // DPI, language or theme changed
 
@@ -80,12 +80,6 @@ private:
     static LRESULT CALLBACK Proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT Handle(UINT, WPARAM, LPARAM);
 
-    // Sliding
-    [[nodiscard]] RECT Frame(float shown) const;  // the panel's rectangle in the parent at `shown`
-    [[nodiscard]] RECT ShadowStrip(float shown) const;
-    void Position();
-    void Step();  // one frame of the slide
-
     // The apps
     void Load();
     void OnLoaded(std::unique_ptr<Loaded> loaded);
@@ -109,14 +103,20 @@ private:
     void Paint();
     void PaintRow(Canvas& c, std::size_t index);
 
+    // Screen readers: the header, the search field, the list with its sections, the drop area.
+    void AccessElements(std::vector<Access::Element>& out) override;
+    int AccessFocus() override;
+    void AccessAction(int id, Access::Action action, const std::wstring& value) override;
+    [[nodiscard]] std::vector<int> AppIds() const;               // each app's id, from its package
+    [[nodiscard]] std::ptrdiff_t RowOfApp(std::size_t app) const;  // -1: filtered out
+    void ShowMenu(std::size_t row);                               // the app's menu at its "More" button
+
     const Fonts& m_fonts;
+    Tooltip m_tips{m_fonts};  // package names and labels cut short
     Hooks m_hooks;
     HWND m_hwnd = nullptr, m_parent = nullptr;
-    RECT m_area{};  // where it sits when open (parent client coordinates)
+    RECT m_area{};  // where it stands while open (parent client coordinates)
     bool m_open = false;
-    float m_shown = 0;  // 0 hidden .. 1 open
-    float m_from = 0;
-    ULONGLONG m_slideStart = 0;
 
     std::vector<App> m_apps;  // sorted by label
     std::vector<Row> m_rows;  // what the list shows: sections and the apps matching the filter
@@ -138,6 +138,7 @@ private:
 
     // Parts, client coordinates
     D2D1_RECT_F m_header{}, m_refresh{}, m_close{}, m_search{}, m_note{}, m_list{}, m_drop{};
+    Access::Window m_access;
 };
 
 }  // namespace WN::Ui

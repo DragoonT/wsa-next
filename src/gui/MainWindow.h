@@ -5,15 +5,17 @@
 //   This PC          Windows version, Virtual Machine Platform, developer mode, the WSA package
 //   Components       every part of the release with its size and whether it is up to date
 //   Log              expandable, timestamped
-//   Apps panel       slides in from the right over the cards: the Android apps (gui/AppsPanel.h)
+//   Apps panel       a card beside the others at the right, the window grows for it: the Android apps (gui/AppsPanel.h)
 #pragma once
 #include "core/Install.h"
 #include "core/Manifest.h"
 #include "core/Release.h"
 #include "core/System.h"
+#include "gui/Accessibility.h"
 #include "gui/AppsPanel.h"
 #include "gui/Menus.h"
 #include "gui/Theme.h"
+#include "gui/Tooltip.h"
 #include "gui/Widgets.h"
 #include "support/Handle.h"
 #include "support/Text.h"
@@ -29,7 +31,7 @@
 
 namespace WN::Ui {
 
-class MainWindow {
+class MainWindow : private Access::Content {
 public:
     explicit MainWindow(HINSTANCE instance);
     ~MainWindow();
@@ -52,10 +54,26 @@ private:
     void PaintReleaseCard(Canvas& c);
     void PaintSystemCard(Canvas& c);
     void PaintComponentsCard(Canvas& c);
+    // What the cards show, for painting and for screen readers.
+    enum class RowMark { Ok, Todo, Bad, Wait };
+    struct SystemRow {
+        UINT label;
+        std::wstring value;
+        RowMark mark;
+        std::wstring note;  // what the installation will change, right of the label
+    };
+    [[nodiscard]] std::vector<SystemRow> SystemRows() const;
+    [[nodiscard]] std::wstring InstalledText() const;
+    [[nodiscard]] std::wstring MetaText() const;
+    [[nodiscard]] std::wstring SummaryText() const;
+    [[nodiscard]] UINT ComponentState(const Core::PlanItem& item) const;
     [[nodiscard]] float ContentHeight(bool withLog) const;  // DIP
     [[nodiscard]] float ButtonWidth() const;
     void SetLogVisible(bool visible, bool resizeWindow);
     void RestorePlacement(int showCommand);
+    void KeepOnScreen();
+    [[nodiscard]] float AppsWidth(float client) const;  // the apps panel's width in a client area this wide
+    void FitApps(bool open);                           // the window grows for the apps panel, or shrinks back
     void SavePlacement();
 
     // Menus (MainWindowMenus.cpp)
@@ -70,7 +88,7 @@ private:
     void UpdatePlan();
     void UpdateControls();
     [[nodiscard]] bool Can(UINT command) const;
-    void SetStatus(Level level, std::wstring text);
+    void SetStatus(Level level, std::wstring text, bool announce = true);  // announce: read out to screen readers
     void StatusFromPlan();
     void Log(Level level, std::wstring text);
     void SetTaskbar(TBPFLAG state, int permille = 0);
@@ -128,9 +146,20 @@ private:
     [[nodiscard]] AppsPanel::Hooks AppsHooks();
     [[nodiscard]] std::wstring LanguageName(const std::wstring& code) const;
 
+    // Screen readers (MainWindowAccess.cpp)
+    void AccessElements(std::vector<Access::Element>& out) override;
+    void AccessAction(int id, Access::Action action, const std::wstring& value) override;
+    void DescribeButtons();  // what the buttons say besides their text: a state, a note
+    void ButtonStateChanged(UINT id) const;  // a toggle or expander changed (Bluetooth, Apps, Log)
+    void Announce(Level level, const std::wstring& text) const;
+    void AnnounceProgress(const Core::Progress& p);
+    [[nodiscard]] double ProgressPercent() const;  // -1: no value
+
     HINSTANCE m_instance;
     HWND m_hwnd = nullptr;
+    HWND m_focusBefore = nullptr;  // the child that had the keyboard when the window was left
     Fonts m_fonts;
+    Tooltip m_tips{m_fonts};  // the whole text of what the cards show cut short
     MenuBar m_menu{m_fonts};
     HMENU m_sourceMenu = nullptr, m_logMenu = nullptr, m_appMenu = nullptr;
     std::vector<Text::Language> m_languages;
@@ -138,9 +167,15 @@ private:
     IconHandle m_icon, m_smallIcon;
     LogView m_log{m_fonts};
     AppsPanel m_apps{m_fonts, AppsHooks()};
+    int m_appsWidth = 0;          // as laid out, 0 while the panel is closed
+    int m_appsGrowth = 0;         // what the window grew by when the panel opened (0: it could not)
+    RECT m_beforeApps{}, m_withApps{};  // the window before and after that: untouched, it goes back exactly
     std::unordered_map<UINT, ButtonLook> m_looks;
     ComPtr<ITaskbarList3> m_taskbar;
     UINT m_taskbarCreated = 0;
+    Access::Window m_access;
+    std::wstring m_spokenPhase;  // what screen readers were last told about the running job
+    int m_spokenTenth = -1, m_spokenPercent = -1;
 
     // Layout (client pixels)
     D2D1_RECT_F m_releaseCard{}, m_systemCard{}, m_componentsCard{}, m_logCard{};

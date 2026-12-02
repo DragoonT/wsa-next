@@ -133,6 +133,8 @@ void MainWindow::BeginWork() {
     m_failed = m_finished = false;
     m_progress = {};
     m_shown = 0;
+    m_spokenPhase.clear();
+    m_spokenTenth = m_spokenPercent = -1;
     m_animStart = GetTickCount64();
     UpdateControls();
     SetTaskbar(TBPF_INDETERMINATE);
@@ -874,8 +876,10 @@ AppsPanel::Hooks MainWindow::AppsHooks() {
     hooks.dropped = [this](HDROP drop) { DroppedFiles(drop); };
     hooks.menu = [this](POINT screen) { m_menu.TrackContext(m_hwnd, m_appMenu, screen); };
     hooks.toggled = [this](bool open) {  // the panel starts closed in every session
+        FitApps(open);
         HWND button = GetDlgItem(m_hwnd, CmdApps);
         InvalidateRect(button, nullptr, FALSE);
+        ButtonStateChanged(CmdApps);
         // Closed while it had the keyboard: the keyboard goes to the button that opens it again.
         if (!open && (!GetFocus() || GetFocus() == m_apps.hwnd())) SetFocus(button);
     };
@@ -909,6 +913,7 @@ void MainWindow::ApplyLanguage() {
     m_menu.Reset();
     BuildMenus();
     m_apps.Relayout();
+    m_log.Relayout();
     for (const ButtonSpec& b : kButtons)
         if (b.text) SetWindowTextW(GetDlgItem(m_hwnd, static_cast<int>(b.id)), Text::Get(b.text).c_str());
     SetWindowTextW(GetDlgItem(m_hwnd, CmdSourceMenu), SourceSummary().c_str());
@@ -916,6 +921,7 @@ void MainWindow::ApplyLanguage() {
     if (!m_busy) StatusFromPlan();
     Layout();
     RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    m_access.ChildrenChanged();
 }
 
 // ---------------------------------------------------------------------------

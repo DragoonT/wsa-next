@@ -24,6 +24,7 @@ enum : UINT {
     WM_APP_CONFIRM,           // lParam: const std::wstring* (sent, result 1 = yes)
     WM_APP_REFRESHED,         // lParam: RefreshMessage*
     WM_APP_HOST_CHANGED,      // the background host signaled a change (support/HostEvents.h)
+    WM_APP_SCREENS_CHANGED,   // posted on a display change, once Windows has moved its windows
 };
 
 // Android > Memory for Android: the sizes offered, in GB, in the order of CmdMemory4 ... CmdMemory16.
@@ -132,17 +133,23 @@ inline const ButtonSpec kButtons[] = {
     {CmdInstall, IDS_BTN_INSTALL, {ButtonKind::Accent, Icon::Download}},
     {CmdRegister, IDS_BTN_REGISTER, {ButtonKind::Standard, Icon::OpenInNew}},  // in the "This PC" card
     {CmdExpand, IDS_BTN_LOG, {ButtonKind::Expander, 0, false}},
-    // Shown only while a newer WSA-Next is out: on the menu bar's line, left of "Support".
-    {CmdUpdateApp, IDS_BTN_APP_UPDATE, {ButtonKind::Accent, Icon::Sync}},
-    // The apps panel, on the menu bar's line left of them; glows while the panel is open.
+    // On the menu bar's line, in the order they stand there (left to right), which is the Tab order.
+    // The apps panel; glows while the panel is open.
     {CmdApps, IDS_BTN_APPS, {ButtonKind::Standard, Icon::AllApps, false}},
-    // Last in the Tab order; on the window background, a quiet button: its heart is grey like the
-    // other icons and turns sponsor pink only under the mouse (green stays for actions and status).
+    // Shown only while a newer WSA-Next is out: left of "Support".
+    {CmdUpdateApp, IDS_BTN_APP_UPDATE, {ButtonKind::Accent, Icon::Sync}},
+    // Last; on the window background, a quiet button: its heart is grey like the other icons and
+    // turns sponsor pink only under the mouse (green stays for actions and status).
     {CmdSupport, IDS_BTN_SUPPORT, {ButtonKind::Standard, Icon::HeartFill, false, false, {}, {}, {}, Color::Support}},
 };
 
 // Layout, in DIP (scaled with the window DPI).
 inline constexpr float kMargin = 12, kPad = 14, kButtonW = 120, kButtonH = 30, kRowH = 26, kGap = 8;
+// The apps panel beside the cards: this share of the window's width, within these bounds.
+inline constexpr float kAppsShare = 0.31f, kAppsMinW = 320, kAppsMaxW = 440;
 inline constexpr float kBarH = 28, kLogH = 180, kRadius = 8;
+inline constexpr float kLogMinH = 110;  // the log's height in the smallest window that shows it
+// Inside the cards.
+inline constexpr float kTitleH = 30, kMetaH = 20, kHeaderH = 22, kSystemRowH = 40, kComponentRowH = 24;
 
 }  // namespace WN::Ui::MainWindowDetail
