@@ -301,6 +301,11 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
         }
     }
 
+    // WSA's Vulkan driver choice that "Vulkan for Android apps" made (Install::VulkanForApps): a later
+    // WSA without WSA-Next's Dozen would load Microsoft's, which crashes in Vulkan games.
+    if (Install::VulkanForApps()) (void)Install::SetVulkanForApps(false);
+    if (Install::Gles31()) (void)Install::SetGles31(false);
+
     // 6. What the bridges left: Hyper-V socket service registrations of test builds, the log folder.
     const bool bluetoothService = Guest::RemoveLegacyServiceRegistration(Bt::kBridgePort);
     const bool helloService = Guest::RemoveLegacyServiceRegistration(Bio::kBridgePort);

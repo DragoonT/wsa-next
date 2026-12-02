@@ -64,6 +64,8 @@ void MainWindow::BuildMenus() {
     item(memory, CmdMemoryDefault, IDS_MI_MEMORY_DEFAULT, L"", true);
     for (std::size_t i = 0; i < std::size(kMemorySizesGb); ++i)
         m.AddItem(memory, static_cast<UINT>(CmdMemory4 + i), Text::Format(IDS_MI_MEMORY_GB, kMemorySizesGb[i]), {}, true);
+    item(android, CmdGles31, IDS_MI_GLES31);
+    item(android, CmdVulkanApps, IDS_MI_VULKAN_APPS);
     m.AddSeparator(android);
     item(android, CmdElevation, IDS_MI_ELEVATION);
     item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);
@@ -152,6 +154,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdElevationMagisk: checked = Host::MagiskEnabled(); break;
             case CmdShareFolders: checked = Install::UserFolderSharing(); break;
             case CmdDeveloperMode: checked = Install::DeveloperMode(); break;
+            case CmdGles31: checked = Install::Gles31(); break;
+            case CmdVulkanApps: checked = Install::VulkanForApps(); break;
             case CmdMemoryDefault: checked = memory == 0; break;
             case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16:
                 checked = memory == std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30;

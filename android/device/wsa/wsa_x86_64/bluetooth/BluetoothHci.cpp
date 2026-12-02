@@ -22,7 +22,11 @@
 #include <android-base/properties.h>
 #include <errno.h>
 #include <poll.h>
+#include <stdio.h>
 #include <string.h>
+#include <sys/system_properties.h>  // PROP_VALUE_MAX
+
+#include <string>
 #include <sys/eventfd.h>
 #include <sys/socket.h>  // before linux/vm_sockets.h, which needs struct sockaddr
 #include <unistd.h>
@@ -40,8 +44,36 @@ namespace {
 
 // Read by the WSA services in system_server (Bluetooth is offered only while it is "1").
 constexpr char kBridgeProperty[] = "sys.wsa.bluetooth.bridge";
+// The audio devices Windows has connected, "AA:BB:CC:DD:EE:FF,...": read by Android's A2DP service,
+// which counts the ones bonded with Android as connected (#12, packages/modules/Bluetooth 0001).
+constexpr char kConnectedProperty[] = "sys.wsa.bluetooth.connected";
 
-void PublishBridge(bool present) { ::android::base::SetProperty(kBridgeProperty, present ? "1" : "0"); }
+void PublishBridge(bool present) {
+  ::android::base::SetProperty(kBridgeProperty, present ? "1" : "0");
+  if (!present) ::android::base::SetProperty(kConnectedProperty, "");
+}
+
+// The bridge's own vendor event, not for the stack: 0xFF, length, "WSAC", version 1, count, then
+// count addresses (6 bytes each, least significant first, as in HCI).
+bool HandleBridgeEvent(const std::vector<uint8_t>& event) {
+  if (event.size() < 8 || event[0] != 0xFF || event[2] != 'W' || event[3] != 'S' || event[4] != 'A' ||
+      event[5] != 'C') {
+    return false;
+  }
+  std::string list;
+  const size_t count = event[7];
+  for (size_t i = 0; i < count && 8 + i * 6 + 6 <= event.size(); ++i) {
+    const uint8_t* a = &event[8 + i * 6];
+    char text[18];
+    snprintf(text, sizeof text, "%02X:%02X:%02X:%02X:%02X:%02X", a[5], a[4], a[3], a[2], a[1], a[0]);
+    if (list.size() + 1 + 17 > PROP_VALUE_MAX - 1) break;  // five fit in a property
+    if (!list.empty()) list += ',';
+    list += text;
+  }
+  ::android::base::SetProperty(kConnectedProperty, list);
+  ALOGI("Connected in Windows: %s", list.empty() ? "none" : list.c_str());
+  return true;
+}
 
 }  // namespace
 
@@ -244,7 +276,9 @@ ndk::ScopedAStatus BluetoothHci::initialize(const std::shared_ptr<IBluetoothHciC
       },
       [this](const std::vector<uint8_t>& raw_acl) { mCb->aclDataReceived(raw_acl); },
       [this](const std::vector<uint8_t>& raw_sco) { mCb->scoDataReceived(raw_sco); },
-      [this](const std::vector<uint8_t>& raw_event) { mCb->hciEventReceived(raw_event); },
+      [this](const std::vector<uint8_t>& raw_event) {
+        if (!HandleBridgeEvent(raw_event)) mCb->hciEventReceived(raw_event);
+      },
       [this](const std::vector<uint8_t>& raw_iso) { mCb->isoDataReceived(raw_iso); },
       [this]() {
         // The stack notices the missing controller through its command timeout; the published
@@ -309,6 +343,7 @@ ndk::ScopedAStatus BluetoothHci::close() {
     mState = HalState::READY;
     mH4 = nullptr;
   }
+  ::android::base::SetProperty(kConnectedProperty, "");  // Bluetooth is off: nothing is connected
   mStateChanged.notify_all();
   wake();  // idle again: serveBridge watches the connection
   return ndk::ScopedAStatus::ok();

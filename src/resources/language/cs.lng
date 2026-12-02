@@ -440,3 +440,9 @@
 15047={0} dat Androidu z doby před poslední obnovou je uloženo v {1} pro případ, že by obnovená data nefungovala.\n\nSmažte je, až Android s obnovenými daty funguje.
 15048=Smazat
 17072=Data z doby před obnovou jsou smazána ({}).
+11053=OpenGL ES 3.1 (experimentální)
+11054=Vulkan pro aplikace Androidu (experimentální)
+17074=OpenGL ES 3.1 pro aplikace Androidu je zapnuté od příštího spuštění Androidu (experimentální).
+17075=Grafika Androidu se od příštího spuštění vrací k OpenGL ES 3.0.
+17076=Vulkan pro aplikace Androidu je zapnutý od příštího spuštění Androidu (experimentální).
+17077=Vulkan pro aplikace Androidu je vypnutý od příštího spuštění Androidu.

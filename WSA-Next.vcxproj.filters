@@ -116,6 +116,8 @@
     <ClInclude Include="src\bluetooth\ClassicLink.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClCompile Include="src\bluetooth\Inquiry.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClInclude Include="src\bluetooth\Inquiry.h"><Filter>Bluetooth</Filter></ClInclude>
+    <ClCompile Include="src\bluetooth\Presence.cpp"><Filter>Bluetooth</Filter></ClCompile>
+    <ClInclude Include="src\bluetooth\Presence.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClCompile Include="src\bluetooth\Rfcomm.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClInclude Include="src\bluetooth\Rfcomm.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClCompile Include="src\bluetooth\Sdp.cpp"><Filter>Bluetooth</Filter></ClCompile>

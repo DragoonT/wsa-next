@@ -440,3 +440,9 @@
 15047=上次還原之前的 {0} Android 資料保存在 {1},以防還原的資料無法使用。\n\n確認 Android 以還原的資料正常運作後再刪除。
 15048=刪除
 17072=還原之前的資料已刪除 ({})。
+11053=OpenGL ES 3.1（實驗性）
+11054=適用於 Android 應用程式的 Vulkan（實驗性）
+17074=適用於 Android 應用程式的 OpenGL ES 3.1 將從 Android 下次啟動時開啟（實驗性）。
+17075=Android 的圖形將從下次啟動時恢復為 OpenGL ES 3.0。
+17076=適用於 Android 應用程式的 Vulkan 將從 Android 下次啟動時開啟（實驗性）。
+17077=適用於 Android 應用程式的 Vulkan 將從 Android 下次啟動時關閉。

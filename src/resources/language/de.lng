@@ -440,3 +440,9 @@
 15047={0} Android-Daten von vor der letzten Wiederherstellung liegen in {1}, falls die wiederhergestellten Daten nicht funktionieren.\n\nLöschen Sie sie, sobald Android mit den wiederhergestellten Daten läuft.
 15048=Löschen
 17072=Die Daten von vor der Wiederherstellung sind gelöscht ({}).
+11053=OpenGL ES 3.1 (experimentell)
+11054=Vulkan für Android-Apps (experimentell)
+17074=OpenGL ES 3.1 für Android-Apps ist ab dem nächsten Start von Android aktiv (experimentell).
+17075=Die Grafik von Android ist ab dem nächsten Start wieder OpenGL ES 3.0.
+17076=Vulkan für Android-Apps ist ab dem nächsten Start von Android aktiv (experimentell).
+17077=Vulkan für Android-Apps ist ab dem nächsten Start von Android aus.

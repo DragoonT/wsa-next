@@ -76,6 +76,8 @@ BEGIN
     IDS_MI_MEMORY_DEFAULT            "WSA's default"
     IDS_MI_MEMORY_GB                 "{} GB"
     IDS_MI_DISCARD_PREVIOUS          "Delete the data replaced by the last restore…"
+    IDS_MI_GLES31                    "OpenGL ES 3.1 (experimental)"
+    IDS_MI_VULKAN_APPS               "Vulkan for Android apps (experimental)"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -334,6 +336,10 @@ BEGIN
     IDS_LOG_MEMORY                   "Memory for Android: {} from its next start."
     IDS_LOG_MEMORY_DEFAULT           "Memory for Android: WSA's default from its next start."
     IDS_LOG_DISCARDED                "The data from before the restore is deleted ({})."
+    IDS_LOG_GLES31_ON                "OpenGL ES 3.1 for Android apps is on from Android's next start (experimental)."
+    IDS_LOG_GLES31_OFF               "Android's graphics are back to OpenGL ES 3.0 from its next start."
+    IDS_LOG_VULKAN_APPS_ON           "Vulkan for Android apps is on from Android's next start (experimental)."
+    IDS_LOG_VULKAN_APPS_OFF          "Vulkan for Android apps is off from Android's next start."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."

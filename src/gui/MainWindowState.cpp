@@ -179,6 +179,8 @@ bool MainWindow::Can(UINT command) const {
     case CmdDeveloperMode: return !m_busy && m_system && m_system->package;
     case CmdCopyAdb: return m_system && m_system->package && Install::DeveloperMode();
     case CmdMemoryDefault: return !m_busy && m_system && m_system->package;
+    case CmdGles31:
+    case CmdVulkanApps: return !m_busy && m_system && m_system->package;
     case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16: {
         // Windows keeps 4 GB for itself.
         MEMORYSTATUSEX status{sizeof status};

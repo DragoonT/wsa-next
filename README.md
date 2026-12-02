@@ -174,15 +174,16 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Clipboard Windows to Android | works |
 | Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Share Windows folders**; off by default) |
 | Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works |
-| GPU: OpenGL ES 3.0 through gfxstream and ANGLE M154 (built from source) to Direct3D 11; Vulkan 1.2 through gfxstream and Dozen to Direct3D 12 (off by default in WSA: Experimental features › Vulkan driver) | works |
-| Hardware video decoding (H.264, HEVC, VP9, AV1 through the Windows host) | works |
+| GPU: OpenGL ES 3.0 through gfxstream and ANGLE M154 (built from source) to Direct3D 11 | works |
+| GPU: OpenGL ES 3.1 through ANGLE's Vulkan backend on the same GPU, and Vulkan 1.2 for Android apps through Mesa Dozen (built from source) to Direct3D 12 | experimental, off by default: **Android › OpenGL ES 3.1 (experimental)** (`gles31 on`) and **Android › Vulkan for Android apps (experimental)** (`vulkan-apps on`), see [Host graphics libraries](#host-graphics-libraries); 3DMark Sling Shot Extreme (ES 3.1) and Wild Life (Vulkan) run |
+| Hardware video decoding (H.264, HEVC, VP9, AV1 through the Windows host) | works, in Chrome too from Android 15.0.20261202 (Chrome stopped at the first frame before) |
 | Audio output and input | works |
 | Screen reader: WSA's own TalkBack, turned on and off with Windows Logo Key + Ctrl + T in any Android window, speaking with the voices of Windows | works (missing from the Android releases before 15.0.20261130.2) |
 | Crash reports and ANR traces in WSA's Windows diagnostics folder | works |
 | Google Play variant: Play services, Play Store, Chrome and Google WebView (x86 and x86_64), all kept current by Google Play; sign-in and new accounts; Google Password Manager for autofill and passkeys; font and emoji updates from Google | works |
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
-| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); audio, hands-free and HID stay with Windows (WSA 2407 has no Bluetooth) |
-| Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none) |
+| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio profile, so companion apps such as Sennheiser Smart Control find them (from Android 15.0.20261202); audio, hands-free and HID stay with Windows (WSA 2407 has no Bluetooth) |
+| Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
 
@@ -271,6 +272,8 @@ WSA-Next.exe uninstall-apk <package> --yes
                                      remove such an app; clear-data <package> --yes clears its data
 WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next start
 WSA-Next.exe developer-mode [on|off|settings]
+WSA-Next.exe gles31 [on|off]           OpenGL ES 3.1 for Android apps (experimental), from Android's next start
+WSA-Next.exe vulkan-apps [on|off]      Vulkan for Android apps (experimental), from Android's next start
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
@@ -778,7 +781,47 @@ guest Vulkan to the Vulkan loader and Dozen on Direct3D 12. WSA 2407 shipped the
 from 2022 and 2023, some of them private Microsoft builds. Since Android 15.0.20261130.5 WSA-Next
 replaces the ones it can build from source (ANGLE M154, the Khronos Vulkan loader 1.4.363, the
 current `dxil.dll`): the same speed as Microsoft's builds in steady drawing, about a quarter more
-frames while a window is being resized, and three years of upstream fixes.
+frames while a window is being resized, and three years of upstream fixes. Since Android
+15.0.20261202 Mesa's Dozen is built from source too, and ANGLE has a Vulkan path that gives
+Android OpenGL ES 3.1.
+
+### OpenGL ES 3.1 and Vulkan for Android apps (experimental)
+
+WSA 2407 stops at OpenGL ES 3.0: ANGLE's Direct3D 11 backend offers no more, so apps and games
+that need 3.1 (3DMark's Sling Shot Extreme, many current games) refuse to start, and Vulkan for
+Android apps is off in WSA. Two switches in WSA-Next's **Android** menu turn them on and restart
+Android: **OpenGL ES 3.1 (experimental)** (`WSA-Next.exe gles31 on|off`) and **Vulkan for Android
+apps (experimental)** (`WSA-Next.exe vulkan-apps on|off`). Both are off by default while more GPUs
+are tested:
+
+* **OpenGL ES 3.1.** WSA-Next sets `HKCU\Software\KVC\WSA-Next\GraphicsBackend` to `vulkan`, and
+  ANGLE then runs gfxstream's display on its Vulkan backend on the same GPU instead of Direct3D 11.
+  gfxstream renders Android's windows into Direct3D 11 textures it shares with WsaClient's
+  compositor; [graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch](graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch)
+  imports them into Vulkan (`VK_KHR_external_memory_win32`, KMT handles), hands each one back to
+  Direct3D 11 with a queue family release at every submission, and waits for the submitted work
+  before gfxstream releases a texture's keyed mutex to the compositor. Microsoft's gfxstream caps
+  the version it reports at 3.0; that one function is answered in memory (after an exact byte
+  check) when the Vulkan display offers 3.1. Android reports the version SurfaceFlinger gets
+  (`frameworks/native` 0003, `frameworks/base` 0007), so apps and Google Play see 3.1 only when
+  it is really there. Without a driver that imports such textures (some older Intel drivers), ANGLE
+  stays on Direct3D 11 and Android on 3.0.
+* **Vulkan 1.2 for Android apps.** WSA's Vulkan driver setting (`HKCU\Software\Microsoft\WSA`
+  `VulkanDriver`) is set to Direct3D 12, which runs Android's Vulkan on Dozen. WSA 2407's own
+  Dozen crashed in current apps; Mesa 26.3.1's Dozen with
+  [graphics/patches/mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch) imports
+  the cross-adapter heaps gfxstream allocates, runs on the GPU WsaClient chose (WSA's
+  `GraphicsPreference`), and lifts gfxstream's 2 GB cap on every Vulkan memory heap (in memory,
+  after an exact byte check), which made big games fail with "could not get memory for an image".
+  ANGLE keeps OpenGL ES on the GPU's own Vulkan driver at the same time.
+* **Why two switches: Chrome.** With Vulkan present, Chrome on Android draws through it on every
+  GPU but Intel's, and then requires `samplerYcbcrConversion`, which Dozen lacks: its GPU process
+  failed in a loop and most of Chrome stayed black on NVIDIA. gfxstream has the Android Emulator's
+  Ycbcr emulation, off in WSA 2407; Dozen turns it on in memory, after an exact byte check, while
+  gfxstream enumerates it, and Chrome starts. Its videos still stay black there and busy pages can
+  flicker (Chrome's Vulkan frames through Dozen and ANGLE's compositing are not yet in step), so
+  Vulkan is a switch of its own for the games that need it. OpenGL ES 3.1 alone keeps Chrome on
+  OpenGL ES and runs cleanly on Intel and NVIDIA.
 
 <details>
 <summary><b>What was replaced, and why ANGLE needed a branch choice and a patch</b> (15.0.20261130.5)</summary>
@@ -787,10 +830,11 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 
 | File | Source | Notes |
 |---|---|---|
-| `libEGL.dll`, `libGLESv2.dll` | ANGLE `chromium/8037` (M154), Clang | `angle_force_context_check_every_call=true` and [graphics/patches/angle-chromium-8037-context-switch-rebind.patch](graphics/patches/angle-chromium-8037-context-switch-rebind.patch); signed by WSA-Next's publisher |
+| `libEGL.dll`, `libGLESv2.dll` | ANGLE `chromium/8037` (M154), Clang | `angle_force_context_check_every_call=true`, [graphics/patches/angle-chromium-8037-context-switch-rebind.patch](graphics/patches/angle-chromium-8037-context-switch-rebind.patch) and, from 15.0.20261202, [angle-chromium-8037-vulkan-d3d11-interop.patch](graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch) ([angle-chromium-8037-egl-trace.patch](graphics/patches/angle-chromium-8037-egl-trace.patch) is for diagnosis: compiled out unless `angle_enable_trace=true`); signed by WSA-Next's publisher |
 | `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
+| `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [graphics/patches/mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
-| `vulkan_dzn.dll`, `gfxstream_backend.dll` | WSA 2407 | not replaced yet |
+| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; two answers patched in memory only, as described above |
 
 gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
 threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per
@@ -852,6 +896,11 @@ where possible.
 | `packages/providers/TelephonyProvider` 0001 reload APNs when the build fingerprint changes | TelephonyProvider reloads `apns-conf.xml` only when `ro.build.id` changes, which WSA-Next releases of one Android version keep; an update never brought the APN list (and so MMS) to existing user data. |
 | `frameworks/base` 0005 input: no layout notification for built-in keyboards | WSA's keyboard is built in, and Windows applies the user's layout before Android sees a key, so Polish, German or other letters arrive right with Android's default layout. Android 15 still posted "Keyboard layout set to English (US). Tap to change" as a Windows notification after every start, and changing the layout there would translate the keys twice. External keyboards (USB, Bluetooth) still get the notification. |
 | `frameworks/base` 0006 WM: an app's window place is remembered for its launcher trampoline | Many apps start from a trampoline that starts the real activity in a new task and finishes (the Play Store's AssetBrowserActivity). Its splash screen makes it a Windows window for a moment; WSA's launch params modifier opens the real activity exactly there. When the app's window is saved (moved, closed), its place is now remembered for the trampoline too, so the next start opens both where the user left the app instead of a window that appears in one place and the app in another. |
+| `frameworks/native` 0003 RenderEngine: publish the OpenGL ES version | Android reported the vendor's fixed `ro.opengles.version` (3.0). SurfaceFlinger's RenderEngine now publishes the version its GL context really has (`sys.wsa.opengles.version`, `wsa_gles.te`): 3.1 with OpenGL ES 3.1 on, 3.0 otherwise. |
+| `frameworks/base` 0007 OpenGL ES version from SurfaceFlinger | PackageManager's feature list and the configuration apps read (`reqGlEsVersion`) take that version, so Google Play and apps see 3.1 exactly when the host offers it. |
+| `frameworks/base` 0008 SystemUI: keep the biometric prompt for Windows Hello | When Windows Hello asks for a fingerprint, face or PIN, its dialog takes the focus, WSA puts its placeholder activity in front, and Android's prompt took that for "cancel" and closed: the PIN then went nowhere (#13). A cancel, back or credential abort while the WSA placeholder is on top is now ignored, so the prompt waits for Windows Hello's answer. |
+| `frameworks/av` 0001 ACodec: room for held frames with single-buffer decoders | WSA's hardware decoders (Microsoft's Latte, decoding on the Windows host) ask for one output buffer, and ACodec gave a decoder exactly its minimum to share with the app. An app that keeps a few decoded frames before showing them (Chrome) got one frame and waited forever: YouTube in Chrome stopped at its first frame. Such decoders now get at least 8 (as many as they ask for if they refuse more). |
+| `packages/modules/Bluetooth` 0001 A2DP: devices connected in Windows count as connected | Companion apps (Sennheiser Smart Control and others) look for their headphones among A2DP's connected devices before they open their own RFCOMM channel. WSA-Next's Bluetooth bridge sends the headphones Windows has connected (a vendor event the HAL turns into `sys.wsa.bluetooth.connected`), and A2DP counts the ones bonded with Android as connected (#12). No state machine connects and the active device never changes, so the sound stays with Windows. |
 
 ## Device configuration notes
 
@@ -1395,6 +1444,8 @@ Debugging notes:
   implements the controller on top of the Windows Bluetooth APIs; classic discovery and pairing
   work as well, RFCOMM channels are being tested with more devices. The Android Bluetooth stack
   runs in user space and needs no `CONFIG_BT`.
+* OpenGL ES 3.1 on by default, once it has been tested on more GPUs (AMD above all); Chrome's
+  Vulkan path through Dozen in step with ANGLE's compositing, so that Vulkan for apps can stay on.
 * MMS notices that arrive while Android is off (see *Telephony, the limits and edge cases*).
 * Optional stable IP address for the Android side.
 

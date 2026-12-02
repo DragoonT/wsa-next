@@ -101,11 +101,19 @@ Controller::Controller(SendFn send, std::uint64_t address)
     : m_send(std::move(send)),
       m_address(address),
       m_scanner([this](const Advertisement& a) { OnAdvertisement(a); }),
-      m_inquirer([this](const ClassicDevice& d) { OnClassicDevice(d); }) {
+      m_inquirer([this](const ClassicDevice& d) { OnClassicDevice(d); }),
+      m_presence([this](const std::vector<std::uint64_t>& connected) {
+          std::string list;
+          for (const std::uint64_t address : connected) list += std::format("{}{:012X}", list.empty() ? "" : " ", address);
+          Log("presence: Windows has connected {}", list.empty() ? std::string("no audio device") : list);
+          SendPresence(connected);
+      }) {
     BuildCommandTable();
+    m_presence.Start();
 }
 
 Controller::~Controller() {
+    m_presence.Stop();
     m_scanner.Stop();
     StopInquiry();
     CancelConnect();
@@ -283,6 +291,18 @@ void Controller::OnCommand(std::span<const std::uint8_t> packet) {
         result.clear();
     }
     CommandComplete(opcode, status, result);
+    // A reset starts Android's stack (again): it learns what Windows has connected right away.
+    if (opcode == 0x0C03) SendPresence(m_presence.Connected());
+}
+
+void Controller::SendPresence(const std::vector<std::uint64_t>& connected) {
+    constexpr std::uint8_t kVendorEvent = 0xFF;
+    constexpr std::size_t kMost = 40;  // an event holds at most 255 parameter bytes
+    const std::size_t count = std::min(connected.size(), kMost);
+    Bytes params;
+    params.u8('W').u8('S').u8('A').u8('C').u8(1).u8(static_cast<std::uint8_t>(count));
+    for (std::size_t i = 0; i < count; ++i) params.le(connected[i], 6);
+    Event(kVendorEvent, params.data());
 }
 
 void Controller::OnAcl(std::span<const std::uint8_t> packet) {

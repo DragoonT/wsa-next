@@ -440,3 +440,9 @@
 15047={0} Android-gegevens van vóór de laatste terugzetting staan in {1}, voor het geval de teruggezette gegevens niet werken.\n\nVerwijder ze zodra Android met de teruggezette gegevens werkt.
 15048=Verwijderen
 17072=De gegevens van vóór het terugzetten zijn verwijderd ({}).
+11053=OpenGL ES 3.1 (experimenteel)
+11054=Vulkan voor Android-apps (experimenteel)
+17074=OpenGL ES 3.1 voor Android-apps staat aan vanaf de volgende start van Android (experimenteel).
+17075=De graphics van Android gaan vanaf de volgende start terug naar OpenGL ES 3.0.
+17076=Vulkan voor Android-apps staat aan vanaf de volgende start van Android (experimenteel).
+17077=Vulkan voor Android-apps staat uit vanaf de volgende start van Android.

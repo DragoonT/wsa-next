@@ -440,3 +440,9 @@
 15047=Son geri yükleme öncesindeki {0} Android verisi, geri yüklenen veriler çalışmazsa diye {1} içinde tutuluyor.\n\nAndroid geri yüklenen verilerle çalıştığında silin.
 15048=Sil
 17072=Geri yükleme öncesindeki veriler silindi ({}).
+11053=OpenGL ES 3.1 (deneysel)
+11054=Android uygulamaları için Vulkan (deneysel)
+17074=Android uygulamaları için OpenGL ES 3.1, Android'in bir sonraki başlangıcından itibaren açık (deneysel).
+17075=Android'in grafikleri bir sonraki başlangıcından itibaren OpenGL ES 3.0'a döner.
+17076=Android uygulamaları için Vulkan, Android'in bir sonraki başlangıcından itibaren açık (deneysel).
+17077=Android uygulamaları için Vulkan, Android'in bir sonraki başlangıcından itibaren kapalı.

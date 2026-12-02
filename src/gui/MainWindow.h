@@ -102,6 +102,7 @@ private:
     void ToggleShareFolders();      // WSA's "Share user folders" (install/Package.h)
     void ToggleDeveloperMode();     // WSA's "Developer mode" (adb)
     void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
+    void ToggleGraphics(bool vulkanForApps);  // OpenGL ES 3.1 / Vulkan for Android apps (experimental)
     void PickApk();                 // File > Install Android app
     void OpenApk(const std::wstring& file);  // "WSA-Next.exe open-apk <file>" as a process of its own
     void DroppedFiles(HDROP drop);  // files dropped on the window

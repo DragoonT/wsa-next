@@ -17,6 +17,7 @@
 #include "bluetooth/Inquiry.h"
 #include "bluetooth/L2cap.h"
 #include "bluetooth/LeLink.h"
+#include "bluetooth/Presence.h"
 #include "bluetooth/Scanner.h"
 #include <array>
 #include <atomic>
@@ -58,6 +59,9 @@ private:
     void LeMeta(std::uint8_t subevent, std::span<const std::uint8_t> params);
     void OnAdvertisement(const Advertisement& report);
     void OnClassicDevice(const ClassicDevice& device);
+    // The audio devices Windows has connected (Presence), handed to Android's HAL in a vendor
+    // event of WSA-Next's own: 0xFF, "WSAC", version 1, count, the addresses.
+    void SendPresence(const std::vector<std::uint64_t>& connected);
 
     // Connections (commands answered with Command Status, results as their own events).
     bool OnConnectionCommand(std::uint16_t opcode, std::span<const std::uint8_t> params);
@@ -131,6 +135,7 @@ private:
     std::size_t m_inquiryLimit = 0;
     std::set<std::uint64_t> m_inquiryReported;
     Inquiry m_inquirer;
+    Presence m_presence;  // the audio devices Windows has connected (#12)
 
     // LE links: handle -> WinRT connection, its ACL reassembly and peer address.
     struct Link {

@@ -440,3 +440,9 @@
 15047=마지막 복원 전의 Android 데이터 {0}이(가) 복원한 데이터가 작동하지 않을 경우에 대비해 {1}에 보관되어 있습니다.\n\nAndroid가 복원한 데이터로 잘 작동하면 삭제하세요.
 15048=삭제
 17072=복원 전 데이터를 삭제했습니다({}).
+11053=OpenGL ES 3.1(실험적)
+11054=Android 앱용 Vulkan(실험적)
+17074=Android 앱용 OpenGL ES 3.1이 다음 Android 시작부터 켜집니다(실험적).
+17075=Android 그래픽은 다음 시작부터 OpenGL ES 3.0으로 돌아갑니다.
+17076=Android 앱용 Vulkan이 다음 Android 시작부터 켜집니다(실험적).
+17077=Android 앱용 Vulkan이 다음 Android 시작부터 꺼집니다.

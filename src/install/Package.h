@@ -107,4 +107,20 @@ Result<> OpenWsaDeveloperSettings();
 [[nodiscard]] std::uint64_t VmMemory();
 Result<> SetVmMemory(std::uint64_t bytes);
 
+// OpenGL ES 3.1 for Android (#8, experimental, off by default): OpenGL ES runs on the Vulkan backend
+// of WSA-Next's ANGLE (WSA-Next's setting GraphicsBackend = "vulkan"; D3D11 and OpenGL ES 3.0
+// otherwise, and also where the GPU's Vulkan driver cannot import gfxstream's textures). Read when
+// Android starts.
+[[nodiscard]] bool Gles31();
+Result<> SetGles31(bool enabled);
+
+// Vulkan for Android apps (#8, experimental, off by default): WSA's own D3D12 path through
+// WSA-Next's Dozen, WSA's "Vulkan driver" (WSA Settings > Advanced settings > Experimental features)
+// set to D3D12, which WsaClient reads from HKCU\Software\Microsoft\WSA VulkanDriver (0 none, WSA's
+// default; 1 system default; 2 D3D12) when Android starts. Off removes WSA's choice. Separate from
+// OpenGL ES 3.1: with Vulkan present Chrome draws through it on every GPU but Intel's, and its
+// videos stay black through Dozen, so Vulkan is for the games and benchmarks that need it.
+[[nodiscard]] bool VulkanForApps();
+Result<> SetVulkanForApps(bool enabled);
+
 }  // namespace WN::Install

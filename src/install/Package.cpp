@@ -3,6 +3,7 @@
 #include "host/Guest.h"
 #include "support/Config.h"
 #include "support/Handle.h"
+#include "support/Settings.h"
 #include "support/Text.h"
 #include <Windows.h>
 #include <ShlObj.h>
@@ -491,6 +492,40 @@ Result<> SetVmMemory(std::uint64_t bytes) {
     } catch (const winrt::hresult_error& e) {
         return Fail(ErrorText(Text::Get(IDS_MI_MEMORY), static_cast<unsigned long>(e.code())));
     }
+}
+
+namespace {
+constexpr wchar_t kWsaClientKey[] = L"Software\\Microsoft\\WSA";  // WsaClient's own settings (HKCU)
+constexpr wchar_t kVulkanDriver[] = L"VulkanDriver";
+constexpr DWORD kVulkanDriverD3D12 = 2;
+constexpr wchar_t kGraphicsBackend[] = L"GraphicsBackend";  // read by WSA-Next's libGLESv2.dll
+}  // namespace
+
+bool Gles31() { return _wcsicmp(Settings::Read(kGraphicsBackend).c_str(), L"vulkan") == 0; }
+
+Result<> SetGles31(bool enabled) {
+    Settings::Write(kGraphicsBackend, enabled ? L"vulkan" : L"d3d11");
+    return {};
+}
+
+bool VulkanForApps() {
+    DWORD driver = 0;
+    DWORD size = sizeof driver;
+    return RegGetValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, RRF_RT_REG_DWORD, nullptr, &driver, &size) == ERROR_SUCCESS &&
+           driver == kVulkanDriverD3D12;
+}
+
+Result<> SetVulkanForApps(bool enabled) {
+    LSTATUS status = ERROR_SUCCESS;
+    if (enabled) {
+        const DWORD d3d12 = kVulkanDriverD3D12;
+        status = RegSetKeyValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, REG_DWORD, &d3d12, sizeof d3d12);
+    } else {
+        status = RegDeleteKeyValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver);
+        if (status == ERROR_FILE_NOT_FOUND) status = ERROR_SUCCESS;  // already WSA's default
+    }
+    if (status != ERROR_SUCCESS) return Fail(ErrorText(Text::Get(IDS_MI_VULKAN_APPS), static_cast<unsigned long>(status)));
+    return {};
 }
 
 namespace {

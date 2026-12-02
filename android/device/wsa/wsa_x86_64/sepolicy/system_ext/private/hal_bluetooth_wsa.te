@@ -20,3 +20,6 @@ allow hal_bluetooth_wsa self:vsock_socket { create bind listen accept read write
 system_internal_prop(wsa_bluetooth_prop)
 set_prop(hal_bluetooth_wsa, wsa_bluetooth_prop)
 get_prop(system_server, wsa_bluetooth_prop)
+# The audio devices Windows has connected (sys.wsa.bluetooth.connected), read by Android's A2DP
+# service in the Bluetooth app (#12).
+get_prop(bluetooth, wsa_bluetooth_prop)

@@ -60,6 +60,8 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdOpenSharedFolder: ShellExecuteW(m_hwnd, L"open", Install::SharedUserFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDeveloperMode: ToggleDeveloperMode(); break;
     case CmdMemoryDefault: SetVmMemory(0); break;
+    case CmdGles31: ToggleGraphics(false); break;
+    case CmdVulkanApps: ToggleGraphics(true); break;
     case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16:
         SetVmMemory(std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30);
         break;
@@ -543,6 +545,25 @@ void MainWindow::SetVmMemory(std::uint64_t bytes) {
         return;
     }
     const std::wstring text = bytes ? Text::Format(IDS_LOG_MEMORY, FormatBytes(bytes)) : Text::Get(IDS_LOG_MEMORY_DEFAULT);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    if (!m_busy && Guest::FindWsaVm()) {
+        m_relaunchAfterStop = true;
+        StopWsa();
+    }
+}
+
+// OpenGL ES 3.1 (Install::Gles31) or Vulkan for Android apps (Install::VulkanForApps), both
+// experimental: read when Android starts, so a running Android restarts and opens again.
+void MainWindow::ToggleGraphics(bool vulkanForApps) {
+    const bool enable = !(vulkanForApps ? Install::VulkanForApps() : Install::Gles31());
+    if (auto r = vulkanForApps ? Install::SetVulkanForApps(enable) : Install::SetGles31(enable); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = Text::Get(vulkanForApps ? (enable ? IDS_LOG_VULKAN_APPS_ON : IDS_LOG_VULKAN_APPS_OFF)
+                                                      : (enable ? IDS_LOG_GLES31_ON : IDS_LOG_GLES31_OFF));
     Log(Level::Success, text);
     SetStatus(Level::Success, text);
     if (!m_busy && Guest::FindWsaVm()) {

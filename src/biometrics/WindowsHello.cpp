@@ -6,6 +6,7 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Security.Credentials.UI.h>
 #include <memory>
+#include <string_view>
 
 #pragma comment(lib, "windowsapp.lib")
 
@@ -66,16 +67,58 @@ private:
     HWND m_hwnd = nullptr;
 };
 
+bool IsWsaClientWindow(HWND window) {
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(window, &pid) || pid == 0) return false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;
+    wchar_t path[MAX_PATH] = {};
+    DWORD size = MAX_PATH;
+    const bool named = QueryFullProcessImageNameW(process, 0, path, &size) != 0;
+    CloseHandle(process);
+    if (!named) return false;
+    const std::wstring_view image(path, size);
+    constexpr std::wstring_view kClient = L"\\WsaClient.exe";
+    return image.size() >= kClient.size() && _wcsicmp(image.substr(image.size() - kClient.size()).data(), kClient.data()) == 0;
+}
+
+// The topmost visible window of WSA: Android's prompt that asked for Windows Hello. WSA shows
+// Android's system dialogs as windows of their own, always on top and not activated, and the
+// biometric prompt covered two thirds of a Windows Hello dialog owned by the invisible window below,
+// and also of one owned by the app's window in front (#13): the PIN was typed blind. A dialog owned
+// by the prompt's window stays above it, centred on it. EnumWindows goes from the top of the Z order.
+HWND WsaWindowOnTop() {
+    HWND found = nullptr;
+    EnumWindows(
+        [](HWND window, LPARAM param) -> BOOL {
+            RECT r{};
+            if (!IsWindowVisible(window) || IsIconic(window) || !GetWindowRect(window, &r) || r.right <= r.left || r.bottom <= r.top ||
+                !IsWsaClientWindow(window))
+                return TRUE;
+            *reinterpret_cast<HWND*>(param) = window;
+            return FALSE;
+        },
+        reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
 // Waits for the dialog's answer; `cancel` closes the dialog (the answer is then "canceled").
 UserConsentVerificationResult Verify(const winrt::hstring& prompt, std::stop_token cancel) {
-    const OwnerWindow owner;
     winrt::Windows::Foundation::IAsyncOperation<UserConsentVerificationResult> operation;
-    if (owner.get()) {
-        const auto interop = winrt::get_activation_factory<UserConsentVerifier, IUserConsentVerifierInterop>();
-        winrt::check_hresult(interop->RequestVerificationForWindowAsync(owner.get(), static_cast<HSTRING>(winrt::get_abi(prompt)),
-                                                                         winrt::guid_of<decltype(operation)>(), winrt::put_abi(operation)));
-    } else {
-        operation = UserConsentVerifier::RequestVerificationAsync(prompt);
+    const auto interop = winrt::get_activation_factory<UserConsentVerifier, IUserConsentVerifierInterop>();
+    const auto request = [&](HWND owner) {
+        return interop->RequestVerificationForWindowAsync(owner, static_cast<HSTRING>(winrt::get_abi(prompt)),
+                                                          winrt::guid_of<decltype(operation)>(), winrt::put_abi(operation));
+    };
+    // Owned by WSA's topmost window; else, or if Windows Hello refuses that window, by an invisible
+    // window of this process.
+    std::unique_ptr<OwnerWindow> fallback;
+    const HWND wsa = WsaWindowOnTop();
+    if (!wsa || FAILED(request(wsa))) {
+        operation = nullptr;
+        fallback = std::make_unique<OwnerWindow>();
+        if (fallback->get()) winrt::check_hresult(request(fallback->get()));
+        else operation = UserConsentVerifier::RequestVerificationAsync(prompt);
     }
     const std::stop_callback onCancel(cancel, [operation] { operation.Cancel(); });
     // The owner window lives on this thread: keep its messages flowing until Windows Hello answers.

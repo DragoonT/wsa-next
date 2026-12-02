@@ -49,6 +49,8 @@ enum Command : UINT {
     CmdBackup,           // File > Back up Android data (core/Backup.h)
     CmdRestore,          // File > Restore Android data
     CmdDiscardPrevious,  // File > Delete the data replaced by the last restore (while there is some)
+    CmdGles31,           // Android > OpenGL ES 3.1 (experimental, Install::Gles31)
+    CmdVulkanApps,       // Android > Vulkan for Android apps (experimental, Install::VulkanForApps)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };

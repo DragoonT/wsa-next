@@ -440,3 +440,9 @@
 15047={0} dữ liệu Android từ trước lần khôi phục gần nhất được giữ trong {1}, phòng khi dữ liệu đã khôi phục không hoạt động.\n\nHãy xóa khi Android đã chạy tốt với dữ liệu đã khôi phục.
 15048=Xóa
 17072=Đã xóa dữ liệu từ trước khi khôi phục ({}).
+11053=OpenGL ES 3.1 (thử nghiệm)
+11054=Vulkan cho ứng dụng Android (thử nghiệm)
+17074=OpenGL ES 3.1 cho ứng dụng Android được bật từ lần khởi động Android tiếp theo (thử nghiệm).
+17075=Đồ họa của Android trở lại OpenGL ES 3.0 từ lần khởi động tiếp theo.
+17076=Vulkan cho ứng dụng Android được bật từ lần khởi động Android tiếp theo (thử nghiệm).
+17077=Vulkan cho ứng dụng Android bị tắt từ lần khởi động Android tiếp theo.

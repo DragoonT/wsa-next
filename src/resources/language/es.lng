@@ -440,3 +440,9 @@
 15047={0} de datos de Android de antes de la última restauración se guardan en {1} por si los datos restaurados no funcionaran.\n\nElimínalos cuando Android funcione con los datos restaurados.
 15048=Eliminar
 17072=Se han eliminado los datos de antes de la restauración ({}).
+11053=OpenGL ES 3.1 (experimental)
+11054=Vulkan para las aplicaciones de Android (experimental)
+17074=OpenGL ES 3.1 para las aplicaciones de Android queda activado desde el próximo inicio de Android (experimental).
+17075=Los gráficos de Android vuelven a OpenGL ES 3.0 desde su próximo inicio.
+17076=Vulkan para las aplicaciones de Android queda activado desde el próximo inicio de Android (experimental).
+17077=Vulkan para las aplicaciones de Android queda desactivado desde el próximo inicio de Android.

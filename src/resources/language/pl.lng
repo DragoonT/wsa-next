@@ -440,3 +440,9 @@
 15047={0} danych Androida sprzed ostatniego przywracania czeka w {1} na wypadek, gdyby przywrócone dane nie działały.\n\nUsuń je, gdy Android działa już z przywróconymi danymi.
 15048=Usuń
 17072=Dane sprzed przywracania zostały usunięte ({}).
+11053=OpenGL ES 3.1 (eksperymentalne)
+11054=Vulkan dla aplikacji Androida (eksperymentalny)
+17074=OpenGL ES 3.1 dla aplikacji Androida jest włączone od następnego startu Androida (eksperymentalne).
+17075=Grafika Androida wraca do OpenGL ES 3.0 od jego następnego startu.
+17076=Vulkan dla aplikacji Androida jest włączony od następnego startu Androida (eksperymentalny).
+17077=Vulkan dla aplikacji Androida jest wyłączony od następnego startu Androida.

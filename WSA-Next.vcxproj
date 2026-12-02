@@ -108,6 +108,7 @@
     <ClCompile Include="src\host\Guest.cpp" />
     <ClCompile Include="src\bluetooth\ClassicLink.cpp" />
     <ClCompile Include="src\bluetooth\Inquiry.cpp" />
+    <ClCompile Include="src\bluetooth\Presence.cpp" />
     <ClCompile Include="src\bluetooth\L2cap.cpp" />
     <ClCompile Include="src\bluetooth\LeLink.cpp" />
     <ClCompile Include="src\bluetooth\Rfcomm.cpp" />
@@ -196,6 +197,7 @@
     <ClInclude Include="src\support\HostEvents.h" />
     <ClInclude Include="src\bluetooth\ClassicLink.h" />
     <ClInclude Include="src\bluetooth\Inquiry.h" />
+    <ClInclude Include="src\bluetooth\Presence.h" />
     <ClInclude Include="src\bluetooth\L2cap.h" />
     <ClInclude Include="src\bluetooth\LeLink.h" />
     <ClInclude Include="src\bluetooth\Rfcomm.h" />

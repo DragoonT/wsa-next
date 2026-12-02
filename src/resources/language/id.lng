@@ -440,3 +440,9 @@
 15047={0} data Android dari sebelum pemulihan terakhir disimpan di {1}, kalau-kalau data yang dipulihkan tidak berfungsi.\n\nHapus setelah Android berjalan dengan data yang dipulihkan.
 15048=Hapus
 17072=Data dari sebelum pemulihan telah dihapus ({}).
+11053=OpenGL ES 3.1 (eksperimental)
+11054=Vulkan untuk aplikasi Android (eksperimental)
+17074=OpenGL ES 3.1 untuk aplikasi Android aktif mulai Android dijalankan berikutnya (eksperimental).
+17075=Grafis Android kembali ke OpenGL ES 3.0 mulai Android dijalankan berikutnya.
+17076=Vulkan untuk aplikasi Android aktif mulai Android dijalankan berikutnya (eksperimental).
+17077=Vulkan untuk aplikasi Android nonaktif mulai Android dijalankan berikutnya.

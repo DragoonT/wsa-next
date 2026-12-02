@@ -440,3 +440,9 @@
 15047={0} di dati Android di prima dell'ultimo ripristino sono conservati in {1}, nel caso i dati ripristinati non funzionassero.\n\nEliminali quando Android funziona con i dati ripristinati.
 15048=Elimina
 17072=I dati di prima del ripristino sono stati eliminati ({}).
+11053=OpenGL ES 3.1 (sperimentale)
+11054=Vulkan per le app Android (sperimentale)
+17074=OpenGL ES 3.1 per le app Android è attivo dal prossimo avvio di Android (sperimentale).
+17075=La grafica di Android torna a OpenGL ES 3.0 dal prossimo avvio.
+17076=Vulkan per le app Android è attivo dal prossimo avvio di Android (sperimentale).
+17077=Vulkan per le app Android è disattivato dal prossimo avvio di Android.

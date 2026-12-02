@@ -143,6 +143,8 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Windows Hello             {}", Bio::StatusText(Bio::CheckAvailability())));
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
+    con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
+    con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
     return kOk;
 }
 
@@ -617,6 +619,12 @@ std::wstring HelpText() {
         L"                       start; settings opens WSA Settings' page, which switches it at once\n"
         L"  memory [default|<GB>]\n"
         L"                       the memory of WSA's VM (WSA's own setting), from Android's next start\n"
+        L"  gles31 [on|off]      OpenGL ES 3.1 for Android apps (experimental, off by default; from Android's\n"
+        L"                       next start): OpenGL ES on ANGLE's Vulkan backend\n"
+        L"  vulkan-apps [on|off] Vulkan for Android apps (experimental, off by default; from Android's next\n"
+        L"                       start), on WSA's own D3D12 path (WSA's Vulkan driver option); for games and\n"
+        L"                       benchmarks: Chrome then draws through it too, and on non-Intel GPUs its\n"
+        L"                       videos stay black\n"
         L"  apps                 the apps installed by the user: name, package, version code\n"
         L"  uninstall-apk <package> --yes\n"
         L"                       remove such an app (with its data)\n"
@@ -879,6 +887,30 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, bytes ? Text::Format(IDS_LOG_MEMORY, FormatBytes(bytes)) : Text::Get(IDS_LOG_MEMORY_DEFAULT));
+        return kOk;
+    }
+    if (args.command == L"gles31" || args.command == L"vulkan-apps") {
+        // OpenGL ES 3.1 / Vulkan for Android apps (experimental): shown, or switched from Android's
+        // next start ("stop" restarts it now; the window restarts a running Android itself).
+        const bool gles = args.command == L"gles31";
+        if (args.positional.empty()) {
+            if (gles) con.Line(std::format(L"OpenGL ES  {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
+            else con.Line(std::format(L"Vulkan for apps  {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(std::format(L"{}: on or off\n", args.command));
+            return kUsage;
+        }
+        const bool on = value == L"on";
+        if (auto r = gles ? Install::SetGles31(on) : Install::SetVulkanForApps(on); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Get(gles ? (on ? IDS_LOG_GLES31_ON : IDS_LOG_GLES31_OFF)
+                                                  : (on ? IDS_LOG_VULKAN_APPS_ON : IDS_LOG_VULKAN_APPS_OFF)));
+        if (Guest::FindWsaVm()) con.Line(L"Android is running: \"stop\" restarts it now.");
         return kOk;
     }
     if (args.command == L"apps") {

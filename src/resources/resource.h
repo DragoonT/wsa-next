@@ -78,6 +78,8 @@
 #define IDS_MI_MEMORY_DEFAULT            11050
 #define IDS_MI_MEMORY_GB                 11051
 #define IDS_MI_DISCARD_PREVIOUS          11052
+#define IDS_MI_GLES31                    11053
+#define IDS_MI_VULKAN_APPS               11054
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -337,6 +339,11 @@
 #define IDS_LOG_MEMORY                   17070
 #define IDS_LOG_MEMORY_DEFAULT           17071
 #define IDS_LOG_DISCARDED                17072
+// 17073 is the Windows 10 build's own string (WSA-Next_W10)
+#define IDS_LOG_GLES31_ON                17074
+#define IDS_LOG_GLES31_OFF               17075
+#define IDS_LOG_VULKAN_APPS_ON           17076
+#define IDS_LOG_VULKAN_APPS_OFF          17077
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001

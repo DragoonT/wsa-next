@@ -4,3 +4,9 @@ service bluetooth-wsa /system_ext/bin/hw/android.hardware.bluetooth-service.wsa
     user bluetooth
     group bluetooth
     task_profiles HighPerformance
+
+# A2DP source (#12): headphones that Windows has connected count as connected there, so that
+# companion apps find them; their audio stays with Windows (WSA has no Bluetooth audio HAL, and the
+# A2DP service routes nothing to them). Read by the Bluetooth app when it starts.
+on early-boot
+    setprop bluetooth.profile.a2dp.source.enabled true
