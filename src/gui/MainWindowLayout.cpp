@@ -41,7 +41,7 @@ float MainWindow::ContentHeight(bool withLog) const {
 float MainWindow::ButtonWidth() const {
     float widest = m_fonts.F(kButtonW);
     // One width for every button of the right-hand columns, the two on the menu bar's line included.
-    for (UINT id : {CmdCancel, CmdLaunch, CmdInstall, CmdChangeFolder, CmdBtToggle, CmdUpdateApp, CmdSupport}) {
+    for (UINT id : {CmdCancel, CmdLaunch, CmdInstall, CmdChangeFolder, CmdBtToggle, CmdUpdateApp, CmdApps, CmdSupport}) {
         wchar_t text[128]{};
         GetWindowTextW(GetDlgItem(m_hwnd, static_cast<int>(id)), text, static_cast<int>(std::size(text)));
         const auto look = m_looks.find(id);
@@ -67,14 +67,19 @@ void MainWindow::Layout() {
     m_menu.Layout(f.F(6), f.F(4), f.F(kBarH));
     // On the menu bar's line, centred on the menu's text: "Support" right above the card's right-hand
     // column (Change, Bluetooth, Repair) and, while a newer WSA-Next is out, "Update app" above the
-    // next one (Launch) - the same width and the same edges, in every language.
+    // next one (Launch) - the same width and the same edges, in every language. "Apps" takes the
+    // next free column to the left: above Launch, or above Cancel while "Update app" is there.
     {
         const float h = f.F(26), mid = f.F(4 + kBarH / 2), right = W - m - p;
         place(CmdSupport, {right - bw, mid - h / 2, right, mid + h / 2});
         place(CmdUpdateApp, {right - 2 * bw - gap, mid - h / 2, right - bw - gap, mid + h / 2});
         ShowWindow(GetDlgItem(m_hwnd, CmdUpdateApp), m_appUpdate.empty() ? SW_HIDE : SW_SHOWNA);
+        const float column = m_appUpdate.empty() ? 1.0f : 2.0f;
+        place(CmdApps, {right - (column + 1) * bw - column * gap, mid - h / 2, right - column * bw - column * gap, mid + h / 2});
     }
     float y = f.F(4 + kBarH + 6);
+    // The apps panel covers everything below the menu bar's line, from the right edge.
+    m_apps.Place({0, static_cast<LONG>(y), static_cast<LONG>(W), static_cast<LONG>(H)});
 
     // Release card
     const float left = m + p, right = W - m - p;
@@ -211,6 +216,7 @@ void MainWindow::Paint() {
             c.Fill(m_logCard, Color::Card, m_fonts.F(kRadius));
             c.Stroke(m_logCard, Color::CardStroke, m_fonts.F(kRadius));
         }
+        m_apps.PaintShadow(c);
     });
 }
 

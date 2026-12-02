@@ -33,6 +33,10 @@ constexpr std::uint16_t kScoCount = 8;
 constexpr std::uint16_t kLeAclLength = 251;
 constexpr std::uint8_t kLeAclCount = 8;
 constexpr std::uint8_t kAcceptListSize = 16;
+constexpr std::uint8_t kMemoryCapacityExceeded = 0x07;
+// LE Create Connection through the accept list with a scan interval up to this is a direct
+// connection (Android: 0x0060 fast); background connections scan slowly (0x0800).
+constexpr std::uint16_t kDirectConnectScanInterval = 0x0100;
 
 constexpr std::uint16_t kInquiry = 0x0401, kInquiryCancel = 0x0402;
 constexpr std::uint16_t kLeCreateConnection = 0x200D, kDisconnect = 0x0406, kLeReadRemoteFeatures = 0x2016, kReadRemoteVersion = 0x041D,
@@ -205,9 +209,9 @@ void Controller::BuildCommandTable() {
         {0x200B, &Controller::LeSetScanParameters},
         {0x200C, &Controller::LeSetScanEnable},
         {0x200F, &Controller::LeReadAcceptListSize},
-        {0x2010, ok},  // LE clear filter accept list
-        {0x2011, ok},  // LE add device to filter accept list
-        {0x2012, ok},  // LE remove device from filter accept list
+        {0x2010, &Controller::LeClearAcceptList},
+        {0x2011, &Controller::LeAddToAcceptList},
+        {0x2012, &Controller::LeRemoveFromAcceptList},
         {0x2017, &Controller::LeEncrypt},
         {0x2018, &Controller::LeRand},
         {0x201C, &Controller::LeReadSupportedStates},
@@ -429,11 +433,11 @@ bool Controller::OnConnectionCommand(std::uint16_t opcode, std::span<const std::
 
 void Controller::LeCreateConnection(std::span<const std::uint8_t> params) {
     Reader r(params);
-    (void)r.u16();  // scan interval
+    const std::uint16_t scanInterval = r.u16();
     (void)r.u16();  // scan window
     const std::uint8_t filterPolicy = r.u8();
-    const std::uint8_t peerType = r.u8();
-    const std::uint64_t peer = r.le(6);
+    std::uint8_t peerType = r.u8();
+    std::uint64_t peer = r.le(6);
     const std::uint8_t ownType = r.u8();  // 0 public, 1 random (2/3: controller-generated RPAs, not offered)
     const std::uint16_t interval = r.u16();
     (void)r.u16();  // maximum interval
@@ -445,7 +449,23 @@ void Controller::LeCreateConnection(std::span<const std::uint8_t> params) {
     }
     m_connectCancel = false;
     CommandStatus(kLeCreateConnection, Hci::kSuccess);
-    const bool acceptList = filterPolicy != 0;
+    bool acceptList = filterPolicy != 0;
+    if (acceptList && scanInterval <= kDirectConnectScanInterval) {
+        // Android 15 makes even an app's direct GATT connection (BluetoothDevice.connectGatt) through
+        // the Filter Accept List, with the peer address left empty and fast scan parameters. A
+        // controller connects to the first listed device it hears; the bridge takes the listed one
+        // Windows has seen advertising, or the only one listed. Background connections (slow scan,
+        // to bonded devices) keep waiting: Windows connects those itself.
+        std::lock_guard guard(m_lock);
+        const auto seen = std::ranges::find_if(m_acceptList, [this](const auto& entry) { return m_lastRssi.contains(entry.second); });
+        const auto chosen = seen != m_acceptList.end() ? seen : (m_acceptList.size() == 1 ? m_acceptList.begin() : m_acceptList.end());
+        if (chosen != m_acceptList.end()) {
+            peerType = chosen->first;
+            peer = chosen->second;
+            acceptList = false;
+            Log("le: direct connection through the accept list ({} listed): {:012X}", m_acceptList.size(), peer);
+        }
+    }
     if (m_connector.joinable()) m_connector.join();  // the previous attempt has reported already
     const unsigned generation = m_generation;
     m_connector = std::jthread([this, generation, acceptList, ownType, peerType, peer, interval, latency, timeout](std::stop_token) {
@@ -503,6 +523,35 @@ void Controller::LeCreateConnection(std::span<const std::uint8_t> params) {
     });
 }
 
+// LE Filter Accept List: address type (0 public, 1 random; 0xFF anonymous advertisers) and address.
+std::vector<std::uint8_t> Controller::LeClearAcceptList(std::span<const std::uint8_t>) {
+    std::lock_guard guard(m_lock);
+    m_acceptList.clear();
+    return {};
+}
+
+std::vector<std::uint8_t> Controller::LeAddToAcceptList(std::span<const std::uint8_t> params) {
+    Reader r(params);
+    const std::uint8_t type = r.u8();
+    const std::uint64_t address = r.le(6);
+    if (type > 1) return {};  // anonymous advertisers: nobody to connect to
+    std::lock_guard guard(m_lock);
+    if (std::ranges::find(m_acceptList, std::pair{type, address}) != m_acceptList.end()) return {};
+    if (m_acceptList.size() >= kAcceptListSize) throw HciStatus{kMemoryCapacityExceeded};
+    m_acceptList.emplace_back(type, address);
+    Log("le: accept list + {:012X}{}", address, type ? " (random)" : "");
+    return {};
+}
+
+std::vector<std::uint8_t> Controller::LeRemoveFromAcceptList(std::span<const std::uint8_t> params) {
+    Reader r(params);
+    const std::uint8_t type = r.u8();
+    const std::uint64_t address = r.le(6);
+    std::lock_guard guard(m_lock);
+    if (std::erase(m_acceptList, std::pair{type, address})) Log("le: accept list - {:012X}", address);
+    return {};
+}
+
 std::vector<std::uint8_t> Controller::LeCreateConnectionCancel(std::span<const std::uint8_t>) {
     if (!m_connecting) throw HciStatus{Hci::kCommandDisallowed};
     CancelConnect();
@@ -512,6 +561,7 @@ std::vector<std::uint8_t> Controller::LeCreateConnectionCancel(std::span<const s
 void Controller::Disconnect(std::span<const std::uint8_t> params) {
     Reader r(params);
     const std::uint16_t handle = static_cast<std::uint16_t>(r.u16() & 0x0FFF);
+    const std::uint8_t reason = params.size() >= 3 ? params[2] : 0;
     std::shared_ptr<void> link;
     {
         std::lock_guard guard(m_linksLock);
@@ -528,7 +578,7 @@ void Controller::Disconnect(std::span<const std::uint8_t> params) {
         return;
     }
     CommandStatus(kDisconnect, Hci::kSuccess);
-    Log("hci: disconnecting handle 0x{:04X}", handle);
+    Log("hci: disconnecting handle 0x{:04X} (reason 0x{:02X})", handle, reason);
     DestroyLater(std::move(link));
     Event(kEvtDisconnectionComplete, Bytes().u8(Hci::kSuccess).u16(handle).u8(kLocalHostTerminated).data());
 }

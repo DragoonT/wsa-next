@@ -101,6 +101,7 @@ void MainWindow::OnCreate() {
         m_looks[b.id] = b.look;
     }
     m_log.Create(m_hwnd, kIdLog);
+    m_apps.Create(m_hwnd, kIdApps);
     m_logVisible = Settings::ReadDword(L"LogVisible", 0) != 0;
     m_looks[CmdExpand].expanded = m_logVisible;
     ShowWindow(m_log.hwnd(), m_logVisible ? SW_SHOW : SW_HIDE);
@@ -154,7 +155,11 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_GETMINMAXINFO: {
         auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
-        RECT r{0, 0, m_fonts.S(560), static_cast<LONG>(m_fonts.F(ContentHeight(false)))};
+        // Wide enough for the menu bar and the buttons on its line ("Apps", "Update app", "Support")
+        // side by side, in every language.
+        const float columns = m_appUpdate.empty() ? 2.0f : 3.0f;
+        const float line = m_menu.Bounds().right + m_fonts.F(16) + columns * (ButtonWidth() + m_fonts.F(kGap)) + m_fonts.F(kMargin + kPad);
+        RECT r{0, 0, std::max<LONG>(m_fonts.S(560), static_cast<LONG>(std::ceil(line))), static_cast<LONG>(m_fonts.F(ContentHeight(false)))};
         AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, m_fonts.dpi());
         info->ptMinTrackSize = {r.right - r.left, r.bottom - r.top};
         return 0;
@@ -163,6 +168,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         m_fonts.Create(HIWORD(wParam));
         m_menu.Remeasure();
         m_log.Relayout();
+        m_apps.Relayout();
         const RECT* r = reinterpret_cast<const RECT*>(lParam);
         SetWindowPos(m_hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
         Layout();
@@ -172,8 +178,14 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
     case WM_DWMCOMPOSITIONCHANGED:
-        ApplyBackdrop(m_hwnd);
-        RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        // Windows' light / dark app mode ("ImmersiveColorSet") or high contrast: with "Follow
+        // Windows" the palette changes with it, everything else repaints on the same one.
+        if (RefreshTheme()) {
+            ApplyTheme();
+        } else {
+            ApplyBackdrop(m_hwnd);
+            RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        }
         return 0;
     case WM_MOUSEMOVE: {
         if (!m_trackingMouse) {
@@ -212,8 +224,13 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     }
     case WM_DRAWITEM: {
         const auto& dis = *reinterpret_cast<const DRAWITEMSTRUCT*>(lParam);
-        if (dis.CtlType == ODT_MENU) m_menu.Draw(dis);
-        else if (auto it = m_looks.find(dis.CtlID); it != m_looks.end()) DrawButton(dis, m_fonts, it->second);
+        if (dis.CtlType == ODT_MENU) {
+            m_menu.Draw(dis);
+        } else if (auto it = m_looks.find(dis.CtlID); it != m_looks.end()) {
+            // "Apps" glows in the palette's green while the panel is open.
+            if (dis.CtlID == CmdApps) it->second.glowColor = m_apps.IsOpen() ? std::optional(Color::AccentText) : std::nullopt;
+            DrawButton(dis, m_fonts, it->second);
+        }
         return TRUE;
     }
     case WM_CONTEXTMENU: {
@@ -235,7 +252,12 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_ACTIVATE:
         // Besides the host's notifications: a host that ended without telling (killed) is seen here.
-        if (LOWORD(wParam) != WA_INACTIVE) UpdateBluetoothRunning();
+        // The apps panel reads the apps again: one may have been installed meanwhile (the install
+        // dialog is a process of its own) or Android started.
+        if (LOWORD(wParam) != WA_INACTIVE) {
+            UpdateBluetoothRunning();
+            if (m_apps.IsOpen()) m_apps.Reload();
+        }
         return DefWindowProcW(m_hwnd, message, wParam, lParam);
     case WM_TIMER:
         if (wParam == kAnimationTimer) {

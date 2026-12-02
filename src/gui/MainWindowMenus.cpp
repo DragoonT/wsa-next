@@ -80,12 +80,18 @@ void MainWindow::BuildMenus() {
     item(android, CmdTray, IDS_MI_TRAY);
 
     HMENU view = m.AddMenu(Text::Get(IDS_MENU_VIEW));
+    item(view, CmdApps, IDS_MI_APPS, L"Ctrl+P");
+    m.AddSeparator(view);
     item(view, CmdViewLog, IDS_MI_LOG, L"Ctrl+L");
     item(view, CmdCopyLog, IDS_MI_COPY_LOG);
     item(view, CmdClearLog, IDS_MI_CLEAR_LOG);
+    m.AddSeparator(view);
+    HMENU theme = m.AddSubmenu(view, Text::Get(IDS_MI_THEME));
+    item(theme, CmdThemeAuto, IDS_MI_THEME_AUTO, L"", true);
+    item(theme, CmdThemeLight, IDS_MI_THEME_LIGHT, L"", true);
+    item(theme, CmdThemeDark, IDS_MI_THEME_DARK, L"", true);
     // Language: follow Windows, or English (built in) / one of the language files, each named in itself
     // and with its coverage, so a half-done translation is visible. Long lists continue in columns.
-    m.AddSeparator(view);
     HMENU language = m.AddSubmenu(view, Text::Get(IDS_MI_LANGUAGE));
     m_languages = Text::Available();
     m.AddItem(language, CmdLanguageAuto, Text::Format(IDS_LANGUAGE_AUTO, LanguageName(Text::Detect())), {}, true);
@@ -108,6 +114,18 @@ void MainWindow::BuildMenus() {
     item(m_logMenu, CmdCopyLog, IDS_MI_COPY_LOG, L"Ctrl+C");
     item(m_logMenu, CmdClearLog, IDS_MI_CLEAR_LOG);
 
+    // An app in the apps panel: its "More" button, a right click, Shift+F10.
+    m_appMenu = m.CreatePopup();
+    item(m_appMenu, CmdAppLaunch, IDS_MI_APP_LAUNCH, L"Enter");
+    item(m_appMenu, CmdAppStore, IDS_MI_APP_STORE);
+    item(m_appMenu, CmdAppShortcut, IDS_MI_APP_SHORTCUT);
+    item(m_appMenu, CmdAppCopy, IDS_MI_APP_COPY);
+    m.AddSeparator(m_appMenu);
+    item(m_appMenu, CmdAppClear, IDS_MI_APP_CLEAR);
+    item(m_appMenu, CmdAppUninstall, IDS_MI_APP_UNINSTALL, L"Del");
+    m.AddSeparator(m_appMenu);
+    item(m_appMenu, CmdAppsRefresh, IDS_MI_APPS_REFRESH);
+
     RECT client{};
     GetClientRect(m_hwnd, &client);
     if (client.right > 0) Layout();  // the menu bar width depends on the language
@@ -116,7 +134,7 @@ void MainWindow::BuildMenus() {
 void MainWindow::BuildAccelerators() {
     ACCEL keys[] = {
         {FVIRTKEY | FCONTROL, 'I', CmdInstall}, {FVIRTKEY, VK_F5, CmdCheck},          {FVIRTKEY | FCONTROL, 'R', CmdLaunch},
-        {FVIRTKEY | FCONTROL, 'O', CmdInstallApk},
+        {FVIRTKEY | FCONTROL, 'O', CmdInstallApk}, {FVIRTKEY | FCONTROL, 'P', CmdApps},
         {FVIRTKEY | FCONTROL, 'Q', CmdExit},    {FVIRTKEY | FCONTROL, 'E', CmdSourceCustom}, {FVIRTKEY | FCONTROL, 'L', CmdViewLog},
         {FVIRTKEY, VK_F1, CmdHelpCli},          {FVIRTKEY | FCONTROL, 'B', CmdBtStart},      {FVIRTKEY | FCONTROL | FSHIFT, 'R', CmdStopWsa},
     };
@@ -130,6 +148,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
     const std::wstring language = Text::Current();
     const std::uint32_t remember = Host::HelloRememberMinutes();
     const std::uint64_t memory = Install::VmMemory();
+    const ThemeMode theme = GetThemeMode();
     for (int i = 0; i < GetMenuItemCount(menu); ++i) {
         const UINT id = GetMenuItemID(menu, i);
         if (id == static_cast<UINT>(-1) || id == 0) continue;  // separator or submenu
@@ -148,6 +167,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdSourceLocal: checked = source == L"local"; break;
             case CmdSourceCustom: checked = source == L"custom"; break;
             case CmdViewLog: checked = m_logVisible; break;
+            case CmdApps: checked = m_apps.IsOpen(); break;
             case CmdBtAutostart: checked = m_btAutostart; break;
             case CmdElevation: checked = Host::ElevationEnabled(); break;
             case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled(); break;
@@ -156,6 +176,9 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdDeveloperMode: checked = Install::DeveloperMode(); break;
             case CmdGles31: checked = Install::Gles31(); break;
             case CmdVulkanApps: checked = Install::VulkanForApps(); break;
+            case CmdThemeAuto: checked = theme == ThemeMode::Automatic; break;
+            case CmdThemeLight: checked = theme == ThemeMode::Light; break;
+            case CmdThemeDark: checked = theme == ThemeMode::Dark; break;
             case CmdMemoryDefault: checked = memory == 0; break;
             case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16:
                 checked = memory == std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30;

@@ -139,8 +139,9 @@ constexpr uint32_t kQueryMagic = 0x51415357;  // 'W','S','A','Q'
 
 // The user's apps, managed from Windows (WSA-Next.exe apps, uninstall-apk, clear-data): the same
 // header with these magics; the package name is empty for the list. They wait for the end of the
-// boot as an installation does. Answers: kInstallDone with the list ("<package> <versionCode>"
-// lines) or the package manager's message, kInstallFailed with its message.
+// boot as an installation does. Answers: kInstallDone with the list ("<package> <versionCode>
+// <label>" lines; the label, last as it may have spaces, is left out when the list would not fit
+// in one answer) or the package manager's message, kInstallFailed with its message.
 constexpr uint32_t kListMagic = 0x4C415357;       // 'W','S','A','L'
 constexpr uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr uint32_t kClearMagic = 0x43415357;      // 'W','S','A','C'

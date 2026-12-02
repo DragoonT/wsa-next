@@ -1,13 +1,71 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "gui/Menus.h"
 #include "gui/Widgets.h"
+#include <CommCtrl.h>
+#include <dwmapi.h>
 #include <algorithm>
 #include <cwctype>
 
 namespace WN::Ui {
 namespace {
 MenuBar* g_tracking = nullptr;  // the bar whose menu loop is running (one per thread at most)
+
+// Windows draws a popup menu's frame (window class #32768) in the classic 3D style whatever the
+// menu's background: dark on the dark theme it vanished, on the light one it is a heavy double
+// line. The frame is painted from the palette instead, with Windows 11's rounded corners and its
+// one-pixel border (DWM).
+void PaintMenuFrame(HWND hwnd, HDC dc) {
+    RECT window{}, client{};
+    GetWindowRect(hwnd, &window);
+    GetClientRect(hwnd, &client);
+    MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&client), 2);
+    OffsetRect(&client, -window.left, -window.top);
+    OffsetRect(&window, -window.left, -window.top);
+    const int saved = SaveDC(dc);
+    ExcludeClipRect(dc, client.left, client.top, client.right, client.bottom);
+    const Gdi<HBRUSH> fill(CreateSolidBrush(ToColorRef(Color::Flyout)));
+    const Gdi<HBRUSH> stroke(CreateSolidBrush(ToColorRef(Color::FlyoutStroke)));
+    FillRect(dc, &window, fill.get());
+    FrameRect(dc, &window, stroke.get());
+    RestoreDC(dc, saved);
 }
+
+LRESULT CALLBACK MenuFrameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR) {
+    switch (message) {
+    case WM_NCPAINT:
+        if (HDC dc = GetWindowDC(hwnd)) {
+            PaintMenuFrame(hwnd, dc);
+            ReleaseDC(hwnd, dc);
+        }
+        return 0;
+    case WM_PRINT: {  // the menu's fade-in animation paints through WM_PRINT
+        const LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
+        if (lParam & PRF_NONCLIENT) PaintMenuFrame(hwnd, reinterpret_cast<HDC>(wParam));
+        return result;
+    }
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(hwnd, MenuFrameProc, id);
+        break;
+    }
+    return DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+// While a menu loop runs: each popup menu window this thread creates gets the frame above.
+LRESULT CALLBACK WatchMenus(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION) {
+        const auto& call = *reinterpret_cast<const CWPSTRUCT*>(lParam);
+        wchar_t cls[16]{};
+        if (call.message == WM_CREATE && GetClassNameW(call.hwnd, cls, static_cast<int>(std::size(cls))) && wcscmp(cls, L"#32768") == 0) {
+            SetWindowSubclass(call.hwnd, MenuFrameProc, 1, 0);
+            const DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUNDSMALL;
+            DwmSetWindowAttribute(call.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof corner);
+            const COLORREF border = ToColorRef(Color::FlyoutStroke);
+            DwmSetWindowAttribute(call.hwnd, DWMWA_BORDER_COLOR, &border, sizeof border);
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+}  // namespace
 
 MenuBar::MenuBar(const Fonts& fonts) : m_fonts(fonts), m_background(CreateSolidBrush(ToColorRef(Color::Flyout))) {}
 
@@ -39,6 +97,7 @@ void MenuBar::Reset() {
     m_popups.clear();
     m_data.clear();
     m_hot = m_open = -1;
+    m_background.reset(CreateSolidBrush(ToColorRef(Color::Flyout)));  // the theme may have changed
 }
 
 HMENU MenuBar::CreatePopup() {
@@ -203,6 +262,7 @@ void MenuBar::Open(HWND owner, int index, bool keyboard) {
         g_tracking = this;
         {
             const HookHandle hook(SetWindowsHookExW(WH_MSGFILTER, Filter, nullptr, GetCurrentThreadId()));
+            const HookHandle frames(SetWindowsHookExW(WH_CALLWNDPROC, WatchMenus, nullptr, GetCurrentThreadId()));
             command = static_cast<UINT>(TrackPopupMenuEx(t.menu.get(), TPM_LEFTALIGN | TPM_TOPALIGN | TPM_VERTICAL | TPM_RETURNCMD,
                                                          topLeft.x, bottomRight.y, owner, &params));
         }
@@ -232,6 +292,7 @@ bool MenuBar::OpenByMnemonic(HWND owner, wchar_t key) {
 }
 
 void MenuBar::TrackContext(HWND owner, HMENU menu, POINT screen) {
+    const HookHandle frames(SetWindowsHookExW(WH_CALLWNDPROC, WatchMenus, nullptr, GetCurrentThreadId()));
     const UINT command = static_cast<UINT>(TrackPopupMenuEx(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                                             screen.x, screen.y, owner, nullptr));
     if (command) PostMessageW(owner, WM_COMMAND, MAKEWPARAM(command, 0), 0);

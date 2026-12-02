@@ -80,6 +80,18 @@
 #define IDS_MI_DISCARD_PREVIOUS          11052
 #define IDS_MI_GLES31                    11053
 #define IDS_MI_VULKAN_APPS               11054
+#define IDS_MI_THEME                     11055
+#define IDS_MI_THEME_AUTO                11056
+#define IDS_MI_THEME_LIGHT               11057
+#define IDS_MI_THEME_DARK                11058
+#define IDS_MI_APPS                      11059
+#define IDS_MI_APP_LAUNCH                11060
+#define IDS_MI_APP_UNINSTALL             11061
+#define IDS_MI_APP_CLEAR                 11062
+#define IDS_MI_APP_STORE                 11063
+#define IDS_MI_APP_SHORTCUT              11064
+#define IDS_MI_APP_COPY                  11065
+#define IDS_MI_APPS_REFRESH              11066
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -94,6 +106,7 @@
 #define IDS_CARD_RELEASE                 12010
 #define IDS_CARD_SYSTEM                  12011
 #define IDS_CARD_COMPONENTS              12012
+#define IDS_BTN_APPS                     12013
 #define IDS_LABEL_SOURCE                 12020
 #define IDS_LABEL_FOLDER                 12021
 #define IDS_LABEL_DOWNLOAD               12022
@@ -450,4 +463,32 @@
 #define IDS_APK_UPDATING                 19136
 #define IDS_APK_UPDATED                  19137
 #define IDS_APK_FILTER                   19138
+
+// The apps panel (gui/AppsPanel)
+#define IDS_APPS_TITLE                   19200
+#define IDS_APPS_USER                    19201
+#define IDS_APPS_BUILTIN                 19202
+#define IDS_APPS_ALL                     19203
+#define IDS_APPS_SEARCH                  19204
+#define IDS_APPS_LOADING                 19205
+#define IDS_APPS_NONE                    19206
+#define IDS_APPS_NO_MATCH                19207
+#define IDS_APPS_OFFLINE                 19208
+#define IDS_APPS_UNKNOWN                 19209
+#define IDS_APPS_DROP                    19210
+#define IDS_APPS_UNINSTALLING            19211
+#define IDS_APPS_CLEARING                19212
+#define IDS_APPS_UNINSTALL_HEADING       19213
+#define IDS_APPS_UNINSTALL_TEXT          19214
+#define IDS_APPS_UNINSTALL_OK            19215
+#define IDS_APPS_CLEAR_HEADING           19216
+#define IDS_APPS_CLEAR_TEXT              19217
+#define IDS_APPS_CLEAR_OK                19218
+#define IDS_LOG_APP_LAUNCH               19219
+#define IDS_LOG_APP_UNINSTALLED          19220
+#define IDS_LOG_APP_CLEARED              19221
+#define IDS_LOG_APP_UNINSTALL_FAILED     19222
+#define IDS_LOG_APP_CLEAR_FAILED         19223
+#define IDS_LOG_APP_SHORTCUT             19224
+#define IDS_LOG_APP_COPIED               19225
 #endif

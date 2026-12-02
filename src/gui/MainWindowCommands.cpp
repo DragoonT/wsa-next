@@ -62,6 +62,14 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdMemoryDefault: SetVmMemory(0); break;
     case CmdGles31: ToggleGraphics(false); break;
     case CmdVulkanApps: ToggleGraphics(true); break;
+    case CmdApps: ToggleApps(); break;
+    case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy: case CmdAppsRefresh:
+        for (const auto& [command, action] : kAppActions)
+            if (command == id) m_apps.Run(action);
+        break;
+    case CmdThemeAuto: SetTheme(ThemeMode::Automatic); break;
+    case CmdThemeLight: SetTheme(ThemeMode::Light); break;
+    case CmdThemeDark: SetTheme(ThemeMode::Dark); break;
     case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16:
         SetVmMemory(std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30);
         break;
@@ -852,6 +860,44 @@ void MainWindow::SetLanguage(UINT command) {
     Log(Level::Info, Text::Format(IDS_LANGUAGE_CHANGED, LanguageName(Text::Current())));
 }
 
+void MainWindow::ToggleApps() {
+    if (Can(CmdApps)) m_apps.Open(!m_apps.IsOpen());
+}
+
+AppsPanel::Hooks MainWindow::AppsHooks() {
+    AppsPanel::Hooks hooks;
+    hooks.log = [this](Level level, const std::wstring& text) {
+        Log(level, text);
+        if (level != Level::Info) SetStatus(level, text);
+    };
+    hooks.pick = [this] { PickApk(); };
+    hooks.dropped = [this](HDROP drop) { DroppedFiles(drop); };
+    hooks.menu = [this](POINT screen) { m_menu.TrackContext(m_hwnd, m_appMenu, screen); };
+    hooks.toggled = [this](bool open) {  // the panel starts closed in every session
+        HWND button = GetDlgItem(m_hwnd, CmdApps);
+        InvalidateRect(button, nullptr, FALSE);
+        // Closed while it had the keyboard: the keyboard goes to the button that opens it again.
+        if (!open && (!GetFocus() || GetFocus() == m_apps.hwnd())) SetFocus(button);
+    };
+    return hooks;
+}
+
+void MainWindow::SetTheme(ThemeMode mode) {
+    SetThemeMode(mode);
+    ApplyTheme();
+}
+
+// The palette may have changed (View > Theme, or Windows' app mode with "Follow Windows"): the
+// title bar and backdrop, the menus (their background brush) and every surface are redone.
+void MainWindow::ApplyTheme() {
+    ApplyBackdrop(m_hwnd);
+    m_menu.Reset();
+    BuildMenus();
+    Layout();
+    m_apps.Relayout();
+    RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
 std::wstring MainWindow::LanguageName(const std::wstring& code) const {
     for (const auto& l : m_languages)
         if (l.code == code) return l.name;
@@ -862,6 +908,7 @@ std::wstring MainWindow::LanguageName(const std::wstring& code) const {
 void MainWindow::ApplyLanguage() {
     m_menu.Reset();
     BuildMenus();
+    m_apps.Relayout();
     for (const ButtonSpec& b : kButtons)
         if (b.text) SetWindowTextW(GetDlgItem(m_hwnd, static_cast<int>(b.id)), Text::Get(b.text).c_str());
     SetWindowTextW(GetDlgItem(m_hwnd, CmdSourceMenu), SourceSummary().c_str());

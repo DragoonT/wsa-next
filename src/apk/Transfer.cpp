@@ -379,13 +379,14 @@ std::optional<InstalledVersion> QueryInstalled(const std::wstring& package, bool
 namespace {
 
 // One request without files (a list, an uninstallation, clearing data): its answer's text.
-Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, std::stop_token stop) {
+// `startAndroid` false: asked like a version query, only from an Android that runs now.
+Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, std::stop_token stop, bool startAndroid = true) {
     WSADATA wsa{};
     WSAStartup(MAKEWORD(2, 2), &wsa);
     struct WsaExit {
         ~WsaExit() { WSACleanup(); }
     } wsaExit;
-    auto opened = OpenChannel(false, [](Stage, std::uint64_t, std::uint64_t) {}, 0, stop);
+    auto opened = OpenChannel(!startAndroid, [](Stage, std::uint64_t, std::uint64_t) {}, 0, stop);
     if (!opened) return std::unexpected(opened.error());
     const std::unique_ptr<Channel> channel = std::move(*opened);
     const std::stop_callback cancel(stop, [&] { channel->Cancel(); });
@@ -400,9 +401,11 @@ Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, s
     return ReadAnswer(*channel, [](Stage, std::uint64_t, std::uint64_t) {}, 0);
 }
 
+}  // namespace
+
 // WSA's Start menu shortcuts of Android apps: "<label>.lnk" starting "WsaClient ... wsa://<package>".
-std::vector<std::pair<std::wstring, std::wstring>> AndroidShortcuts() {
-    std::vector<std::pair<std::wstring, std::wstring>> found;  // package, label
+std::vector<LauncherApp> LauncherApps() {
+    std::vector<LauncherApp> found;
     PWSTR programs = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &programs))) return found;
     const std::filesystem::path folder = programs;
@@ -422,17 +425,20 @@ std::vector<std::pair<std::wstring, std::wstring>> AndroidShortcuts() {
         if (at == std::wstring_view::npos) continue;
         std::wstring package(text.substr(at + 6));
         package = package.substr(0, package.find_first_of(L" \"/"));
-        found.emplace_back(std::move(package), it->path().stem().wstring());
+        // "system": WSA-Next's own entry for Android's Settings starts Android itself, not an app.
+        if (package.empty() || package == L"system") continue;
+        wchar_t icon[MAX_PATH]{};
+        int index = 0;
+        if (FAILED(link->GetIconLocation(icon, MAX_PATH, &index))) icon[0] = 0;
+        found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index});
     }
     return found;
 }
 
-}  // namespace
-
-Result<std::vector<AppEntry>> ListApps(std::stop_token stop) {
-    auto text = Request(kListMagic, {}, stop);
+Result<std::vector<AppEntry>> ListApps(std::stop_token stop, bool startAndroid) {
+    auto text = Request(kListMagic, {}, stop, startAndroid);
     if (!text) return std::unexpected(text.error());
-    const auto shortcuts = AndroidShortcuts();
+    const auto shortcuts = LauncherApps();
     std::vector<AppEntry> apps;
     std::size_t at = 0;
     while (at < text->size()) {
@@ -443,9 +449,16 @@ Result<std::vector<AppEntry>> ListApps(std::stop_token stop) {
         if (line.empty()) continue;
         AppEntry app;
         app.package = line.substr(0, space);
-        if (space != std::wstring::npos) app.versionCode = std::wcstoull(line.c_str() + space + 1, nullptr, 10);
-        for (const auto& [package, label] : shortcuts)
-            if (package == app.package) app.label = label;
+        // "<package> <versionCode> <label>"; older Android releases send no label.
+        std::wstring named;
+        if (space != std::wstring::npos) {
+            wchar_t* rest = nullptr;
+            app.versionCode = std::wcstoull(line.c_str() + space + 1, &rest, 10);
+            if (rest && *rest == L' ') named = rest + 1;
+        }
+        for (const LauncherApp& s : shortcuts)
+            if (s.package == app.package) app.label = s.label;  // as the Start menu shows it
+        if (app.label.empty() && named != app.package) app.label = std::move(named);  // Android's own
         apps.push_back(std::move(app));
     }
     std::ranges::sort(apps, [](const AppEntry& a, const AppEntry& b) {

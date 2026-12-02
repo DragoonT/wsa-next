@@ -239,15 +239,15 @@ private:
                     c.Stroke(box, Color::ControlStroke, f.F(4));
                     const bool focused = focus == m_edits[i];
                     c.Fill({box.left + f.F(1), box.bottom - f.F(focused ? 2.0f : 1.0f), box.right - f.F(1), box.bottom},
-                           focused ? Color::Accent : White(0.30f));
+                           focused ? Color::Accent : Color::InputStroke);
                 }
                 if (m_mono) {
                     c.Fill(m_monoRect, Color::Control, f.F(4));
                     c.Stroke(m_monoRect, Color::ControlStroke, f.F(4));
                 }
                 if (!m_error.empty()) c.Text(m_error, m_errorRect, Font::Caption, Color::Critical);
-                c.Fill(m_footer, Black(0.18f));
-                c.Line({m_footer.left, m_footer.top + 0.5f}, {m_footer.right, m_footer.top + 0.5f}, White(0.06f));
+                c.Fill(m_footer, Color::Footer);
+                c.Line({m_footer.left, m_footer.top + 0.5f}, {m_footer.right, m_footer.top + 0.5f}, Color::FooterLine);
             },
             [&](HDC dc) {
                 // The EDIT controls paint with GDI; the padding around them is filled the same way so

@@ -27,37 +27,56 @@ constexpr D2D1_COLOR_F Rgb(unsigned hex, float alpha = 1.0f) {
 constexpr D2D1_COLOR_F White(float alpha) { return {1.0f, 1.0f, 1.0f, alpha}; }
 constexpr D2D1_COLOR_F Black(float alpha) { return {0.0f, 0.0f, 0.0f, alpha}; }
 
-// Windows 11 dark-theme layer values, with the Android green as the accent (deep enough for
-// white text on accent buttons; the light Android green is used for text on dark layers).
+// The palette in use: Windows 11's dark or light theme layer values (RefreshTheme), with the
+// Android green as the accent (deep enough for white text on accent buttons; a lighter or darker
+// green for text on the layers). Read at paint time, so a theme switch repaints with the new one.
+// The initial values are the dark theme's.
 namespace Color {
-inline constexpr D2D1_COLOR_F Card = White(0.050f);
-inline constexpr D2D1_COLOR_F CardStroke = White(0.075f);
-inline constexpr D2D1_COLOR_F Control = White(0.061f);
-inline constexpr D2D1_COLOR_F ControlHot = White(0.090f);
-inline constexpr D2D1_COLOR_F ControlPressed = White(0.035f);
-inline constexpr D2D1_COLOR_F ControlDisabled = White(0.040f);
-inline constexpr D2D1_COLOR_F ControlStroke = White(0.075f);
-inline constexpr D2D1_COLOR_F Text = White(1.000f);
-inline constexpr D2D1_COLOR_F Text2 = White(0.786f);
-inline constexpr D2D1_COLOR_F Text3 = White(0.545f);
-inline constexpr D2D1_COLOR_F TextDisabled = White(0.363f);
-inline constexpr D2D1_COLOR_F Accent = Rgb(0x1F8F55);
-inline constexpr D2D1_COLOR_F AccentHot = Rgb(0x26A563);
-inline constexpr D2D1_COLOR_F AccentPressed = Rgb(0x197646);
-inline constexpr D2D1_COLOR_F AccentText = Rgb(0x3DDC84);  // Android green, for text on dark layers
-inline constexpr D2D1_COLOR_F Bluetooth = Rgb(0x3BA4FF);   // Bluetooth blue, for icon on dark layers
-inline constexpr D2D1_COLOR_F Support = Rgb(0xDB61A2);     // sponsor pink (GitHub Sponsors' heart), apart from green = action
-inline constexpr D2D1_COLOR_F Success = Rgb(0x6CCB5F);
-inline constexpr D2D1_COLOR_F Caution = Rgb(0xFCE100);
-inline constexpr D2D1_COLOR_F Critical = Rgb(0xFF99A4);
-inline constexpr D2D1_COLOR_F Hover = White(0.045f);
-inline constexpr D2D1_COLOR_F Selected = White(0.080f);
-inline constexpr D2D1_COLOR_F Track = White(0.100f);
-inline constexpr D2D1_COLOR_F Flyout = Rgb(0x2C2C2C);  // popup menus are opaque windows
-inline constexpr D2D1_COLOR_F FlyoutHot = Rgb(0x3A3A3A);
-inline constexpr D2D1_COLOR_F FlyoutStroke = Rgb(0x454545);
-inline constexpr D2D1_COLOR_F OpaqueBase = Rgb(0x202020);  // window background without Mica
+inline D2D1_COLOR_F Card = White(0.050f);
+inline D2D1_COLOR_F CardStroke = White(0.075f);
+inline D2D1_COLOR_F Control = White(0.061f);
+inline D2D1_COLOR_F ControlHot = White(0.090f);
+inline D2D1_COLOR_F ControlPressed = White(0.035f);
+inline D2D1_COLOR_F ControlDisabled = White(0.040f);
+inline D2D1_COLOR_F ControlStroke = White(0.075f);
+inline D2D1_COLOR_F InputStroke = White(0.300f);  // an edit field's border
+inline D2D1_COLOR_F Text = White(1.000f);
+inline D2D1_COLOR_F Text2 = White(0.786f);
+inline D2D1_COLOR_F Text3 = White(0.545f);
+inline D2D1_COLOR_F TextDisabled = White(0.363f);
+inline D2D1_COLOR_F Accent = Rgb(0x1F8F55);
+inline D2D1_COLOR_F AccentHot = Rgb(0x26A563);
+inline D2D1_COLOR_F AccentPressed = Rgb(0x197646);
+inline D2D1_COLOR_F OnAccent = White(1.000f);         // text on accent fills, white in both themes
+inline D2D1_COLOR_F OnAccentPressed = White(0.800f);
+inline D2D1_COLOR_F AccentText = Rgb(0x3DDC84);  // Android green, for text on the layers
+inline D2D1_COLOR_F Bluetooth = Rgb(0x3BA4FF);   // Bluetooth blue, for icons on the layers
+inline D2D1_COLOR_F Support = Rgb(0xDB61A2);     // sponsor pink (GitHub Sponsors' heart), apart from green = action
+inline D2D1_COLOR_F Success = Rgb(0x6CCB5F);
+inline D2D1_COLOR_F Caution = Rgb(0xFCE100);
+inline D2D1_COLOR_F Critical = Rgb(0xFF99A4);
+inline D2D1_COLOR_F Hover = White(0.045f);
+inline D2D1_COLOR_F Selected = White(0.080f);
+inline D2D1_COLOR_F Track = White(0.100f);
+inline D2D1_COLOR_F Thumb = White(0.300f);  // scroll bar thumb
+inline D2D1_COLOR_F ThumbHot = White(0.500f);
+inline D2D1_COLOR_F Footer = Black(0.180f);  // a dialog's button row
+inline D2D1_COLOR_F FooterLine = White(0.060f);
+inline D2D1_COLOR_F Flyout = Rgb(0x2C2C2C);  // popup menus are opaque windows
+inline D2D1_COLOR_F FlyoutHot = Rgb(0x3A3A3A);
+inline D2D1_COLOR_F FlyoutStroke = Rgb(0x454545);
+inline D2D1_COLOR_F OpaqueBase = Rgb(0x202020);  // window background without Mica
 }  // namespace Color
+
+// Light or dark: Windows' app mode (Settings > Personalization > Colors), or the user's choice
+// (View > Theme), kept in WSA-Next's setting "Theme".
+enum class ThemeMode { Automatic, Light, Dark };
+[[nodiscard]] ThemeMode GetThemeMode();
+void SetThemeMode(ThemeMode mode);  // saves it; RefreshTheme applies it
+[[nodiscard]] bool DarkTheme() noexcept;  // the palette in use
+// Sets the palette for the mode (Automatic follows Windows; high contrast keeps the dark one under
+// the system colours of the title bar). Returns true when it changed.
+bool RefreshTheme();
 
 COLORREF ToColorRef(D2D1_COLOR_F c);  // opaque colours only
 
@@ -161,7 +180,8 @@ constexpr D2D1_RECT_F ToF(const RECT& r) {
 }
 constexpr D2D1_RECT_F Inset(const D2D1_RECT_F& r, float dx, float dy) { return {r.left + dx, r.top + dy, r.right - dx, r.bottom - dy}; }
 
-// Applies dark title bar + Mica (or the opaque fallback) to a top-level window.
+// Refreshes the palette (RefreshTheme) and applies the matching title bar + Mica (or the opaque
+// fallback) to a top-level window.
 void ApplyBackdrop(HWND window);
 
 }  // namespace WN::Ui

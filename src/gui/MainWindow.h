@@ -5,11 +5,13 @@
 //   This PC          Windows version, Virtual Machine Platform, developer mode, the WSA package
 //   Components       every part of the release with its size and whether it is up to date
 //   Log              expandable, timestamped
+//   Apps panel       slides in from the right over the cards: the Android apps (gui/AppsPanel.h)
 #pragma once
 #include "core/Install.h"
 #include "core/Manifest.h"
 #include "core/Release.h"
 #include "core/System.h"
+#include "gui/AppsPanel.h"
 #include "gui/Menus.h"
 #include "gui/Theme.h"
 #include "gui/Widgets.h"
@@ -120,17 +122,22 @@ private:
     void ShowAbout();
     void SetLanguage(UINT command);
     void ApplyLanguage();
+    void SetTheme(ThemeMode mode);  // View > Theme
+    void ApplyTheme();              // after the palette changed
+    void ToggleApps();              // the apps panel in or out
+    [[nodiscard]] AppsPanel::Hooks AppsHooks();
     [[nodiscard]] std::wstring LanguageName(const std::wstring& code) const;
 
     HINSTANCE m_instance;
     HWND m_hwnd = nullptr;
     Fonts m_fonts;
     MenuBar m_menu{m_fonts};
-    HMENU m_sourceMenu = nullptr, m_logMenu = nullptr;
+    HMENU m_sourceMenu = nullptr, m_logMenu = nullptr, m_appMenu = nullptr;
     std::vector<Text::Language> m_languages;
     AccelHandle m_accel;
     IconHandle m_icon, m_smallIcon;
     LogView m_log{m_fonts};
+    AppsPanel m_apps{m_fonts, AppsHooks()};
     std::unordered_map<UINT, ButtonLook> m_looks;
     ComPtr<ITaskbarList3> m_taskbar;
     UINT m_taskbarCreated = 0;

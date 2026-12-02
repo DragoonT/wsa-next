@@ -125,6 +125,7 @@
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
     <ClCompile Include="src\gui\ApkDialog.cpp" />
+    <ClCompile Include="src\gui\AppsPanel.cpp" />
     <ClCompile Include="src\core\Backup.cpp" />
     <ClCompile Include="src\apk\Zip.cpp" />
     <ClCompile Include="src\apk\AppManifest.cpp" />
@@ -213,6 +214,7 @@
     <ClInclude Include="src\host\Updates.h" />
     <ClInclude Include="src\gui\Dialogs.h" />
     <ClInclude Include="src\gui\ApkDialog.h" />
+    <ClInclude Include="src\gui\AppsPanel.h" />
     <ClInclude Include="src\core\Backup.h" />
     <ClInclude Include="src\apk\Zip.h" />
     <ClInclude Include="src\apk\AppManifest.h" />

@@ -29,7 +29,7 @@ public:
     HMENU AddSubmenu(HMENU menu, std::wstring text);
     void AddSeparator(HMENU menu);
     void Remeasure();  // after a DPI change (Windows caches owner-draw item sizes)
-    void Reset();      // drops every menu (language switch); build them again afterwards
+    void Reset();      // drops every menu (language or theme switch); build them again afterwards
 
     // Bar in client coordinates.
     void Layout(float left, float top, float height);

@@ -54,6 +54,8 @@ LRESULT CALLBACK ButtonProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
 
 D2D1_COLOR_F Mix(D2D1_COLOR_F c, float alpha) { return {c.r, c.g, c.b, c.a * alpha}; }
 
+}  // namespace
+
 float WheelStep(const Fonts& f, float rowHeight) {
     UINT lines = 3;
     SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
@@ -61,13 +63,13 @@ float WheelStep(const Fonts& f, float rowHeight) {
     return std::max(rowHeight, f.F(18)) * static_cast<float>(std::max(lines, 1u)) / 2.0f;
 }
 
-}  // namespace
-
 // ---------------------------------------------------------------------------
 // Buttons
 // ---------------------------------------------------------------------------
 HWND CreateButton(HWND parent, int id, const wchar_t* text) {
-    HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 10, 10, parent,
+    // WS_CLIPSIBLINGS: the apps panel slides over the window's buttons; one repainting under it
+    // (hover, a new text) must not draw over the panel.
+    HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS | BS_OWNERDRAW, 0, 0, 10, 10, parent,
                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), Instance(), nullptr);
     if (b) SetWindowSubclass(b, ButtonProc, 1, 0);
     return b;
@@ -94,7 +96,7 @@ void DrawButton(const DRAWITEMSTRUCT& dis, const Fonts& f, const ButtonLook& loo
             const D2D1_COLOR_F fill = disabled ? Color::ControlDisabled : pressed ? Color::AccentPressed : hot ? Color::AccentHot : Color::Accent;
             c.Fill(r, fill, radius);
             if (disabled) c.Stroke(r, Color::ControlStroke, radius);
-            else fg = pressed ? White(0.8f) : Color::Text;
+            else fg = pressed ? Color::OnAccentPressed : Color::OnAccent;
             break;
         }
         case ButtonKind::Expander:
@@ -129,7 +131,7 @@ void DrawButton(const DRAWITEMSTRUCT& dis, const Fonts& f, const ButtonLook& loo
                 const float bw = c.Width(look.badge, Font::Label) + f.F(12);
                 const D2D1_RECT_F b{r.left + f.F(30) + tw, r.top + f.F(6), r.left + f.F(30) + tw + bw, r.bottom - f.F(6)};
                 c.Fill(b, Mix(Color::Accent, 0.9f), (b.bottom - b.top) / 2);
-                c.Text(look.badge, b, Font::Label, Color::Text, Align::Center);
+                c.Text(look.badge, b, Font::Label, Color::OnAccent, Align::Center);
             }
         } else if (look.kind == ButtonKind::Icon) {
             c.Text(std::wstring(1, look.icon), r, Font::Icon, fg, Align::Center);
@@ -183,7 +185,7 @@ void Scroller::Draw(Canvas& c, const RECT& client) const {
     D2D1_RECT_F t = Thumb(client, f);
     const float w = (hot || dragging) ? f.F(6) : f.F(3);
     t.left = t.right - w;
-    c.Fill(t, White(hot || dragging ? 0.50f : 0.30f), w / 2);
+    c.Fill(t, hot || dragging ? Color::ThumbHot : Color::Thumb, w / 2);
 }
 
 bool Scroller::MouseDown(POINT p, const RECT& client, const Fonts& f) {
@@ -256,7 +258,7 @@ T* FromWindow(HWND hwnd, UINT message, LPARAM lParam) {
 // ---------------------------------------------------------------------------
 HWND LogView::Create(HWND parent, int id) {
     RegisterClassOnce(kLogClass, Proc);
-    m_hwnd = CreateWindowExW(0, kLogClass, L"Log", WS_CHILD | WS_TABSTOP, 0, 0, 10, 10, parent,
+    m_hwnd = CreateWindowExW(0, kLogClass, L"Log", WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS, 0, 0, 10, 10, parent,
                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), Instance(), this);
     return m_hwnd;
 }

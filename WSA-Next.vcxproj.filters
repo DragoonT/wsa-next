@@ -29,6 +29,7 @@
     <ClCompile Include="src\core\Release.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\gui\Dialogs.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\ApkDialog.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClCompile Include="src\gui\AppsPanel.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\core\Backup.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\apk\Zip.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppManifest.cpp"><Filter>Android apps</Filter></ClCompile>
@@ -68,6 +69,7 @@
     <ClInclude Include="src\core\Release.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\gui\Dialogs.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\ApkDialog.h"><Filter>GUI</Filter></ClInclude>
+    <ClInclude Include="src\gui\AppsPanel.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\core\Backup.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\apk\Zip.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppManifest.h"><Filter>Android apps</Filter></ClInclude>

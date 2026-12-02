@@ -105,6 +105,9 @@ private:
     std::vector<std::uint8_t> LeSetScanParameters(std::span<const std::uint8_t>);
     std::vector<std::uint8_t> LeSetScanEnable(std::span<const std::uint8_t>);
     std::vector<std::uint8_t> LeReadAcceptListSize(std::span<const std::uint8_t>);
+    std::vector<std::uint8_t> LeClearAcceptList(std::span<const std::uint8_t>);
+    std::vector<std::uint8_t> LeAddToAcceptList(std::span<const std::uint8_t> params);
+    std::vector<std::uint8_t> LeRemoveFromAcceptList(std::span<const std::uint8_t> params);
     std::vector<std::uint8_t> LeEncrypt(std::span<const std::uint8_t>);
     std::vector<std::uint8_t> LeRand(std::span<const std::uint8_t>);
     std::vector<std::uint8_t> LeReadSupportedStates(std::span<const std::uint8_t>);
@@ -128,6 +131,7 @@ private:
     std::map<std::pair<std::uint64_t, std::uint8_t>, std::vector<std::uint8_t>> m_reported;  // duplicate filter
     std::map<std::uint64_t, std::int8_t> m_lastRssi;  // advertising RSSI per address (Read RSSI of a link)
     std::map<std::uint64_t, std::string> m_names;     // advertised and inquired names (Remote Name Request)
+    std::vector<std::pair<std::uint8_t, std::uint64_t>> m_acceptList;  // LE Filter Accept List: address type, address
     Scanner m_scanner;
     // Classic inquiry: Windows' device search while it runs, each device reported once.
     std::uint8_t m_inquiryMode = 0;  // 0 standard, 1 with RSSI, 2 extended (with the name)

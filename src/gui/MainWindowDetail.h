@@ -2,6 +2,7 @@
 // Internal to the MainWindow*.cpp files: command identifiers, worker messages, layout constants.
 #pragma once
 #include "core/Install.h"
+#include "gui/AppsPanel.h"
 #include "gui/Widgets.h"
 #include "host/Guest.h"
 #include "support/Text.h"
@@ -9,6 +10,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace WN::Ui::MainWindowDetail {
 
@@ -51,10 +53,23 @@ enum Command : UINT {
     CmdDiscardPrevious,  // File > Delete the data replaced by the last restore (while there is some)
     CmdGles31,           // Android > OpenGL ES 3.1 (experimental, Install::Gles31)
     CmdVulkanApps,       // Android > Vulkan for Android apps (experimental, Install::VulkanForApps)
+    CmdThemeAuto,        // View > Theme: follow Windows / light / dark (Ui::SetThemeMode)
+    CmdThemeLight,
+    CmdThemeDark,
+    CmdApps,             // View > Android apps and the "Apps" button: the apps panel (gui/AppsPanel.h)
+    CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppsRefresh,  // its context menu
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };
 inline constexpr int kIdLog = 2001;
+inline constexpr int kIdApps = 2002;
+
+// The apps panel's context menu commands and what they do there.
+inline constexpr std::pair<UINT, AppAction> kAppActions[] = {
+    {CmdAppLaunch, AppAction::Launch},     {CmdAppUninstall, AppAction::Uninstall}, {CmdAppClear, AppAction::ClearData},
+    {CmdAppStore, AppAction::Store},       {CmdAppShortcut, AppAction::Shortcut},   {CmdAppCopy, AppAction::CopyName},
+    {CmdAppsRefresh, AppAction::Refresh},
+};
 
 struct LogMessage {
     Level level;
@@ -119,6 +134,8 @@ inline const ButtonSpec kButtons[] = {
     {CmdExpand, IDS_BTN_LOG, {ButtonKind::Expander, 0, false}},
     // Shown only while a newer WSA-Next is out: on the menu bar's line, left of "Support".
     {CmdUpdateApp, IDS_BTN_APP_UPDATE, {ButtonKind::Accent, Icon::Sync}},
+    // The apps panel, on the menu bar's line left of them; glows while the panel is open.
+    {CmdApps, IDS_BTN_APPS, {ButtonKind::Standard, Icon::AllApps, false}},
     // Last in the Tab order; on the window background, a quiet button: its heart is grey like the
     // other icons and turns sponsor pink only under the mouse (green stays for actions and status).
     {CmdSupport, IDS_BTN_SUPPORT, {ButtonKind::Standard, Icon::HeartFill, false, false, {}, {}, {}, Color::Support}},

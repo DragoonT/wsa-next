@@ -308,28 +308,37 @@ int AnswerQuery(const std::string& package) {
   return 0;
 }
 
-// The user's apps (installed by them, not with the image) with their version codes.
+// The user's apps (installed by them, not with the image) with their version codes and names.
 int AnswerList() {
   std::string output;
-  const int code = Run({"/system/bin/cmd", "package", "list", "packages", "-3", "--show-versioncode"}, output, 1 << 20);
+  const int code = Run({"/system/bin/cmd", "package", "list", "packages", "-3", "--show-versioncode", "--show-label"},
+                       output, 1 << 20);
   if (code != 0) {
     Answer(kInstallFailed, Trimmed(output));
     return 1;
   }
-  // "package:<name> versionCode:<n>" lines -> "<name> <n>"
-  std::string list;
+  // "package:<name> versionCode:<n> label:<label>" lines (--show-label: patch frameworks/base
+  // 0009) -> "<name> <n> <label>". Without the names when they would not fit in one answer.
+  std::string list, bare;
   size_t at = 0;
   while (at < output.size()) {
     const size_t end = output.find('\n', at);
     std::string line = output.substr(at, end == std::string::npos ? std::string::npos : end - at);
     at = end == std::string::npos ? output.size() : end + 1;
     if (line.rfind("package:", 0) != 0) continue;
+    std::string label;
+    if (const size_t named = line.find(" label:"); named != std::string::npos) {
+      label = Trimmed(line.substr(named + 7));
+      line.erase(named);
+    }
     line.erase(0, 8);
     const size_t version = line.find(" versionCode:");
     if (version != std::string::npos) line.replace(version, 13, " ");
-    list += Trimmed(line) + "\n";
+    line = Trimmed(line);
+    bare += line + "\n";
+    list += label.empty() ? line + "\n" : line + " " + label + "\n";
   }
-  Answer(kInstallDone, list);
+  Answer(kInstallDone, list.size() <= 0xFFFF ? list : bare);
   return 0;
 }
 

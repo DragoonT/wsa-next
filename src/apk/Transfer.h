@@ -12,6 +12,7 @@
 #include "apk/Bundle.h"
 #include "support/Common.h"
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <stop_token>
@@ -38,14 +39,25 @@ struct InstalledVersion {
 // (Android off or starting, an older release without the query); true and nullopt: not installed.
 std::optional<InstalledVersion> QueryInstalled(const std::wstring& package, bool& known);
 
-// The user's apps (not the image's), for WSA-Next.exe apps / uninstall-apk / clear-data. Android
-// is started when it is not running, as for an installation.
+// The user's apps (not the image's), for WSA-Next.exe apps / uninstall-apk / clear-data and the
+// apps panel. Android is started when it is not running, as for an installation - unless
+// `startAndroid` is false (the panel): then an Android that does not run is an error.
 struct AppEntry {
     std::wstring package;
     std::uint64_t versionCode = 0;
-    std::wstring label;  // from WSA's Start menu shortcut of the app, when it has one
+    std::wstring label;  // from WSA's Start menu shortcut of the app, else as Android names it
 };
-Result<std::vector<AppEntry>> ListApps(std::stop_token stop);
+Result<std::vector<AppEntry>> ListApps(std::stop_token stop, bool startAndroid = true);
+
+// The apps WSA put in the Start menu (WsaClient writes "<label>.lnk" running "WsaClient /launch
+// wsa://<package>" for every app with a launcher entry, built in or not). Read without Android.
+struct LauncherApp {
+    std::wstring package, label;
+    std::filesystem::path shortcut;
+    std::filesystem::path icon;  // the shortcut's icon file
+    int iconIndex = 0;
+};
+std::vector<LauncherApp> LauncherApps();
 // The package manager's message ("Success").
 Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop);
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop);

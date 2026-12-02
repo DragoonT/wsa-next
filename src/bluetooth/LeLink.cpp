@@ -106,6 +106,17 @@ struct Uuid {
         if (Is16()) out.u8(le[12]).u8(le[13]);
         else out.raw(le);
     }
+
+    // For the log: 16-bit UUIDs as "2a19", others as "0000xxxx-0000-1000-8000-00805f9b34fb".
+    std::string Text() const {
+        if (Is16()) return std::format("{:02x}{:02x}", le[13], le[12]);
+        std::string s;
+        for (int i = 15; i >= 0; --i) {
+            s += std::format("{:02x}", le[i]);
+            if (i == 12 || i == 10 || i == 8 || i == 6) s += '-';
+        }
+        return s;
+    }
     bool operator==(const Uuid&) const = default;
 };
 
@@ -299,7 +310,18 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
     }
 
     void Error(std::uint8_t request, std::uint16_t handle, std::uint8_t code) {
+        // Discovery ends with "attribute not found" by design; every other error is worth a line.
+        if (code != kAttributeNotFound) Log("att {:012X}: error 0x{:02X} for request 0x{:02X} on {}", address, code, request, Describe(handle));
         Reply(Bytes().u8(kErrorRsp).u8(request).u16(handle).u8(code));
+    }
+
+    // "0x002a value 0000fff1-..." for the log.
+    std::string Describe(std::uint16_t handle) const {
+        const Attribute* a = Find(handle);
+        if (!a) return std::format("0x{:04x} (no such handle)", handle);
+        const char* kind = a->kind == Kind::Value ? "value" : a->kind == Kind::Descriptor ? "descriptor" : a->kind == Kind::Declaration ? "declaration" : "service";
+        const Uuid& owner = a->kind == Kind::Service ? services[a->service].uuid : services[a->service].characteristics[a->characteristic].uuid;
+        return std::format("0x{:04x} {} {}{}", handle, kind, owner.Text(), a->kind == Kind::Descriptor ? " / " + a->type.Text() : std::string());
     }
 
     // --- Worker ----------------------------------------------------------------------------------
@@ -573,6 +595,7 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
         std::uint8_t error = 0;
         auto value = ReadValue(*a, error);
         if (error) return Error(op, handle, error);
+        Log("att {:012X}: read {} -> {} bytes", address, Describe(handle), value.size());
         if (op == kReadBlobReq) {
             if (offset > value.size()) return Error(op, handle, kInvalidOffset);
             value.erase(value.begin(), value.begin() + offset);
@@ -590,6 +613,7 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
             return false;
         };
         if (!a) return fail(kInvalidHandle);
+        Log("att {:012X}: write{} {} ({} bytes)", address, request ? "" : " command", Describe(handle), value.size());
         // Service and declaration attributes are read-only (and a service may have no characteristic).
         if (a->kind != Kind::Value && a->kind != Kind::Descriptor) return fail(kWriteNotPermitted);
         Characteristic& ch = services[a->service].characteristics[a->characteristic];
@@ -598,9 +622,17 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
             const auto config = (bits & 0x2) ? GattClientCharacteristicConfigurationDescriptorValue::Indicate
                                 : (bits & 0x1) ? GattClientCharacteristicConfigurationDescriptorValue::Notify
                                                : GattClientCharacteristicConfigurationDescriptorValue::None;
+            // The handler first: a device may answer the very moment its CCCD is written, and a value
+            // that arrives before the handler is lost.
+            const bool wasSubscribed = ch.subscribed, wasIndicate = ch.indicate;
+            if (bits != 0) Subscribe(a->service, a->characteristic, true, (bits & 0x2) != 0);
             const auto result = ch.object.WriteClientCharacteristicConfigurationDescriptorWithResultAsync(config).get();
-            if (result.Status() != GattCommunicationStatus::Success) return fail(AttError(result.Status(), result.ProtocolError(), false));
-            Subscribe(a->service, a->characteristic, bits != 0, (bits & 0x2) != 0);
+            if (result.Status() != GattCommunicationStatus::Success) {
+                Subscribe(a->service, a->characteristic, wasSubscribed, wasIndicate);
+                return fail(AttError(result.Status(), result.ProtocolError(), false));
+            }
+            if (bits == 0) Subscribe(a->service, a->characteristic, false, false);
+            Log("att {:012X}: {} on {}", address, (bits & 0x2) ? "indications" : (bits & 0x1) ? "notifications" : "no notifications", Describe(handle));
         } else if (a->kind == Kind::Value) {
             const auto option = request ? GattWriteOption::WriteWithResponse : GattWriteOption::WriteWithoutResponse;
             const auto result = ch.object.WriteValueWithResultAsync(ToBuffer(value), option).get();
@@ -625,12 +657,15 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
             // The handler gets what it needs by value: it runs on WinRT threads, concurrently with the worker.
             const std::uint8_t opcode = indicate ? kIndication : kNotification;
             const std::uint16_t handle = ch.value;
-            ch.changed = ch.object.ValueChanged([weak = weak_from_this(), opcode, handle](const GattCharacteristic&, const GattValueChangedEventArgs& args) {
+            auto logged = std::make_shared<std::atomic<unsigned>>(0);  // the first values of each subscription go to the log
+            ch.changed = ch.object.ValueChanged([weak = weak_from_this(), opcode, handle, logged](const GattCharacteristic&, const GattValueChangedEventArgs& args) {
                 const auto self = weak.lock();
                 if (!self) return;
                 const std::shared_lock running(self->delivering);
                 if (self->closing) return;
                 auto value = ToBytes(args.CharacteristicValue());
+                if (logged->fetch_add(1) < 8)
+                    Log("att {:012X}: {} 0x{:04x} ({} bytes)", self->address, opcode == kIndication ? "indication" : "notification", handle, value.size());
                 value.resize(std::min<std::size_t>(value.size(), self->mtu - 3u));
                 self->Deliver(opcode, Bytes().u8(opcode).u16(handle).raw(value).take());
             });
