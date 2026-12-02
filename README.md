@@ -313,9 +313,10 @@ the window, installs them as a double click does (see [Android apps from Windows
 The window runs elevated and Explorer does not; it lets the drop's messages through
 (`ChangeWindowMessageFilterEx`), which Windows otherwise blocks between the two.
 
-**Apps** on the menu bar's line (or **View › Android apps**, Ctrl+P) slides in a panel with the
-Android apps: the ones you installed apart from the ones that came with Android, with their
-icons. Type to search; open, uninstall or clear an app's data, show it in Google Play, put a
+**Apps** on the menu bar's line (or **View › Android apps**, Ctrl+P) opens a panel with the
+Android apps beside the cards: the window grows to the right for it (a maximized one keeps its
+size and the panel takes its share) and goes back to its size when the panel closes. The ones
+you installed are listed apart from the ones that came with Android, with their icons. Type to search; open, uninstall or clear an app's data, show it in Google Play, put a
 shortcut on the desktop or copy its package name; drop app files on it to install them. The
 list comes from WSA's Start menu entries and from Android (`cmd package list packages
 --show-label`, a frameworks patch); the panel never starts Android, and while Android is off it
@@ -323,6 +324,17 @@ remembers which apps were yours.
 
 **View › Theme** follows the Windows app mode (light or dark, switching along with it) or pins
 Light or Dark.
+
+Text that does not fit (a long status line, a package name, a component's name in a small
+window) shows whole in a small tooltip when the pointer rests on it. The window opens where it
+was closed; when the screens changed since (a monitor unplugged, another resolution or scale) it
+opens centred on the screen it is on, and it moves back onto the screen when one goes away.
+
+The window, its dialogs and the apps panel work with screen readers through UI Automation:
+buttons, the cards' rows, the components, the app list and the log have names, roles and states
+(on or off, expanded, selected, position in a list), the keyboard focus is announced, and so are
+the status line and what a running installation is doing. After a dialog or Alt+Tab the keyboard
+is back where it was.
 
 **File › Stop WSA** (Ctrl+Shift+R, or `stop`) frees what WSA's virtual machine holds (memory,
 CPU) without uninstalling anything: Android shuts down the way WSA's own settings do it, the end
