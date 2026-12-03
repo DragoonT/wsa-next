@@ -121,6 +121,9 @@ public:
     [[nodiscard]] D2D1_COLOR_F Surface(D2D1_COLOR_F layer) const noexcept;
     // GDI colour that reproduces `layer` (GDI pixels have alpha 0: on Mica they add to the backdrop).
     [[nodiscard]] COLORREF GdiSurface(D2D1_COLOR_F layer) const noexcept;
+    // GDI colour of `layer` over the opaque base, for a child that has its own opaque surface
+    // (MakeOpaque). Adding to Mica can only lighten, so dark text of the light theme needs one.
+    [[nodiscard]] COLORREF GdiOpaque(D2D1_COLOR_F layer) const noexcept;
 
     // Reusable 32-bit top-down DIB (grows only).
     HDC Buffer(int width, int height);

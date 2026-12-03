@@ -20,6 +20,12 @@ namespace {
 constexpr wchar_t kClass[] = L"WSANext.Dialog";
 constexpr int kExtra = 3, kFieldBase = 100, kBrowseBase = 200, kMonospace = 300;
 
+// A layered child (WS_EX_LAYERED, fully opaque) gets a surface of its own: DWM shows its GDI
+// pixels as they are instead of adding them to the window's Mica backdrop.
+void MakeOpaque(HWND child) {
+    if (child) SetLayeredWindowAttributes(child, 0, 255, LWA_ALPHA);
+}
+
 Gdi<HFONT> MakeGdiFont(const Fonts& f, const wchar_t* family, float pixels) {
     return Gdi<HFONT>(CreateFontW(-static_cast<int>(f.F(pixels) + 0.5f), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                   OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, family));
@@ -120,11 +126,14 @@ private:
     void Build() {
         ApplyBackdrop(m_hwnd);
         auto& g = Graphics::Get();
-        m_fieldBrush.reset(CreateSolidBrush(g.GdiSurface(Color::Control)));
+        // The text boxes are GDI controls with a surface of their own (MakeOpaque): on Mica a GDI
+        // pixel only adds to the backdrop, so the light theme's dark text would vanish.
+        m_fieldBrush.reset(CreateSolidBrush(g.GdiOpaque(Color::Control)));
         for (std::size_t i = 0; i < m_spec.fields.size(); ++i) {
             const auto& field = m_spec.fields[i];
-            HWND edit = CreateWindowExW(0, L"EDIT", field.value.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 10,
-                                        10, m_hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFieldBase + i)), nullptr, nullptr);
+            HWND edit = CreateWindowExW(WS_EX_LAYERED, L"EDIT", field.value.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0,
+                                        10, 10, m_hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFieldBase + i)), nullptr, nullptr);
+            MakeOpaque(edit);
             if (!field.cue.empty()) SendMessageW(edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(field.cue.c_str()));
             SendMessageW(edit, EM_SETLIMITTEXT, 4096, 0);
             Access::NameControl(edit, field.label);  // the label above it is drawn
@@ -137,10 +146,11 @@ private:
             m_browse.push_back(browse);
         }
         if (!m_spec.monospace.empty()) {
-            m_mono = CreateWindowExW(0, L"EDIT", nullptr,
+            m_mono = CreateWindowExW(WS_EX_LAYERED, L"EDIT", nullptr,
                                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 0, 0,
                                      10, 10, m_hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kMonospace)), nullptr, nullptr);
-            SetWindowTheme(m_mono, L"DarkMode_Explorer", nullptr);
+            MakeOpaque(m_mono);
+            SetWindowTheme(m_mono, DarkTheme() ? L"DarkMode_Explorer" : L"Explorer", nullptr);
             Access::NameControl(m_mono, m_spec.heading);
             std::wstring text;
             for (wchar_t c : m_spec.monospace) {  // the EDIT control wants CRLF
@@ -354,8 +364,8 @@ private:
         case WM_CTLCOLOREDIT:
         case WM_CTLCOLORSTATIC: {
             HDC dc = reinterpret_cast<HDC>(wParam);
-            SetTextColor(dc, ToColorRef(Color::Text));
-            SetBkColor(dc, Graphics::Get().GdiSurface(Color::Control));
+            SetTextColor(dc, Graphics::Get().GdiOpaque(Color::Text));
+            SetBkColor(dc, Graphics::Get().GdiOpaque(Color::Control));
             return reinterpret_cast<LRESULT>(m_fieldBrush.get());
         }
         case WM_DRAWITEM: {

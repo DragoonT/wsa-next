@@ -75,6 +75,12 @@ D2D1_COLOR_F Graphics::Surface(D2D1_COLOR_F layer) const noexcept {
             layer.b * layer.a + b.b * (1 - layer.a), 1.0f};
 }
 
+COLORREF Graphics::GdiOpaque(D2D1_COLOR_F layer) const noexcept {
+    const D2D1_COLOR_F b = Color::OpaqueBase;
+    return ToColorRef({layer.r * layer.a + b.r * (1 - layer.a), layer.g * layer.a + b.g * (1 - layer.a),
+                       layer.b * layer.a + b.b * (1 - layer.a), 1.0f});
+}
+
 COLORREF Graphics::GdiSurface(D2D1_COLOR_F layer) const noexcept {
     if (!mica) return ToColorRef(Surface(layer));
     // Premultiplied value with alpha 0: DWM adds it to the backdrop, matching the D2D layer.
