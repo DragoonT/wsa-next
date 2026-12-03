@@ -5,6 +5,7 @@
 #include "core/Update.h"
 #include "host/Host.h"
 #include "install/Package.h"
+#include "support/Config.h"
 #include "support/Text.h"
 #include <algorithm>
 #include <format>
@@ -65,8 +66,10 @@ void MainWindow::BuildMenus() {
     item(memory, CmdMemoryDefault, IDS_MI_MEMORY_DEFAULT, L"", true);
     for (std::size_t i = 0; i < std::size(kMemorySizesGb); ++i)
         m.AddItem(memory, static_cast<UINT>(CmdMemory4 + i), Text::Format(IDS_MI_MEMORY_GB, kMemorySizesGb[i]), {}, true);
-    item(android, CmdGles31, IDS_MI_GLES31);
-    item(android, CmdVulkanApps, IDS_MI_VULKAN_APPS);
+    if constexpr (Config::kHostGraphics) {  // built on WSA-Next's own host graphics libraries (x64)
+        item(android, CmdGles31, IDS_MI_GLES31);
+        item(android, CmdVulkanApps, IDS_MI_VULKAN_APPS);
+    }
     m.AddSeparator(android);
     item(android, CmdElevation, IDS_MI_ELEVATION);
     item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);
@@ -78,6 +81,7 @@ void MainWindow::BuildMenus() {
     item(remember, CmdHelloRemember30, IDS_MI_HELLO_REMEMBER_30, L"", true);
     item(remember, CmdHelloRememberLock, IDS_MI_HELLO_REMEMBER_LOCK, L"", true);
     m.AddSeparator(android);
+    item(android, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
     item(android, CmdTray, IDS_MI_TRAY);
 
     HMENU view = m.AddMenu(Text::Get(IDS_MENU_VIEW));
@@ -195,6 +199,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
                 checked = memory == std::uint64_t{kMemorySizesGb[id - CmdMemory4]} << 30;
                 break;
             case CmdTray: checked = Host::TrayEnabled(); break;
+            case CmdStopWithLastWindow: checked = Host::StopWithLastWindowEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;
             case CmdHelloRemember30: checked = remember == 30; break;

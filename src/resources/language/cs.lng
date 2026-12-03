@@ -240,6 +240,7 @@
 16034=WSA běží pro uživatele Windows {}. Zavřete ho na tom účtu (Nastavení WSA, Vypnout) a instalaci opakujte.
 16035=Vydání {} vyžaduje WSA-Next {} nebo novější: nejprve aktualizujte WSA-Next.
 16036=Tento zdroj nabízí {0}, starší než nainstalované {1}. WSA-Next se ke staršímu vydání vrací jen na požádání: Vrátit verzi v okně, nebo install --older.
+16038=Vydání {0} je sestaveno pro {1}, tento WSA-Next pro {2}: vyberte vydání pro tento počítač.
 
 # Log
 17000={} {} spuštěn.
@@ -481,9 +482,12 @@
 11064=Zástupce na ploše
 11065=Kopírovat název balíčku
 11066=Načíst seznam znovu
+11067=Zastavit WSA po zavření posledního okna Androidu
 17074=OpenGL ES 3.1 pro aplikace Androidu je zapnuté od příštího spuštění Androidu (experimentální).
 17075=Grafika Androidu se od příštího spuštění vrací k OpenGL ES 3.0.
 17076=Vulkan pro aplikace Androidu je zapnutý od příštího spuštění Androidu (experimentální).
 17077=Vulkan pro aplikace Androidu je vypnutý od příštího spuštění Androidu.
+17078=Síť se změnila: stahování pokračuje tam, kde se zastavilo.
+17079=Žádná síť: stahování bude pokračovat, jakmile bude síť opět k dispozici.
 19300=Průběh
 19301=Další akce

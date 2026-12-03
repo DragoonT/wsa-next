@@ -92,6 +92,7 @@
 #define IDS_MI_APP_SHORTCUT              11064
 #define IDS_MI_APP_COPY                  11065
 #define IDS_MI_APPS_REFRESH              11066
+#define IDS_MI_STOP_WITH_LAST_WINDOW     11067
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -277,6 +278,8 @@
 #define IDS_OTHER_USER_RUNNING           16034
 #define IDS_APP_TOO_OLD                  16035
 #define IDS_RELEASE_OLDER                16036
+// 16037 is the Windows 10 build's own string (WSA-Next_W10)
+#define IDS_MANIFEST_OTHER_ARCH          16038
 // Log
 #define IDS_LOG_STARTED                  17000
 #define IDS_LOG_MANIFEST                 17001
@@ -357,6 +360,8 @@
 #define IDS_LOG_GLES31_OFF               17075
 #define IDS_LOG_VULKAN_APPS_ON           17076
 #define IDS_LOG_VULKAN_APPS_OFF          17077
+#define IDS_LOG_NETWORK_CHANGED          17078
+#define IDS_LOG_NETWORK_WAIT             17079
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001

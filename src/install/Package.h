@@ -31,7 +31,7 @@ struct OtherRegistration {
 std::optional<OtherRegistration> FindWsaOfOtherUser();
 
 // Installs the dependency packages named in <folder>\AppxManifest.xml (VCLibs, UI.Xaml) from the
-// "<Name>_x64.appx" files next to it, when the installed version is older than required.
+// "<Name>_<arch>.appx" files next to it (Config::kArch), when the installed version is older than required.
 Result<> InstallDependencies(const std::filesystem::path& folder, const LogFn& log);
 
 // Registers <folder>\AppxManifest.xml in development mode (the package keeps Microsoft's identity;

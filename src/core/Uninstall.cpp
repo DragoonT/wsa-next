@@ -290,7 +290,7 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
         else warn(r.error());
     }
     if (Settings::ReadDword(Config::kEnabledVmp, 0)) {
-        if (WslDistributions() > 0) log(Level::Info, Text::Format(IDS_LOG_VMP_KEPT, L"WSL"));
+        if (Wsl2Distributions() > 0) log(Level::Info, Text::Format(IDS_LOG_VMP_KEPT, L"WSL 2"));
         else if (other) log(Level::Info, Text::Format(IDS_LOG_VMP_KEPT, otherWsa));
         else if (foreign) log(Level::Info, Text::Format(IDS_LOG_VMP_KEPT, std::format(L"WSA {}", package->version)));
         else if (auto r = DisableVirtualMachinePlatform(info)) {

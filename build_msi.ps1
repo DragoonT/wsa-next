@@ -10,7 +10,7 @@
     Windows can rebuild the package from these sources and compare it with a release.
 
     WSA-Next.msi:
-      * per machine, x64, in %ProgramFiles%\WSA-Next. The folder is fixed: the background host
+      * per machine, x64 (ARM64 with -Platform ARM64), in %ProgramFiles%\WSA-Next. The folder is fixed: the background host
         starts at logon with the highest rights and must run from a folder only administrators
         can change, and WSA-Next looks for itself there;
       * a setup wizard: welcome, the MIT License, ready (with a desktop shortcut), progress, finish
@@ -38,19 +38,27 @@
 [CmdletBinding()]
 param(
     [string]$SignScript,
-    [switch]$AllowUnsigned
+    [switch]$AllowUnsigned,
+    # x64 by default. ARM64 (a test build for Windows on ARM, only when asked for): packages
+    # bin\arm64\WSA-Next.exe (.\build.ps1 -Platform ARM64) as bin\arm64\WSA-Next-arm64.msi / .zip.
+    [ValidateSet('x64', 'ARM64')][string]$Platform = 'x64'
 )
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
-$bin = Join-Path $root 'bin'
+$arm64 = $Platform -eq 'ARM64'
+$bin = if ($arm64) { Join-Path $root 'bin\arm64' } else { Join-Path $root 'bin' }
 $exePath = Join-Path $bin 'WSA-Next.exe'
 $langDir = Join-Path $bin 'language'
 $iconPath = Join-Path $root 'src\resources\icon.ico'
 $licensePath = Join-Path $root 'LICENSE.md'
 $stringsPath = Join-Path $root 'installer\msi-strings.json'
-$msiPath = Join-Path $bin 'WSA-Next.msi'
-$zipPath = Join-Path $bin 'WSA-Next.zip'
+$outName = if ($arm64) { 'WSA-Next-arm64' } else { 'WSA-Next' }
+$msiPath = Join-Path $bin "$outName.msi"
+$zipPath = Join-Path $bin "$outName.zip"
+# Windows Installer's name of the platform (summary "Template"): Arm64 needs schema 500, which this package has.
+$msiPlatform = if ($arm64) { 'Arm64' } else { 'x64' }
+$machine = if ($arm64) { 0xAA64 } else { 0x8664 }
 
 # The identity of the product across all its versions. Never change it: Windows finds earlier
 # versions by it and replaces them.
@@ -62,10 +70,10 @@ foreach ($p in $exePath, $iconPath, $licensePath, $stringsPath) {
 }
 $bytes = [IO.File]::ReadAllBytes($exePath)
 $pe = [BitConverter]::ToInt32($bytes, 0x3C)
-if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw 'bin\WSA-Next.exe is not an x64 executable.' }
+if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine) { throw "$exePath is not an $Platform executable." }
 $exeSignature = Get-AuthenticodeSignature -LiteralPath $exePath
 if ($exeSignature.Status -ne 'Valid' -and -not $AllowUnsigned) {
-    throw "bin\WSA-Next.exe is not signed ($($exeSignature.Status)). Sign it first, or pass -AllowUnsigned for a test build."
+    throw "$exePath is not signed ($($exeSignature.Status)). Sign it first, or pass -AllowUnsigned for a test build."
 }
 $fileVersion = [version](Get-Item -LiteralPath $exePath).VersionInfo.FileVersion
 $productVersion = '{0}.{1}.{2}' -f $fileVersion.Major, $fileVersion.Minor, $fileVersion.Build  # MSI compares three fields
@@ -585,7 +593,7 @@ try {
     $summary = Inv $db 'SummaryInformation' $Get @([int]20)
     $summaryValues = [ordered]@{
         1 = [int]1252; 2 = 'Installation Database'; 3 = 'WSA-Next'; 4 = $manufacturerAscii; 5 = 'Installer, WSA-Next, Windows Subsystem for Android, Android 15'
-        6 = 'WSA-Next: Android 15 for the Windows Subsystem for Android. https://github.com/wesmar/wsa-next'; 7 = 'x64;1033'; 9 = (NewGuid)
+        6 = 'WSA-Next: Android 15 for the Windows Subsystem for Android. https://github.com/wesmar/wsa-next'; 7 = "$msiPlatform;1033"; 9 = (NewGuid)
         12 = [datetime]::Now; 13 = [datetime]::Now; 14 = [int]500; 15 = [int]2; 18 = 'WSA-Next build_msi.ps1 (Windows Installer COM)'; 19 = [int]2
     }
     foreach ($kv in $summaryValues.GetEnumerator()) { [void](Inv $summary 'Property' $Set @([int]$kv.Key, $kv.Value)) }
@@ -647,7 +655,7 @@ try {
     }
     $base = Inv $installer 'OpenDatabase' $Method @($msiPath, [int]1)
     $summary = Inv $base 'SummaryInformation' $Get @([int]1)
-    [void](Inv $summary 'Property' $Set @([int]7, ('x64;' + ($templateLanguages -join ','))))
+    [void](Inv $summary 'Property' $Set @([int]7, ("$msiPlatform;" + ($templateLanguages -join ','))))
     [void](Inv $summary 'Persist' $Method $null)
     Free $summary
     [void](Inv $base 'Commit' $Method $null)

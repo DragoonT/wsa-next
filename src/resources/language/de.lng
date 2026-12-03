@@ -240,6 +240,7 @@
 16034=WSA läuft für den Windows-Benutzer {}. Schließen Sie es in jenem Konto (WSA-Einstellungen, Ausschalten) und installieren Sie erneut.
 16035=Release {} benötigt WSA-Next {} oder neuer: Aktualisieren Sie zuerst WSA-Next.
 16036=Diese Quelle bietet {0}, älter als das installierte {1}. WSA-Next kehrt nur auf Wunsch zu einem älteren Release zurück: Zurückstufen im Fenster oder install --older.
+16038=Das Release {0} ist für {1} gebaut, dieses WSA-Next für {2}: Wählen Sie das Release für diesen PC.
 
 # Log
 17000={} {} gestartet.
@@ -481,9 +482,12 @@
 11064=Verknüpfung auf dem Desktop
 11065=Paketnamen kopieren
 11066=Liste neu einlesen
+11067=WSA beenden, wenn das letzte Android-Fenster geschlossen wird
 17074=OpenGL ES 3.1 für Android-Apps ist ab dem nächsten Start von Android aktiv (experimentell).
 17075=Die Grafik von Android ist ab dem nächsten Start wieder OpenGL ES 3.0.
 17076=Vulkan für Android-Apps ist ab dem nächsten Start von Android aktiv (experimentell).
 17077=Vulkan für Android-Apps ist ab dem nächsten Start von Android aus.
+17078=Das Netzwerk hat sich geändert: Der Download geht dort weiter, wo er stehen blieb.
+17079=Kein Netzwerk: Der Download geht weiter, sobald wieder eines da ist.
 19300=Fortschritt
 19301=Weitere Aktionen

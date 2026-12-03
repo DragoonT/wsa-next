@@ -6,6 +6,7 @@
 #include "host/Host.h"
 #include "host/AdbRelay.h"
 #include "host/Guest.h"
+#include "host/LastWindow.h"
 #include "host/Registration.h"
 #include "host/Tray.h"
 #include "host/Updates.h"
@@ -56,6 +57,7 @@ constexpr wchar_t kMagiskOffPendingSetting[] = L"MagiskOffPending";
 constexpr wchar_t kMagiskInAndroidSetting[] = L"MagiskInAndroid";  // as Android last confirmed
 constexpr std::uint32_t kMagiskUnconfirmed = 2;                     // changed since: Android has not said yet
 constexpr wchar_t kTraySetting[] = L"Tray";
+constexpr wchar_t kStopWithLastWindowSetting[] = L"StopWithLastWindow";
 constexpr wchar_t kHelloRememberSetting[] = L"HelloRemember";
 constexpr wchar_t kOldAutostartTask[] = L"WSA-Next Bluetooth";  // before the host process (2026-11-20)
 
@@ -199,7 +201,7 @@ int RunBackground() {
     // A newer WSA-Next or Android release: the icon's dot (host/Updates.h).
     std::jthread updates = StartBridge([](std::stop_token stop) { RunUpdateCheck(stop); });
     std::atomic<bool> adbEnded{false};
-    std::jthread bluetooth, elevation, adb;
+    std::jthread bluetooth, elevation, adb, lastWindow;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
     // A bridge that follows its setting: started when turned on, stopped (and joined) when off.
@@ -221,6 +223,7 @@ int RunBackground() {
     Bio::Elevation::Mode mode = bridgeMode();
     for (;;) {
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
+        follow(lastWindow, StopWithLastWindowEnabled(), [](std::stop_token stop) { RunLastWindowWatch(stop); });
         // adb on 127.0.0.1:58526 while WSA's developer mode is on. The relay ends at once while WSA's
         // own WsaClient holds the port (it serves adb itself then), and at the next adb client once
         // WSA Settings turned the mode off: each reload tries again.
@@ -258,6 +261,7 @@ int RunBackground() {
     }
     Bt::Log("host: stopping");
     tray.reset();
+    lastWindow = {};
     updates = {};
     elevation = {};  // stops and joins the bridges
     bluetooth = {};
@@ -387,6 +391,17 @@ std::optional<bool> MagiskInAndroid() {
 std::uint32_t HelloRememberMinutes() { return Settings::ReadDword(kHelloRememberSetting, 0); }
 
 void SetHelloRememberMinutes(std::uint32_t minutes) { Settings::WriteDword(kHelloRememberSetting, minutes); }
+
+bool StopWithLastWindowEnabled() { return Settings::ReadDword(kStopWithLastWindowSetting, 0) != 0; }
+
+Result<> SetStopWithLastWindow(bool enabled) {
+    Settings::WriteDword(kStopWithLastWindowSetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return enabled ? Start() : Result<>{};
+}
 
 bool TrayEnabled() { return Settings::ReadDword(kTraySetting, 1) != 0; }
 

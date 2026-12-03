@@ -240,6 +240,7 @@
 16034=WSA sedang berjalan untuk pengguna Windows {}. Tutup di akun tersebut (Pengaturan WSA, Matikan) lalu pasang lagi.
 16035=Rilis {} memerlukan WSA-Next {} atau yang lebih baru: perbarui WSA-Next terlebih dahulu.
 16036=Sumber ini menawarkan {0}, lebih lama daripada {1} yang terpasang. WSA-Next kembali ke rilis yang lebih lama hanya jika diminta: Kembalikan versi di jendela, atau install --older.
+16038=Rilis {0} dibuat untuk {1}, sedangkan WSA-Next ini untuk {2}: pilih rilis untuk PC ini.
 
 # Log
 17000={} {} dimulai.
@@ -481,9 +482,12 @@
 11064=Pintasan di desktop
 11065=Salin nama paket
 11066=Baca ulang daftar
+11067=Hentikan WSA saat jendela Android terakhir ditutup
 17074=OpenGL ES 3.1 untuk aplikasi Android aktif mulai Android dijalankan berikutnya (eksperimental).
 17075=Grafis Android kembali ke OpenGL ES 3.0 mulai Android dijalankan berikutnya.
 17076=Vulkan untuk aplikasi Android aktif mulai Android dijalankan berikutnya (eksperimental).
 17077=Vulkan untuk aplikasi Android nonaktif mulai Android dijalankan berikutnya.
+17078=Jaringan berubah: unduhan dilanjutkan dari titik terakhir.
+17079=Tidak ada jaringan: unduhan akan dilanjutkan begitu jaringan tersedia lagi.
 19300=Kemajuan
 19301=Tindakan lainnya

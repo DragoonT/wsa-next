@@ -1,4 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
+#include <winsock2.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
 #include "net/Downloader.h"
 #include "support/Config.h"
 #include "support/Handle.h"
@@ -7,14 +10,20 @@
 #include <Windows.h>
 #include <winhttp.h>
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <cstring>
 #include <cwctype>
 #include <format>
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <type_traits>
 #include <vector>
 
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "iphlpapi.lib")
 
 namespace WN::Net {
 namespace fs = std::filesystem;
@@ -25,8 +34,167 @@ struct InternetCloser {
 };
 using Internet = std::unique_ptr<std::remove_pointer_t<HINTERNET>, InternetCloser>;
 
+bool SameAddress(const SOCKADDR_INET& a, const SOCKADDR_INET& b) {
+    if (a.si_family != b.si_family) return false;
+    if (a.si_family == AF_INET) return a.Ipv4.sin_addr.s_addr == b.Ipv4.sin_addr.s_addr;
+    return a.si_family == AF_INET6 && std::memcmp(&a.Ipv6.sin6_addr, &b.Ipv6.sin6_addr, sizeof(IN6_ADDR)) == 0;
+}
+
+// Ends a blocked WinHTTP call at once when waiting on is pointless: the user cancels, or the address
+// the connection goes out from leaves this PC (Wi-Fi switched to a mobile network, a cable pulled).
+// WinHTTP notices neither until its receive timeout. Another thread ends a blocked synchronous call
+// by closing its request handle (WinHttpCloseHandle); the owner then gives the handle up instead of
+// closing it again (Disarm). Windows reports the network through notifications: nothing polls.
+class Watch {
+public:
+    // `network`: also watch the network (downloads; a short request needs only Cancel).
+    Watch(std::stop_token stop, bool network) : m_stop(stop) {
+        if (network) {
+            NL_NETWORK_CONNECTIVITY_HINT hint{};
+            if (GetNetworkConnectivityHint(&hint) == NO_ERROR) m_level = hint.ConnectivityLevel;
+            if (NotifyNetworkConnectivityHintChange(&Watch::OnHint, this, FALSE, &m_hintNotify) != NO_ERROR) m_hintNotify = nullptr;
+            if (NotifyUnicastIpAddressChange(AF_UNSPEC, &Watch::OnAddress, this, FALSE, &m_addressNotify) != NO_ERROR) m_addressNotify = nullptr;
+        }
+        m_onStop.emplace(m_stop, [this] {
+            std::lock_guard lock(m_mutex);
+            CloseLocked();
+        });
+    }
+    ~Watch() {
+        // Both wait for a notification that is running (CancelMibChangeNotify2, ~stop_callback).
+        if (m_addressNotify) CancelMibChangeNotify2(m_addressNotify);
+        if (m_hintNotify) CancelMibChangeNotify2(m_hintNotify);
+        m_onStop.reset();
+    }
+    Watch(const Watch&) = delete;
+    Watch& operator=(const Watch&) = delete;
+
+    // The request of the running attempt, closed at once if Cancel came first.
+    void Arm(HINTERNET request) {
+        std::lock_guard lock(m_mutex);
+        m_request = request;
+        m_closed = m_lost = false;
+        m_local = {};
+        if (m_stop.stop_requested()) CloseLocked();
+    }
+
+    // The request is sent: the local address of its connection is known now.
+    void Connected() {
+        std::lock_guard lock(m_mutex);
+        if (!m_request || m_closed) return;
+        WINHTTP_CONNECTION_INFO info{};
+        info.cbSize = sizeof info;
+        DWORD size = sizeof info;
+        if (!WinHttpQueryOption(m_request, WINHTTP_OPTION_CONNECTION_INFO, &info, &size)) return;
+        if (info.LocalAddress.ss_family == AF_INET) {
+            std::memcpy(&m_local.Ipv4, &info.LocalAddress, sizeof m_local.Ipv4);
+        } else if (info.LocalAddress.ss_family == AF_INET6) {
+            sockaddr_in6 v6{};
+            std::memcpy(&v6, &info.LocalAddress, sizeof v6);
+            const unsigned char* b = v6.sin6_addr.u.Byte;
+            const bool mapped = std::all_of(b, b + 10, [](unsigned char x) { return x == 0; }) && b[10] == 0xff && b[11] == 0xff;
+            if (mapped) {  // IPv4 through a dual-stack socket: Windows reports it as IPv4
+                m_local.si_family = AF_INET;
+                std::memcpy(&m_local.Ipv4.sin_addr, b + 12, 4);
+            } else {
+                m_local.Ipv6 = v6;
+            }
+        }
+    }
+
+    // The owner closes the request: true = it is closed already (the handle is only given up).
+    bool Disarm() {
+        std::lock_guard lock(m_mutex);
+        const bool closed = m_closed;
+        m_request = nullptr;
+        m_closed = false;
+        return closed;
+    }
+
+    // Network changes so far (addresses added or removed, connectivity).
+    std::uint64_t Changes() {
+        std::lock_guard lock(m_mutex);
+        return m_changes;
+    }
+
+    // The last request was closed because its address left this PC.
+    bool Lost() {
+        std::lock_guard lock(m_mutex);
+        return m_lost;
+    }
+
+    // Windows reports no network at all.
+    bool Offline() {
+        std::lock_guard lock(m_mutex);
+        return m_level == NetworkConnectivityLevelHintNone;
+    }
+
+    // Between attempts: up to `pause`, ended early by a network change; while Windows reports no
+    // network at all, until there is one. Cancel ends both.
+    void Pause(std::chrono::milliseconds pause) {
+        std::unique_lock lock(m_mutex);
+        const std::uint64_t seen = m_changes;
+        m_changed.wait_for(lock, m_stop, pause, [&] { return m_changes != seen; });
+        m_changed.wait(lock, m_stop, [&] { return m_level != NetworkConnectivityLevelHintNone; });
+    }
+
+private:
+    void CloseLocked() {
+        if (m_request && !m_closed) {
+            m_closed = true;
+            WinHttpCloseHandle(m_request);
+        }
+    }
+
+    static void NETIOAPI_API_ OnHint(void* context, NL_NETWORK_CONNECTIVITY_HINT hint) {
+        auto& self = *static_cast<Watch*>(context);
+        {
+            std::lock_guard lock(self.m_mutex);
+            self.m_level = hint.ConnectivityLevel;
+            ++self.m_changes;
+        }
+        self.m_changed.notify_all();
+    }
+
+    static void NETIOAPI_API_ OnAddress(void* context, MIB_UNICASTIPADDRESS_ROW* row, MIB_NOTIFICATION_TYPE type) {
+        if (!row || (type != MibAddInstance && type != MibDeleteInstance)) return;
+        auto& self = *static_cast<Watch*>(context);
+        {
+            std::lock_guard lock(self.m_mutex);
+            ++self.m_changes;
+            if (type == MibDeleteInstance && self.m_request && !self.m_closed && SameAddress(self.m_local, row->Address)) {
+                self.m_lost = true;
+                self.CloseLocked();
+            }
+        }
+        self.m_changed.notify_all();
+    }
+
+    std::stop_token m_stop;
+    std::mutex m_mutex;
+    std::condition_variable_any m_changed;
+    HINTERNET m_request = nullptr;  // the running attempt's request, not owned
+    bool m_closed = false;          // m_request was closed here
+    bool m_lost = false;            // ... because its address left
+    SOCKADDR_INET m_local{};        // the address its connection goes out from, once known
+    std::uint64_t m_changes = 0;
+    NL_NETWORK_CONNECTIVITY_LEVEL_HINT m_level = NetworkConnectivityLevelHintUnknown;
+    HANDLE m_hintNotify = nullptr, m_addressNotify = nullptr;
+    std::optional<std::stop_callback<std::function<void()>>> m_onStop;  // last: gone first
+};
+
+// A request watched by a Watch: closed here unless the Watch has closed it already.
+struct RequestCloser {
+    Watch* watch = nullptr;
+    void operator()(HINTERNET h) const noexcept {
+        if (h && !(watch && watch->Disarm())) WinHttpCloseHandle(h);
+    }
+};
+using Request = std::unique_ptr<std::remove_pointer_t<HINTERNET>, RequestCloser>;
+
 struct Http {
-    Internet session, connection, request;
+    Internet session, connection;
+    Request request;  // closed first
     DWORD status = 0;
 };
 
@@ -35,8 +203,8 @@ bool IsLoopback(std::wstring host) {
     return host == L"localhost" || host == L"127.0.0.1" || host == L"[::1]" || host == L"::1";
 }
 
-// Sends one request. `from` > 0 asks for the bytes from that offset on (Range).
-Result<Http> Open(const std::wstring& url, const wchar_t* verb, std::uint64_t from, DWORD connectMs, DWORD ioMs) {
+// Sends one request, watched by `watch`. `from` > 0 asks for the bytes from that offset on (Range).
+Result<Http> Open(const std::wstring& url, const wchar_t* verb, std::uint64_t from, DWORD connectMs, DWORD ioMs, Watch& watch) {
     wchar_t host[256]{}, path[2048]{}, extra[2048]{};
     URL_COMPONENTSW uc{};
     uc.dwStructSize = sizeof uc;
@@ -60,17 +228,20 @@ Result<Http> Open(const std::wstring& url, const wchar_t* verb, std::uint64_t fr
 
     http.connection.reset(WinHttpConnect(http.session.get(), host, uc.nPort, 0));
     if (!http.connection) return Fail(ErrorText(Text::Get(IDS_CTX_CONNECT), GetLastError()));
-    http.request.reset(WinHttpOpenRequest(http.connection.get(), verb, target.c_str(), nullptr, WINHTTP_NO_REFERER,
-                                          WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0));
+    http.request = Request(WinHttpOpenRequest(http.connection.get(), verb, target.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                              WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0),
+                           RequestCloser{&watch});
     if (!http.request) return Fail(ErrorText(L"WinHttpOpenRequest", GetLastError()));
+    watch.Arm(http.request.get());
     DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
     WinHttpSetOption(http.request.get(), WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy, sizeof redirectPolicy);
 
     const std::wstring range = from ? std::format(L"Range: bytes={}-\r\n", from) : std::wstring();
     if (!WinHttpSendRequest(http.request.get(), range.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : range.c_str(),
-                            range.empty() ? 0 : static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-        !WinHttpReceiveResponse(http.request.get(), nullptr))
+                            range.empty() ? 0 : static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0, 0, 0))
         return Fail(ErrorText(Text::Get(IDS_CTX_REQUEST), GetLastError()));
+    watch.Connected();  // sent: the connection and its local address exist while the answer is awaited
+    if (!WinHttpReceiveResponse(http.request.get(), nullptr)) return Fail(ErrorText(Text::Get(IDS_CTX_REQUEST), GetLastError()));
     DWORD size = sizeof http.status;
     if (!WinHttpQueryHeaders(http.request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                              &http.status, &size, WINHTTP_NO_HEADER_INDEX))
@@ -113,8 +284,8 @@ Result<> HashExisting(const fs::path& file, std::uint64_t bytes, Sha256& hash, s
 
 // One attempt: continues `part` from its current size.
 Result<> Attempt(const std::wstring& url, const fs::path& part, std::uint64_t expectedSize, std::unique_ptr<Sha256>& hash, std::uint64_t& done,
-                 const ProgressFn& progress, std::stop_token stop) {
-    auto http = Open(url, L"GET", done, 15000, 60000);
+                 const ProgressFn& progress, std::stop_token stop, Watch& watch) {
+    auto http = Open(url, L"GET", done, 15000, 60000, watch);
     if (!http) return Fail(http.error());
     if (done && http->status == 200) {  // server ignored the range: start over
         done = 0;
@@ -148,7 +319,9 @@ Result<> Attempt(const std::wstring& url, const fs::path& part, std::uint64_t ex
 }  // namespace
 
 Result<std::string> FetchText(const std::wstring& url, std::size_t limit, std::stop_token stop, DWORD connectMs, DWORD ioMs) {
-    auto http = Open(url, L"GET", 0, connectMs, ioMs);
+    Watch watch(stop, false);
+    auto http = Open(url, L"GET", 0, connectMs, ioMs, watch);
+    if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
     if (!http) return Fail(http.error());
     if (http->status != 200) return Fail(Text::Format(IDS_HTTP_STATUS_URL, http->status, url));
     std::string body;
@@ -175,17 +348,28 @@ Result<> Download(const std::wstring& url, const fs::path& part, std::uint64_t e
         if (auto r = HashExisting(part, done, *hash, stop); !r) return r;
     }
 
+    // An attempt during which the network changed is not counted: it goes on where it stopped, at
+    // once when its own address went away, and once there is a network again when there was none.
+    Watch watch(stop, true);
     Result<> last;
-    for (int attempt = 1; attempt <= std::max(attempts, 1); ++attempt) {
+    for (int attempt = 1;;) {
         if (done == expectedSize) { last = {}; break; }
-        last = Attempt(url, part, expectedSize, hash, done, progress, stop);
+        const std::uint64_t changes = watch.Changes();
+        last = Attempt(url, part, expectedSize, hash, done, progress, stop, watch);
         if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
         if (last && done == expectedSize) break;
         if (last) last = Fail(Text::Get(IDS_INCOMPLETE));
-        if (attempt < attempts) {
+        if (watch.Changes() != changes) {
+            log(Text::Get(IDS_LOG_NETWORK_CHANGED));
+            if (watch.Lost() && !watch.Offline()) continue;
+        } else {
+            if (attempt >= attempts) break;
             log(Text::Format(IDS_LOG_RETRY, attempt, attempts, last.error()));
-            for (int i = 0; i < 20 && !stop.stop_requested(); ++i) Sleep(100 * attempt);
+            ++attempt;
         }
+        if (watch.Offline()) log(Text::Get(IDS_LOG_NETWORK_WAIT));
+        watch.Pause(std::chrono::seconds(2) * attempt);
+        if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
     }
     if (!last) return last;
 

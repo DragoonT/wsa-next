@@ -70,10 +70,13 @@ for patch in "${patches[@]}"; do
         if [[ $(dirname "${p#"$REPO/patches/"}") == "$project" ]]; then stack+=("$p"); fi
     done
     if stack_applied "$AOSP/$project" "${stack[@]}"; then continue; fi
-    for p in "${stack[@]}"; do
-        if git -C "$AOSP/$project" apply --reverse --check "$p" 2>/dev/null; then
-            continue  # already applied
-        fi
+    # Patches added since the last build go on top of the ones the tree has: the longest applied
+    # beginning of the stack stays, the rest is applied.
+    applied=0
+    for (( n = ${#stack[@]} - 1; n >= 1; n-- )); do
+        if stack_applied "$AOSP/$project" "${stack[@]:0:n}"; then applied=$n; break; fi
+    done
+    for p in "${stack[@]:applied}"; do
         git -C "$AOSP/$project" apply "$p"
         log "applied ${p#"$REPO/patches/"}"
     done

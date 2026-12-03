@@ -51,7 +51,28 @@ std::optional<bool> FeatureEnabled(const wchar_t* name) {
 }  // namespace
 
 bool SystemInfo::Supported() const { return build >= Config::kMinWindowsBuild; }
-bool SystemInfo::NeedsPatch() const { return build >= Config::kPatchFromBuild; }
+bool SystemInfo::NeedsPatch() const { return build >= Config::kPatchFromBuild && !clientPatched; }
+
+bool WsaClientPatched(const std::filesystem::path& folder) {
+    // WSAPatch: 0xC943 75 -> EB (jne -> jmp), 0x81EE7 78 26 -> 90 90 (js -> nop nop). Any other
+    // client (another WSA version, the clean one) counts as not patched.
+    struct Byte {
+        LONG offset;
+        BYTE value;
+    };
+    constexpr Byte kPatch[] = {{0xC943, 0xEB}, {0x81EE7, 0x90}, {0x81EE8, 0x90}};
+    const FileHandle file(CreateFileW((folder / L"WsaClient" / L"WsaClient.exe").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!file) return false;
+    for (const Byte& b : kPatch) {
+        BYTE value = 0;
+        DWORD read = 0;
+        if (SetFilePointer(file.get(), b.offset, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER ||
+            !ReadFile(file.get(), &value, 1, &read, nullptr) || read != 1 || value != b.value)
+            return false;
+    }
+    return true;
+}
 
 std::wstring SystemInfo::Version() const {
     std::wstring name = edition.empty() ? std::wstring(L"Windows") : edition;
@@ -72,6 +93,8 @@ SystemInfo Inspect() {
     info.developerMode = RegDword(kAppModelUnlock, L"AllowDevelopmentWithoutDevLicense", 0) != 0;
     info.package = Install::FindWsa();
     if (!info.package) info.otherUser = Install::FindWsaOfOtherUser();
+    if (info.build >= Config::kPatchFromBuild && info.package && !info.package->location.empty())
+        info.clientPatched = WsaClientPatched(info.package->location);
     return info;
 }
 
@@ -117,15 +140,25 @@ Result<bool> VirtualMachinePlatform(bool enable, const LogFn& log) {
 Result<bool> EnableVirtualMachinePlatform(const LogFn& log) { return VirtualMachinePlatform(true, log); }
 Result<bool> DisableVirtualMachinePlatform(const LogFn& log) { return VirtualMachinePlatform(false, log); }
 
-unsigned WslDistributions() {
+unsigned Wsl2Distributions() {
     HKEY raw = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss", 0, KEY_READ, &raw) != ERROR_SUCCESS) return 0;
     const RegKey key(raw);
-    DWORD subKeys = 0;
-    if (RegQueryInfoKeyW(key.get(), nullptr, nullptr, nullptr, &subKeys, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr) !=
-        ERROR_SUCCESS)
-        return 0;
-    return subKeys;
+    unsigned count = 0;
+    wchar_t name[256];
+    for (DWORD i = 0;; ++i) {
+        DWORD length = static_cast<DWORD>(std::size(name));
+        const LSTATUS status = RegEnumKeyExW(key.get(), i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        if (status == ERROR_NO_MORE_ITEMS) break;
+        if (status != ERROR_SUCCESS) continue;
+        // WSL 2 runs a distribution in a virtual machine: bit 0x8 of its "Flags" (7 = WSL 1, 15 = WSL 2;
+        // "Version" is the distribution's format, 2 for both). Without "Flags" it counts as WSL 2.
+        constexpr DWORD kVmMode = 0x8;
+        DWORD flags = kVmMode, size = sizeof(flags);
+        (void)RegGetValueW(key.get(), name, L"Flags", RRF_RT_REG_DWORD, nullptr, &flags, &size);
+        if (flags & kVmMode) ++count;
+    }
+    return count;
 }
 
 }  // namespace WN::Core

@@ -143,8 +143,13 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Windows Hello             {}", Bio::StatusText(Bio::CheckAvailability())));
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
-    con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
-    con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
+    con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off (WSA stops on its own after a while)"));
+    if constexpr (Config::kHostGraphics) {
+        con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
+        con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
+    } else {
+        con.Line(L"OpenGL ES                 3.0 (OpenGL ES 3.1 and Vulkan for apps: x64 only)");
+    }
     return kOk;
 }
 
@@ -366,6 +371,8 @@ int Hello(Console& con, const Args& args) {
         const Bio::HelloStatus status = Bio::CheckAvailability();
         con.Line(std::format(L"Windows Hello  {}", Bio::StatusText(status)));
         if (status != Bio::HelloStatus::Available) return kUnavailable;
+        con.Line(Bio::VerifiesThroughHelper() ? L"Asked by       a helper with your own token (this prompt is elevated)"
+                                              : L"Asked by       this process");
         const Bio::VerifyResult r = Bio::RequestVerification(L"WSA-Next Windows Hello test");
         const wchar_t* text = r == Bio::VerifyResult::Verified ? L"verified"
                               : r == Bio::VerifyResult::Canceled ? L"canceled"
@@ -570,7 +577,7 @@ int Elevation(Console& con, const Args& args) {
 
 std::wstring SourceUrl(const std::wstring& source) {
     const std::wstring s = Lower(source);
-    if (s == L"github") return std::format(L"https://github.com/{}/releases/download/components/{}", Config::kGitHubRepo, Config::kManifestAsset);
+    if (s == L"github") return std::format(L"https://github.com/{}/releases/download/{}/{}", Config::kGitHubRepo, Config::kComponentsTag, Config::kManifestAsset);
     if (s == L"mirror") return Config::kMirrorManifest;
     if (s == L"local" || s.empty()) return Config::kLocalManifest;
     return source;
@@ -644,6 +651,9 @@ std::wstring HelpText() {
         L"                       handed the ID over yet)\n"
         L"  stop                 stop WSA and free its memory, nothing is removed; it starts again\n"
         L"                       with the next Android app (administrator)\n"
+        L"  auto-stop [on|off]   stop WSA as soon as the last Android window closes (off by default: WSA\n"
+        L"                       stops on its own after a while; music and Bluetooth audio from apps without\n"
+        L"                       a window would end too)\n"
         L"  verify [folder]      check that the installed Android is an official release, unchanged\n"
         L"  version              print the version\n"
         L"  lng-export <file>    write the English strings (start of a translation)\n"
@@ -750,6 +760,25 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"bluetooth") return Bluetooth(con, args);
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
+    if (args.command == L"auto-stop") {
+        // Stop WSA when the last Android window closes: the background host follows Android's windows.
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Stop WSA with the last Android window  {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"auto-stop: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetStopWithLastWindow(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, value == L"on" ? L"WSA stops when the last Android window closes (the background host follows them)"
+                                                  : L"WSA stops on its own again (\"As needed\": after a while without activity)");
+        return kOk;
+    }
     if (args.command == L"share-folders") {
         if (args.positional.empty()) {
             con.Line(std::format(L"Share user folders  {}", Install::UserFolderSharing() ? L"on (Android shows them as /sdcard/Windows)" : L"off"));
@@ -893,6 +922,11 @@ int Run(int argc, wchar_t** argv) {
         // OpenGL ES 3.1 / Vulkan for Android apps (experimental): shown, or switched from Android's
         // next start ("stop" restarts it now; the window restarts a running Android itself).
         const bool gles = args.command == L"gles31";
+        if constexpr (!Config::kHostGraphics) {
+            con.Status(Level::Warning, std::format(L"{}: not in the {} build (it needs WSA-Next's host graphics libraries, x64 only)",
+                                                   args.command, Config::kArch));
+            return kFailed;
+        }
         if (args.positional.empty()) {
             if (gles) con.Line(std::format(L"OpenGL ES  {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
             else con.Line(std::format(L"Vulkan for apps  {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));

@@ -34,6 +34,9 @@ It needs 64-bit Windows 11, version 21H2 or newer: 26H2 is the current release i
 and current Windows Insider builds work as well. Still on Windows 10 (version 2004 or newer)? A
 separate, legacy build installs the same Android release:
 [WSA-Next for Windows 10](https://github.com/wesmar/wsa-next/releases/tag/windows10).
+Windows on ARM (Snapdragon X)? An experimental ARM64 build is in
+[Discussions #24](https://github.com/wesmar/wsa-next/discussions/24): it installs, its kernel
+boots, Android does not start yet.
 
 **1. Install.** Run `WSA-Next.msi`, then press **Install** in WSA-Next. Windows asks for administrator rights;
 WSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows
@@ -182,8 +185,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Crash reports and ANR traces in WSA's Windows diagnostics folder | works |
 | Google Play variant: Play services, Play Store, Chrome and Google WebView (x86 and x86_64), all kept current by Google Play; sign-in and new accounts; Google Password Manager for autofill and passkeys; font and emoji updates from Google | works |
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
-| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio profile, so companion apps such as Sennheiser Smart Control find them (from Android 15.0.20261202); audio, hands-free and HID stay with Windows (WSA 2407 has no Bluetooth) |
-| Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202) |
+| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
+| Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
 
@@ -265,6 +268,7 @@ WSA-Next.exe elevation [on|off]      root for Android apps, every request confir
 WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
+WSA-Next.exe auto-stop [on|off]      stop WSA as soon as the last Android window closes
 WSA-Next.exe install-apk <file>      install or update an Android app from an .apk, .apks, .apkm or .xapk file
 WSA-Next.exe apk-info <file>         what install-apk would install: the app, its APKs and OBB files
 WSA-Next.exe apps                    the apps you installed: name, package, version code
@@ -341,12 +345,19 @@ CPU) without uninstalling anything: Android shuts down the way WSA's own setting
 of the VM arrives as a Host Compute Service notification, and a VM that has not ended after
 30 seconds is terminated. WSA starts again with the next Android app.
 
+WSA's own "As needed" mode ends the VM only after a long idle time. **Android › Stop WSA when the
+last Android window closes** (or `auto-stop on`, off by default) makes the background host do it
+at once: it follows the windows WsaClient shows for Android apps through Windows' window events
+and stops WSA when the last one closes. Android started without a window (an app installed from
+Windows, the Google Play registration) keeps running. Closing the last window also ends music or
+Bluetooth audio an app plays in the background, which is why the option is off by default.
+
 The window is only for installing and settings; Bluetooth, Windows Hello and root for Android
 live in the background host (`host --background`, started at logon), so closing the window
 changes nothing. The host has an icon in the notification area (**Android › Icon in the
 notification area**, on by default): its tooltip says whether Android runs, whether Bluetooth is
 connected and whether root is on; its menu opens WSA-Next or Android's settings, switches
-Bluetooth, root and su, stops WSA or the background services, and opens the log. Every root grant also shows as a
+Bluetooth, root, su and the stop with the last window, stops WSA or the background services, and opens the log. Every root grant also shows as a
 Windows notification, so none goes unseen, and so does the Google Play registration of a new
 installation (with **Register with Google Play…** in the menu). The host keeps the device ID
 Android hands it at every start, so the window's **Register…** button, the menu item and
@@ -753,7 +764,10 @@ third_party/zstd/             zstd decoder (BSD), from AOSP's external/zstd
 third_party/puff/             raw deflate decoder for APK files (zlib license), from zlib's contrib/puff
 android/                      everything that builds the Android images
   device/wsa/wsa_x86_64/      device configuration
-    wsa_x86_64.mk             product: generic system + WSA app set, separate system_ext/product
+    wsa_common.mk             what both architectures share: generic system + WSA app set,
+                              separate system_ext/product, the HALs below
+    wsa_gapps_common.mk       what both Google Play variants share
+    wsa_x86_64.mk             product: wsa_common.mk + Houdini paths
     wsa_x86_64_gapps.mk       same with Google Mobile Services, the Google apps of a stock
                               phone and Google's ARM64 translator (vendor/gapps,
                               vendor/google_apps, vendor/ndk_translation, not included)
@@ -774,6 +788,8 @@ android/                      everything that builds the Android images
                               settings, Google WebView)
     sepolicy/                 SELinux policy of the HALs and daemons above and of the patched
                               vold property
+  device/wsa/wsa_arm64/       ARM64 products (experimental, Windows on ARM): arm64 + arm board,
+                              the same sepolicy and HALs, wsa_arm64.mk and wsa_arm64_gapps.mk
   patches/<aosp project>/     source patches, applied by tools/build.sh
   tools/
     build.sh                  sync into AOSP, apply patches, lunch, build, convert to VHDX
@@ -924,6 +940,9 @@ where possible.
 | `frameworks/base` 0008 SystemUI: keep the biometric prompt for Windows Hello | When Windows Hello asks for a fingerprint, face or PIN, its dialog takes the focus, WSA puts its placeholder activity in front, and Android's prompt took that for "cancel" and closed: the PIN then went nowhere (#13). A cancel, back or credential abort while the WSA placeholder is on top is now ignored, so the prompt waits for Windows Hello's answer. |
 | `frameworks/av` 0001 ACodec: room for held frames with single-buffer decoders | WSA's hardware decoders (Microsoft's Latte, decoding on the Windows host) ask for one output buffer, and ACodec gave a decoder exactly its minimum to share with the app. An app that keeps a few decoded frames before showing them (Chrome) got one frame and waited forever: YouTube in Chrome stopped at its first frame. Such decoders now get at least 8 (as many as they ask for if they refuse more). |
 | `packages/modules/Bluetooth` 0001 A2DP: devices connected in Windows count as connected | Companion apps (Sennheiser Smart Control and others) look for their headphones among A2DP's connected devices before they open their own RFCOMM channel. WSA-Next's Bluetooth bridge sends the headphones Windows has connected (a vendor event the HAL turns into `sys.wsa.bluetooth.connected`), and A2DP counts the ones bonded with Android as connected (#12). No state machine connects and the active device never changes, so the sound stays with Windows. |
+| `packages/modules/Bluetooth` 0002 A2DP: announce the devices Windows connects or drops | Apps that read the connected list only at start learn about later changes from the `CONNECTION_STATE_CHANGED` broadcast. A2DP now sends it when the bridge's list changes (`__system_property_wait` on `sys.wsa.bluetooth.connected` in `libbluetooth_jni`). |
+| `packages/modules/Bluetooth` 0003 Headset profile: devices Windows has connected | Smart Control Plus (Flutter) refuses headphones without both A2DP and HFP (`ERRA2DPNA`). With `bluetooth.profile.hfp.ag.enabled` on, HeadsetService answers apps' binder calls (connected devices, connection state) from the same list. No HFP broadcast and no state machine change, so Telecom keeps calls on Windows (#12). |
+| `art` 0004 seal the JNI function tables in translated processes | Under the ARM translator a guest gets a copy of `JNIEnv` that still points to ART's own function table. Apps that hook JNI (Xiaohongshu / rednote through `libtiny`) `mprotect` that table writable and put ARM code into it, and the next JNI call from x86_64 code crashed. After the native bridge is loaded, ART seals the tables with `mseal`, so the hook fails cleanly and the app runs (#20). |
 
 ## Device configuration notes
 

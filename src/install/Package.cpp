@@ -33,6 +33,13 @@ using namespace winrt::Windows::Management::Deployment;
 using winrt::Windows::Foundation::Uri;
 namespace {
 
+// The architecture of the dependency packages (VCLibs, UI.Xaml): that of this build and its release.
+#if defined(_M_ARM64)
+constexpr auto kDependencyArch = winrt::Windows::System::ProcessorArchitecture::Arm64;
+#else
+constexpr auto kDependencyArch = winrt::Windows::System::ProcessorArchitecture::X64;
+#endif
+
 std::wstring VersionText(const winrt::Windows::ApplicationModel::PackageVersion& v) {
     return std::format(L"{}.{}.{}.{}", v.Major, v.Minor, v.Build, v.Revision);
 }
@@ -170,7 +177,7 @@ Result<> InstallDependencies(const fs::path& folder, const LogFn& log) {
         std::wstring installed;
         try {
             for (const auto& p : manager.FindPackagesForUser(L"")) {
-                if (p.Id().Name() != dep.name || p.Id().Architecture() != winrt::Windows::System::ProcessorArchitecture::X64) continue;
+                if (p.Id().Name() != dep.name || p.Id().Architecture() != kDependencyArch) continue;
                 const std::wstring v = VersionText(p.Id().Version());
                 if (VersionKey(v) > VersionKey(installed)) installed = v;
             }
@@ -180,7 +187,7 @@ Result<> InstallDependencies(const fs::path& folder, const LogFn& log) {
             log(Text::Format(IDS_LOG_DEP_OK, dep.name, installed));
             continue;
         }
-        const fs::path appx = folder / (dep.name + L"_x64.appx");
+        const fs::path appx = folder / std::format(L"{}_{}.appx", dep.name, Config::kArch);
         if (!fs::exists(appx)) return Fail(Text::Format(IDS_DEP_MISSING, dep.name, dep.minVersion));
         log(Text::Format(IDS_LOG_DEP_INSTALL, dep.name, dep.minVersion));
         auto r = Await(manager.AddPackageAsync(Uri(appx.wstring()), nullptr,

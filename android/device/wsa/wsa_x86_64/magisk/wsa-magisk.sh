@@ -26,6 +26,12 @@ APP=com.topjohnwu.magisk
 cd /
 umask 022  # init's 077 would leave su and Magisk's folders closed to apps
 
+# The APK carries Magisk for every processor family: this one's, and its 32-bit magisk32.
+case $(getprop ro.product.cpu.abi) in
+    arm64*) ABI=arm64-v8a ABI32=armeabi-v7a ;;
+    *) ABI=x86_64 ABI32=x86 ;;
+esac
+
 fail() {
     echo "wsa-magisk: $*" > /dev/kmsg
     exit 1
@@ -34,7 +40,7 @@ fail() {
 # Magisk's version code (e.g. 31100) inside an APK: its own binary answers "magisk -V".
 apk_version() {
     rm -rf $STORE/probe && mkdir -p $STORE/probe || return
-    unzip -o -q -j "$1" lib/x86_64/libmagisk.so -d $STORE/probe 2>/dev/null || return
+    unzip -o -q -j "$1" lib/$ABI/libmagisk.so -d $STORE/probe 2>/dev/null || return
     mv $STORE/probe/libmagisk.so $STORE/probe/magisk && chmod 700 $STORE/probe/magisk
     $STORE/probe/magisk -V 2>/dev/null
     rm -rf $STORE/probe
@@ -59,15 +65,15 @@ newest_apk() {
 # Magisk's files under the names Magisk itself gives them.
 unpack() {
     new=$BIN.new
-    rm -rf $new && mkdir -p $new/x86 || fail "cannot create $new"
-    unzip -o -q -j "$1" 'lib/x86_64/*' -d $new || fail "cannot unpack $1"
-    unzip -o -q -j "$1" lib/x86/libmagisk.so -d $new/x86 || fail "cannot unpack $1"
+    rm -rf $new && mkdir -p $new/32 || fail "cannot create $new"
+    unzip -o -q -j "$1" "lib/$ABI/*" -d $new || fail "cannot unpack $1"
+    unzip -o -q -j "$1" lib/$ABI32/libmagisk.so -d $new/32 || fail "cannot unpack $1"
     unzip -o -q -j "$1" 'assets/*.sh' -d $new 2>/dev/null
-    mv $new/libmagisk.so $new/magisk && mv $new/x86/libmagisk.so $new/magisk32 &&
+    mv $new/libmagisk.so $new/magisk && mv $new/32/libmagisk.so $new/magisk32 &&
         mv $new/libmagiskpolicy.so $new/magiskpolicy && mv $new/libmagiskinit.so $new/magiskinit &&
         mv $new/libmagiskboot.so $new/magiskboot && mv $new/libbusybox.so $new/busybox ||
         fail "$1 is not a Magisk APK"
-    rm -rf $new/x86 $new/lib*.so
+    rm -rf $new/32 $new/lib*.so
     chmod 755 $new/*
     mkdir -p $BIN /data/adb/modules /data/adb/post-fs-data.d /data/adb/service.d
     cp -f $new/* $BIN/ || fail "cannot update $BIN"

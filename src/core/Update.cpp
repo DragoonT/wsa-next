@@ -61,7 +61,7 @@ std::wstring SavedSourceUrl() {
     if (key == L"custom") return Settings::Read(L"CustomManifest");
     if (key == L"mirror") return Config::kMirrorManifest;
     if (key == L"local") return Config::kLocalManifest;
-    return std::format(L"https://github.com/{}/releases/download/components/{}", Config::kGitHubRepo, Config::kManifestAsset);
+    return std::format(L"https://github.com/{}/releases/download/{}/{}", Config::kGitHubRepo, Config::kComponentsTag, Config::kManifestAsset);
 }
 
 fs::path SavedFolder() {

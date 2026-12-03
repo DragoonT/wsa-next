@@ -452,6 +452,13 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         // Another unpacked WSA (same identity): registering ours takes its place, the user data stays.
         log(Level::Info, Text::Format(IDS_LOG_REPLACES, system.package->location.wstring()));
     }
+    // A reinstall that replaced nothing (Repair, or the same release again) did not shut WSA down
+    // above. Registering the package while WSA runs fails (0x80070020, its files are in use) and
+    // leaves wsa:// links unanswered until the next registration, so WSA goes down here too.
+    if (!steps && system.package && Guest::FindWsaVm()) {
+        log(Level::Info, Text::Get(IDS_LOG_SHUTDOWN));
+        (void)Install::Stop();
+    }
     auto logFn = [&](std::wstring t) { log(Level::Info, std::move(t)); };
     if (auto r = Install::InstallDependencies(folder, logFn); !r) return Fail(r.error());
     if (auto r = Install::Register(folder, logFn); !r) {
@@ -466,7 +473,8 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     }
     log(Level::Success, Text::Format(IDS_LOG_REGISTERED, manifest.version));
     Install::DefaultWsaSettings();  // a new WSA starts without its diagnostics question
-    if (system.NeedsPatch()) log(Level::Warning, Text::Format(IDS_LOG_PATCH_NEEDED, system.build));
+    // The Windows part of WSA-Next's releases brings WsaClient.exe already patched.
+    if (system.build >= Config::kPatchFromBuild && !WsaClientPatched(folder)) log(Level::Warning, Text::Format(IDS_LOG_PATCH_NEEDED, system.build));
 
     // The background host (Bluetooth and Windows Hello for Android) starts at logon with the
     // highest privileges, so it must run from a folder only administrators can change.

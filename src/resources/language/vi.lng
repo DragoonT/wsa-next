@@ -240,6 +240,7 @@
 16034=WSA đang chạy cho người dùng Windows {}. Hãy đóng nó trên tài khoản đó (Cài đặt WSA, Tắt) rồi cài đặt lại.
 16035=Bản phát hành {} cần WSA-Next {} trở lên: hãy cập nhật WSA-Next trước.
 16036=Nguồn này cung cấp {0}, cũ hơn bản {1} đã cài. WSA-Next chỉ quay lại bản phát hành cũ hơn khi được yêu cầu: Quay lại bản cũ trong cửa sổ, hoặc install --older.
+16038=Bản phát hành {0} được dựng cho {1}, còn WSA-Next này cho {2}: hãy chọn bản phát hành cho máy này.
 
 # Log
 17000={} {} đã khởi động.
@@ -481,9 +482,12 @@
 11064=Lối tắt trên màn hình nền
 11065=Sao chép tên gói
 11066=Đọc lại danh sách
+11067=Dừng WSA khi đóng cửa sổ Android cuối cùng
 17074=OpenGL ES 3.1 cho ứng dụng Android được bật từ lần khởi động Android tiếp theo (thử nghiệm).
 17075=Đồ họa của Android trở lại OpenGL ES 3.0 từ lần khởi động tiếp theo.
 17076=Vulkan cho ứng dụng Android được bật từ lần khởi động Android tiếp theo (thử nghiệm).
 17077=Vulkan cho ứng dụng Android bị tắt từ lần khởi động Android tiếp theo.
+17078=Mạng đã thay đổi: quá trình tải tiếp tục từ chỗ đã dừng.
+17079=Không có mạng: quá trình tải sẽ tiếp tục ngay khi có mạng trở lại.
 19300=Tiến độ
 19301=Thao tác khác

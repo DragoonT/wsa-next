@@ -8,6 +8,8 @@
 //                              request confirmed with Windows Hello (src/biometrics)
 //   the look for updates       a newer WSA-Next or Android release (host/Updates.h): a dot on the
 //                              notification-area icon
+//   the last-window watch      while "Stop WSA when the last Android window closes" is on
+//                              (setting "StopWithLastWindow", host/LastWindow.h)
 // One instance per session (named mutex). The window and the command line control it through
 // named events (stop, reload settings); the Task Scheduler task "WSA-Next" starts it at logon with
 // the highest privileges (both bridges need administrator rights). Closing the window does not
@@ -73,6 +75,11 @@ void ConfirmMagisk(bool onInAndroid);  // the bridge, with the state Android rep
 inline constexpr std::uint32_t kHelloUntilLocked = 0xFFFFFFFF;
 [[nodiscard]] std::uint32_t HelloRememberMinutes();
 void SetHelloRememberMinutes(std::uint32_t minutes);
+
+// Stop WSA when the last Android window closes (setting "StopWithLastWindow", off by default;
+// host/LastWindow.h): applied to the running host like Bluetooth.
+[[nodiscard]] bool StopWithLastWindowEnabled();
+Result<> SetStopWithLastWindow(bool enabled);
 
 // The host's icon in the notification area (setting "Tray", on by default; src/host/Tray.h).
 [[nodiscard]] bool TrayEnabled();

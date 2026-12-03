@@ -2,6 +2,7 @@
 // WSA-Next - entry point. No arguments: graphical interface. Any argument: command line.
 #include "app/Cli.h"
 #include "app/SetupActions.h"
+#include "biometrics/WindowsHello.h"
 #include "host/Host.h"
 #include "gui/ApkDialog.h"
 #include "gui/MainWindow.h"
@@ -83,6 +84,9 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
         InitCommonControlsEx(&controls);
         return WN::Ui::InstallApkDialog(argv.get()[2]);
     }
+    // The Windows Hello helper of an elevated WSA-Next (#27): started with the user's own token, no
+    // console; the exit code is the result.
+    if (argv && argc == 4 && _wcsicmp(argv.get()[1], L"hello-verify") == 0) return WN::Bio::RunVerifyHelper(argv.get()[2], argv.get()[3]);
     if (argv && argc > 1) return WN::Cli::Run(argc, argv.get());
 
     WN::Text::UseSaved();  // Windows language unless the user picked one

@@ -141,6 +141,8 @@
     <ClCompile Include="src\host\Tray.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\Registration.h"><Filter>Host</Filter></ClInclude>
     <ClInclude Include="src\host\Tray.h"><Filter>Host</Filter></ClInclude>
+    <ClCompile Include="src\host\LastWindow.cpp"><Filter>Host</Filter></ClCompile>
+    <ClInclude Include="src\host\LastWindow.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\biometrics\ElevationBridge.cpp"><Filter>Biometrics</Filter></ClCompile>
     <ClCompile Include="src\biometrics\HelloBridge.cpp"><Filter>Biometrics</Filter></ClCompile>
     <ClCompile Include="src\biometrics\WindowsHello.cpp"><Filter>Biometrics</Filter></ClCompile>

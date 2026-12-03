@@ -90,6 +90,7 @@ BEGIN
     IDS_MI_APP_SHORTCUT              "Shortcut on the desktop"
     IDS_MI_APP_COPY                  "Copy the package name"
     IDS_MI_APPS_REFRESH              "Read the list again"
+    IDS_MI_STOP_WITH_LAST_WINDOW     "Stop WSA when the last Android window closes"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -274,6 +275,7 @@ BEGIN
     IDS_OTHER_USER_RUNNING           "WSA is running for the Windows user {}. Close it on that account (WSA Settings, Turn off) and install again."
     IDS_APP_TOO_OLD                  "Release {} needs WSA-Next {} or newer: update WSA-Next first."
     IDS_RELEASE_OLDER                "This source offers {0}, older than the installed {1}. WSA-Next goes back to an older release only when asked to: Roll back in the window, or install --older."
+    IDS_MANIFEST_OTHER_ARCH          "Release {0} is built for {1}, this WSA-Next for {2}: pick the release for this PC."
     // Log
     IDS_LOG_STARTED                  "{} {} started."
     IDS_LOG_MANIFEST                 "Release {0} ({1}, {2}) from {3}"
@@ -353,6 +355,8 @@ BEGIN
     IDS_LOG_GLES31_OFF               "Android's graphics are back to OpenGL ES 3.0 from its next start."
     IDS_LOG_VULKAN_APPS_ON           "Vulkan for Android apps is on from Android's next start (experimental)."
     IDS_LOG_VULKAN_APPS_OFF          "Vulkan for Android apps is off from Android's next start."
+    IDS_LOG_NETWORK_CHANGED          "The network changed: the download goes on where it stopped."
+    IDS_LOG_NETWORK_WAIT             "No network: the download goes on as soon as there is one again."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."

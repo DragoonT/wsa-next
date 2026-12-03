@@ -240,6 +240,7 @@
 16034=WSA, {} Windows kullanıcısı için çalışıyor. O hesapta kapatın (WSA Ayarları, Kapat) ve yüklemeyi yeniden başlatın.
 16035={} sürümü WSA-Next {} veya daha yenisini gerektirir: önce WSA-Next'i güncelleyin.
 16036=Bu kaynak, yüklü {1} sürümünden daha eski olan {0} sürümünü sunuyor. WSA-Next yalnızca istendiğinde eski bir sürüme döner: penceredeki Eski sürüme dön veya install --older.
+16038={0} sürümü {1} için derlenmiş, bu WSA-Next ise {2} için: bu bilgisayara uygun sürümü seçin.
 
 # Log
 17000={} {} başlatıldı.
@@ -481,9 +482,12 @@
 11064=Masaüstünde kısayol
 11065=Paket adını kopyala
 11066=Listeyi yeniden oku
+11067=Son Android penceresi kapanınca WSA'yı durdur
 17074=Android uygulamaları için OpenGL ES 3.1, Android'in bir sonraki başlangıcından itibaren açık (deneysel).
 17075=Android'in grafikleri bir sonraki başlangıcından itibaren OpenGL ES 3.0'a döner.
 17076=Android uygulamaları için Vulkan, Android'in bir sonraki başlangıcından itibaren açık (deneysel).
 17077=Android uygulamaları için Vulkan, Android'in bir sonraki başlangıcından itibaren kapalı.
+17078=Ağ değişti: indirme kaldığı yerden devam ediyor.
+17079=Ağ yok: indirme, ağ yeniden bağlandığı anda devam edecek.
 19300=İlerleme
 19301=Diğer işlemler

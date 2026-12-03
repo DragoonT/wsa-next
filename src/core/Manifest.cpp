@@ -3,6 +3,7 @@
 #include "core/Release.h"
 #include "install/Unpack.h"
 #include "net/Downloader.h"
+#include "support/Config.h"
 #include "support/Json.h"
 #include "support/Text.h"
 #include <algorithm>
@@ -67,6 +68,9 @@ Result<Manifest> ParseManifest(std::string_view utf8, const std::wstring& url) {
     m.android = root.StringOr(L"android");
     m.variant = root.StringOr(L"variant");
     m.minWindowsBuild = static_cast<std::uint32_t>(root[L"minWindowsBuild"].UInt().value_or(0));
+    // Android images and the Windows package are built for one architecture: x64 when not named.
+    m.arch = root.StringOr(L"arch", L"x64");
+    if (_wcsicmp(m.arch.c_str(), Config::kArch) != 0) return Fail(Text::Format(IDS_MANIFEST_OTHER_ARCH, m.version, m.arch, Config::kArch));
 
     for (const Json::Value& item : root[L"components"].Items()) {
         Component c;

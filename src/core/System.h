@@ -19,14 +19,19 @@ struct SystemInfo {
     std::optional<Install::PackageInfo> package;
     // Without a package of its own: WSA registered for another Windows user (one user at a time).
     std::optional<Install::OtherRegistration> otherUser;
+    // The registered package's WsaClient.exe carries WSAPatch (WSA-Next's releases ship it so).
+    bool clientPatched = false;
 
     [[nodiscard]] bool Supported() const;      // Windows 11
-    [[nodiscard]] bool NeedsPatch() const;     // build >= Config::kPatchFromBuild
+    [[nodiscard]] bool NeedsPatch() const;     // build >= Config::kPatchFromBuild and the client not patched
     [[nodiscard]] std::wstring Version() const;  // "Windows 11 Pro 24H2 (26100.4061)"
 };
 
 // Reads everything above. Blocking (WMI, package manager): call it on a worker thread.
 SystemInfo Inspect();
+
+// Whether WsaClient\WsaClient.exe in `folder` carries WSAPatch's three bytes (WSA 2407.40000.4.0).
+bool WsaClientPatched(const std::filesystem::path& folder);
 
 // Turns developer mode on (HKLM AppModelUnlock, administrator).
 Result<> EnableDeveloperMode();
@@ -38,7 +43,8 @@ Result<bool> EnableVirtualMachinePlatform(const LogFn& log);
 Result<> DisableDeveloperMode();
 Result<bool> DisableVirtualMachinePlatform(const LogFn& log);
 
-// Distributions registered in WSL for the current user (WSL 2 needs Virtual Machine Platform).
-unsigned WslDistributions();
+// WSL 2 distributions registered for the current user: they need Virtual Machine Platform
+// (WSL 1 ones do not).
+unsigned Wsl2Distributions();
 
 }  // namespace WN::Core

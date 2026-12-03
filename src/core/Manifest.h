@@ -5,7 +5,7 @@
 //     "format": 1,
 //     "name": "WSA-Next", "version": "15.0.20261120",
 //     "android": "Android 15 (BP1A.250505.005.D1)", "variant": "Google Play",
-//     "minWindowsBuild": 22000,
+//     "minWindowsBuild": 22000, "arch": "arm64",
 //     "components": [
 //       { "id": "system", "kind": "disk", "target": "system.vhdx", "url": "system.vhdx.zst",
 //         "packedSize": 431234567, "packedSha256": "...", "size": 1085665280, "version": "15.0.20261120" },
@@ -65,6 +65,7 @@ struct AppRelease {
 struct Manifest {
     std::wstring source;  // URL it was loaded from
     std::wstring name, version, android, variant;
+    std::wstring arch;  // "x64" (when not named) or "arm64": a build installs only its own (Config::kArch)
     std::uint32_t minWindowsBuild = 0;
     std::vector<Component> components;
     std::optional<AppRelease> app;  // absent, or not usable as listed

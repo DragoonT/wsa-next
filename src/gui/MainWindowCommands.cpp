@@ -84,6 +84,9 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         if (auto r = Host::SetTrayEnabled(!Host::TrayEnabled()); !r) Log(Level::Error, r.error());
         InvalidateRect(m_hwnd, nullptr, FALSE);
         break;
+    case CmdStopWithLastWindow:
+        if (auto r = Host::SetStopWithLastWindow(!Host::StopWithLastWindowEnabled()); !r) Log(Level::Error, r.error());
+        break;
     case CmdCancel:
         m_worker.request_stop();
         SetStatus(Level::Warning, Text::Get(IDS_STATUS_CANCELING));

@@ -59,6 +59,7 @@ enum Command : UINT {
     CmdThemeDark,
     CmdApps,             // View > Android apps and the "Apps" button: the apps panel (gui/AppsPanel.h)
     CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppsRefresh,  // its context menu
+    CmdStopWithLastWindow,  // Android > Stop WSA when the last Android window closes (host/LastWindow.h)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };

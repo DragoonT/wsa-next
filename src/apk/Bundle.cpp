@@ -14,9 +14,15 @@ constexpr char kManifest[] = "AndroidManifest.xml";
 constexpr char kResources[] = "resources.arsc";
 constexpr std::uint64_t kMaxManifest = 16ULL << 20, kMaxResources = 256ULL << 20;
 
-// The ABIs of WSA's Android, best first: native x86-64 and x86, then ARM through the translator.
+// The ABIs of WSA's Android, best first. On x64: native x86-64 and x86, then ARM through the
+// translator. On ARM64 only ARM runs: there is no x86 translator in WSA for Windows on ARM.
+#if defined(_M_ARM64)
+constexpr std::array<std::wstring_view, 3> kAbis = {L"arm64_v8a", L"armeabi_v7a", L"armeabi"};
+constexpr std::array<std::wstring_view, 6> kOtherAbis = {L"x86_64", L"x86", L"mips", L"mips64", L"riscv64", L"loongarch64"};
+#else
 constexpr std::array<std::wstring_view, 5> kAbis = {L"x86_64", L"x86", L"arm64_v8a", L"armeabi_v7a", L"armeabi"};
 constexpr std::array<std::wstring_view, 4> kOtherAbis = {L"mips", L"mips64", L"riscv64", L"loongarch64"};
+#endif
 
 bool EndsWithNoCase(std::string_view text, std::string_view suffix) {
     if (text.size() < suffix.size()) return false;

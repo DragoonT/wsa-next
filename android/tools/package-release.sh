@@ -5,7 +5,7 @@
 #
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
-#                           [--overlay <dir>]
+#                           [--overlay <dir>] [--arch x64|arm64]
 #   --images    folder with system.vhdx, system_ext.vhdx and product.vhdx (tools/build.sh output)
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
@@ -15,12 +15,14 @@
 #   --overlay   folder of files that replace files of the same name in the Windows package, such as
 #               the host graphics libraries built from source (ANGLE, Vulkan loader); each must
 #               replace an existing file, and its SHA256SUMS.txt must match
+#   --arch      processor family of the images (default x64); written to the manifest as "arch" for
+#               arm64, so that WSA-Next for one family refuses a release built for the other
 #
 # Unchanged components keep their file: a .zst whose source has not changed since the last run
 # (same size and SHA-256 recorded in <out>/.sources) is not compressed again.
 set -euo pipefail
 
-IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY=
+IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64
 while [[ $# -gt 0 ]]; do
     case $1 in
         --images) IMAGES=$2; shift 2 ;;
@@ -34,12 +36,14 @@ while [[ $# -gt 0 ]]; do
         --base-url) BASE_URL=$2; shift 2 ;;
         --wsapatch) WSAPATCH=$2; shift 2 ;;
         --overlay) OVERLAY=$2; shift 2 ;;
+        --arch) ARCH=$2; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
 for v in IMAGES WSA INITRD OUT VERSION; do
     [[ -n ${!v} ]] || { echo "--${v,,} is required" >&2; exit 2; }
 done
+[[ $ARCH == x64 || $ARCH == arm64 ]] || { echo "--arch must be x64 or arm64" >&2; exit 2; }
 for tool in zstd tar sha256sum; do
     command -v $tool >/dev/null || { echo "$tool is required" >&2; exit 1; }
 done
@@ -122,7 +126,7 @@ done
 # SHA-256: VHDX files carry random GUIDs, and rebuilding it every run would change the vendor disk of
 # every release and make every user download it again.
 VENDOR=$WSA/vendor.vhdx
-VENDOR_RC=/etc/init/init.windows_x86_64.rc
+VENDOR_RC=/etc/init/init.windows_$([[ $ARCH == arm64 ]] && echo arm64 || echo x86_64).rc
 vendor_in=$(sha256sum "$VENDOR" | cut -d' ' -f1)
 if [[ -f $OUT/.vendor/vendor.vhdx && $(cat "$OUT/.vendor/source" 2>/dev/null) == "$vendor_in" ]]; then
     VENDOR=$OUT/.vendor/vendor.vhdx
@@ -159,8 +163,9 @@ component windows archive . "$WORK/windows.tar"
 [[ -n $WSAPATCH ]] && component wsapatch file WSAPatch.exe "$WSAPATCH" true
 
 {
-    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",\n  "minWindowsBuild": 22000,\n  "components": [\n' \
-        "$VERSION" "$ANDROID" "$VARIANT"
+    # "arch" only for arm64: x64 manifests stay as they were (absent means x64).
+    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s\n  "minWindowsBuild": 22000,\n  "components": [\n' \
+        "$VERSION" "$ANDROID" "$VARIANT" "$([[ $ARCH != x64 ]] && printf '\n  "arch": "%s",' "$ARCH")"
     for i in "${!COMPONENTS[@]}"; do
         printf '%s' "${COMPONENTS[$i]}"
         [[ $i -lt $((${#COMPONENTS[@]} - 1)) ]] && printf ','
