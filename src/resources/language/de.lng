@@ -241,6 +241,7 @@
 16035=Release {} benötigt WSA-Next {} oder neuer: Aktualisieren Sie zuerst WSA-Next.
 16036=Diese Quelle bietet {0}, älter als das installierte {1}. WSA-Next kehrt nur auf Wunsch zu einem älteren Release zurück: Zurückstufen im Fenster oder install --older.
 16038=Das Release {0} ist für {1} gebaut, dieses WSA-Next für {2}: Wählen Sie das Release für diesen PC.
+16039=Android wurde nicht gestartet: Die intelligente App-Steuerung hat WsaClient.exe von WSA blockiert. Solange sie aktiv ist, startet Windows nur signierte oder bekannte Programme (Ereignisanzeige: Microsoft-Windows-CodeIntegrity/Operational, Ereignis 3077).
 
 # Log
 17000={} {} gestartet.

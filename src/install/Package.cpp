@@ -535,10 +535,20 @@ Result<> SetVulkanForApps(bool enabled) {
     return {};
 }
 
+bool SmartAppControlOn() {
+    // 0 off, 1 on, 2 evaluation (Windows only watches then); written by Windows Security.
+    DWORD state = 0, size = sizeof state;
+    return RegGetValueW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\CI\\Policy", L"VerifiedAndReputablePolicyState",
+                        RRF_RT_REG_DWORD, nullptr, &state, &size) == ERROR_SUCCESS &&
+           state == 1;
+}
+
 namespace {
 
 // An Android app through WsaClient's execution alias ("/launch wsa://<package>"), started in the
-// package folder; the shell's URI handler is the fallback.
+// package folder; the shell's URI handler is the fallback. A code integrity policy that refuses
+// WsaClient.exe (Smart App Control: unsigned files without a reputation) is said as such: the
+// URI handler would only add "no application is associated" (1155) on top (#30).
 Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package) {
     const std::wstring uri = L"wsa://" + package;
     if (const fs::path client = WsaClientAlias(); !client.empty()) {
@@ -552,8 +562,11 @@ Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package) {
             CloseHandle(pi.hProcess);
             return {};
         }
+        if (GetLastError() == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION) return Fail(Text::Get(IDS_SAC_BLOCKED));
     }
-    return OpenUri(uri);
+    auto opened = OpenUri(uri);
+    if (!opened && SmartAppControlOn()) return Fail(Text::Get(IDS_SAC_BLOCKED));
+    return opened;
 }
 
 }  // namespace
@@ -585,8 +598,11 @@ Result<> StartAndroid() {
     std::wstring command = std::format(L"\"{}\" /launch wsa://system", client.wstring());
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
-        return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"wsa://system"), GetLastError()));
+    if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        const DWORD error = GetLastError();
+        if (error == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION) return Fail(Text::Get(IDS_SAC_BLOCKED));
+        return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"wsa://system"), error));
+    }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return {};

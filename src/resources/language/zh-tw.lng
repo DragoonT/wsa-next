@@ -241,6 +241,7 @@
 16035=版本 {} 需要 WSA-Next {} 或更新版本：請先更新 WSA-Next。
 16036=此來源提供 {0}，比已安裝的 {1} 舊。WSA-Next 只會在要求時回到舊版本：視窗中的「回復舊版」，或 install --older。
 16038=版本 {0} 是為 {1} 建置，而此 WSA-Next 是為 {2} 建置：請選擇適用於此電腦的版本。
+16039=Android 未能啟動：智慧型應用程式控制封鎖了 WSA 的 WsaClient.exe。開啟時，Windows 只執行已簽署或廣為人知的程式（事件檢視器：Microsoft-Windows-CodeIntegrity/Operational，事件 3077）。
 
 # Log
 17000={} {} 已啟動。

@@ -5,7 +5,7 @@
 #
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
-#                           [--overlay <dir>] [--arch x64|arm64]
+#                           [--overlay <dir>] [--arch x64|arm64] [--vendor-audio <file>]
 #   --images    folder with system.vhdx, system_ext.vhdx and product.vhdx (tools/build.sh output)
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
@@ -17,12 +17,14 @@
 #               replace an existing file, and its SHA256SUMS.txt must match
 #   --arch      processor family of the images (default x64); written to the manifest as "arch" for
 #               arm64, so that WSA-Next for one family refuses a release built for the other
+#   --vendor-audio  arm64: AOSP's android.hardware.audio.service built 64-bit, put into Microsoft's
+#               vendor image in place of its 32-bit one (see the vendor section below)
 #
 # Unchanged components keep their file: a .zst whose source has not changed since the last run
 # (same size and SHA-256 recorded in <out>/.sources) is not compressed again.
 set -euo pipefail
 
-IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64
+IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO=
 while [[ $# -gt 0 ]]; do
     case $1 in
         --images) IMAGES=$2; shift 2 ;;
@@ -37,6 +39,7 @@ while [[ $# -gt 0 ]]; do
         --wsapatch) WSAPATCH=$2; shift 2 ;;
         --overlay) OVERLAY=$2; shift 2 ;;
         --arch) ARCH=$2; shift 2 ;;
+        --vendor-audio) VENDOR_AUDIO=$2; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -125,29 +128,86 @@ done
 # duplicate service definitions. The cleaned image is kept in <out>/.vendor keyed by the input's
 # SHA-256: VHDX files carry random GUIDs, and rebuilding it every run would change the vendor disk of
 # every release and make every user download it again.
+#
+# ARM64 (Snapdragon X, whose Oryon cores run no 32-bit code, #24): Microsoft's vendor image has
+# 32-bit-only services. The audio HAL service is replaced by AOSP's built 64-bit (--vendor-audio,
+# device/wsa/wsa_arm64/wsa_arm64.mk), keeping its SELinux label, mode and owner; omx and cas have
+# no 64-bit build here and are taken out (their init scripts and VINTF entries), so nothing waits
+# for them. The image is AOSP ext4 with shared blocks and almost no free space: it is grown, its
+# blocks unshared, edited and shrunk again.
 VENDOR=$WSA/vendor.vhdx
 VENDOR_RC=/etc/init/init.windows_$([[ $ARCH == arm64 ]] && echo arm64 || echo x86_64).rc
 vendor_in=$(sha256sum "$VENDOR" | cut -d' ' -f1)
-if [[ -f $OUT/.vendor/vendor.vhdx && $(cat "$OUT/.vendor/source" 2>/dev/null) == "$vendor_in" ]]; then
+vendor_key=$vendor_in
+if [[ $ARCH == arm64 ]]; then
+    [[ -f $VENDOR_AUDIO ]] || { echo "--vendor-audio (64-bit android.hardware.audio.service) is required for arm64" >&2; exit 2; }
+    vendor_key="$vendor_in $(sha256sum "$VENDOR_AUDIO" | cut -d' ' -f1) arm64-vendor-1"
+fi
+# Replaces a file and keeps the original's mode, owner and SELinux label.
+vendor_replace() {
+    local img=$1 path=$2 src=$3 mode uid gid
+    read -r mode uid gid < <(debugfs -R "stat $path" "$img" 2>/dev/null |
+        awk '{ for (i = 1; i < NF; i++) { if ($i == "Mode:") m = $(i + 1); if ($i == "User:") u = $(i + 1); if ($i == "Group:") g = $(i + 1) } }
+             END { sub(/^0+/, "", m); print m, u, g }')
+    debugfs -R "ea_get -f $WORK/label.bin $path security.selinux" "$img" >/dev/null 2>&1
+    [[ -s $WORK/label.bin && -n $mode ]] || { echo "vendor: no label or mode for $path" >&2; exit 1; }
+    debugfs -w -f - "$img" >/dev/null 2>&1 <<EOF
+rm $path
+write $src $path
+sif $path mode 0100$mode
+sif $path uid $uid
+sif $path gid $gid
+ea_set -f $WORK/label.bin $path security.selinux
+EOF
+    rm -f "$WORK/label.bin"
+}
+if [[ -f $OUT/.vendor/vendor.vhdx && $(cat "$OUT/.vendor/source" 2>/dev/null) == "$vendor_key" ]]; then
     VENDOR=$OUT/.vendor/vendor.vhdx
     log "vendor: cleaned image from $OUT/.vendor"
 elif command -v qemu-img >/dev/null && command -v debugfs >/dev/null; then
     qemu-img convert -f vhdx -O raw "$VENDOR" "$WORK/vendor.img"
+    changed=
     if debugfs -R "stat $VENDOR_RC.backup" "$WORK/vendor.img" 2>/dev/null | grep -q '^Inode:'; then
         debugfs -w -R "rm $VENDOR_RC.backup" "$WORK/vendor.img" >/dev/null 2>&1
         debugfs -w -f - "$WORK/vendor.img" >/dev/null 2>&1 <<EOF
 sif $VENDOR_RC uid 0
 sif $VENDOR_RC gid 0
 EOF
+        changed=1
+        log "vendor: removed $VENDOR_RC.backup"
+    fi
+    if [[ $ARCH == arm64 ]]; then
+        blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
+        truncate -s +64M "$WORK/vendor.img"
+        resize2fs "$WORK/vendor.img" >/dev/null 2>&1
+        e2fsck -fy -E unshare_blocks "$WORK/vendor.img" >/dev/null 2>&1 || [[ $? -le 1 ]] || { echo "vendor: unsharing blocks failed" >&2; exit 1; }
+        vendor_replace "$WORK/vendor.img" /bin/hw/android.hardware.audio.service "$VENDOR_AUDIO"
+        debugfs -R "cat /etc/vintf/manifest.xml" "$WORK/vendor.img" 2>/dev/null |
+            awk '/<hal / {held = $0; inhal = 1; next}
+                 inhal { held = held "\n" $0; if (/<\/hal>/) { inhal = 0; if (held !~ /<name>android\.hardware\.media\.omx<\/name>/) print held }; next }
+                 { print }' > "$WORK/manifest.xml"
+        grep -q 'android.hardware.media.omx' "$WORK/manifest.xml" && { echo "vendor: omx still in manifest.xml" >&2; exit 1; }
+        vendor_replace "$WORK/vendor.img" /etc/vintf/manifest.xml "$WORK/manifest.xml"
+        for f in /etc/init/android.hardware.media.omx@1.0-service.rc /etc/init/android.hardware.cas@1.2-service.rc \
+                 /etc/vintf/manifest/android.hardware.cas@1.2-service.xml; do
+            debugfs -w -R "rm $f" "$WORK/vendor.img" >/dev/null 2>&1
+        done
+        # Back to the original size plus 2 MB, so that the disk stays as small as Microsoft's.
+        resize2fs "$WORK/vendor.img" $((blocks + 512)) >/dev/null 2>&1 || { echo "vendor: shrinking failed" >&2; exit 1; }
+        truncate -s $(((blocks + 512) * 4096)) "$WORK/vendor.img"
+        changed=1
+        log "vendor: 64-bit audio HAL service, no 32-bit omx and cas (arm64)"
+    fi
+    if [[ -n $changed ]]; then
         e2fsck -fn "$WORK/vendor.img" >/dev/null || { echo "vendor image check failed after cleaning" >&2; exit 1; }
         mkdir -p "$OUT/.vendor"
         qemu-img convert -f raw -O vhdx -o subformat=dynamic "$WORK/vendor.img" "$OUT/.vendor/vendor.vhdx"
-        echo "$vendor_in" > "$OUT/.vendor/source"
+        echo "$vendor_key" > "$OUT/.vendor/source"
         VENDOR=$OUT/.vendor/vendor.vhdx
-        log "vendor: removed $VENDOR_RC.backup"
     fi
     rm -f "$WORK/vendor.img"
 else
+    [[ $ARCH == arm64 ]] && { echo "vendor: qemu-img and debugfs are required for arm64" >&2; exit 1; }
     log "vendor: qemu-img/debugfs missing, vendor image used as unpacked"
 fi
 

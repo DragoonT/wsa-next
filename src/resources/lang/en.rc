@@ -276,6 +276,7 @@ BEGIN
     IDS_APP_TOO_OLD                  "Release {} needs WSA-Next {} or newer: update WSA-Next first."
     IDS_RELEASE_OLDER                "This source offers {0}, older than the installed {1}. WSA-Next goes back to an older release only when asked to: Roll back in the window, or install --older."
     IDS_MANIFEST_OTHER_ARCH          "Release {0} is built for {1}, this WSA-Next for {2}: pick the release for this PC."
+    IDS_SAC_BLOCKED                  "Android did not start: Smart App Control blocked WSA's WsaClient.exe. While it is on, Windows starts only signed or well-known programs (Event Viewer: Microsoft-Windows-CodeIntegrity/Operational, event 3077)."
     // Log
     IDS_LOG_STARTED                  "{} {} started."
     IDS_LOG_MANIFEST                 "Release {0} ({1}, {2}) from {3}"

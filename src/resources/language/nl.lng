@@ -241,6 +241,7 @@
 16035=Release {} vereist WSA-Next {} of nieuwer: werk eerst WSA-Next bij.
 16036=Deze bron biedt {0}, ouder dan de geïnstalleerde {1}. WSA-Next gaat alleen op verzoek terug naar een oudere release: Terugzetten in het venster, of install --older.
 16038=Release {0} is gebouwd voor {1}, deze WSA-Next voor {2}: kies de release voor deze pc.
+16039=Android is niet gestart: Slim app-beheer heeft WsaClient.exe van WSA geblokkeerd. Zolang het aan staat, start Windows alleen ondertekende of bekende programma's (Logboeken: Microsoft-Windows-CodeIntegrity/Operational, gebeurtenis 3077).
 
 # Log
 17000={} {} gestart.

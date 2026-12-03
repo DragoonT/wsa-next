@@ -144,6 +144,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off (WSA stops on its own after a while)"));
+    if (Install::SmartAppControlOn()) con.Line(L"Smart App Control         on: Windows starts only signed or well-known programs");
     if constexpr (Config::kHostGraphics) {
         con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
         con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));

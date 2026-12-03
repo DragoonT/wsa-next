@@ -125,6 +125,12 @@ PRODUCT_PACKAGES_DEBUG += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.backup.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.backup.xml
 
+# Companion devices (CompanionDeviceManagerService) start only with this feature: Android Auto
+# registers every car with it and crashed when a head unit connected (#33); watch and headphone
+# companion apps use it as well.
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.software.companion_device_setup.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.companion_device_setup.xml
+
 PRODUCT_BUILD_SYSTEM_IMAGE := true
 PRODUCT_BUILD_SYSTEM_EXT_IMAGE := true
 PRODUCT_BUILD_PRODUCT_IMAGE := true

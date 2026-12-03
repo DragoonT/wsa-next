@@ -77,6 +77,10 @@ Result<> LaunchAndroid();
 // labels "Windows Subsystem for Android Settings" and lists nowhere else; starts Android if needed.
 Result<> LaunchAndroidSettings();
 Result<> OpenUri(const std::wstring& uri);  // also an Android app: "wsa://<package>"
+
+// Smart App Control enforces (Windows starts only signed or well-known programs; WSA's own
+// binaries are unsigned files inside the package, #30).
+[[nodiscard]] bool SmartAppControlOn();
 // An Android app by its package name (starts Android first when it is not running).
 Result<> LaunchApp(const std::wstring& package);
 // Starts Android without showing an app ("wsa://system"), for work that needs it running.

@@ -280,6 +280,7 @@
 #define IDS_RELEASE_OLDER                16036
 // 16037 is the Windows 10 build's own string (WSA-Next_W10)
 #define IDS_MANIFEST_OTHER_ARCH          16038
+#define IDS_SAC_BLOCKED                  16039
 // Log
 #define IDS_LOG_STARTED                  17000
 #define IDS_LOG_MANIFEST                 17001

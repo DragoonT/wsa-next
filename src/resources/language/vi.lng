@@ -241,6 +241,7 @@
 16035=Bản phát hành {} cần WSA-Next {} trở lên: hãy cập nhật WSA-Next trước.
 16036=Nguồn này cung cấp {0}, cũ hơn bản {1} đã cài. WSA-Next chỉ quay lại bản phát hành cũ hơn khi được yêu cầu: Quay lại bản cũ trong cửa sổ, hoặc install --older.
 16038=Bản phát hành {0} được dựng cho {1}, còn WSA-Next này cho {2}: hãy chọn bản phát hành cho máy này.
+16039=Android không khởi động được: Kiểm soát Ứng dụng Thông minh đã chặn WsaClient.exe của WSA. Khi tính năng này bật, Windows chỉ chạy các chương trình đã ký hoặc được biết đến (Trình xem Sự kiện: Microsoft-Windows-CodeIntegrity/Operational, sự kiện 3077).
 
 # Log
 17000={} {} đã khởi động.

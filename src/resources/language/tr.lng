@@ -241,6 +241,7 @@
 16035={} sürümü WSA-Next {} veya daha yenisini gerektirir: önce WSA-Next'i güncelleyin.
 16036=Bu kaynak, yüklü {1} sürümünden daha eski olan {0} sürümünü sunuyor. WSA-Next yalnızca istendiğinde eski bir sürüme döner: penceredeki Eski sürüme dön veya install --older.
 16038={0} sürümü {1} için derlenmiş, bu WSA-Next ise {2} için: bu bilgisayara uygun sürümü seçin.
+16039=Android başlatılamadı: Akıllı Uygulama Denetimi WSA'nın WsaClient.exe dosyasını engelledi. Açık olduğu sürece Windows yalnızca imzalı veya bilinen programları başlatır (Olay Görüntüleyicisi: Microsoft-Windows-CodeIntegrity/Operational, olay 3077).
 
 # Log
 17000={} {} başlatıldı.

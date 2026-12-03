@@ -241,6 +241,7 @@
 16035=Rilis {} memerlukan WSA-Next {} atau yang lebih baru: perbarui WSA-Next terlebih dahulu.
 16036=Sumber ini menawarkan {0}, lebih lama daripada {1} yang terpasang. WSA-Next kembali ke rilis yang lebih lama hanya jika diminta: Kembalikan versi di jendela, atau install --older.
 16038=Rilis {0} dibuat untuk {1}, sedangkan WSA-Next ini untuk {2}: pilih rilis untuk PC ini.
+16039=Android tidak dimulai: Kontrol Aplikasi Cerdas memblokir WsaClient.exe milik WSA. Selama aktif, Windows hanya menjalankan program yang ditandatangani atau dikenal (Penampil Peristiwa: Microsoft-Windows-CodeIntegrity/Operational, peristiwa 3077).
 
 # Log
 17000={} {} dimulai.

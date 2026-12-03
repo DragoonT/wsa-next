@@ -241,6 +241,7 @@
 16035=Vydání {} vyžaduje WSA-Next {} nebo novější: nejprve aktualizujte WSA-Next.
 16036=Tento zdroj nabízí {0}, starší než nainstalované {1}. WSA-Next se ke staršímu vydání vrací jen na požádání: Vrátit verzi v okně, nebo install --older.
 16038=Vydání {0} je sestaveno pro {1}, tento WSA-Next pro {2}: vyberte vydání pro tento počítač.
+16039=Android se nespustil: Inteligentní řízení aplikací zablokovalo WsaClient.exe z WSA. Dokud je zapnuté, Windows spouští jen podepsané nebo známé programy (Prohlížeč událostí: Microsoft-Windows-CodeIntegrity/Operational, událost 3077).
 
 # Log
 17000={} {} spuštěn.

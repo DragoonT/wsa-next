@@ -241,6 +241,7 @@
 16035=La versión {} necesita WSA-Next {} o posterior: actualice primero WSA-Next.
 16036=Este origen ofrece la {0}, anterior a la {1} instalada. WSA-Next solo vuelve a una versión anterior cuando se le pide: Revertir en la ventana, o install --older.
 16038=La versión {0} está compilada para {1} y este WSA-Next para {2}: elige la versión para este PC.
+16039=Android no se inició: el Control inteligente de aplicaciones bloqueó WsaClient.exe de WSA. Mientras está activado, Windows solo inicia programas firmados o conocidos (Visor de eventos: Microsoft-Windows-CodeIntegrity/Operational, evento 3077).
 
 # Log
 17000=Se inició {} {}.
