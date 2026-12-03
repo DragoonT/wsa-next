@@ -3,6 +3,7 @@
 #include "bluetooth/Bridge.h"
 #include <Windows.h>
 #include <ShlObj.h>
+#include <io.h>
 #include <share.h>
 #include <cstdio>
 #include <filesystem>
@@ -14,15 +15,39 @@ namespace {
 std::mutex g_lock;
 std::function<void(std::string_view)> g_sink;
 
-std::FILE* LogFile() {
-    static std::FILE* file = [] {
-        const std::filesystem::path folder = LogFolder();
-        std::error_code ec;
-        if (folder.empty() || (std::filesystem::create_directories(folder, ec), ec)) return static_cast<std::FILE*>(nullptr);
-        // Shared: the window opens the log while the bridge writes it.
-        return _wfsopen((folder / L"bluetooth.log").c_str(), L"ab", _SH_DENYNO);
-    }();
+// The host runs for weeks: past this size the log becomes bluetooth.old.log (the one before is
+// dropped) and a new one starts.
+constexpr long long kRotateBytes = 2LL * 1024 * 1024;
+std::FILE* g_file = nullptr;
+long long g_size = 0;
+bool g_opened = false;
+
+std::FILE* OpenLog() {
+    const std::filesystem::path folder = LogFolder();
+    std::error_code ec;
+    if (folder.empty() || (std::filesystem::create_directories(folder, ec), ec)) return nullptr;
+    // Shared: the window opens the log while the bridge writes it.
+    std::FILE* file = _wfsopen((folder / L"bluetooth.log").c_str(), L"ab", _SH_DENYNO);
+    g_size = file ? _filelengthi64(_fileno(file)) : 0;
     return file;
+}
+
+std::FILE* LogFile() {
+    if (!g_opened) {
+        g_opened = true;
+        g_file = OpenLog();
+    }
+    return g_file;
+}
+
+// Under g_lock. Another process may hold the log open (the window, a second host while one
+// starts): then the rename fails and this one writes on, trying again after another kRotateBytes.
+void Rotate() {
+    std::fclose(g_file);
+    const std::filesystem::path folder = LogFolder();
+    const bool moved = MoveFileExW((folder / L"bluetooth.log").c_str(), (folder / L"bluetooth.old.log").c_str(), MOVEFILE_REPLACE_EXISTING);
+    g_file = OpenLog();
+    if (!moved) g_size = 0;
 }
 
 }  // namespace
@@ -54,6 +79,8 @@ void LogLine(std::string_view text) {
     if (std::FILE* f = LogFile()) {
         std::fwrite(line.data(), 1, line.size(), f);
         std::fflush(f);
+        g_size += static_cast<long long>(line.size());
+        if (g_size > kRotateBytes) Rotate();
     }
 }
 
