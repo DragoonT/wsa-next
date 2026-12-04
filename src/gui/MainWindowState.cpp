@@ -166,7 +166,9 @@ bool MainWindow::Can(UINT command) const {
     case CmdBtLog: { std::error_code ec; return std::filesystem::exists(Bt::LogFolder() / L"bluetooth.log", ec); }
     case CmdElevation: return !m_removing && Signature::OfficialFeatures();
     case CmdTray:
-    case CmdStopWithLastWindow: return !m_removing && Signature::OfficialFeatures();
+    case CmdStopWithLastWindow:
+    case CmdKeymapper:  // the background host plays key maps
+    case CmdAppsInWindows: return !m_removing && Signature::OfficialFeatures();  // and keeps Android apps out of Windows
     case CmdHelloRememberOff: case CmdHelloRemember5: case CmdHelloRemember30: case CmdHelloRememberLock:
         return !m_removing && Signature::OfficialFeatures();
     // Magisk brings its own su: the link to 0 stays off while Magisk mode is on.

@@ -1,5 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "support/Json.h"
+#include <algorithm>
+#include <charconv>
 #include <cwctype>
 #include <format>
 
@@ -248,6 +250,18 @@ std::optional<std::uint64_t> Value::UInt() const {
     }
     return n;
 }
+
+std::optional<double> Value::Double() const {
+    if (m_kind != Kind::Number || m_text.empty()) return std::nullopt;
+    std::string ascii(m_text.size(), '\0');  // the parser let only digits, sign, '.', 'e' through
+    std::transform(m_text.begin(), m_text.end(), ascii.begin(), [](wchar_t c) { return static_cast<char>(c); });
+    double v = 0;
+    const auto [end, error] = std::from_chars(ascii.data(), ascii.data() + ascii.size(), v);
+    if (error != std::errc{} || end != ascii.data() + ascii.size()) return std::nullopt;
+    return v;
+}
+
+Value Value::Real(double v) { return Number(std::format(L"{}", v)); }
 
 std::optional<bool> Value::Bool() const {
     if (m_kind != Kind::Bool) return std::nullopt;

@@ -14,6 +14,7 @@
     <Filter Include="Host"><UniqueIdentifier>{b7c8d9e0-2f3a-4b5c-9d6e-1f2a3b4c5d6e}</UniqueIdentifier></Filter>
     <Filter Include="Android apps"><UniqueIdentifier>{d2a7c4e9-5b13-4f6a-9e08-7c1b3a5d9f42}</UniqueIdentifier></Filter>
     <Filter Include="Telephony"><UniqueIdentifier>{c4e1f7a2-3b5d-4e6f-8a9b-2c3d4e5f6a7b}</UniqueIdentifier></Filter>
+    <Filter Include="Keymapper"><UniqueIdentifier>{e8b3f1c6-7a24-4d59-b0e1-3f6c8a2d5b97}</UniqueIdentifier></Filter>
     <Filter Include="Resources\Languages"><UniqueIdentifier>{5af5768d-41da-4467-b656-502a2008968b}</UniqueIdentifier></Filter>
   </ItemGroup>
   <ItemGroup>
@@ -36,6 +37,7 @@
     <ClCompile Include="src\apk\Zip.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppManifest.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\Bundle.cpp"><Filter>Android apps</Filter></ClCompile>
+    <ClCompile Include="src\apk\AppsInWindows.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\Transfer.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="third_party\puff\puff.c"><Filter>Third party</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindow.cpp"><Filter>GUI</Filter></ClCompile>
@@ -79,6 +81,7 @@
     <ClInclude Include="src\apk\Zip.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppManifest.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\Bundle.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\apk\AppsInWindows.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\Transfer.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="third_party\puff\puff.h"><Filter>Third party</Filter></ClInclude>
     <ClInclude Include="src\gui\MainWindow.h"><Filter>GUI</Filter></ClInclude>
@@ -119,6 +122,12 @@
     <ClCompile Include="src\host\AdbRelay.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\AdbRelay.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\Guest.cpp"><Filter>Host</Filter></ClCompile>
+    <ClCompile Include="src\keymap\GameWindow.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\Mapper.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\Overlay.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\Profile.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\Session.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\TouchLink.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\bluetooth\ClassicLink.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClInclude Include="src\bluetooth\ClassicLink.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClCompile Include="src\bluetooth\Inquiry.cpp"><Filter>Bluetooth</Filter></ClCompile>
@@ -167,6 +176,13 @@
     <ClInclude Include="src\bluetooth\H4.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClInclude Include="src\bluetooth\Hci.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClInclude Include="src\host\Guest.h"><Filter>Host</Filter></ClInclude>
+    <ClInclude Include="src\keymap\GameWindow.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\Mapper.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\Overlay.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\Profile.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\Session.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\TouchLink.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\TouchProtocol.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\support\HostEvents.h"><Filter>Support</Filter></ClInclude>
     <ClCompile Include="src\support\Signature.cpp"><Filter>Support</Filter></ClCompile>
     <ClInclude Include="src\support\Signature.h"><Filter>Support</Filter></ClInclude>

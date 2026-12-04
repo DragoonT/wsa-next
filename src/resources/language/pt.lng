@@ -492,3 +492,38 @@
 17079=Sem rede: o download continuará assim que houver uma novamente.
 19300=Progresso
 19301=Mais ações
+
+# The keymapper
+19400=Botão
+19401=Joystick
+19402=Câmera
+19403=Mostrar na tela
+19404=Excluir
+19405=Salvar
+19406=Adicione um controle e arraste-o até o botão do jogo. Enter salva, Esc cancela.
+19407=Pressione a tecla dele ou clique nele com um botão do mouse
+19408=Pressione a tecla para cima
+19409=Pressione a tecla para a esquerda
+19410=Pressione a tecla para baixo
+19411=Pressione a tecla para a direita
+19412=Pressione quatro teclas para mudar cima, esquerda, baixo e direita. A roda muda o tamanho.
+19413={} liga e desliga a câmera (pressione outra tecla para trocá-la). A roda muda a velocidade ({}).
+19414=Segure {} para o cursor
+19415=No jogo: {} liga e desliga o mapeamento de teclas, {} abre este editor
+
+# The keymapper in the main window
+11068=Teclado e mouse em jogos
+11069=Ativado
+11070=Como funciona
+11071=Importar um mapeamento de teclas…
+11072=Abrir a pasta de mapeamentos de teclas
+11073=Aplicativos Android no menu Iniciar e nas Configurações
+15049=Teclado e mouse em jogos
+15050=Abra um jogo e pressione Ctrl+Shift+K: o editor do mapeamento de teclas abre sobre ele. Adicione botões, um joystick e uma câmera, arraste-os sobre os controles do jogo e pressione uma tecla para cada um. Enter salva, Esc cancela.\n\nNo jogo:\nF12 liga e desliga o mapeamento de teclas.\nA tecla da câmera (no canto dela) liga e desliga a câmera: então o mouse gira a visão.\nSegure Alt para ter o cursor com a câmera ligada.\nO botão esquerdo do mouse toca onde o cursor aponta.\n\nCada jogo tem seu próprio mapeamento de teclas na pasta de mapeamentos. Um mapeamento de outra pessoa entra por este menu (Importar um mapeamento de teclas).
+15051=Importar um mapeamento de teclas
+15052=Mapeamentos de teclas
+15053=Substituir o mapeamento de teclas?
+15054={} já tem um mapeamento de teclas. Substituí-lo pelo importado?
+15055=Substituir
+17080=Mapeamento de teclas de {} importado: vale a partir da próxima vez que o jogo vier para a frente.
+17081={} não é um mapeamento de teclas que o WSA-Next possa usar: {}

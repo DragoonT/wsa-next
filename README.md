@@ -1155,6 +1155,10 @@ flowchart LR
   sets `no_bluetooth` / `no_config_bluetooth` from that property instead: without the bridge
   Android offers no Bluetooth (rather than a stack that cannot start), and Bluetooth turns
   off cleanly when the bridge stops.
+* VPN apps (`VpnService`, e.g. v2rayNG): WSA 2407's SystemApp also set `no_config_vpn` at every
+  boot. On Android 13 that only locked Settings' VPN page; Android 15's consent dialog closes
+  without asking while it is set, so no VPN app could start. The integration layer clears it at
+  every boot (#45).
 
 ## The private integration layer (`vendor/wsa`)
 
@@ -1491,6 +1495,18 @@ Debugging notes:
   Vulkan path through Dozen in step with ANGLE's compositing, so that Vulkan for apps can stay on.
 * MMS notices that arrive while Android is off (see *Telephony, the limits and edge cases*).
 * Optional stable IP address for the Android side.
+
+## Questions and bug reports
+
+WSA-Next is made by one person on one laptop. How, and why releases come in batches every few
+days, is in [Discussions #44](https://github.com/wesmar/wsa-next/discussions/44). Every report is
+read, and fixes go out with the next release.
+
+* **Something doesn't work:** [open an issue](https://github.com/wesmar/wsa-next/issues/new/choose).
+  The form shows where to find the version and the logs; fill in what you can, and if nothing
+  fits, pick "Something else, or not sure".
+* **Questions and ideas:** [Discussions](https://github.com/wesmar/wsa-next/discussions).
+* **Windows on ARM:** [Discussions #24](https://github.com/wesmar/wsa-next/discussions/24).
 
 ## Support
 

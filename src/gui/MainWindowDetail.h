@@ -60,9 +60,15 @@ enum Command : UINT {
     CmdApps,             // View > Android apps and the "Apps" button: the apps panel (gui/AppsPanel.h)
     CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppsRefresh,  // its context menu
     CmdStopWithLastWindow,  // Android > Stop WSA when the last Android window closes (host/LastWindow.h)
+    CmdKeymapper,           // Android > Keys and mouse in games > on/off (Host::SetKeymapper, keymap/Session.h)
+    CmdKeymapperHelp,       // ... > How it works: the shortcuts
+    CmdKeymapImport,        // ... > Import a key map (keymap/Profile.h)
+    CmdKeymapFolder,        // ... > Open the key maps folder
+    CmdAppsInWindows,       // Android > Android apps in the Start menu and Settings (Host::SetAppsInWindows, #51)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };
+static_assert(CmdAppsInWindows < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
 inline constexpr int kIdApps = 2002;
 

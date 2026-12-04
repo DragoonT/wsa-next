@@ -93,6 +93,12 @@
 #define IDS_MI_APP_COPY                  11065
 #define IDS_MI_APPS_REFRESH              11066
 #define IDS_MI_STOP_WITH_LAST_WINDOW     11067
+#define IDS_MI_KEYMAPPER                 11068
+#define IDS_MI_KEYMAPPER_ON              11069
+#define IDS_MI_KEYMAPPER_HELP            11070
+#define IDS_MI_KEYMAP_IMPORT             11071
+#define IDS_MI_KEYMAP_FOLDER             11072
+#define IDS_MI_APPS_IN_WINDOWS           11073
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -247,6 +253,13 @@
 #define IDS_DISCARD_HEADING              15046
 #define IDS_DISCARD_TEXT                 15047
 #define IDS_DISCARD_OK                   15048
+#define IDS_KEYMAPPER_HELP_HEADING       15049
+#define IDS_KEYMAPPER_HELP_TEXT          15050
+#define IDS_KEYMAP_IMPORT_TITLE          15051
+#define IDS_KEYMAP_FILTER                15052
+#define IDS_KEYMAP_REPLACE_HEADING       15053
+#define IDS_KEYMAP_REPLACE_TEXT          15054
+#define IDS_KEYMAP_REPLACE_OK            15055
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -363,6 +376,8 @@
 #define IDS_LOG_VULKAN_APPS_OFF          17077
 #define IDS_LOG_NETWORK_CHANGED          17078
 #define IDS_LOG_NETWORK_WAIT             17079
+#define IDS_LOG_KEYMAP_IMPORTED          17080
+#define IDS_LOG_KEYMAP_BAD               17081
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -501,4 +516,22 @@
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300
 #define IDS_ACC_MORE                     19301
+
+// The keymapper's overlay and editor (keymap/Overlay)
+#define IDS_KM_TAP                       19400
+#define IDS_KM_JOYSTICK                  19401
+#define IDS_KM_LOOK                      19402
+#define IDS_KM_HINTS                     19403
+#define IDS_KM_DELETE                    19404
+#define IDS_KM_SAVE                      19405
+#define IDS_KM_HELP                      19406
+#define IDS_KM_PRESS_KEY                 19407
+#define IDS_KM_PRESS_UP                  19408
+#define IDS_KM_PRESS_LEFT                19409
+#define IDS_KM_PRESS_DOWN                19410
+#define IDS_KM_PRESS_RIGHT               19411
+#define IDS_KM_JOYSTICK_HELP             19412
+#define IDS_KM_LOOK_HELP                 19413
+#define IDS_KM_FREE_CURSOR               19414
+#define IDS_KM_KEYS                      19415
 #endif

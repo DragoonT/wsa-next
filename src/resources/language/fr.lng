@@ -492,3 +492,38 @@
 17079=Pas de réseau : le téléchargement reprendra dès qu’il y en aura un.
 19300=Progression
 19301=Plus d’actions
+
+# The keymapper
+19400=Bouton
+19401=Joystick
+19402=Caméra
+19403=Afficher à l’écran
+19404=Supprimer
+19405=Enregistrer
+19406=Ajoutez une commande et faites-la glisser sur le bouton du jeu. Entrée enregistre, Échap annule.
+19407=Appuyez sur sa touche ou cliquez dessus avec un bouton de la souris
+19408=Appuyez sur la touche pour aller en haut
+19409=Appuyez sur la touche pour aller à gauche
+19410=Appuyez sur la touche pour aller en bas
+19411=Appuyez sur la touche pour aller à droite
+19412=Appuyez sur quatre touches pour changer haut, gauche, bas et droite. La molette change sa taille.
+19413={} active et désactive la caméra (appuyez sur une autre touche pour la changer). La molette change la vitesse ({}).
+19414=Maintenez {} pour le curseur
+19415=En jeu : {} active et désactive le mappage des touches, {} ouvre cet éditeur
+
+# The keymapper in the main window
+11068=Clavier et souris dans les jeux
+11069=Activé
+11070=Comment ça marche
+11071=Importer un mappage des touches…
+11072=Ouvrir le dossier des mappages des touches
+11073=Applications Android dans le menu Démarrer et les Paramètres
+15049=Clavier et souris dans les jeux
+15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Entrée enregistre, Échap annule.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
+15051=Importer un mappage des touches
+15052=Mappages des touches
+15053=Remplacer le mappage des touches ?
+15054={} a déjà un mappage des touches. Le remplacer par celui importé ?
+15055=Remplacer
+17080=Mappage des touches de {} importé : il s’applique la prochaine fois que le jeu passe au premier plan.
+17081={} n’est pas un mappage des touches utilisable par WSA-Next : {}

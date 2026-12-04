@@ -13,6 +13,7 @@
 #include "install/Package.h"
 #include "install/Setup.h"
 #include "install/Traces.h"
+#include "keymap/Profile.h"
 #include "support/Browser.h"
 #include "support/Config.h"
 #include "support/HostEvents.h"
@@ -23,6 +24,7 @@
 #include <shellapi.h>
 #include <algorithm>
 #include <format>
+#include <fstream>
 
 #pragma comment(lib, "shell32.lib")
 
@@ -87,6 +89,20 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdStopWithLastWindow:
         if (auto r = Host::SetStopWithLastWindow(!Host::StopWithLastWindowEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdKeymapper:
+        if (auto r = Host::SetKeymapper(!Host::KeymapperEnabled()); !r) Log(Level::Error, r.error());
+        break;
+    case CmdAppsInWindows:
+        if (auto r = Host::SetAppsInWindows(!Host::AppsInWindowsEnabled()); !r) Log(Level::Error, r.error());
+        break;
+    case CmdKeymapperHelp: Inform(m_hwnd, Text::Get(IDS_KEYMAPPER_HELP_HEADING), Text::Get(IDS_KEYMAPPER_HELP_TEXT)); break;
+    case CmdKeymapImport: ImportKeymap(); break;
+    case CmdKeymapFolder: {
+        std::error_code ec;
+        std::filesystem::create_directories(Keymap::ProfileFolder(), ec);
+        ShellExecuteW(m_hwnd, L"open", Keymap::ProfileFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        break;
+    }
     case CmdCancel:
         m_worker.request_stop();
         SetStatus(Level::Warning, Text::Get(IDS_STATUS_CANCELING));
@@ -624,6 +640,43 @@ void MainWindow::PickApk() {
         OpenApk(path);
         CoTaskMemFree(path);
     }
+}
+
+// A key map from someone else (or a backup): checked like the host reads it, then saved under
+// its game's package, where the host takes it the next time the game comes to the front.
+void MainWindow::ImportKeymap() {
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf())))) return;
+    const std::wstring name = Text::Get(IDS_KEYMAP_FILTER);
+    const COMDLG_FILTERSPEC filter[] = {{name.c_str(), L"*.json"}};
+    dialog->SetFileTypes(1, filter);
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM);
+    dialog->SetTitle(Text::Get(IDS_KEYMAP_IMPORT_TITLE).c_str());
+    if (FAILED(dialog->Show(m_hwnd))) return;
+    ComPtr<IShellItem> item;
+    PWSTR picked = nullptr;
+    if (FAILED(dialog->GetResult(item.GetAddressOf())) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &picked))) return;
+    const std::filesystem::path file = picked;
+    CoTaskMemFree(picked);
+
+    std::ifstream in(file, std::ios::binary);
+    std::string text;
+    text.resize(256 * 1024);  // a key map is a few kilobytes
+    in.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<std::size_t>(in.gcount()));
+    auto profile = Keymap::ParseProfile(text);
+    if (!profile) {
+        Log(Level::Error, Text::Format(IDS_LOG_KEYMAP_BAD, file.filename().wstring(), profile.error()));
+        return;
+    }
+    if (Keymap::LoadProfile(profile->package) &&
+        !Confirm(m_hwnd, Text::Get(IDS_KEYMAP_REPLACE_HEADING), Text::Format(IDS_KEYMAP_REPLACE_TEXT, profile->package),
+                 Text::Get(IDS_KEYMAP_REPLACE_OK)))
+        return;
+    if (auto r = Keymap::SaveProfile(*profile); !r) Log(Level::Error, r.error());
+    else Log(Level::Success, Text::Format(IDS_LOG_KEYMAP_IMPORTED, profile->package));
 }
 
 namespace {

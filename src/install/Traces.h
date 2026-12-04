@@ -47,6 +47,16 @@ std::vector<std::wstring> AndroidAppTraces();
 // leaves them behind when an app is removed (#40); call it only for a package Android does not have.
 void RemoveAndroidAppTraces(const std::wstring& package);
 
+// Android apps kept out of Windows (setting "AppsInWindows" off, Apk::RunAppsHiding; #51).
+// %LOCALAPPDATA%\WSA-Next\Hidden apps: WsaClient's Start menu shortcuts moved out of the Start menu
+// (WSA-Next's apps panel still lists and starts them from here).
+std::filesystem::path HiddenShortcutsFolder();
+// `hide`: WsaClient's "Installed apps" entries of Android apps get SystemComponent=1, which hides
+// an entry from Settings > Apps and Programs and Features, and their RegisteredApplications values
+// (Settings > Default apps) move under WSA-Next's settings. False puts back only what an earlier
+// call took. Returns how many entries and values changed.
+unsigned HideAndroidAppEntries(bool hide);
+
 // Total size of the files below `folder` (0 when it does not exist).
 std::uint64_t FolderSize(const std::filesystem::path& folder);
 

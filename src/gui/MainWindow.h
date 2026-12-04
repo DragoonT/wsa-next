@@ -124,6 +124,7 @@ private:
     void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
     void ToggleGraphics(bool vulkanForApps);  // OpenGL ES 3.1 / Vulkan for Android apps (experimental)
     void PickApk();                 // File > Install Android app
+    void ImportKeymap();            // Android > Keys and mouse in games > Import a key map
     void OpenApk(const std::wstring& file);  // "WSA-Next.exe open-apk <file>" as a process of its own
     void DroppedFiles(HDROP drop);  // files dropped on the window
     void BackupData();              // File > Back up Android data

@@ -10,6 +10,10 @@
 #include "host/Host.h"
 #include "support/Signature.h"
 #include "host/Guest.h"
+#include "keymap/GameWindow.h"
+#include "keymap/Profile.h"
+#include "keymap/Session.h"
+#include "keymap/TouchLink.h"
 #include "bluetooth/Log.h"
 #include "core/Install.h"
 #include "core/Magisk.h"
@@ -28,9 +32,13 @@
 #include "telephony/AtModem.h"
 #include "telephony/Modem.h"
 #include <Windows.h>
+#include <dxgi1_6.h>
 #include <objbase.h>
+#include <wrl/client.h>
+#pragma comment(lib, "dxgi.lib")
 #include <algorithm>
 #include <charconv>
+#include <cwchar>
 #include <cwctype>
 #include <format>
 #include <optional>
@@ -111,6 +119,39 @@ std::wstring HelloRememberText(std::uint32_t minutes) {
     return std::format(L"for {} minutes", minutes);
 }
 
+// The PC's memory: installed, and what Windows can use (an integrated GPU keeps a part of it).
+std::wstring MemoryText() {
+    ULONGLONG installedKb = 0;
+    MEMORYSTATUSEX status{sizeof status};
+    std::wstring text;
+    if (GetPhysicallyInstalledSystemMemory(&installedKb)) text = FormatBytes(installedKb * 1024) + L" installed";
+    if (GlobalMemoryStatusEx(&status)) text += (text.empty() ? L"" : L", ") + FormatBytes(status.ullTotalPhys) + L" usable";
+    return text.empty() ? L"unknown" : text;
+}
+
+// The GPU WsaClient renders Android on: WSA picks it with IDXGIFactory6::EnumAdapterByGpuPreference
+// from its GraphicsPreference (0 or none high performance, 1 minimum power, 2 a GPU named in WSA
+// Settings), and the driver's version, which most graphics reports need.
+std::wstring AndroidGpuText() {
+    DWORD preference = 0, size = sizeof preference;
+    RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\WSA", L"GraphicsPreference", RRF_RT_REG_DWORD, nullptr, &preference, &size);
+    Microsoft::WRL::ComPtr<IDXGIFactory6> factory;
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf())))) return L"unknown";
+    const DXGI_GPU_PREFERENCE order = preference == 1 ? DXGI_GPU_PREFERENCE_MINIMUM_POWER : DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE;
+    Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+    for (UINT i = 0; SUCCEEDED(factory->EnumAdapterByGpuPreference(i, order, IID_PPV_ARGS(adapter.ReleaseAndGetAddressOf()))); ++i) {
+        DXGI_ADAPTER_DESC1 desc{};
+        if (FAILED(adapter->GetDesc1(&desc)) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
+        std::wstring text = desc.Description;
+        LARGE_INTEGER umd{};
+        if (SUCCEEDED(adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &umd)))
+            text += std::format(L", driver {}.{}.{}.{}", HIWORD(umd.HighPart), LOWORD(umd.HighPart), HIWORD(umd.LowPart), LOWORD(umd.LowPart));
+        if (preference == 2) text += L" (WSA Settings may name another GPU)";
+        return text;
+    }
+    return L"none (no hardware GPU)";
+}
+
 int Status(Console& con, const Args& args) {
     const Core::SystemInfo s = Core::Inspect();
     const Signature::Origin origin = Signature::Check();
@@ -120,15 +161,20 @@ int Status(Console& con, const Args& args) {
                                                           : origin == Signature::Origin::OtherSigner ? L"unofficial (signed by someone else)"
                                                                                                      : L"modified after signing"));
     con.Line(std::format(L"Windows                   {}", s.Version()));
+    con.Line(std::format(L"Memory (PC)               {}", MemoryText()));
     con.Line(std::format(L"Supported                 {}", s.Supported() ? L"yes" : L"no (Windows 11 required)"));
     con.Line(std::format(L"Virtual Machine Platform  {}", YesNo(s.virtualMachinePlatform)));
     con.Line(std::format(L"Developer mode            {}", s.developerMode ? L"on" : L"off"));
     if (s.NeedsPatch()) con.Line(L"WSAPatch                  needed on this build");
-    if (s.package)
+    if (s.package) {
         con.Line(std::format(L"WSA package               {} ({}{})", s.package->version, s.package->location.wstring(),
                              s.package->developmentMode ? L"" : L", Microsoft Store"));
-    else
+        const std::uint64_t vm = Install::VmMemory();
+        con.Line(std::format(L"Memory for Android        {}", vm ? FormatBytes(vm) : std::wstring(L"WSA's default")));
+    } else {
         con.Line(L"WSA package               not registered");
+    }
+    con.Line(std::format(L"GPU for Android           {}", AndroidGpuText()));
     const fs::path folder = FolderOf(args);
     const Core::InstalledState state = Core::ReadState(folder);
     con.Line(std::format(L"Install folder            {}", folder.wstring()));
@@ -321,6 +367,86 @@ int Bluetooth(Console& con, const Args& args) {
     Bt::SetLogSink(nullptr);
     return result == Bt::BridgeResult::Stopped ? kOk : kUnavailable;
 }
+
+#ifdef _DEBUG
+std::stop_source g_touchStop;
+
+BOOL WINAPI StopTouch(DWORD) {
+    g_touchStop.request_stop();
+    return TRUE;
+}
+
+// Debug builds, the keymapper's parts:
+//   touch tap <x> <y>  one tap through the keymapper's touchscreen in Android, x and y from 0 to 1
+//                      across Android's display
+//   touch watch        the game window in the foreground, as it changes, until Ctrl+C
+//   touch play         the keymapper with the key maps in %LOCALAPPDATA%\WSA-Next\keymaps, until Ctrl+C
+int TouchTest(Console& con, const Args& args) {
+    if (!args.positional.empty() && Lower(args.positional[0]) == L"play") {
+        if (!IsElevated()) {
+            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+            return kUnavailable;
+        }
+        con.Line(std::format(L"key maps: {}", Keymap::ProfileFolder().wstring()));
+        Bt::SetLogSink([&con](std::string_view line) { con.Line(FromUtf8(line)); });
+        SetConsoleCtrlHandler(StopTouch, TRUE);
+        Keymap::RunKeymapper(g_touchStop.get_token());
+        SetConsoleCtrlHandler(StopTouch, FALSE);
+        Bt::SetLogSink(nullptr);
+        return kOk;
+    }
+    if (!args.positional.empty() && Lower(args.positional[0]) == L"watch") {
+        SetConsoleCtrlHandler(StopTouch, TRUE);
+        Keymap::RunGameWindowWatch(g_touchStop.get_token(), [&con](const std::optional<Keymap::GameWindow>& game) {
+            if (!game) {
+                con.Line(L"no Android app in the foreground");
+                return;
+            }
+            const RECT& c = game->content;
+            con.Line(std::format(L"{}  Android {},{} - {},{} ({}x{}), caption {}, dpi {}", game->package, c.left, c.top, c.right, c.bottom,
+                                 c.right - c.left, c.bottom - c.top, c.top - game->client.top, game->dpi));
+        });
+        SetConsoleCtrlHandler(StopTouch, FALSE);
+        return kOk;
+    }
+    if (!IsElevated()) {
+        con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+        return kUnavailable;
+    }
+    auto fraction = [](const std::wstring& text) -> std::optional<double> {
+        wchar_t* end = nullptr;
+        const double v = std::wcstod(text.c_str(), &end);
+        if (end == text.c_str() || *end || v < 0.0 || v > 1.0) return std::nullopt;
+        return v;
+    };
+    const auto x = args.positional.size() == 3 ? fraction(args.positional[1]) : std::nullopt;
+    const auto y = args.positional.size() == 3 ? fraction(args.positional[2]) : std::nullopt;
+    if (args.positional.empty() || Lower(args.positional[0]) != L"tap" || !x || !y) {
+        con.Err(L"touch tap <x> <y>   (0 to 1 across Android's display)\ntouch watch\ntouch play\n");
+        return kUsage;
+    }
+    Bt::SetLogSink([&con](std::string_view line) { con.Line(FromUtf8(line)); });
+    int result = kOk;
+    {
+        Keymap::TouchLink link;
+        if (WaitForSingleObject(link.ConnectedEvent(), 60'000) != WAIT_OBJECT_0) {
+            con.Status(Level::Error, L"Android's touchscreen did not connect within a minute (is wsa-touch running?)");
+            result = kUnavailable;
+        } else {
+            Keymap::Touch::Contact finger;
+            finger.flags = Keymap::Touch::kDown;
+            finger.x = static_cast<std::uint16_t>(*x * Keymap::Touch::kMaxCoordinate + 0.5);
+            finger.y = static_cast<std::uint16_t>(*y * Keymap::Touch::kMaxCoordinate + 0.5);
+            link.Send({&finger, 1});
+            finger.flags = 0;
+            link.Send({&finger, 1});
+            con.Status(Level::Success, std::format(L"tap at {}, {} sent", finger.x, finger.y));
+        }
+    }
+    Bt::SetLogSink(nullptr);
+    return result;
+}
+#endif
 
 std::stop_source g_helloStop;
 
@@ -652,6 +778,11 @@ std::wstring HelpText() {
         L"  auto-stop [on|off]   stop WSA as soon as the last Android window closes (off by default: WSA\n"
         L"                       stops on its own after a while; music and Bluetooth audio from apps without\n"
         L"                       a window would end too)\n"
+        L"  keymapper [on|off]   keys and the mouse as fingers for games that have a key map (on by\n"
+        L"                       default; F12 in the game turns its key map on and off)\n"
+        L"  apps-in-windows [on|off]\n"
+        L"                       Android apps in the Start menu and in Settings > Apps (on by default;\n"
+        L"                       off: they stay installed in Android and in WSA-Next's apps panel)\n"
         L"  verify [folder]      check that the installed Android is an official release, unchanged\n"
         L"  version              print the version\n"
         L"  lng-export <file>    write the English strings (start of a translation)\n"
@@ -756,6 +887,9 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"install") return Install(con, args);
     if (args.command == L"uninstall") return Uninstall(con, args);
     if (args.command == L"bluetooth") return Bluetooth(con, args);
+#ifdef _DEBUG
+    if (args.command == L"touch") return TouchTest(con, args);
+#endif
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
     if (args.command == L"auto-stop") {
@@ -775,6 +909,44 @@ int Run(int argc, wchar_t** argv) {
         }
         con.Status(Level::Success, value == L"on" ? L"WSA stops when the last Android window closes (the background host follows them)"
                                                   : L"WSA stops on its own again (\"As needed\": after a while without activity)");
+        return kOk;
+    }
+    if (args.command == L"keymapper") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Keymapper for games  {}  (key maps: {})", Host::KeymapperEnabled() ? L"on" : L"off",
+                                 Keymap::ProfileFolder().wstring()));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"keymapper: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetKeymapper(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, value == L"on" ? L"keys and the mouse play games that have a key map" : L"the keymapper is off");
+        return kOk;
+    }
+    if (args.command == L"apps-in-windows") {
+        // #51: Android apps in the Start menu and Settings > Apps, or kept out by the background host.
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Android apps in the Start menu and Settings  {}", Host::AppsInWindowsEnabled() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"apps-in-windows: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetAppsInWindows(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, value == L"on" ? L"Android apps are in the Start menu and Settings again"
+                                                  : L"Android apps stay out of the Start menu and Settings (still installed in Android, "
+                                                    L"and in WSA-Next's apps panel)");
         return kOk;
     }
     if (args.command == L"share-folders") {

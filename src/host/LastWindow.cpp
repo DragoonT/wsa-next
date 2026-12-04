@@ -41,13 +41,16 @@ bool OfWsaClient(HWND window) {
     return name.size() == 13 && _wcsnicmp(name.data(), L"WsaClient.exe", 13) == 0;
 }
 
-// A visible top-level window WsaClient shows for an Android app.
+}  // namespace
+
 bool AndroidWindow(HWND window) {
-    if (!IsWindowVisible(window) || GetAncestor(window, GA_PARENT) != GetDesktopWindow()) return false;
+    if (!window || !IsWindowVisible(window) || GetAncestor(window, GA_PARENT) != GetDesktopWindow()) return false;
     wchar_t name[256];
     const int length = GetClassNameW(window, name, static_cast<int>(std::size(name)));
     return length > 0 && PackageLike(std::wstring_view(name, static_cast<std::size_t>(length))) && OfWsaClient(window);
 }
+
+namespace {
 
 // The watch's state: WinEvent callbacks come on this thread, through its messages.
 struct Watch {

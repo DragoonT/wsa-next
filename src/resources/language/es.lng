@@ -492,3 +492,38 @@
 17079=Sin red: la descarga continuará en cuanto vuelva a haber una.
 19300=Progreso
 19301=Más acciones
+
+# The keymapper
+19400=Botón
+19401=Joystick
+19402=Cámara
+19403=Mostrar en pantalla
+19404=Eliminar
+19405=Guardar
+19406=Añada un control y arrástrelo sobre el botón del juego. Intro guarda, Esc cancela.
+19407=Pulse su tecla o haga clic en él con un botón del ratón
+19408=Pulse la tecla para arriba
+19409=Pulse la tecla para la izquierda
+19410=Pulse la tecla para abajo
+19411=Pulse la tecla para la derecha
+19412=Pulse cuatro teclas para cambiar arriba, izquierda, abajo y derecha. La rueda cambia su tamaño.
+19413={} activa y desactiva la cámara (pulse otra tecla para cambiarla). La rueda cambia la velocidad ({}).
+19414=Mantenga {} para el cursor
+19415=En el juego: {} activa y desactiva el mapeo de teclas, {} abre este editor
+
+# The keymapper in the main window
+11068=Teclado y ratón en juegos
+11069=Activado
+11070=Cómo funciona
+11071=Importar un mapeo de teclas…
+11072=Abrir la carpeta de mapeos de teclas
+11073=Aplicaciones de Android en el menú Inicio y en Configuración
+15049=Teclado y ratón en juegos
+15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Enter guarda, Esc cancela.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).
+15051=Importar un mapeo de teclas
+15052=Mapeos de teclas
+15053=¿Reemplazar el mapeo de teclas?
+15054={} ya tiene un mapeo de teclas. ¿Reemplazarlo por el importado?
+15055=Reemplazar
+17080=Mapeo de teclas de {} importado: se usará la próxima vez que el juego pase al primer plano.
+17081={} no es un mapeo de teclas que WSA-Next pueda usar: {}

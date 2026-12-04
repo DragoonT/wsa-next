@@ -492,3 +492,38 @@
 17079=Brak sieci: pobieranie wznowi się, gdy tylko sieć wróci.
 19300=Postęp
 19301=Więcej działań
+
+# The keymapper
+19400=Przycisk
+19401=Joystick
+19402=Kamera
+19403=Pokazuj na ekranie
+19404=Usuń
+19405=Zapisz
+19406=Dodaj kontrolkę i przeciągnij ją na przycisk gry. Enter zapisuje, Esc anuluje.
+19407=Naciśnij jej klawisz albo kliknij ją przyciskiem myszy
+19408=Naciśnij klawisz ruchu w górę
+19409=Naciśnij klawisz ruchu w lewo
+19410=Naciśnij klawisz ruchu w dół
+19411=Naciśnij klawisz ruchu w prawo
+19412=Naciśnij cztery klawisze, by zmienić górę, lewo, dół i prawo. Kółko myszy zmienia rozmiar.
+19413={} włącza i wyłącza kamerę (naciśnij inny klawisz, żeby go zmienić). Kółko myszy zmienia szybkość ({}).
+19414=Przytrzymaj {}, by użyć kursora
+19415=W grze: {} włącza i wyłącza mapowanie klawiszy, {} otwiera ten edytor
+
+# The keymapper in the main window
+11068=Klawiatura i mysz w grach
+11069=Włączone
+11070=Jak to działa
+11071=Importuj mapowanie klawiszy…
+11072=Otwórz folder mapowań klawiszy
+11073=Aplikacje Androida w menu Start i Ustawieniach
+15049=Klawiatura i mysz w grach
+15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Enter zapisuje, Esc anuluje.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
+15051=Importuj mapowanie klawiszy
+15052=Mapowania klawiszy
+15053=Zastąpić mapowanie klawiszy?
+15054={} ma już mapowanie klawiszy. Zastąpić je importowanym?
+15055=Zastąp
+17080=Zaimportowano mapowanie klawiszy dla {}: zadziała, gdy gra następnym razem znajdzie się na wierzchu.
+17081={} to nie jest mapowanie klawiszy, którego WSA-Next może użyć: {}

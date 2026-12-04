@@ -492,3 +492,38 @@
 17079=Không có mạng: quá trình tải sẽ tiếp tục ngay khi có mạng trở lại.
 19300=Tiến độ
 19301=Thao tác khác
+
+# The keymapper
+19400=Nút
+19401=Cần điều khiển
+19402=Camera
+19403=Hiển thị trên màn hình
+19404=Xóa
+19405=Lưu
+19406=Thêm một điều khiển và kéo nó lên nút của trò chơi. Enter để lưu, Esc để hủy.
+19407=Nhấn phím của nó hoặc nhấp vào nó bằng một nút chuột
+19408=Nhấn phím để đi lên
+19409=Nhấn phím để sang trái
+19410=Nhấn phím để đi xuống
+19411=Nhấn phím để sang phải
+19412=Nhấn bốn phím để đổi lên, trái, xuống và phải. Cuộn chuột để đổi kích thước.
+19413={} bật và tắt camera (nhấn phím khác để đổi). Cuộn chuột để đổi tốc độ ({}).
+19414=Giữ {} để dùng con trỏ
+19415=Trong trò chơi: {} bật và tắt ánh xạ phím, {} mở trình chỉnh sửa này
+
+# The keymapper in the main window
+11068=Bàn phím và chuột trong trò chơi
+11069=Bật
+11070=Cách hoạt động
+11071=Nhập ánh xạ phím…
+11072=Mở thư mục ánh xạ phím
+11073=Ứng dụng Android trong menu Start và Cài đặt
+15049=Bàn phím và chuột trong trò chơi
+15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Enter để lưu, Esc để hủy.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).
+15051=Nhập ánh xạ phím
+15052=Ánh xạ phím
+15053=Thay thế ánh xạ phím?
+15054={} đã có ánh xạ phím. Thay bằng ánh xạ vừa nhập?
+15055=Thay thế
+17080=Đã nhập ánh xạ phím cho {}: có hiệu lực vào lần tới trò chơi ở phía trước.
+17081={} không phải là ánh xạ phím mà WSA-Next dùng được: {}

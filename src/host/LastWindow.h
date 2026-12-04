@@ -8,9 +8,14 @@
 #pragma once
 #include <stop_token>
 
+struct HWND__;
+
 namespace WN::Host {
 
 // Runs on its own thread until `stop`.
 void RunLastWindowWatch(std::stop_token stop);
+
+// A visible top-level window WsaClient shows for an Android app (also the keymapper's game window).
+bool AndroidWindow(::HWND__* window);
 
 }  // namespace WN::Host

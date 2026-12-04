@@ -425,31 +425,36 @@ std::vector<LauncherApp> LauncherApps() {
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)))
         alias = std::filesystem::path(local) / L"Microsoft" / L"WindowsApps" / Config::kPackageFamily / L"WsaClient.exe";
     CoTaskMemFree(local);
-    std::error_code ec;
-    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
-        if (it->path().extension() != L".lnk") continue;
-        Microsoft::WRL::ComPtr<IShellLinkW> link;
-        Microsoft::WRL::ComPtr<IPersistFile> file;
-        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
-            FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
-            continue;
-        wchar_t arguments[1024]{};
-        if (FAILED(link->GetArguments(arguments, 1024))) continue;
-        const std::wstring_view text(arguments);
-        const std::size_t at = text.find(L"wsa://");
-        if (at == std::wstring_view::npos) continue;
-        std::wstring package(text.substr(at + 6));
-        package = package.substr(0, package.find_first_of(L" \"/"));
-        // "system": WSA-Next's own entry for Android's Settings starts Android itself, not an app.
-        if (package.empty() || package == L"system") continue;
-        wchar_t icon[MAX_PATH]{};
-        int index = 0;
-        if (FAILED(link->GetIconLocation(icon, MAX_PATH, &index))) icon[0] = 0;
-        wchar_t target[MAX_PATH * 2]{};
-        const bool wsaAlias = !alias.empty() && text == L"/launch wsa://" + package &&
-            link->GetPath(target, static_cast<int>(std::size(target)), nullptr, SLGP_RAWPATH) == S_OK &&
-            _wcsicmp(target, alias.c_str()) == 0;
-        found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index, wsaAlias});
+    // Also those WSA-Next keeps out of the Start menu while Android apps stay out of Windows (#51).
+    for (const std::filesystem::path& shortcuts : {folder, Install::HiddenShortcutsFolder()}) {
+        std::error_code ec;
+        for (std::filesystem::directory_iterator it(shortcuts, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->path().extension() != L".lnk") continue;
+            Microsoft::WRL::ComPtr<IShellLinkW> link;
+            Microsoft::WRL::ComPtr<IPersistFile> file;
+            if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
+                FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
+                continue;
+            wchar_t arguments[1024]{};
+            if (FAILED(link->GetArguments(arguments, 1024))) continue;
+            const std::wstring_view text(arguments);
+            const std::size_t at = text.find(L"wsa://");
+            if (at == std::wstring_view::npos) continue;
+            std::wstring package(text.substr(at + 6));
+            package = package.substr(0, package.find_first_of(L" \"/"));
+            // "system": WSA-Next's own entry for Android's Settings starts Android itself, not an app.
+            if (package.empty() || package == L"system") continue;
+            // A shortcut in both folders for a moment (moved back while WsaClient wrote it again): once.
+            if (std::ranges::any_of(found, [&](const LauncherApp& app) { return app.package == package; })) continue;
+            wchar_t icon[MAX_PATH]{};
+            int index = 0;
+            if (FAILED(link->GetIconLocation(icon, MAX_PATH, &index))) icon[0] = 0;
+            wchar_t target[MAX_PATH * 2]{};
+            const bool wsaAlias = !alias.empty() && text == L"/launch wsa://" + package &&
+                link->GetPath(target, static_cast<int>(std::size(target)), nullptr, SLGP_RAWPATH) == S_OK &&
+                _wcsicmp(target, alias.c_str()) == 0;
+            found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index, wsaAlias});
+        }
     }
     return found;
 }

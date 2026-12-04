@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cwctype>
 #include <format>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -212,6 +213,35 @@ bool IsAndroidAppEntry(const std::wstring& key, const std::wstring& package) {
            StringValue(key, L"AndroidPackageName") == package;
 }
 
+// --- Android apps kept out of Windows (#51) ----------------------------------------------------
+
+// Set next to SystemComponent=1 in an "Installed apps" entry that WSA-Next hid: only those are shown again.
+constexpr wchar_t kHiddenMarker[] = L"WsaNextHidden";
+// The RegisteredApplications values of hidden apps, by their names, meanwhile.
+constexpr wchar_t kHiddenRegistrations[] = L"Software\\KVC\\WSA-Next\\HiddenRegisteredApps";
+constexpr wchar_t kRegisteredApplications[] = L"Software\\RegisteredApplications";
+
+std::optional<DWORD> DwordValue(const std::wstring& path, const wchar_t* name) {
+    DWORD value = 0;
+    DWORD bytes = sizeof value;
+    if (RegGetValueW(HKEY_CURRENT_USER, path.c_str(), name, RRF_RT_REG_DWORD, nullptr, &value, &bytes) != ERROR_SUCCESS) return std::nullopt;
+    return value;
+}
+
+bool SetString(const wchar_t* path, const std::wstring& name, const std::wstring& value) {
+    const auto bytes = static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t));
+    return RegSetKeyValueW(HKEY_CURRENT_USER, path, name.c_str(), REG_SZ, value.c_str(), bytes) == ERROR_SUCCESS;
+}
+
+// The "Installed apps" entries of Android apps: their package names.
+std::set<std::wstring> AndroidAppEntries() {
+    std::set<std::wstring> apps;
+    const std::wstring uninstall = std::wstring(kCurrentVersion) + L"\\Uninstall";
+    for (const auto& name : SubKeys(uninstall))
+        if (IsPackageName(name) && IsAndroidAppEntry(uninstall + L"\\" + name, name)) apps.insert(name);
+    return apps;
+}
+
 }  // namespace
 
 TraceReport RemoveTraces(const fs::path& folder, const LogFn& log) {
@@ -283,6 +313,10 @@ TraceReport RemoveTraces(const fs::path& folder, const LogFn& log) {
     for (wchar_t c : folderPrefix) mrtPrefix += c == L'\\' ? std::wstring(L"%5C") : std::wstring(1, c);
     clean.KeysStartingWith(L"Software\\Classes\\Local Settings\\MrtCache", mrtPrefix);
 
+    // What WSA-Next kept out of Windows for these apps (#51): their shortcuts and Default apps values.
+    RemoveShortcuts(clean, HiddenShortcutsFolder(), false, folderPrefix);
+    clean.Key(kHiddenRegistrations);
+
     // Shortcuts: Start menu, desktop, taskbar pins.
     RemoveShortcuts(clean, KnownFolder(FOLDERID_Programs), true, folderPrefix);
     RemoveShortcuts(clean, KnownFolder(FOLDERID_Desktop), false, folderPrefix);
@@ -345,6 +379,10 @@ void RemoveAndroidAppTraces(const std::wstring& package) {
             progIds.insert(name);
     RemoveProgIds(clean, classKeys, progIds);
     clean.Key(cv + L"\\Notifications\\Settings\\" + family + L"!" + package);
+    // Its Default apps registration, if WSA-Next keeps it while Android apps stay out of Windows.
+    for (const auto& name : ValueNames(kHiddenRegistrations))
+        if (_wcsicmp(StringValue(kHiddenRegistrations, name.c_str()).c_str(), (entry + L"\\Capabilities").c_str()) == 0)
+            clean.Value(kHiddenRegistrations, name);
     // Its icons: "<package>.ico" and ".png", and the jump list icons in "<package>\".
     if (const fs::path data = PackageDataFolder(); !data.empty()) {
         const fs::path local = data / L"LocalState";
@@ -355,6 +393,58 @@ void RemoveAndroidAppTraces(const std::wstring& package) {
     }
     const TraceReport& report = clean.Report();
     if (report.keys || report.values) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+
+fs::path HiddenShortcutsFolder() {
+    const fs::path local = KnownFolder(FOLDERID_LocalAppData);
+    return local.empty() ? fs::path() : local / L"WSA-Next" / L"Hidden apps";
+}
+
+unsigned HideAndroidAppEntries(bool hide) {
+    unsigned changed = 0;
+    const std::wstring uninstall = std::wstring(kCurrentVersion) + L"\\Uninstall";
+    const auto apps = AndroidAppEntries();
+    for (const auto& app : apps) {
+        const std::wstring entry = uninstall + L"\\" + app;
+        // Hidden: whoever hid it, it stays as it is. Shown again: only what WSA-Next hid.
+        if (hide ? DwordValue(entry, L"SystemComponent") == 1u : DwordValue(entry, kHiddenMarker) != 1u) continue;
+        RegKey key;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, entry.c_str(), 0, KEY_SET_VALUE, key.put()) != ERROR_SUCCESS) continue;
+        if (hide) {
+            const DWORD one = 1;
+            if (RegSetValueExW(key.get(), L"SystemComponent", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&one), sizeof one) != ERROR_SUCCESS)
+                continue;
+            RegSetValueExW(key.get(), kHiddenMarker, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&one), sizeof one);
+        } else {
+            RegDeleteValueW(key.get(), L"SystemComponent");
+            RegDeleteValueW(key.get(), kHiddenMarker);
+        }
+        ++changed;
+    }
+    if (hide) {
+        // Default apps: the values that point to these entries' Capabilities, kept before they go.
+        const std::wstring prefix = uninstall + L"\\";
+        for (const auto& name : ValueNames(kRegisteredApplications)) {
+            const std::wstring target = StringValue(kRegisteredApplications, name.c_str());
+            if (!StartsWith(target, prefix)) continue;
+            const std::wstring app = target.substr(prefix.size(), target.find(L'\\', prefix.size()) - prefix.size());
+            if (!apps.contains(app) || !SetString(kHiddenRegistrations, name, target)) continue;
+            if (RegDeleteKeyValueW(HKEY_CURRENT_USER, kRegisteredApplications, name.c_str()) == ERROR_SUCCESS) ++changed;
+        }
+    } else {
+        for (const auto& name : ValueNames(kHiddenRegistrations)) {
+            const std::wstring target = StringValue(kHiddenRegistrations, name.c_str());
+            // Only for an entry that is still there: its app may have gone meanwhile.
+            RegKey capabilities;
+            const bool present =
+                !target.empty() && RegOpenKeyExW(HKEY_CURRENT_USER, target.c_str(), 0, KEY_QUERY_VALUE, capabilities.put()) == ERROR_SUCCESS;
+            const bool restored = present && SetString(kRegisteredApplications, name, target);
+            if (restored) ++changed;
+            if (restored || !present) RegDeleteKeyValueW(HKEY_CURRENT_USER, kHiddenRegistrations, name.c_str());
+        }
+    }
+    if (changed) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    return changed;
 }
 
 namespace {

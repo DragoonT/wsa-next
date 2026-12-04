@@ -81,6 +81,14 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(android);
     item(android, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
     item(android, CmdTray, IDS_MI_TRAY);
+    item(android, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
+    m.AddSeparator(android);
+    HMENU keymapper = m.AddSubmenu(android, Text::Get(IDS_MI_KEYMAPPER));
+    item(keymapper, CmdKeymapper, IDS_MI_KEYMAPPER_ON);
+    item(keymapper, CmdKeymapperHelp, IDS_MI_KEYMAPPER_HELP);
+    m.AddSeparator(keymapper);
+    item(keymapper, CmdKeymapImport, IDS_MI_KEYMAP_IMPORT);
+    item(keymapper, CmdKeymapFolder, IDS_MI_KEYMAP_FOLDER);
 
     HMENU view = m.AddMenu(Text::Get(IDS_MENU_VIEW));
     item(view, CmdApps, IDS_MI_APPS, L"Ctrl+P");
@@ -198,6 +206,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
                 break;
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdStopWithLastWindow: checked = Host::StopWithLastWindowEnabled(); break;
+            case CmdKeymapper: checked = Host::KeymapperEnabled(); break;
+            case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;
             case CmdHelloRemember30: checked = remember == 30; break;

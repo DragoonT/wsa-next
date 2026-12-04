@@ -492,3 +492,38 @@
 17079=Tidak ada jaringan: unduhan akan dilanjutkan begitu jaringan tersedia lagi.
 19300=Kemajuan
 19301=Tindakan lainnya
+
+# The keymapper
+19400=Tombol
+19401=Joystick
+19402=Kamera
+19403=Tampilkan di layar
+19404=Hapus
+19405=Simpan
+19406=Tambahkan kontrol lalu seret ke tombol game. Enter menyimpan, Esc membatalkan.
+19407=Tekan tombolnya, atau klik dengan tombol mouse
+19408=Tekan tombol untuk atas
+19409=Tekan tombol untuk kiri
+19410=Tekan tombol untuk bawah
+19411=Tekan tombol untuk kanan
+19412=Tekan empat tombol untuk mengubah atas, kiri, bawah, dan kanan. Gulir untuk mengubah ukurannya.
+19413={} menyalakan dan mematikan kamera (tekan tombol lain untuk menggantinya). Gulir untuk mengubah kecepatan ({}).
+19414=Tahan {} untuk kursor
+19415=Di dalam game: {} menyalakan dan mematikan pemetaan tombol, {} membuka editor ini
+
+# The keymapper in the main window
+11068=Keyboard dan mouse di game
+11069=Aktif
+11070=Cara kerjanya
+11071=Impor pemetaan tombol…
+11072=Buka folder pemetaan tombol
+11073=Aplikasi Android di menu Start dan Pengaturan
+15049=Keyboard dan mouse di game
+15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Enter menyimpan, Esc membatalkan.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
+15051=Impor pemetaan tombol
+15052=Pemetaan tombol
+15053=Ganti pemetaan tombol?
+15054={} sudah punya pemetaan tombol. Ganti dengan yang diimpor?
+15055=Ganti
+17080=Pemetaan tombol untuk {} diimpor: berlaku saat game berikutnya berada di depan.
+17081={} bukan pemetaan tombol yang dapat digunakan WSA-Next: {}

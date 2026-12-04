@@ -492,3 +492,38 @@
 17079=Kein Netzwerk: Der Download geht weiter, sobald wieder eines da ist.
 19300=Fortschritt
 19301=Weitere Aktionen
+
+# The keymapper
+19400=Schaltfläche
+19401=Joystick
+19402=Kamera
+19403=Auf dem Bildschirm zeigen
+19404=Löschen
+19405=Speichern
+19406=Steuerelement hinzufügen und auf die Schaltfläche des Spiels ziehen. Enter speichert, Esc bricht ab.
+19407=Die Taste drücken oder mit einer Maustaste daraufklicken
+19408=Taste für oben drücken
+19409=Taste für links drücken
+19410=Taste für unten drücken
+19411=Taste für rechts drücken
+19412=Vier Tasten drücken, um oben, links, unten und rechts zu ändern. Das Mausrad ändert die Größe.
+19413={} schaltet die Kamera ein und aus (zum Ändern eine andere Taste drücken). Das Mausrad ändert das Tempo ({}).
+19414={} halten für den Mauszeiger
+19415=Im Spiel: {} schaltet die Tastenbelegung ein und aus, {} öffnet diesen Editor
+
+# The keymapper in the main window
+11068=Tastatur und Maus in Spielen
+11069=Ein
+11070=So funktioniert es
+11071=Tastenbelegung importieren…
+11072=Ordner der Tastenbelegungen öffnen
+11073=Android-Apps im Startmenü und in den Einstellungen
+15049=Tastatur und Maus in Spielen
+15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Enter speichert, Esc bricht ab.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
+15051=Tastenbelegung importieren
+15052=Tastenbelegungen
+15053=Tastenbelegung ersetzen?
+15054={} hat bereits eine Tastenbelegung. Durch die importierte ersetzen?
+15055=Ersetzen
+17080=Tastenbelegung für {} importiert: Sie gilt, sobald das Spiel das nächste Mal im Vordergrund ist.
+17081={} ist keine Tastenbelegung, die WSA-Next verwenden kann: {}

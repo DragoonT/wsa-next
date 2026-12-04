@@ -50,7 +50,8 @@ struct AppEntry {
 Result<std::vector<AppEntry>> ListApps(std::stop_token stop, bool startAndroid = true);
 
 // The apps WSA put in the Start menu (WsaClient writes "<label>.lnk" running "WsaClient /launch
-// wsa://<package>" for every app with a launcher entry, built in or not). Read without Android.
+// wsa://<package>" for every app with a launcher entry, built in or not), and those WSA-Next moved
+// out of it (apk/AppsInWindows.h). Read without Android.
 struct LauncherApp {
     std::wstring package, label;
     std::filesystem::path shortcut;

@@ -35,6 +35,7 @@ public:
         v.m_text = std::move(text);
         return v;
     }
+    static Value Real(double v);  // shortest text that reads back as v
 
     [[nodiscard]] Kind kind() const noexcept { return m_kind; }
     [[nodiscard]] bool IsObject() const noexcept { return m_kind == Kind::Object; }
@@ -43,6 +44,7 @@ public:
     // Typed access: nullopt when the value has another type.
     [[nodiscard]] std::optional<std::wstring> String() const;
     [[nodiscard]] std::optional<std::uint64_t> UInt() const;
+    [[nodiscard]] std::optional<double> Double() const;  // any number (the keymapper's positions)
     [[nodiscard]] std::optional<bool> Bool() const;
     [[nodiscard]] const Array& Items() const;   // empty unless an array
     [[nodiscard]] const Object& Members() const;  // empty unless an object

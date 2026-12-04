@@ -492,3 +492,38 @@
 17079=Ağ yok: indirme, ağ yeniden bağlandığı anda devam edecek.
 19300=İlerleme
 19301=Diğer işlemler
+
+# The keymapper
+19400=Düğme
+19401=Joystick
+19402=Kamera
+19403=Ekranda göster
+19404=Sil
+19405=Kaydet
+19406=Bir kontrol ekleyin ve oyunun düğmesinin üzerine sürükleyin. Enter kaydeder, Esc iptal eder.
+19407=Tuşuna basın veya üzerine bir fare düğmesiyle tıklayın
+19408=Yukarı için tuşa basın
+19409=Sol için tuşa basın
+19410=Aşağı için tuşa basın
+19411=Sağ için tuşa basın
+19412=Yukarı, sol, aşağı ve sağı değiştirmek için dört tuşa basın. Tekerlek boyutunu değiştirir.
+19413={} kamerayı açıp kapatır (değiştirmek için başka bir tuşa basın). Tekerlek hızı değiştirir ({}).
+19414=İmleç için {} tuşunu basılı tutun
+19415=Oyunda: {} tuş eşlemeyi açar ve kapatır, {} bu düzenleyiciyi açar
+
+# The keymapper in the main window
+11068=Oyunlarda klavye ve fare
+11069=Açık
+11070=Nasıl çalışır
+11071=Tuş eşleme içe aktar…
+11072=Tuş eşlemeleri klasörünü aç
+11073=Başlat menüsünde ve Ayarlar'da Android uygulamaları
+15049=Oyunlarda klavye ve fare
+15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Enter kaydeder, Esc iptal eder.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
+15051=Tuş eşleme içe aktar
+15052=Tuş eşlemeleri
+15053=Tuş eşleme değiştirilsin mi?
+15054={} için zaten bir tuş eşleme var. İçe aktarılanla değiştirilsin mi?
+15055=Değiştir
+17080={} için tuş eşleme içe aktarıldı: oyun bir sonraki sefer öne geldiğinde geçerli olur.
+17081={}, WSA-Next'in kullanabileceği bir tuş eşleme değil: {}

@@ -110,6 +110,12 @@
     <ClCompile Include="src\bluetooth\Hci.cpp" />
     <ClCompile Include="src\host\AdbRelay.cpp" />
     <ClCompile Include="src\host\Guest.cpp" />
+    <ClCompile Include="src\keymap\GameWindow.cpp" />
+    <ClCompile Include="src\keymap\Mapper.cpp" />
+    <ClCompile Include="src\keymap\Overlay.cpp" />
+    <ClCompile Include="src\keymap\Profile.cpp" />
+    <ClCompile Include="src\keymap\Session.cpp" />
+    <ClCompile Include="src\keymap\TouchLink.cpp" />
     <ClCompile Include="src\bluetooth\ClassicLink.cpp" />
     <ClCompile Include="src\bluetooth\Inquiry.cpp" />
     <ClCompile Include="src\bluetooth\Presence.cpp" />
@@ -136,6 +142,7 @@
     <ClCompile Include="src\apk\Zip.cpp" />
     <ClCompile Include="src\apk\AppManifest.cpp" />
     <ClCompile Include="src\apk\Bundle.cpp" />
+    <ClCompile Include="src\apk\AppsInWindows.cpp" />
     <ClCompile Include="src\apk\Transfer.cpp" />
     <ClCompile Include="src\gui\MainWindow.cpp" />
     <ClCompile Include="src\gui\MainWindowAccess.cpp" />
@@ -203,6 +210,13 @@
     <ClInclude Include="src\bluetooth\Hci.h" />
     <ClInclude Include="src\host\AdbRelay.h" />
     <ClInclude Include="src\host\Guest.h" />
+    <ClInclude Include="src\keymap\GameWindow.h" />
+    <ClInclude Include="src\keymap\Mapper.h" />
+    <ClInclude Include="src\keymap\Overlay.h" />
+    <ClInclude Include="src\keymap\Profile.h" />
+    <ClInclude Include="src\keymap\Session.h" />
+    <ClInclude Include="src\keymap\TouchLink.h" />
+    <ClInclude Include="src\keymap\TouchProtocol.h" />
     <ClInclude Include="src\support\HostEvents.h" />
     <ClInclude Include="src\bluetooth\ClassicLink.h" />
     <ClInclude Include="src\bluetooth\Inquiry.h" />
@@ -229,6 +243,7 @@
     <ClInclude Include="src\apk\Zip.h" />
     <ClInclude Include="src\apk\AppManifest.h" />
     <ClInclude Include="src\apk\Bundle.h" />
+    <ClInclude Include="src\apk\AppsInWindows.h" />
     <ClInclude Include="src\apk\Transfer.h" />
     <ClInclude Include="src\gui\MainWindow.h" />
     <ClInclude Include="src\gui\MainWindowDetail.h" />

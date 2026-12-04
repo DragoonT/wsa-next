@@ -492,3 +492,38 @@
 17079=Nessuna rete: il download riprenderà non appena ce ne sarà di nuovo una.
 19300=Avanzamento
 19301=Altre azioni
+
+# The keymapper
+19400=Pulsante
+19401=Joystick
+19402=Visuale
+19403=Mostra sullo schermo
+19404=Elimina
+19405=Salva
+19406=Aggiungi un controllo e trascinalo sul pulsante del gioco. Invio salva, Esc annulla.
+19407=Premi il suo tasto o fai clic su di esso con un pulsante del mouse
+19408=Premi il tasto per su
+19409=Premi il tasto per sinistra
+19410=Premi il tasto per giù
+19411=Premi il tasto per destra
+19412=Premi quattro tasti per cambiare su, sinistra, giù e destra. La rotellina ne cambia la dimensione.
+19413={} attiva e disattiva la visuale (premi un altro tasto per cambiarlo). La rotellina cambia la velocità ({}).
+19414=Tieni premuto {} per il cursore
+19415=Nel gioco: {} attiva e disattiva la mappatura dei tasti, {} apre questo editor
+
+# The keymapper in the main window
+11068=Tastiera e mouse nei giochi
+11069=Attivo
+11070=Come funziona
+11071=Importa una mappatura dei tasti…
+11072=Apri la cartella delle mappature dei tasti
+11073=App Android nel menu Start e in Impostazioni
+15049=Tastiera e mouse nei giochi
+15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Invio salva, Esc annulla.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).
+15051=Importa una mappatura dei tasti
+15052=Mappature dei tasti
+15053=Sostituire la mappatura dei tasti?
+15054={} ha già una mappatura dei tasti. Sostituirla con quella importata?
+15055=Sostituisci
+17080=Mappatura dei tasti di {} importata: vale dalla prossima volta che il gioco passa in primo piano.
+17081={} non è una mappatura dei tasti che WSA-Next può usare: {}

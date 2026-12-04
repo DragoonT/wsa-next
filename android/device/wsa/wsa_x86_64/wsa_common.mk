@@ -120,6 +120,13 @@ PRODUCT_PACKAGES_DEBUG += \
 PRODUCT_PACKAGES_DEBUG += \
     wsa-magisk
 
+# The keymapper's touchscreen: WSA-Next on Windows turns keys and the mouse into fingers for
+# games and sends them over vsock (only from the Windows host); wsa-touch plays them through a
+# uinput multi-touch device, so games see a real touchscreen (device/wsa/wsa_x86_64/touch).
+PRODUCT_PACKAGES += \
+    wsa-touch \
+    wsa-next-touch.idc
+
 # App data backup (WSA 2407 had none): the backup service only starts when the device
 # declares the feature.
 PRODUCT_COPY_FILES += \

@@ -10,6 +10,10 @@
 //                              notification-area icon
 //   the last-window watch      while "Stop WSA when the last Android window closes" is on
 //                              (setting "StopWithLastWindow", host/LastWindow.h)
+//   the keymapper              while it is on (setting "Keymapper", on by default; src/keymap): keys
+//                              and the mouse as fingers for games that have a key map
+//   Android apps out of Windows while "AppsInWindows" is off (on by default; apk/AppsInWindows.h):
+//                              WsaClient's Start menu shortcuts and Settings > Apps entries hidden
 // One instance per session (named mutex). The window and the command line control it through
 // named events (stop, reload settings); the Task Scheduler task "WSA-Next" starts it at logon with
 // the highest privileges (both bridges need administrator rights). Closing the window does not
@@ -80,6 +84,17 @@ void SetHelloRememberMinutes(std::uint32_t minutes);
 // host/LastWindow.h): applied to the running host like Bluetooth.
 [[nodiscard]] bool StopWithLastWindowEnabled();
 Result<> SetStopWithLastWindow(bool enabled);
+
+// The keymapper for games (setting "Keymapper", on by default; src/keymap/Session.h): applied to
+// the running host like Bluetooth. It does nothing for an app without a key map.
+[[nodiscard]] bool KeymapperEnabled();
+Result<> SetKeymapper(bool enabled);
+
+// Android apps in the Start menu and in Settings > Apps (setting "AppsInWindows", on by default;
+// apk/AppsInWindows.h, #51). Off: the host keeps them out as WsaClient writes them (it is started
+// for that); on again: back at once, also without a running host. The apps stay in Android.
+[[nodiscard]] bool AppsInWindowsEnabled();
+Result<> SetAppsInWindows(bool shown);
 
 // The host's icon in the notification area (setting "Tray", on by default; src/host/Tray.h).
 [[nodiscard]] bool TrayEnabled();
