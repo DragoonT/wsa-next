@@ -114,6 +114,7 @@ std::wstring HelloRememberText(std::uint32_t minutes) {
 int Status(Console& con, const Args& args) {
     const Core::SystemInfo s = Core::Inspect();
     const Signature::Origin origin = Signature::Check();
+    con.Line(std::format(L"WSA-Next version          {} ({})", Config::kAppVersion, Config::kArch));
     con.Line(std::format(L"WSA-Next build            {}", origin == Signature::Origin::Official      ? L"official (publisher signature)"
                                                           : origin == Signature::Origin::Unsigned    ? L"unofficial (not signed)"
                                                           : origin == Signature::Origin::OtherSigner ? L"unofficial (signed by someone else)"
@@ -145,12 +146,8 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off (WSA stops on its own after a while)"));
     if (Install::SmartAppControlOn()) con.Line(L"Smart App Control         on: Windows starts only signed or well-known programs");
-    if constexpr (Config::kHostGraphics) {
-        con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
-        con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
-    } else {
-        con.Line(L"OpenGL ES                 3.0 (OpenGL ES 3.1 and Vulkan for apps: x64 only)");
-    }
+    con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
+    con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
     return kOk;
 }
 
@@ -923,11 +920,6 @@ int Run(int argc, wchar_t** argv) {
         // OpenGL ES 3.1 / Vulkan for Android apps (experimental): shown, or switched from Android's
         // next start ("stop" restarts it now; the window restarts a running Android itself).
         const bool gles = args.command == L"gles31";
-        if constexpr (!Config::kHostGraphics) {
-            con.Status(Level::Warning, std::format(L"{}: not in the {} build (it needs WSA-Next's host graphics libraries, x64 only)",
-                                                   args.command, Config::kArch));
-            return kFailed;
-        }
         if (args.positional.empty()) {
             if (gles) con.Line(std::format(L"OpenGL ES  {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
             else con.Line(std::format(L"Vulkan for apps  {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
@@ -961,6 +953,9 @@ int Run(int argc, wchar_t** argv) {
         for (const Apk::AppEntry& app : *apps)
             con.Line(std::format(L"{:<32} {:<48} {}", app.label.empty() ? L"-" : app.label, app.package, app.versionCode));
         con.Line(std::format(L"{} app(s) installed by the user", apps->size()));
+        // Android runs now: the Start menu and "Installed apps" lose what WsaClient left of removed apps (#40).
+        auto launcher = Apk::LauncherApps();
+        Apk::ReconcileLauncherApps(launcher, {});
         return kOk;
     }
     if (args.command == L"uninstall-apk" || args.command == L"clear-data") {

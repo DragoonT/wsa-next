@@ -7,6 +7,7 @@
 # Read by the private integration layer (vendor/wsa/wsa-vendor.mk) to pick Microsoft's ARM64 files.
 WSA_ARCH := arm64
 
+$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, device/wsa/wsa_x86_64/wsa_common.mk)
 
 # 64-bit only. Snapdragon X (Qualcomm Oryon) runs no 32-bit ARM code, and Microsoft's vendor image

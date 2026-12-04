@@ -170,6 +170,48 @@ void RemoveShortcuts(Cleaner& clean, const fs::path& folder, bool recursive, std
     for (const auto& lnk : found) clean.Shortcut(lnk);
 }
 
+// Deletes the ProgIDs `ids` and the references to them in the per-user "Open with" lists of file
+// types (`classKeys`: the subkeys of HKCU\Software\Classes).
+void RemoveProgIds(Cleaner& clean, const std::vector<std::wstring>& classKeys, const std::set<std::wstring>& ids) {
+    if (ids.empty()) return;
+    const std::wstring classes = L"Software\\Classes";
+    for (const auto& type : classKeys) {
+        if (!type.starts_with(L'.')) continue;
+        const std::wstring openWith = classes + L"\\" + type + L"\\OpenWithProgids";
+        for (const auto& value : ValueNames(openWith))
+            if (ids.contains(value)) clean.Value(openWith, value);
+    }
+    for (const auto& id : ids) clean.Key(classes + L"\\" + id);
+}
+
+// An Android package name ("com.example.app"): letters, digits and '_' in parts joined by dots.
+// Anything else is no app of WSA's, and never becomes part of a path or a registry key.
+bool IsPackageName(std::wstring_view name) {
+    if (name.empty() || name.size() > 255 || name.front() == L'.' || name.back() == L'.' || name.find(L'.') == std::wstring_view::npos)
+        return false;
+    wchar_t previous = 0;
+    for (const wchar_t c : name) {
+        const bool allowed = (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'_' || c == L'.';
+        if (!allowed || (c == L'.' && previous == L'.')) return false;
+        previous = c;
+    }
+    return true;
+}
+
+// The app a wsa.* ProgID opens: "...\<family>\WsaClient.exe" /launch wsa://<package> %1.
+std::wstring LaunchedPackage(std::wstring_view command) {
+    const std::size_t at = command.find(L"wsa://");
+    if (at == std::wstring_view::npos || !Contains(command, kFamily)) return {};
+    const std::wstring_view rest = command.substr(at + 6);
+    return std::wstring(rest.substr(0, rest.find_first_of(L" \"/")));
+}
+
+// WsaClient's "Installed apps" entry of `package`: named after it, its icon in WSA's package data.
+bool IsAndroidAppEntry(const std::wstring& key, const std::wstring& package) {
+    return Contains(StringValue(key, L"DisplayIcon"), L"\\Packages\\" + std::wstring(kFamily) + L"\\") &&
+           StringValue(key, L"AndroidPackageName") == package;
+}
+
 }  // namespace
 
 TraceReport RemoveTraces(const fs::path& folder, const LogFn& log) {
@@ -207,15 +249,7 @@ TraceReport RemoveTraces(const fs::path& folder, const LogFn& log) {
     for (const auto& name : classKeys)
         if (StartsWith(name, L"wsa.") && Contains(StringValue(classes + L"\\" + name + L"\\Shell\\Open\\Command", nullptr), family))
             progIds.insert(name);
-    if (!progIds.empty()) {
-        for (const auto& type : classKeys) {
-            if (!type.starts_with(L'.')) continue;
-            const std::wstring openWith = classes + L"\\" + type + L"\\OpenWithProgids";
-            for (const auto& value : ValueNames(openWith))
-                if (progIds.contains(value)) clean.Value(openWith, value);
-        }
-    }
-    for (const auto& id : progIds) clean.Key(classes + L"\\" + id);
+    RemoveProgIds(clean, classKeys, progIds);
 
     // Per-app records named after the package: notifications, Start tiles, window sizes, background
     // access, privacy consent (and the consent of the install folder's executables).
@@ -262,6 +296,65 @@ TraceReport RemoveTraces(const fs::path& folder, const LogFn& log) {
 fs::path PackageDataFolder() {
     const fs::path local = KnownFolder(FOLDERID_LocalAppData);
     return local.empty() ? fs::path() : local / L"Packages" / kFamily;
+}
+
+std::vector<std::wstring> AndroidAppTraces() {
+    std::set<std::wstring> packages;
+    const std::wstring uninstall = std::wstring(kCurrentVersion) + L"\\Uninstall";
+    for (const auto& name : SubKeys(uninstall))
+        if (IsPackageName(name) && IsAndroidAppEntry(uninstall + L"\\" + name, name)) packages.insert(name);
+    const std::wstring classes = L"Software\\Classes";
+    for (const auto& name : SubKeys(classes)) {
+        if (!StartsWith(name, L"wsa.")) continue;
+        std::wstring package = LaunchedPackage(StringValue(classes + L"\\" + name + L"\\Shell\\Open\\Command", nullptr));
+        if (IsPackageName(package)) packages.insert(std::move(package));
+    }
+    // "<package>.ico" in LocalState: WsaClient's icon of every app it lists.
+    if (const fs::path data = PackageDataFolder(); !data.empty()) {
+        std::error_code ec;
+        for (fs::directory_iterator it(data / L"LocalState", fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+             it.increment(ec)) {
+            std::error_code e;
+            if (!it->is_regular_file(e) || _wcsicmp(it->path().extension().c_str(), L".ico") != 0) continue;
+            std::wstring package = it->path().stem().wstring();
+            if (IsPackageName(package)) packages.insert(std::move(package));
+        }
+    }
+    return {packages.begin(), packages.end()};
+}
+
+void RemoveAndroidAppTraces(const std::wstring& package) {
+    if (!IsPackageName(package)) return;
+    const LogFn quiet = [](std::wstring) {};  // best effort: what stays is tried again next time
+    Cleaner clean(quiet);
+    const std::wstring cv = kCurrentVersion;
+    const std::wstring family(kFamily);
+    const std::wstring entry = cv + L"\\Uninstall\\" + package;
+    if (IsAndroidAppEntry(entry, package)) {
+        const std::wstring registered = L"Software\\RegisteredApplications";
+        const std::wstring capabilities = entry + L"\\Capabilities";
+        for (const auto& name : ValueNames(registered))
+            if (_wcsicmp(StringValue(registered, name.c_str()).c_str(), capabilities.c_str()) == 0) clean.Value(registered, name);
+        clean.Key(entry);
+    }
+    const std::wstring classes = L"Software\\Classes";
+    const auto classKeys = SubKeys(classes);
+    std::set<std::wstring> progIds;
+    for (const auto& name : classKeys)
+        if (StartsWith(name, L"wsa.") && LaunchedPackage(StringValue(classes + L"\\" + name + L"\\Shell\\Open\\Command", nullptr)) == package)
+            progIds.insert(name);
+    RemoveProgIds(clean, classKeys, progIds);
+    clean.Key(cv + L"\\Notifications\\Settings\\" + family + L"!" + package);
+    // Its icons: "<package>.ico" and ".png", and the jump list icons in "<package>\".
+    if (const fs::path data = PackageDataFolder(); !data.empty()) {
+        const fs::path local = data / L"LocalState";
+        std::error_code ec;
+        fs::remove(local / (package + L".ico"), ec);
+        fs::remove(local / (package + L".png"), ec);
+        fs::remove_all(local / package, ec);
+    }
+    const TraceReport& report = clean.Report();
+    if (report.keys || report.values) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
 namespace {

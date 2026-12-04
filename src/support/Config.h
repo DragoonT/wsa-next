@@ -10,7 +10,7 @@ inline constexpr wchar_t kAppTitle[] = L"WSA-Next";
 // Major.minor.patch, compared field by field (core/Update.h) and as WSA-Next Setup's ProductVersion
 // (Windows Installer compares three fields, the third at most 65535): every published build of
 // WSA-Next.exe raises the patch number, or the update does not reach anyone.
-inline constexpr wchar_t kAppVersion[] = L"0.2.0";
+inline constexpr wchar_t kAppVersion[] = L"0.2.1";
 inline constexpr wchar_t kCopyright[] = L"© 2026 Marek Wesołowski - wesmar";
 inline constexpr wchar_t kExeName[] = L"WSA-Next.exe";
 inline constexpr wchar_t kRegKey[] = L"Software\\KVC\\WSA-Next";
@@ -32,14 +32,12 @@ inline constexpr wchar_t kSupportUrl[] = L"https://kvc.pl/wsa-next";
 inline constexpr wchar_t kManifestAsset[] = L"manifest.json";
 // The architecture of this build. A release is built for one architecture (manifest "arch", absent:
 // x64) and WSA-Next installs only releases of its own. Windows on ARM has its own GitHub release
-// (a test build, announced in Discussions), mirror and local folders. Our host graphics libraries
-// (ANGLE, Dozen) and the switches built on them are x64 only.
+// (a test build, announced in Discussions), mirror and local folders.
 #if defined(_M_ARM64)
 inline constexpr wchar_t kArch[] = L"arm64";
 inline constexpr wchar_t kComponentsTag[] = L"arm64-preview";
 inline constexpr wchar_t kMirrorManifest[] = L"https://kvc.pl/android-arm64/manifest.json";
 inline constexpr wchar_t kLocalManifest[] = L"http://localhost/wsa-next-arm64/manifest.json";
-inline constexpr bool kHostGraphics = false;
 #else
 inline constexpr wchar_t kArch[] = L"x64";
 inline constexpr wchar_t kComponentsTag[] = L"components";
@@ -47,7 +45,6 @@ inline constexpr wchar_t kMirrorManifest[] = L"https://kvc.pl/android/manifest.j
 // A release built from source and served on this computer: the folder package-release.sh writes,
 // published by any local web server as /wsa-next.
 inline constexpr wchar_t kLocalManifest[] = L"http://localhost/wsa-next/manifest.json";
-inline constexpr bool kHostGraphics = true;
 #endif
 
 // The Windows package. WSA-Next registers Microsoft's WSA 2407 package from its own folder and keeps

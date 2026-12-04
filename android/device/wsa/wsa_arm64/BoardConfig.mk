@@ -1,19 +1,15 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Board configuration for Android 15 on the WSA 2407 host, Windows on ARM.
-# Generic ARMv8-A like AOSP's generic_arm64, with 32-bit ARM as the second architecture (WSA's
-# ARM64 vendor partition has both). The vendor sets the processor variant ART and bionic tune
-# for at run time (dalvik.vm.isa.arm64.variant, ro.bionic.cpu_variant).
+# Generic ARMv8-A like AOSP's generic_arm64, 64-bit only: Snapdragon X (Qualcomm Oryon) runs no
+# 32-bit ARM code, and with a 32-bit second architecture "prefer32" modules (mediaserver,
+# drmserver) were built 32-bit and never started, so every MediaPlayer call hung (#24). The
+# vendor sets the processor variant ART and bionic tune for at run time
+# (dalvik.vm.isa.arm64.variant, ro.bionic.cpu_variant).
 
 TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_VARIANT := generic
 TARGET_CPU_ABI := arm64-v8a
-
-TARGET_2ND_ARCH := arm
-TARGET_2ND_ARCH_VARIANT := armv8-a
-TARGET_2ND_CPU_VARIANT := generic
-TARGET_2ND_CPU_ABI := armeabi-v7a
-TARGET_2ND_CPU_ABI2 := armeabi
 
 include build/make/target/board/BoardConfigMainlineCommon.mk
 

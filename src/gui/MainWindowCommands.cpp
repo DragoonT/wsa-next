@@ -343,9 +343,12 @@ void MainWindow::OnStopDone(Guest::VmStop result) {
     Log(level, Text::Get(id));
     SetStatus(level, Text::Get(id));
     UpdateControls();
-    // Magisk mode changed: the Android that was running comes back with it (or without it).
-    if (std::exchange(m_relaunchAfterStop, false) && (result == Guest::VmStop::ShutDown || result == Guest::VmStop::Terminated)) {
-        if (auto r = Install::LaunchAndroidSettings(); !r) Log(Level::Error, r.error());
+    // A settings change requested a restart. The guest may already have stopped on its own.
+    if (std::exchange(m_relaunchAfterStop, false) && result != Guest::VmStop::Failed) {
+        if (auto r = Install::LaunchAndroidSettings(); !r) {
+            Log(Level::Error, r.error());
+            SetStatus(Level::Error, r.error());
+        }
     }
 }
 

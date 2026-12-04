@@ -35,8 +35,8 @@ and current Windows Insider builds work as well. Still on Windows 10 (version 20
 separate, legacy build installs the same Android release:
 [WSA-Next for Windows 10](https://github.com/wesmar/wsa-next/releases/tag/windows10).
 Windows on ARM (Snapdragon X)? An experimental ARM64 build is in
-[Discussions #24](https://github.com/wesmar/wsa-next/discussions/24): it installs, its kernel
-boots, Android does not start yet.
+[Discussions #24](https://github.com/wesmar/wsa-next/discussions/24): Android starts and runs
+64-bit apps (Snapdragon X has no 32-bit ARM, so 32-bit-only apps do not run).
 
 **1. Install.** Run `WSA-Next.msi`, then press **Install** in WSA-Next. Windows asks for administrator rights;
 WSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows

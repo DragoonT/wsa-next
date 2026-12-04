@@ -212,12 +212,13 @@ void AppsPanel::Load() {
         } comExit{com};
         auto loaded = std::make_unique<Loaded>();
         loaded->generation = generation;
-        const auto launcher = Apk::LauncherApps();
+        auto launcher = Apk::LauncherApps();
         // Which apps are the user's: from an Android that runs now (not started for the panel),
         // else as it listed them the last time.
         std::vector<Apk::AppEntry> mine;
         if (auto live = Apk::ListApps(stop, false)) {
             loaded->live = loaded->known = true;
+            Apk::ReconcileLauncherApps(launcher, stop);
             std::wstring keep;  // "<package>\t<label>" lines
             for (const auto& a : *live) keep += a.package + L'\t' + a.label + L'\n';
             Settings::Write(kUserAppsSetting, keep);

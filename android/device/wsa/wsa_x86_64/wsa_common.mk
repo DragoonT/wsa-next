@@ -11,9 +11,9 @@
 
 PRODUCT_USE_DYNAMIC_PARTITIONS := false
 
-# Generic 64/32-bit system image. WSA for Android 13 shipped the same kind of
-# generic ("mainline") system, with all host integration living elsewhere.
-$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
+# Generic system image (64/32-bit on x86_64, 64-bit only on ARM64: each product inherits its
+# core_64_bit*.mk first). WSA for Android 13 shipped the same kind of generic ("mainline")
+# system, with all host integration living elsewhere.
 $(call inherit-product, $(SRC_TARGET_DIR)/product/generic_system.mk)
 PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := true
 

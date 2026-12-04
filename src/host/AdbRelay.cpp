@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <mstcpip.h>
 #include <Windows.h>
 #include "host/AdbRelay.h"
 #include "bluetooth/Log.h"
@@ -8,9 +9,11 @@
 #include "install/Package.h"
 #include <algorithm>
 #include <atomic>
+#include <format>
 #include <list>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -124,6 +127,43 @@ void RunRelay(std::stop_token stop) {
     }
     closeListener();
     Bt::Log("adb: relay stopped");
+    WSACleanup();
+}
+
+void ForgetInAdbServer() {
+    constexpr std::uint16_t kAdbServerPort = 5037;
+    WSADATA wsa{};
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return;
+    for (const char* serial : {"127.0.0.1:58526", "localhost:58526"}) {
+        const SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (s == INVALID_SOCKET) break;
+        // Windows repeats a refused connection to its own address for about two seconds; without
+        // an adb server the answer must come at once.
+        TCP_INITIAL_RTO_PARAMETERS rto{TCP_INITIAL_RTO_UNSPECIFIED_RTT, TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS};
+        DWORD bytes = 0;
+        WSAIoctl(s, SIO_TCP_INITIAL_RTO, &rto, sizeof rto, nullptr, 0, &bytes, nullptr, nullptr);
+        // A server that does not answer is left alone: stopping WSA never hangs on it.
+        const DWORD limitMs = 2000;
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&limitMs), sizeof limitMs);
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&limitMs), sizeof limitMs);
+        sockaddr_in server{};
+        server.sin_family = AF_INET;
+        server.sin_port = htons(kAdbServerPort);
+        server.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        if (connect(s, reinterpret_cast<const sockaddr*>(&server), sizeof server) != 0) {
+            closesocket(s);
+            break;  // no adb server: nothing to forget
+        }
+        // The adb server's protocol: 4 hex digits of length, then the request; it answers "OKAY" or
+        // "FAIL" (a device it does not know), each followed by a message.
+        const std::string body = std::string("host:disconnect:") + serial;
+        const std::string request = std::format("{:04x}{}", body.size(), body);
+        char answer[4];
+        if (send(s, request.data(), static_cast<int>(request.size()), 0) == static_cast<int>(request.size()) &&
+            recv(s, answer, sizeof answer, MSG_WAITALL) == sizeof answer && std::string_view(answer, 4) == "OKAY")
+            Bt::Log("adb: the adb server forgot {}", serial);
+        closesocket(s);
+    }
     WSACleanup();
 }
 

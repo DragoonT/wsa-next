@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "install/Package.h"
+#include "host/AdbRelay.h"
 #include "host/Guest.h"
 #include "support/Config.h"
 #include "support/Handle.h"
@@ -389,7 +390,12 @@ Guest::VmStop Stop() {
     const auto package = FindWsa();
     if (!package) return Guest::VmStop::NotRunning;
     KernelHandle client;
-    return Guest::StopVm([&] { client = StartShutdown(package->location); }, 30000);
+    return Guest::StopVm(
+        [&] {
+            Adb::ForgetInAdbServer();  // its reconnection would start Android again at once
+            client = StartShutdown(package->location);
+        },
+        30000);
 }
 
 void DefaultWsaSettings() {
@@ -511,7 +517,10 @@ constexpr wchar_t kGraphicsBackend[] = L"GraphicsBackend";  // read by WSA-Next'
 bool Gles31() { return _wcsicmp(Settings::Read(kGraphicsBackend).c_str(), L"vulkan") == 0; }
 
 Result<> SetGles31(bool enabled) {
-    Settings::Write(kGraphicsBackend, enabled ? L"vulkan" : L"d3d11");
+    const std::wstring backend = enabled ? L"vulkan" : L"d3d11";
+    const LSTATUS status = RegSetKeyValueW(HKEY_CURRENT_USER, Config::kRegKey, kGraphicsBackend, REG_SZ,
+                                           backend.c_str(), static_cast<DWORD>((backend.size() + 1) * sizeof(wchar_t)));
+    if (status != ERROR_SUCCESS) return Fail(ErrorText(Text::Get(IDS_MI_GLES31), static_cast<unsigned long>(status)));
     return {};
 }
 

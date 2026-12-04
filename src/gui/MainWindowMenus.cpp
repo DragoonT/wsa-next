@@ -66,10 +66,8 @@ void MainWindow::BuildMenus() {
     item(memory, CmdMemoryDefault, IDS_MI_MEMORY_DEFAULT, L"", true);
     for (std::size_t i = 0; i < std::size(kMemorySizesGb); ++i)
         m.AddItem(memory, static_cast<UINT>(CmdMemory4 + i), Text::Format(IDS_MI_MEMORY_GB, kMemorySizesGb[i]), {}, true);
-    if constexpr (Config::kHostGraphics) {  // built on WSA-Next's own host graphics libraries (x64)
-        item(android, CmdGles31, IDS_MI_GLES31);
-        item(android, CmdVulkanApps, IDS_MI_VULKAN_APPS);
-    }
+    item(android, CmdGles31, IDS_MI_GLES31);  // built on WSA-Next's own host graphics libraries
+    item(android, CmdVulkanApps, IDS_MI_VULKAN_APPS);
     m.AddSeparator(android);
     item(android, CmdElevation, IDS_MI_ELEVATION);
     item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);

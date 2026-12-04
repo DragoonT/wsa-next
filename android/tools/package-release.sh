@@ -109,6 +109,7 @@ if [[ -n $OVERLAY ]]; then
     [[ -f $OVERLAY/SHA256SUMS.txt ]] || { echo "no SHA256SUMS.txt in $OVERLAY" >&2; exit 1; }
     (cd "$OVERLAY" && sha256sum --check --quiet SHA256SUMS.txt) || { echo "overlay checksums do not match" >&2; exit 1; }
     while read -r _ name; do
+        name=${name%$'\r'}  # a SHA256SUMS.txt written on Windows
         [[ -f $STAGE/$name ]] || { echo "overlay $name replaces nothing in the Windows package" >&2; exit 1; }
         cp "$OVERLAY/$name" "$STAGE/$name"
         log "windows: $name from $(basename "$OVERLAY")"

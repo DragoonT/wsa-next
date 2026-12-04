@@ -380,6 +380,24 @@ int InstallFromHost() {
   const bool query = header.magic == kQueryMagic, list = header.magic == kListMagic;
   const bool manage = header.magic == kUninstallMagic || header.magic == kClearMagic;
   const bool developer = header.magic == kDeveloperMagic;
+  if (header.magic == kInstalledPackagesMagic) {
+    if (header.version != kInstallVersion || header.packageLength != 0 || header.count != 0) {
+      Answer(kInstallInvalid, "Unsupported request");
+      return 1;
+    }
+    if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::seconds(2))) {
+      Answer(kNotReady, "");
+      return 0;
+    }
+    std::string packages;
+    const int code = Run({"/system/bin/cmd", "package", "list", "packages", "--user", "0"}, packages, 1 << 20);
+    if (code != 0 || packages.empty() || packages.size() > UINT16_MAX) {
+      Answer(kInstallFailed, "Could not read the complete Android package list");
+      return 1;
+    }
+    Answer(kInstallDone, packages);
+    return 0;
+  }
   if (developer) {
     if (header.version != kInstallVersion || header.packageLength != 0 || header.count > 1) {
       Answer(kInstallInvalid, "Unsupported request");

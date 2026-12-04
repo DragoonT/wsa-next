@@ -8,7 +8,9 @@
 #include "bluetooth/Log.h"
 #include "host/Guest.h"
 #include "install/Package.h"
+#include "install/Traces.h"
 #include "resources/resource.h"
+#include "support/Config.h"
 #include "support/Handle.h"
 #include "support/Text.h"
 #include <algorithm>
@@ -19,6 +21,7 @@
 #include <format>
 #include <memory>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -33,6 +36,7 @@ constexpr std::uint32_t kListMagic = 0x4C415357;     // 'W','S','A','L'
 constexpr std::uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr std::uint32_t kClearMagic = 0x43415357;    // 'W','S','A','C'
 constexpr std::uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
+constexpr std::uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
 constexpr std::uint32_t kInstallVersion = 1;
 constexpr char kReceived = 'R', kDone = 'O', kNotInstalled = 'N';
 // Client -> host on the pipe, first: what it wants. An installation may start Android; a query
@@ -401,6 +405,12 @@ Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, s
     return ReadAnswer(*channel, [](Stage, std::uint64_t, std::uint64_t) {}, 0);
 }
 
+void DeleteLauncherShortcut(const LauncherApp& app) {
+    std::error_code ec;
+    if (std::filesystem::remove(app.shortcut, ec))
+        SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, app.shortcut.c_str(), nullptr);
+}
+
 }  // namespace
 
 // WSA's Start menu shortcuts of Android apps: "<label>.lnk" starting "WsaClient ... wsa://<package>".
@@ -410,6 +420,11 @@ std::vector<LauncherApp> LauncherApps() {
     if (FAILED(SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &programs))) return found;
     const std::filesystem::path folder = programs;
     CoTaskMemFree(programs);
+    PWSTR local = nullptr;
+    std::filesystem::path alias;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)))
+        alias = std::filesystem::path(local) / L"Microsoft" / L"WindowsApps" / Config::kPackageFamily / L"WsaClient.exe";
+    CoTaskMemFree(local);
     std::error_code ec;
     for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
         if (it->path().extension() != L".lnk") continue;
@@ -430,9 +445,42 @@ std::vector<LauncherApp> LauncherApps() {
         wchar_t icon[MAX_PATH]{};
         int index = 0;
         if (FAILED(link->GetIconLocation(icon, MAX_PATH, &index))) icon[0] = 0;
-        found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index});
+        wchar_t target[MAX_PATH * 2]{};
+        const bool wsaAlias = !alias.empty() && text == L"/launch wsa://" + package &&
+            link->GetPath(target, static_cast<int>(std::size(target)), nullptr, SLGP_RAWPATH) == S_OK &&
+            _wcsicmp(target, alias.c_str()) == 0;
+        found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index, wsaAlias});
     }
     return found;
+}
+
+void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop) {
+    // Read before Android is asked, like `apps`: WsaClient writes an app's records only once its
+    // package is installed, so a record read here whose package the answer lacks is a removed app's.
+    const auto traces = Install::AndroidAppTraces();
+    if (traces.empty() && std::ranges::none_of(apps, &LauncherApp::wsaAlias)) return;
+    auto answer = Request(kInstalledPackagesMagic, {}, stop, false);
+    if (!answer || stop.stop_requested()) return;
+    std::unordered_set<std::wstring_view> packages;
+    std::wstring_view remaining(*answer);
+    while (!remaining.empty()) {
+        const auto end = remaining.find(L'\n');
+        auto line = remaining.substr(0, end);
+        if (line.ends_with(L'\r')) line.remove_suffix(1);
+        if (!line.starts_with(L"package:") || line.size() == 8) return;
+        packages.insert(line.substr(8));
+        if (end == std::wstring_view::npos) break;
+        remaining.remove_prefix(end + 1);
+    }
+    // Settings is always installed. An empty or partial answer must never remove anything.
+    if (!packages.contains(L"com.android.settings")) return;
+    std::erase_if(apps, [&](const LauncherApp& app) {
+        if (stop.stop_requested() || !app.wsaAlias || packages.contains(app.package)) return false;
+        DeleteLauncherShortcut(app);
+        return true;
+    });
+    for (const auto& package : traces)
+        if (!stop.stop_requested() && !packages.contains(package)) Install::RemoveAndroidAppTraces(package);
 }
 
 Result<std::vector<AppEntry>> ListApps(std::stop_token stop, bool startAndroid) {
@@ -469,7 +517,18 @@ Result<std::vector<AppEntry>> ListApps(std::stop_token stop, bool startAndroid) 
     return apps;
 }
 
-Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop) { return Request(kUninstallMagic, package, stop); }
+Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop) {
+    auto answer = Request(kUninstallMagic, package, stop);
+    if (answer) {
+        // The guest may finish the uninstall without WsaClient removing its Start menu link and its
+        // "Installed apps" entry (#40).
+        for (const LauncherApp& app : LauncherApps()) {
+            if (app.wsaAlias && app.package == package) DeleteLauncherShortcut(app);
+        }
+        Install::RemoveAndroidAppTraces(package);
+    }
+    return answer;
+}
 
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop) { return Request(kClearMagic, package, stop); }
 

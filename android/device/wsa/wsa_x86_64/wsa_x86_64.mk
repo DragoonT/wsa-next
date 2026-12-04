@@ -2,6 +2,7 @@
 # Android 15 system images for the Windows Subsystem for Android 2407 host, on PCs with Intel and
 # AMD processors. The common part is wsa_common.mk; this adds the x86 side.
 
+$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, device/wsa/wsa_x86_64/wsa_common.mk)
 
 # ARM translation: /system paths expected by the Houdini setup in WSA's vendor partition

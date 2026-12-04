@@ -7,10 +7,13 @@
 //   - notification settings of every Android app (<family>!<app>)
 // and Windows keeps per-app records of its own (tiles, window sizes, privacy consent, the resource
 // cache of the install folder, compatibility and "friendly name" caches of its executables).
-// None of them is touched while a WSA package is still registered: they belong to it.
+// RemoveTraces touches none of them while a WSA package is still registered: they belong to it.
+// RemoveAndroidAppTraces takes only those of one app that Android no longer has.
 #pragma once
 #include "support/Common.h"
 #include <filesystem>
+#include <string>
+#include <vector>
 
 namespace WN::Install {
 
@@ -34,6 +37,15 @@ std::filesystem::path PackageDataFolder();
 // replaced. Removed by RemoveAndroidSettingsShortcut, found by its target, whatever its name.
 Result<> CreateAndroidSettingsShortcut(const std::wstring& name, const std::filesystem::path& iconFile, int iconIndex);
 void RemoveAndroidSettingsShortcut();
+
+// The Android apps WsaClient keeps records of in Windows (an "Installed apps" entry, a link or file
+// association, an icon in WSA's package data): their package names, read without Android.
+std::vector<std::wstring> AndroidAppTraces();
+// Removes WsaClient's records of the Android app `package`: its "Installed apps" entry with its
+// RegisteredApplications value, its link and file associations (wsa.* ProgIDs and the "Open with"
+// references to them), its notification settings and its icons in WSA's package data. WsaClient
+// leaves them behind when an app is removed (#40); call it only for a package Android does not have.
+void RemoveAndroidAppTraces(const std::wstring& package);
 
 // Total size of the files below `folder` (0 when it does not exist).
 std::uint64_t FolderSize(const std::filesystem::path& folder);

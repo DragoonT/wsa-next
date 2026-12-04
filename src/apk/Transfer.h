@@ -56,8 +56,12 @@ struct LauncherApp {
     std::filesystem::path shortcut;
     std::filesystem::path icon;  // the shortcut's icon file
     int iconIndex = 0;
+    bool wsaAlias = false;
 };
 std::vector<LauncherApp> LauncherApps();
+// While Android runs, remove WSA shortcuts and WsaClient's other records (Install::AndroidAppTraces)
+// whose packages are absent from its complete package list.
+void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop);
 // The package manager's message ("Success").
 Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop);
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop);
