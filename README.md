@@ -189,6 +189,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
+| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and drag tap buttons, WASD joystick and camera look controls onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keyboard and mouse in games** or `WSA-Next.exe keymapper on|off` |
+| Hide Android apps from Windows | **Android › Show Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on|off`): moves Android shortcuts out of the Start menu and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
 pages, packed libraries such as Edge's `libmsaoaidsec.so`). The Google Play variant
@@ -276,6 +278,9 @@ WSA-Next.exe uninstall-apk <package> --yes
                                      remove such an app; clear-data <package> --yes clears its data
 WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next start
 WSA-Next.exe developer-mode [on|off|settings]
+WSA-Next.exe keymapper [on|off]      native /dev/uinput keymapper and live editor Ctrl+Shift+K
+WSA-Next.exe apps-in-windows [on|off]
+                                     show or hide Android apps in the Start menu and Windows Settings
 WSA-Next.exe gles31 [on|off]           OpenGL ES 3.1 for Android apps (experimental), from Android's next start
 WSA-Next.exe vulkan-apps [on|off]      Vulkan for Android apps (experimental), from Android's next start
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
