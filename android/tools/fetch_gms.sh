@@ -16,6 +16,7 @@
 # Usage: fetch_gms.sh <aosp_dir> [work_dir]
 set -euo pipefail
 
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 AOSP=${1:?aosp dir}
 WORK=${2:-$HOME/gapps}
 MTG_URL=https://gitlab.com/MindTheGapps/vendor_gapps.git
@@ -111,6 +112,7 @@ if [[ $(cat "$N/source.txt" 2>/dev/null) != "$NDK_ZIP" ]]; then
     cp -a "$S/bin/arm64" "$S/bin/ndk_translation_program_runner_binfmt_misc_arm64" "$N/system/bin/"
     cp -a "$S/etc/binfmt_misc/arm64_exe" "$S/etc/binfmt_misc/arm64_dyn" "$N/system/etc/binfmt_misc/"
     grep -h '^ro.ndk_translation.version=' "$S/build.prop" > "$N/version.prop" || true
+    python3 "$SCRIPT_DIR/patch_ndk_translation.py" "$N/system/lib64/libndk_translation.so"
     # The image files carry 2009 timestamps; give them the current time so make sees a
     # translator change as newer than the files already installed in out/.
     find "$N" -exec touch -h {} +
