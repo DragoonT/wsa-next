@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-# WSA-Next — Patch Google's x86_64-36_r07 libndk_translation.so for zero-arg JNI va_list calls.
-"""Defer GuestVAListParams(GuestAddr) until ConvertVAList confirms shorty arg len > 0.
+# WSA-Next — Patch Google's x86_64-36_r07 libndk_translation.so for zero-arg JNI va_list
+# calls and CheckMachineIR heavy-optimizer graceful fallback.
+"""Binary-patch x86_64-36_r07 libndk_translation.so with SHA-256 & byte verification.
 
-Under JNI / AAPCS64, zero-argument methods (shorty "()Z", "()V", etc.) never read their
-va_list and ART does not dereference it. In the x86_64-36_r07 build of libndk_translation.so,
-the *MethodV / NewObjectV trampolines construct GuestVAListParams(va_ptr) eagerly before
-ConvertVAList inspects the method shorty, causing CHECK_LE(va_list->__gr_offs, 0) to abort.
+1. Lazy GuestVAListParams(GuestAddr) (fixes zero-arg JNI *MethodV / NewObjectV aborts):
+   Under JNI / AAPCS64, zero-argument methods (shorty "()Z", "()V", etc.) never read their
+   va_list and ART does not dereference it. GuestVAListParams(GuestAddr) (0x351740) writes a
+   -1 sentinel into gr_offs and stashes va_ptr in x_ without dereferencing guest memory;
+   ConvertVAList (0x351390) returns early at len == 0, and only validates/parses on len > 0.
 
-This patch mirrors the lazy-evaluation fix:
-  1. GuestVAListParams(GuestAddr) (0x351740) writes a -1 sentinel into gr_offs and stashes
-     va_ptr in x_ without dereferencing guest memory.
-  2. ConvertVAList (0x351390) returns early at 0x35144a when len == 0 without touching params.
-  3. On the len > 0 path (0x351450), if the -1 sentinel is present, execution runs the real
-     GuestVAListParams validation and parsing inside 0x351750..0x3517e5 before resuming
-     ConvertVAList at 0x351457. Variadic (...) callers pass inline gr_offs >= 0 and bypass.
+2. CheckMachineIR graceful fallback (fixes GenCode code_gen.cc:38 CHECK failed: 1 == 0):
+   In two-gear mode, HeavyOptimizeRegion -> berberis::x86_64::GenCode aborts when
+   CheckMachineIR returns non-zero (kMachineIRCheckFail). Instead of aborting:
+     - GenCode (0x37096e, 0x370aa2) jumps cleanly to its epilogue (0x370d9b) leaving
+       MachineCode empty;
+     - HeavyOptimizeRegion(GuestAddr) (0x355fa4) checks for empty MachineCode via cave
+       0x3517eb and skips CodePool::Add, returning HostCodePiece=0;
+     - HandleLiteCounterThresholdReached (0x356407) detects HostCodePiece=0 via cave
+       0x351807 and falls back to TryLiteTranslateAndInstallRegion (0x356326);
+     - TranslateRegionAtFirstGear (0x35623f) falls back via dead assert block 0x370de0 to
+       kInterpreted (0x35618c).
 
 All offsets and bytes are verified by SHA-256 and exact byte checks; unrecognized builds are
 left untouched so an updated emulator image is never corrupted.
@@ -23,19 +29,37 @@ import os
 import sys
 
 ORIG_SHA256 = "fbadc774c989534a567e6af8fd16d2c00727b1f1d9cc778bf538d6b59ed9776d"
-PATCHED_SHA256 = "7485ae66959b5e77699945829b4dcc59e3f08af0560c3f8616c2c53c9c178c8a"
+PATCHED_SHA256 = "edcfeb63a1e90734f168458541aef0ccdecbed175124d4f9f35e6c55bf445ab3"
 
 CONVERT_LEN_GT0 = 0x351450
 CONVERT_RESUME = 0x351457
 CTOR = 0x351740
 CAVE = 0x351750
-CAVE_END = 0x351829
+CAVE_END = 0x351830
 
 LOG_ASSERT_PLT = 0x45CDB0
 STR_TAG = 0xA7867
 STR_FILE = 0xABB7A
 STR_CHK_GR_AL = 0xB3E92
 STR_CHK_GR_MSG = 0xACFC6
+
+GENCODE_CHK1_JNE = 0x37096E
+GENCODE_CHK2_JNE = 0x370AA2
+GENCODE_EPILOGUE = 0x370D9B
+GENCODE_DEAD_ASSERT = 0x370DE0
+
+HEAVY_CALL_CODEPOOL = 0x355FA4
+HEAVY_AFTER_CALL = 0x355FA9
+HEAVY_PACK_RESULT = 0x355FD2
+GET_CODEPOOL_PLT = 0x45EDD0
+
+FIRSTGEAR_CALL_HEAVY = 0x35623F
+FIRSTGEAR_SET_TRANS = 0x35624B
+FIRSTGEAR_INTERPRET = 0x35618C
+
+GEARUP_AFTER_HEAVY = 0x356407
+GEARUP_SET_TRANS = 0x356427
+GEARUP_TRY_LITE = 0x356326
 
 
 def sha256_bytes(blob: bytes) -> str:
@@ -162,9 +186,71 @@ def patch_so(path: str) -> int:
     cave[rcx_lea - CAVE + 3:rcx_lea - CAVE + 7] = rel32(rcx_lea + 7, STR_CHK_GR_MSG)
     cave[call_assert - CAVE + 1:call_assert - CAVE + 5] = rel32(call_assert + 5, LOG_ASSERT_PLT)
 
+    assert CAVE + len(cave) == 0x3517EB
+    cave_pad_start = len(cave)
+
+    # Cave 1 at 0x3517eb (28 bytes): skip CodePool::Add when MachineCode is empty
+    cave1_addr = CAVE + len(cave)
+    assert cave1_addr == 0x3517EB
+    emit("48 8b 45 90")              # movq -0x70(%rbp), %rax
+    emit("48 3b 45 88")              # cmpq -0x78(%rbp), %rax
+    emit("75 08")                    # jne +8
+    emit("45 31 e4")                 # xorl %r12d, %r12d
+    jmp_pack = CAVE + len(cave)
+    emit("e9 00 00 00 00")           # jmp HEAVY_PACK_RESULT
+    call_pool = CAVE + len(cave)
+    emit("e8 00 00 00 00")           # callq GET_CODEPOOL_PLT
+    jmp_after_pool = CAVE + len(cave)
+    emit("e9 00 00 00 00")           # jmp HEAVY_AFTER_CALL
+    cave[jmp_pack - CAVE + 1:jmp_pack - CAVE + 5] = rel32(jmp_pack + 5, HEAVY_PACK_RESULT)
+    cave[call_pool - CAVE + 1:call_pool - CAVE + 5] = rel32(call_pool + 5, GET_CODEPOOL_PLT)
+    cave[jmp_after_pool - CAVE + 1:jmp_after_pool - CAVE + 5] = rel32(jmp_after_pool + 5, HEAVY_AFTER_CALL)
+
+    # Cave 2 at 0x351807 (26 bytes): HandleLiteCounterThresholdReached fallback on HostCodePiece == 0
+    cave2_addr = CAVE + len(cave)
+    assert cave2_addr == 0x351807
+    emit("4c 8b 4d 98")              # movq -0x68(%rbp), %r9
+    emit("4d 85 c9")                 # testq %r9, %r9
+    je_lite = CAVE + len(cave)
+    emit("0f 84 00 00 00 00")        # je GEARUP_TRY_LITE
+    emit("48 8b 4d a0")              # movq -0x60(%rbp), %rcx
+    emit("44 8b 45 a8")              # movl -0x58(%rbp), %r8d
+    jmp_gearup_set = CAVE + len(cave)
+    emit("e9 00 00 00 00")           # jmp GEARUP_SET_TRANS
+    cave[je_lite - CAVE + 2:je_lite - CAVE + 6] = rel32(je_lite + 6, GEARUP_TRY_LITE)
+    cave[jmp_gearup_set - CAVE + 1:jmp_gearup_set - CAVE + 5] = rel32(jmp_gearup_set + 5, GEARUP_SET_TRANS)
+
     assert len(cave) <= (CAVE_END - CAVE)
     data[CAVE:CAVE_END] = cave + b"\xcc" * ((CAVE_END - CAVE) - len(cave))
 
+    # GenCode CheckMachineIR failure -> jump to clean epilogue (leaving MachineCode empty)
+    expect(data, GENCODE_CHK1_JNE, bytes.fromhex("0f 85 6c 04 00 00"), "GenCode chk1 jne")
+    expect(data, GENCODE_CHK2_JNE, bytes.fromhex("0f 85 57 03 00 00"), "GenCode chk2 jne")
+    data[GENCODE_CHK1_JNE:GENCODE_CHK1_JNE + 6] = b"\x0f\x85" + rel32(GENCODE_CHK1_JNE + 6, GENCODE_EPILOGUE)
+    data[GENCODE_CHK2_JNE:GENCODE_CHK2_JNE + 6] = b"\x0f\x85" + rel32(GENCODE_CHK2_JNE + 6, GENCODE_EPILOGUE)
+
+    # HeavyOptimizeRegion(GuestAddr) -> cave1
+    expect(data, HEAVY_CALL_CODEPOOL, b"\xe8" + rel32(HEAVY_CALL_CODEPOOL + 5, GET_CODEPOOL_PLT), "HeavyOptimizeRegion call CodePool")
+    data[HEAVY_CALL_CODEPOOL:HEAVY_CALL_CODEPOOL + 5] = b"\xe9" + rel32(HEAVY_CALL_CODEPOOL + 5, cave1_addr)
+
+    # HandleLiteCounterThresholdReached -> cave2
+    expect(data, GEARUP_AFTER_HEAVY, bytes.fromhex("4c 8b 4d 98 48 8b 4d a0 44 8b 45 a8 eb 12"), "HandleLiteCounterThresholdReached unpack")
+    data[GEARUP_AFTER_HEAVY:GEARUP_AFTER_HEAVY + 14] = b"\xe9" + rel32(GEARUP_AFTER_HEAVY + 5, cave2_addr) + b"\x90" * 9
+
+    # Cave 3 in dead GenCode CheckMachineIR assert block (0x370de0): TranslateRegionAtFirstGear fallback
+    expect(data, GENCODE_DEAD_ASSERT, bytes.fromhex("48 89 df e8 68 e2 0e 00"), "GenCode dead assert block")
+    cave3 = bytearray()
+    cave3 += bytes.fromhex("4c 8b 4d c0 4d 85 c9")  # movq -0x40(%rbp), %r9; testq %r9, %r9
+    cave3 += b"\x0f\x84" + rel32(GENCODE_DEAD_ASSERT + len(cave3) + 6, FIRSTGEAR_INTERPRET)
+    cave3 += bytes.fromhex("48 8b 4d c8 44 8b 45 d0")  # movq -0x38(%rbp), %rcx; movl -0x30(%rbp), %r8d
+    cave3 += b"\xe9" + rel32(GENCODE_DEAD_ASSERT + len(cave3) + 5, FIRSTGEAR_SET_TRANS)
+    assert len(cave3) == 26
+    data[GENCODE_DEAD_ASSERT:GENCODE_DEAD_ASSERT + 26] = cave3
+
+    expect(data, FIRSTGEAR_CALL_HEAVY, bytes.fromhex("4c 8b 4d c0 48 8b 4d c8 44 8b 45 d0"), "TranslateRegionAtFirstGear unpack")
+    data[FIRSTGEAR_CALL_HEAVY:FIRSTGEAR_CALL_HEAVY + 12] = b"\xe9" + rel32(FIRSTGEAR_CALL_HEAVY + 5, GENCODE_DEAD_ASSERT) + b"\x90" * 7
+
+    _ = cave_pad_start
     out_bytes = bytes(data)
     out_digest = sha256_bytes(out_bytes)
     assert out_digest == PATCHED_SHA256, f"unexpected output sha256: {out_digest}"
