@@ -10,6 +10,7 @@
 #include "support/HostEvents.h"
 #include "support/Json.h"
 #include <algorithm>
+#include <mutex>
 #include <string>
 
 #pragma comment(lib, "computecore.lib")
@@ -53,7 +54,7 @@ bool ContainsNoCase(std::wstring text, std::wstring part) {
 // (watching() false) the caller looks at the VM list instead.
 class VmExitWatch {
 public:
-    VmExitWatch(const GUID& id, HANDLE event) {
+    VmExitWatch(const GUID& id, HANDLE event) : m_event(event) {
         wchar_t text[64]{};
         StringFromGUID2(id, text, 64);
         const std::wstring bare(text + 1, wcslen(text) - 2);  // HCS ids have no braces
@@ -61,7 +62,7 @@ public:
             m_system = nullptr;
             return;
         }
-        if (FAILED(HcsSetComputeSystemCallback(m_system, HcsEventOptionNone, event, &VmExitWatch::OnEvent))) {
+        if (FAILED(HcsSetComputeSystemCallback(m_system, HcsEventOptionNone, this, &VmExitWatch::OnEvent))) {
             HcsCloseComputeSystem(m_system);
             m_system = nullptr;
         }
@@ -72,6 +73,14 @@ public:
     VmExitWatch(const VmExitWatch&) = delete;
     VmExitWatch& operator=(const VmExitWatch&) = delete;
     [[nodiscard]] bool watching() const { return m_system != nullptr; }
+
+    // What HCS said about the end, once the event is set: "exited" with the notification's
+    // SystemExitStatus document (Status as an HRESULT, ExitType, Attribution such as a worker process
+    // exit, a guest crash or a failed operation), or the compute service's disconnection.
+    [[nodiscard]] std::wstring ExitDetail() const {
+        const std::scoped_lock guard(m_lock);
+        return m_detail;
+    }
 
     // Ends the compute system at once (like a power cut); its end is then notified as usual.
     bool Terminate() {
@@ -89,10 +98,34 @@ public:
 
 private:
     static void CALLBACK OnEvent(HCS_EVENT* event, void* context) {
-        if (event->Type == HcsEventSystemExited || event->Type == HcsEventServiceDisconnect) SetEvent(static_cast<HANDLE>(context));
+        if (event->Type != HcsEventSystemExited && event->Type != HcsEventServiceDisconnect) return;
+        auto* self = static_cast<VmExitWatch*>(context);
+        {
+            const std::scoped_lock guard(self->m_lock);
+            if (self->m_detail.empty()) {  // the first one is the cause
+                self->m_detail = event->Type == HcsEventSystemExited ? L"exited" : L"lost: the compute service disconnected";
+                if (event->EventData && *event->EventData) self->m_detail.append(L", ").append(event->EventData);
+            }
+        }
+        SetEvent(self->m_event);
     }
     HCS_SYSTEM m_system = nullptr;
+    HANDLE m_event;
+    mutable std::mutex m_lock;
+    std::wstring m_detail;
 };
+
+// Why WSA's VM ended, in the log (discussion #58: Android that never finishes booting). Each port's
+// thread sees the same end, so it is written once per VM.
+void LogVmExit(const GUID& vm, const VmExitWatch& watch) {
+    static std::mutex lock;
+    static GUID logged{};
+    const std::scoped_lock guard(lock);
+    if (IsEqualGUID(logged, vm)) return;
+    logged = vm;
+    const std::wstring detail = watch.ExitDetail();
+    Bt::Log("host: WSA VM {} {}", GuidText(vm), detail.empty() ? std::string("ended (no exit status from HCS)") : Utf8(detail));
+}
 
 // One connection attempt to the guest's port (blocking, at most kConnectTimeoutMs).
 SOCKET Connect(const GUID& vm, std::uint32_t port) {
@@ -202,7 +235,10 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
             closesocket(s);
             Bt::Log("host: {} disconnected", peerName);
         }
-        if (!stop.stop_requested()) Bt::Log("host: WSA VM ended ({})", peerName);
+        if (!stop.stop_requested()) {
+            Bt::Log("host: WSA VM ended ({})", peerName);
+            LogVmExit(vm->id, exitWatch);
+        }
         NotifyHostChanged();
     }
     WSACleanup();
