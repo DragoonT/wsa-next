@@ -782,7 +782,8 @@ android/                      everything that builds the Android images
     BoardConfig.mk            x86_64 + x86, ext4 images, no kernel/boot/vendor build
     fstab.1.windows/.2.windows  first-stage mount tables (WSA's disk layout)
     houdini/                  /system paths expected by the vendor's Houdini setup
-    ndk_translation/          binfmt_misc registration for Google's ARM64 translator
+    ndk_translation/          binfmt_misc registration for Google's ARM64 translator; the
+                              translator's proxy for libwebviewchromium_plat_support (#62)
     bluetooth/                Bluetooth HAL on vsock (the PC's adapter through WSA-Next.exe)
     fingerprint/              fingerprint HAL whose sensor is Windows Hello
     elevate/                  root for apps: 0, wsa-elevated, wsa-elevate-exec
@@ -803,7 +804,9 @@ android/                      everything that builds the Android images
     build.sh                  sync into AOSP, apply patches, lunch, build, convert to VHDX
     fetch_gms.sh              prepare vendor/gapps, vendor/google_apps and vendor/ndk_translation
                               (Google Play variant)
-    patch-ndk-translation.py  translated code that opens the host linker gets the ARM64 one (#67)
+    patch-ndk-translation.py  translator patches: the ARM64 linker for translated code (#67),
+                              zero-argument JNI calls and CheckMachineIR failures (#29)
+    app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
     locales/SetLocales.java   list every language on the device (Play then adds all language splits)
@@ -1346,6 +1349,19 @@ translated code its own copy, and every host library it needs is present in Andr
   code that opens the host linker now gets `/system/bin/arm64/linker64`, the same way the
   translator already gives it its own `/proc/cpuinfo`. The script knows the translator build it
   was written for: it leaves a patched file as it is and stops the build on any other.
+* The same script carries two fixes by zoutao212 (#29, pull request #61). Zero-argument JNI calls
+  (`CallBooleanMethodV` on a `()Z` method) passed an uninitialised `va_list` that the translator
+  checked before it knew there was nothing to read, and aborted; it now reads the `va_list` only
+  for methods with arguments. When the optimizing translator's `CheckMachineIR` rejects a region,
+  the region falls back to the lite translator or the interpreter instead of aborting the app.
+* Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
+  platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
+  because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy
+  (`ndk_translation/proxy_plat_support.cpp`, pull request #62 by zoutao212) forwards `JNI_OnLoad`
+  and the draw functor registration to the x86_64 library and gives guest code a function table
+  it can call. The translator's guest `app_process64` (`tools/app_process64_shim.c`, built by
+  `tools/build.sh` with AOSP's clang) also exports `FindNamespaceByClassLoader`, which those
+  WebViews look up to load the library.
 
 Output: `system.vhdx`, `system_ext.vhdx`, `product.vhdx` in `out/target/product/wsa_x86_64/`,
 as dynamic VHDX: the file holds only the written blocks, so it is the size of the image.

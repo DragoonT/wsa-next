@@ -16,7 +16,6 @@
 # Usage: fetch_gms.sh <aosp_dir> [work_dir]
 set -euo pipefail
 
-SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 AOSP=${1:?aosp dir}
 WORK=${2:-$HOME/gapps}
 MTG_URL=https://gitlab.com/MindTheGapps/vendor_gapps.git
@@ -112,26 +111,6 @@ if [[ $(cat "$N/source.txt" 2>/dev/null) != "$NDK_ZIP" ]]; then
     cp -a "$S/bin/arm64" "$S/bin/ndk_translation_program_runner_binfmt_misc_arm64" "$N/system/bin/"
     cp -a "$S/etc/binfmt_misc/arm64_exe" "$S/etc/binfmt_misc/arm64_dyn" "$N/system/etc/binfmt_misc/"
     grep -h '^ro.ndk_translation.version=' "$S/build.prop" > "$N/version.prop" || true
-    python3 "$SCRIPT_DIR/patch_ndk_translation.py" "$N/system/lib64/libndk_translation.so"
-    # Rebuild guest /system/bin/arm64/app_process64 to export FindNamespaceByClassLoader
-    # when an arm64 NDK compiler is available in the checkout or ANDROID_NDK_HOME.
-    ndk_cc=$(find "${ANDROID_NDK_HOME:-}" "$AOSP/prebuilts/ndk" -maxdepth 6 -type f \
-        \( -name 'aarch64-linux-android35-clang' -o -name 'aarch64-linux-android34-clang' \) \
-        2>/dev/null | sort -r | head -1 || true)
-    if [[ -n $ndk_cc && -f $SCRIPT_DIR/app_process64_shim.c ]]; then
-        shim_tmp=$(mktemp -d)
-        printf 'void native_bridge_post_init(void) {}\n' > "$shim_tmp/vdso.c"
-        : > "$shim_tmp/cpp.c"
-        "$ndk_cc" "$shim_tmp/vdso.c" -shared -o "$shim_tmp/libvdso.so" -Wl,-soname,linux-vdso.so.1
-        "$ndk_cc" "$shim_tmp/cpp.c" -shared -o "$shim_tmp/libcpp.so" -Wl,-soname,libc++.so
-        "$ndk_cc" "$SCRIPT_DIR/app_process64_shim.c" "$shim_tmp/libvdso.so" "$shim_tmp/libcpp.so" \
-            -Wall -Wextra -Werror -O2 -fPIE -pie -ldl -Wl,--no-as-needed -Wl,--export-dynamic \
-            -Wl,-z,max-page-size=16384 -Wl,-z,now -o "$N/system/bin/arm64/app_process64"
-        rm -rf "$shim_tmp"
-        log "rebuilt guest app_process64 with FindNamespaceByClassLoader ($ndk_cc)"
-    else
-        log "no arm64 NDK clang found; keeping stock guest app_process64"
-    fi
     # The image files carry 2009 timestamps; give them the current time so make sees a
     # translator change as newer than the files already installed in out/.
     find "$N" -exec touch -h {} +

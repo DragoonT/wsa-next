@@ -4,11 +4,12 @@
 // and bidirectional trampolines for AwDrawFnFunctionTable so arm64-only bundled WebViews
 // (e.g. Alipay/Ant mywebview) can initialize and render under Berberis.
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+// stl: "none" (Android.bp): C headers only.
 #include <dlfcn.h>
 #include <jni.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 
 namespace berberis {
 
@@ -130,7 +131,7 @@ static void* WrapCb(void* guest_fn, const char* sig, const char* name) {
 static void WrapCallbacks(int version,
                           const AwDrawFnFunctorCallbacksV3* guest_cb,
                           AwDrawFnFunctorCallbacksV3* host_cb) {
-  std::memset(host_cb, 0, sizeof(*host_cb));
+  memset(host_cb, 0, sizeof(*host_cb));
   if (!guest_cb) return;
   host_cb->on_sync = WrapCb(guest_cb->on_sync, "vipp", "AwDrawFn_on_sync");
   host_cb->on_context_destroyed =
@@ -347,7 +348,7 @@ void InitProxyLibrary(berberis::ProxyLibraryBuilder* builder) {
       {"_ZNK7android17GraphicBufferImpl9GetStrideEv", bad_t, bad_k},
       {"_ZNK7android17GraphicBufferImpl9InitCheckEv", bad_t, bad_k},
   };
-  std::memcpy(kKnownTrampolines, init, sizeof(init));
+  memcpy(kKnownTrampolines, init, sizeof(init));
   g_berberis.build(builder, "libwebviewchromium_plat_support.so",
                    sizeof(kKnownTrampolines) / sizeof(kKnownTrampolines[0]),
                    kKnownTrampolines, 0, nullptr);
