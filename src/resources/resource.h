@@ -99,6 +99,7 @@
 #define IDS_MI_KEYMAP_IMPORT             11071
 #define IDS_MI_KEYMAP_FOLDER             11072
 #define IDS_MI_APPS_IN_WINDOWS           11073
+#define IDS_MI_APPS_FOLDER               11074
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -260,6 +261,11 @@
 #define IDS_KEYMAP_REPLACE_HEADING       15053
 #define IDS_KEYMAP_REPLACE_TEXT          15054
 #define IDS_KEYMAP_REPLACE_OK            15055
+#define IDS_APPS_FOLDER_HEADING          15056
+#define IDS_APPS_FOLDER_TEXT             15057
+#define IDS_APPS_FOLDER_FIELD            15058
+#define IDS_APPS_FOLDER_NONE             15059
+#define IDS_APPS_FOLDER_BAD              15060
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -378,6 +384,8 @@
 #define IDS_LOG_NETWORK_WAIT             17079
 #define IDS_LOG_KEYMAP_IMPORTED          17080
 #define IDS_LOG_KEYMAP_BAD               17081
+#define IDS_LOG_APPS_FOLDER_ON           17082
+#define IDS_LOG_APPS_FOLDER_OFF          17083
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001

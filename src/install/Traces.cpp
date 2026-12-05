@@ -2,6 +2,7 @@
 #include "install/Traces.h"
 #include "support/Config.h"
 #include "support/Handle.h"
+#include "support/Settings.h"
 #include "support/Text.h"
 #include <Windows.h>
 #include <ShlObj.h>
@@ -321,6 +322,11 @@ TraceReport RemoveTraces(const fs::path& folder, const LogFn& log) {
     RemoveShortcuts(clean, KnownFolder(FOLDERID_Programs), true, folderPrefix);
     RemoveShortcuts(clean, KnownFolder(FOLDERID_Desktop), false, folderPrefix);
     RemoveShortcuts(clean, KnownFolder(FOLDERID_UserPinned), true, folderPrefix);
+    // The folder of Android apps (#53), once nothing else is in it.
+    if (const fs::path appsFolder = AppsStartMenuFolder(); !appsFolder.empty()) {
+        std::error_code ec;
+        if (fs::remove(appsFolder, ec)) SHChangeNotify(SHCNE_RMDIR, SHCNF_PATHW, appsFolder.c_str(), nullptr);
+    }
 
     const TraceReport& report = clean.Report();
     if (report.shortcuts || report.keys || report.values) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
@@ -400,6 +406,25 @@ fs::path HiddenShortcutsFolder() {
     return local.empty() ? fs::path() : local / L"WSA-Next" / L"Hidden apps";
 }
 
+bool IsAppsFolderName(std::wstring_view name) {
+    if (name.empty() || name.size() > 80 || name == L"." || name == L".." || name.back() == L'.' || name.back() == L' ' ||
+        name.front() == L' ')
+        return false;
+    if (!std::ranges::none_of(name, [](wchar_t c) { return c < 32 || std::wstring_view(L"\\/:*?\"<>|").find(c) != std::wstring_view::npos; }))
+        return false;
+    // Never the Startup folder: what is in it starts with every logon.
+    const fs::path programs = KnownFolder(FOLDERID_Programs), startup = KnownFolder(FOLDERID_Startup);
+    return programs.empty() || startup.empty() ||
+           _wcsicmp((programs / name).lexically_normal().c_str(), startup.lexically_normal().c_str()) != 0;
+}
+
+fs::path AppsStartMenuFolder() {
+    const std::wstring name = Settings::Read(Config::kAppsFolderSetting);
+    if (!IsAppsFolderName(name)) return {};
+    const fs::path programs = KnownFolder(FOLDERID_Programs);
+    return programs.empty() ? fs::path() : programs / name;
+}
+
 unsigned HideAndroidAppEntries(bool hide) {
     unsigned changed = 0;
     const std::wstring uninstall = std::wstring(kCurrentVersion) + L"\\Uninstall";
@@ -454,22 +479,23 @@ constexpr wchar_t kSettingsArguments[] = L"/launch wsa://com.android.settings";
 constexpr PROPERTYKEY kAppUserModelId = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
 
 // This user's Start menu shortcuts that start Android's Settings (whatever their name: it follows
-// the language WSA-Next ran in when it made them).
+// the language WSA-Next ran in when it made them), also in the folder of Android apps (#53).
 std::vector<fs::path> AndroidSettingsShortcuts() {
     std::vector<fs::path> found;
-    const fs::path programs = KnownFolder(FOLDERID_Programs);
-    std::error_code ec;
-    if (programs.empty() || !fs::is_directory(programs, ec)) return found;
-    for (fs::directory_iterator it(programs, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
-        if (_wcsicmp(it->path().extension().c_str(), L".lnk") != 0) continue;
-        ComPtr<IShellLinkW> link;
-        ComPtr<IPersistFile> file;
-        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
-            FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
-            continue;
-        wchar_t arguments[1024]{};
-        if (SUCCEEDED(link->GetArguments(arguments, static_cast<int>(std::size(arguments)))) && _wcsicmp(arguments, kSettingsArguments) == 0)
-            found.push_back(it->path());
+    for (const fs::path& folder : {KnownFolder(FOLDERID_Programs), AppsStartMenuFolder()}) {
+        std::error_code ec;
+        if (folder.empty() || !fs::is_directory(folder, ec)) continue;
+        for (fs::directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            if (_wcsicmp(it->path().extension().c_str(), L".lnk") != 0) continue;
+            ComPtr<IShellLinkW> link;
+            ComPtr<IPersistFile> file;
+            if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
+                FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
+                continue;
+            wchar_t arguments[1024]{};
+            if (SUCCEEDED(link->GetArguments(arguments, static_cast<int>(std::size(arguments)))) && _wcsicmp(arguments, kSettingsArguments) == 0)
+                found.push_back(it->path());
+        }
     }
     return found;
 }

@@ -15,6 +15,21 @@ namespace WN::Apk {
 namespace fs = std::filesystem;
 namespace {
 
+constexpr wchar_t kAndroidSettings[] = L"com.android.settings";
+
+// Shortcuts are read through the shell; the background host's main thread and the command line
+// have no apartment of their own. Another apartment already on the thread serves as well.
+class ComForShortcuts {
+public:
+    ComForShortcuts() noexcept : m_hr(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) {}
+    ComForShortcuts(const ComForShortcuts&) = delete;
+    ComForShortcuts& operator=(const ComForShortcuts&) = delete;
+    ~ComForShortcuts() { if (SUCCEEDED(m_hr)) CoUninitialize(); }
+
+private:
+    HRESULT m_hr;
+};
+
 fs::path StartMenuFolder() {
     PWSTR raw = nullptr;
     fs::path path;
@@ -23,60 +38,66 @@ fs::path StartMenuFolder() {
     return path;
 }
 
-// False while its writer still has it open: the next change notification tries again.
-bool MoveShortcut(const fs::path& from, const fs::path& to) {
-    if (!MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) return false;
-    SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, from.c_str(), nullptr);
-    SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, to.c_str(), nullptr);
-    return true;
-}
-
 bool SameFolder(const fs::path& a, const fs::path& b) {
     return !a.empty() && !b.empty() && _wcsicmp(a.lexically_normal().c_str(), b.lexically_normal().c_str()) == 0;
 }
 
+// Moves `lnk` into the folder `to`. A shortcut of the same name already there stays when it is
+// newer (WsaClient wrote it again meanwhile), and `lnk` goes. False while its writer still has it
+// open: the next change notification tries again.
+bool PlaceShortcut(const fs::path& lnk, const fs::path& to) {
+    const fs::path target = to / lnk.filename();
+    std::error_code there, here;
+    const auto targetTime = fs::last_write_time(target, there);
+    const auto lnkTime = fs::last_write_time(lnk, here);
+    if (!there && !here && targetTime >= lnkTime) {
+        if (!fs::remove(lnk, here)) return false;
+        SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, lnk.c_str(), nullptr);
+        return true;
+    }
+    std::error_code ec;
+    fs::create_directories(to, ec);
+    if (!MoveFileExW(lnk.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) return false;
+    SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, lnk.c_str(), nullptr);
+    SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, target.c_str(), nullptr);
+    return true;
+}
+
 }  // namespace
 
-unsigned HideAndroidApps() {
-    unsigned changed = 0;
-    const fs::path hidden = Install::HiddenShortcutsFolder();
-    std::error_code ec;
-    if (!hidden.empty()) fs::create_directories(hidden, ec);
-    if (!hidden.empty() && fs::is_directory(hidden, ec)) {
-        for (const auto& app : LauncherApps()) {
-            // WsaClient's own entries only. Android's Settings is WSA-Next's door to Android, not an app.
-            if (!app.wsaAlias || app.package == L"com.android.settings" || SameFolder(app.shortcut.parent_path(), hidden)) continue;
-            if (MoveShortcut(app.shortcut, hidden / app.shortcut.filename())) ++changed;
-        }
-    }
-    return changed + Install::HideAndroidAppEntries(true);
-}
-
-unsigned ShowAndroidApps() {
-    unsigned changed = 0;
-    const fs::path hidden = Install::HiddenShortcutsFolder();
+unsigned PlaceAndroidApps(bool hide) {
+    const ComForShortcuts com;
     const fs::path start = StartMenuFolder();
-    std::error_code ec;
-    if (!hidden.empty() && !start.empty() && fs::is_directory(hidden, ec)) {
-        std::vector<fs::path> shortcuts;
-        for (fs::directory_iterator it(hidden, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec))
-            if (_wcsicmp(it->path().extension().c_str(), L".lnk") == 0) shortcuts.push_back(it->path());
-        for (const auto& lnk : shortcuts) {
-            // WsaClient may have written the app's shortcut again meanwhile: its own is newer.
-            std::error_code e;
-            if (fs::exists(start / lnk.filename(), e)) {
-                fs::remove(lnk, e);
-                ++changed;
-            } else if (MoveShortcut(lnk, start / lnk.filename())) {
-                ++changed;
-            }
+    const fs::path group = Install::AppsStartMenuFolder();
+    const fs::path hidden = Install::HiddenShortcutsFolder();
+    const fs::path shown = group.empty() ? start : group;
+    unsigned changed = 0;
+    for (const fs::path& from : {start, group, hidden}) {
+        if (from.empty()) continue;
+        for (const auto& app : LauncherAppsIn(from)) {
+            // WsaClient's own entries (and WSA-Next's of Android's Settings, made the same way).
+            if (!app.wsaAlias) continue;
+            // Android's Settings is WSA-Next's door to Android: grouped with the apps, never hidden.
+            const fs::path& to = hide && app.package != kAndroidSettings ? hidden : shown;
+            if (to.empty() || SameFolder(from, to)) continue;
+            if (PlaceShortcut(app.shortcut, to)) ++changed;
         }
     }
-    return changed + Install::HideAndroidAppEntries(false);
+    return changed + Install::HideAndroidAppEntries(hide);
 }
 
-void RunAppsHiding(std::stop_token stop) {
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // shortcuts are read through the shell
+void ReleaseAppsFolder(const fs::path& folder) {
+    const ComForShortcuts com;
+    const fs::path start = StartMenuFolder();
+    if (folder.empty() || start.empty() || SameFolder(folder, start)) return;
+    for (const auto& app : LauncherAppsIn(folder))
+        if (app.wsaAlias) PlaceShortcut(app.shortcut, start);
+    std::error_code ec;
+    if (fs::remove(folder, ec)) SHChangeNotify(SHCNE_RMDIR, SHCNF_PATHW, folder.c_str(), nullptr);  // only when empty
+}
+
+void RunAppsPlacing(std::stop_token stop, bool hide) {
+    const ComForShortcuts com;
     const KernelHandle stopped(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const std::stop_callback onStop(stop, [event = stopped.get()] { SetEvent(event); });
 
@@ -112,7 +133,10 @@ void RunAppsHiding(std::stop_token stop) {
         if (!defaultsArmed && defaults)
             defaultsArmed = RegNotifyChangeKeyValue(defaults.get(), FALSE, REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_THREAD_AGNOSTIC,
                                                     defaultsChanged.get(), TRUE) == ERROR_SUCCESS;
-        if (const unsigned n = HideAndroidApps()) Bt::Log("apps in Windows: {} shortcuts, entries or registrations of Android apps hidden", n);
+        if (const unsigned n = PlaceAndroidApps(hide); n && hide)
+            Bt::Log("apps in Windows: {} shortcuts, entries or registrations of Android apps hidden", n);
+        else if (n)
+            Bt::Log("apps in Windows: {} shortcuts of Android apps moved to their Start menu folder", n);
 
         const HANDLE events[] = {stopped.get(), folderChanged.get(), entriesChanged.get(), defaultsChanged.get()};
         const DWORD wait = WaitForMultipleObjects(static_cast<DWORD>(std::size(events)), events, FALSE, INFINITE);
@@ -133,7 +157,6 @@ void RunAppsHiding(std::stop_token stop) {
         DWORD bytes = 0;
         GetOverlappedResult(folder.get(), &overlapped, &bytes, TRUE);
     }
-    if (SUCCEEDED(com)) CoUninitialize();
 }
 
 }  // namespace WN::Apk

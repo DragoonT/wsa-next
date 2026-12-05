@@ -518,6 +518,7 @@
 11071=Impor pemetaan tombol…
 11072=Buka folder pemetaan tombol
 11073=Aplikasi Android di menu Start dan Pengaturan
+11074=Folder menu Start untuk aplikasi Android…
 15049=Keyboard dan mouse di game
 15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Enter menyimpan, Esc membatalkan.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
 15051=Impor pemetaan tombol
@@ -525,5 +526,12 @@
 15053=Ganti pemetaan tombol?
 15054={} sudah punya pemetaan tombol. Ganti dengan yang diimpor?
 15055=Ganti
+15056=Folder menu Start untuk aplikasi Android
+15057=WSA-Next mengumpulkan entri menu Start aplikasi Android Anda dalam satu folder di menu Start, termasuk aplikasi yang Anda instal nanti. Aplikasinya sendiri tidak berubah.
+15058=Nama folder
+15059=Tanpa folder
+15060=Pilih nama lain: satu nama folder hingga 80 karakter, tanpa \\ / : * ? < > | atau tanda kutip, dan bukan folder Startup.
 17080=Pemetaan tombol untuk {} diimpor: berlaku saat game berikutnya berada di depan.
 17081={} bukan pemetaan tombol yang dapat digunakan WSA-Next: {}
+17082=Entri menu Start aplikasi Android masuk ke folder {}.
+17083=Entri menu Start aplikasi Android kembali langsung berada di menu Start.

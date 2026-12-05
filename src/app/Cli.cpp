@@ -783,6 +783,9 @@ std::wstring HelpText() {
         L"  apps-in-windows [on|off]\n"
         L"                       Android apps in the Start menu and in Settings > Apps (on by default;\n"
         L"                       off: they stay installed in Android and in WSA-Next's apps panel)\n"
+        L"  apps-folder [<name>|off]\n"
+        L"                       keep the Start menu entries of Android apps in one Start menu folder\n"
+        L"                       (none by default; off: back in the Start menu itself)\n"
         L"  verify [folder]      check that the installed Android is an official release, unchanged\n"
         L"  version              print the version\n"
         L"  lng-export <file>    write the English strings (start of a translation)\n"
@@ -947,6 +950,24 @@ int Run(int argc, wchar_t** argv) {
         con.Status(Level::Success, value == L"on" ? L"Android apps are in the Start menu and Settings again"
                                                   : L"Android apps stay out of the Start menu and Settings (still installed in Android, "
                                                     L"and in WSA-Next's apps panel)");
+        return kOk;
+    }
+    if (args.command == L"apps-folder") {
+        // #53: the Start menu entries of Android apps in a folder of their own.
+        if (args.positional.empty()) {
+            const std::wstring name = Host::AppsFolder();
+            con.Line(std::format(L"Start menu folder of Android apps  {}", name.empty() ? std::wstring(L"none") : name));
+            return kOk;
+        }
+        std::wstring name;  // a name with spaces may come quoted or as several words
+        for (const auto& word : args.positional) name += (name.empty() ? L"" : L" ") + word;
+        if (Lower(name) == L"off") name.clear();
+        if (auto r = Host::SetAppsFolder(name); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, name.empty() ? std::wstring(L"the Start menu entries of Android apps are in the Start menu itself again")
+                                                : std::format(L"the Start menu entries of Android apps go to the folder \"{}\"", name));
         return kOk;
     }
     if (args.command == L"share-folders") {

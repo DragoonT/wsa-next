@@ -95,6 +95,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdAppsInWindows:
         if (auto r = Host::SetAppsInWindows(!Host::AppsInWindowsEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdAppsFolder: EditAppsFolder(); break;
     case CmdKeymapperHelp: Inform(m_hwnd, Text::Get(IDS_KEYMAPPER_HELP_HEADING), Text::Get(IDS_KEYMAPPER_HELP_TEXT)); break;
     case CmdKeymapImport: ImportKeymap(); break;
     case CmdKeymapFolder: {
@@ -878,6 +879,33 @@ void MainWindow::EditCustomSource() {
     if (result.button != 1) return;
     Settings::Write(L"CustomManifest", result.values[0]);
     SetSource(L"custom");
+}
+
+// Android > Start menu folder for Android apps (#53): a name, or "No folder" when there is one.
+void MainWindow::EditAppsFolder() {
+    const std::wstring current = Host::AppsFolder();
+    const auto trimmed = [](std::wstring name) {
+        name.erase(0, name.find_first_not_of(L' '));
+        name.erase(name.find_last_not_of(L' ') + 1);
+        return name;
+    };
+    DialogSpec spec;
+    spec.heading = Text::Get(IDS_APPS_FOLDER_HEADING);
+    spec.message = Text::Get(IDS_APPS_FOLDER_TEXT);
+    spec.fields = {{Text::Get(IDS_APPS_FOLDER_FIELD), current.empty() ? std::wstring(Config::kAppTitle) : current, Config::kAppTitle}};
+    if (!current.empty()) spec.extra = Text::Get(IDS_APPS_FOLDER_NONE);
+    spec.validate = [trimmed](const std::vector<std::wstring>& v) -> std::optional<std::wstring> {
+        if (Install::IsAppsFolderName(trimmed(v[0]))) return std::nullopt;
+        return Text::Get(IDS_APPS_FOLDER_BAD);
+    };
+    const auto result = RunDialog(m_hwnd, spec);
+    if (result.button == 0) return;
+    const std::wstring name = result.button == 2 ? std::wstring() : trimmed(result.values[0]);
+    if (auto r = Host::SetAppsFolder(name); !r) {
+        Log(Level::Error, r.error());
+        return;
+    }
+    Log(Level::Info, name.empty() ? Text::Get(IDS_LOG_APPS_FOLDER_OFF) : Text::Format(IDS_LOG_APPS_FOLDER_ON, name));
 }
 
 void MainWindow::ChangeFolder() {

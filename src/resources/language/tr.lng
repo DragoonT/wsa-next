@@ -518,6 +518,7 @@
 11071=Tuş eşleme içe aktar…
 11072=Tuş eşlemeleri klasörünü aç
 11073=Başlat menüsünde ve Ayarlar'da Android uygulamaları
+11074=Android uygulamaları için Başlat menüsü klasörü…
 15049=Oyunlarda klavye ve fare
 15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Enter kaydeder, Esc iptal eder.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
 15051=Tuş eşleme içe aktar
@@ -525,5 +526,12 @@
 15053=Tuş eşleme değiştirilsin mi?
 15054={} için zaten bir tuş eşleme var. İçe aktarılanla değiştirilsin mi?
 15055=Değiştir
+15056=Android uygulamaları için Başlat menüsü klasörü
+15057=WSA-Next, Android uygulamalarınızın Başlat menüsü girişlerini, daha sonra yükleyeceğiniz uygulamalarınkiler dahil, Başlat menüsünde tek bir klasörde toplar. Uygulamaların kendisi değişmez.
+15058=Klasör adı
+15059=Klasör yok
+15060=Başka bir ad seçin: en fazla 80 karakterlik tek bir klasör adı; \\ / : * ? < > | ve tırnak işaretleri olmadan, Başlangıç klasörü dışında.
 17080={} için tuş eşleme içe aktarıldı: oyun bir sonraki sefer öne geldiğinde geçerli olur.
 17081={}, WSA-Next'in kullanabileceği bir tuş eşleme değil: {}
+17082=Android uygulamalarının Başlat menüsü girişleri {} klasörüne gider.
+17083=Android uygulamalarının Başlat menüsü girişleri yeniden doğrudan Başlat menüsünde.

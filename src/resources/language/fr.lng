@@ -518,6 +518,7 @@
 11071=Importer un mappage des touches…
 11072=Ouvrir le dossier des mappages des touches
 11073=Applications Android dans le menu Démarrer et les Paramètres
+11074=Dossier du menu Démarrer pour les applications Android…
 15049=Clavier et souris dans les jeux
 15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Entrée enregistre, Échap annule.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
 15051=Importer un mappage des touches
@@ -525,5 +526,12 @@
 15053=Remplacer le mappage des touches ?
 15054={} a déjà un mappage des touches. Le remplacer par celui importé ?
 15055=Remplacer
+15056=Dossier du menu Démarrer pour les applications Android
+15057=WSA-Next regroupe les entrées du menu Démarrer de vos applications Android dans un seul dossier du menu Démarrer, y compris celles des applications installées plus tard. Les applications elles-mêmes ne changent pas.
+15058=Nom du dossier
+15059=Aucun dossier
+15060=Choisissez un autre nom : un seul nom de dossier de 80 caractères au plus, sans \\ / : * ? < > | ni guillemets, et pas le dossier Démarrage.
 17080=Mappage des touches de {} importé : il s’applique la prochaine fois que le jeu passe au premier plan.
 17081={} n’est pas un mappage des touches utilisable par WSA-Next : {}
+17082=Les entrées du menu Démarrer des applications Android vont dans le dossier {}.
+17083=Les entrées du menu Démarrer des applications Android sont de nouveau directement dans le menu Démarrer.

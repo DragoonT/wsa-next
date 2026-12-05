@@ -18,6 +18,7 @@
 #include "core/Install.h"
 #include "core/Release.h"
 #include "install/Package.h"
+#include "install/Traces.h"
 #include "bluetooth/Bridge.h"
 #include "bluetooth/Log.h"
 #include "support/Config.h"
@@ -62,6 +63,7 @@ constexpr wchar_t kTraySetting[] = L"Tray";
 constexpr wchar_t kStopWithLastWindowSetting[] = L"StopWithLastWindow";
 constexpr wchar_t kKeymapperSetting[] = L"Keymapper";
 constexpr wchar_t kAppsInWindowsSetting[] = L"AppsInWindows";
+constexpr wchar_t kAppsHidden[] = L"|hidden";  // the host's place of hidden apps (never a path: '|')
 constexpr wchar_t kHelloRememberSetting[] = L"HelloRemember";
 constexpr wchar_t kOldAutostartTask[] = L"WSA-Next Bluetooth";  // before the host process (2026-11-20)
 
@@ -205,8 +207,9 @@ int RunBackground() {
     // A newer WSA-Next or Android release: the icon's dot (host/Updates.h).
     std::jthread updates = StartBridge([](std::stop_token stop) { RunUpdateCheck(stop); });
     std::atomic<bool> adbEnded{false};
-    bool appsShown = false;  // ShowAndroidApps ran since this host started
-    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsHiding;
+    bool appsShown = false;  // Android apps were put back in the Start menu since this host started
+    std::wstring appsPlace;  // where appsPlacing keeps them: kAppsHidden, a Start menu folder, or empty
+    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsPlacing;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
     // A bridge that follows its setting: started when turned on, stopped (and joined) when off.
@@ -230,16 +233,24 @@ int RunBackground() {
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
         follow(lastWindow, StopWithLastWindowEnabled(), [](std::stop_token stop) { RunLastWindowWatch(stop); });
         follow(keymapper, KeymapperEnabled(), [](std::stop_token stop) { Keymap::RunKeymapper(stop); });
-        // Android apps kept out of the Start menu and Settings while the setting is off; back at once
-        // when it is turned on (and at the start, for what an earlier host left hidden).
+        // Android apps kept out of the Start menu and Settings while the setting is off, or kept in
+        // their own Start menu folder (#53); back at once when neither is wanted any more (and at
+        // the start, for what an earlier host left hidden).
         {
             const bool hide = !AppsInWindowsEnabled();
-            const bool wasHiding = appsHiding.joinable();
-            follow(appsHiding, hide, [](std::stop_token stop) { Apk::RunAppsHiding(stop); });
-            if (!hide && (wasHiding || !appsShown)) {
-                if (const unsigned n = Apk::ShowAndroidApps()) Bt::Log("apps in Windows: {} shortcuts, entries or registrations shown again", n);
+            const std::wstring place = hide ? std::wstring(kAppsHidden) : Install::AppsStartMenuFolder().wstring();
+            if (appsPlacing.joinable() && place != appsPlace) {
+                appsPlacing.request_stop();
+                appsPlacing.join();
+                appsPlacing = {};
+            }
+            if (!place.empty() && !appsPlacing.joinable()) {
+                appsPlacing = StartBridge([hide](std::stop_token stop) { Apk::RunAppsPlacing(stop, hide); });
+            } else if (place.empty() && (place != appsPlace || !appsShown)) {
+                if (const unsigned n = Apk::PlaceAndroidApps(false)) Bt::Log("apps in Windows: {} shortcuts, entries or registrations shown again", n);
                 appsShown = true;
             }
+            appsPlace = place;
         }
         // adb on 127.0.0.1:58526 while WSA's developer mode is on. The relay ends at once while WSA's
         // own WsaClient holds the port (it serves adb itself then), and at the next adb client once
@@ -440,8 +451,30 @@ Result<> SetAppsInWindows(bool shown) {
         Signal(kReloadEvent);
         return {};
     }
-    if (!shown) return Start();  // the host keeps them out
-    Apk::ShowAndroidApps();      // nothing has to run for that
+    if (!shown || !Install::AppsStartMenuFolder().empty()) return Start();  // the host keeps them out, or in their folder
+    Apk::PlaceAndroidApps(false);                                           // nothing has to run for that
+    return {};
+}
+
+std::wstring AppsFolder() {
+    const std::wstring name = Settings::Read(Config::kAppsFolderSetting);
+    return Install::IsAppsFolderName(name) ? name : std::wstring();
+}
+
+Result<> SetAppsFolder(const std::wstring& name) {
+    if (!name.empty() && !Install::IsAppsFolderName(name)) return Fail(Text::Get(IDS_APPS_FOLDER_BAD));
+    const std::filesystem::path before = Install::AppsStartMenuFolder();
+    Settings::Write(Config::kAppsFolderSetting, name);
+    // The folder chosen before gives its shortcuts back to the Start menu (the host takes them on to
+    // the new folder) and goes once it is empty. Only the letter case changed: the same folder.
+    if (const std::filesystem::path now = Install::AppsStartMenuFolder();
+        !before.empty() && _wcsicmp(before.c_str(), now.c_str()) != 0)
+        Apk::ReleaseAppsFolder(before);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    if (!name.empty() && AppsInWindowsEnabled()) return Start();  // the host moves them as WsaClient writes them
     return {};
 }
 

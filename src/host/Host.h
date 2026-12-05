@@ -13,7 +13,8 @@
 //   the keymapper              while it is on (setting "Keymapper", on by default; src/keymap): keys
 //                              and the mouse as fingers for games that have a key map
 //   Android apps out of Windows while "AppsInWindows" is off (on by default; apk/AppsInWindows.h):
-//                              WsaClient's Start menu shortcuts and Settings > Apps entries hidden
+//                              WsaClient's Start menu shortcuts and Settings > Apps entries hidden;
+//                              or, with "AppsFolder" set, the shortcuts kept in that Start menu folder
 // One instance per session (named mutex). The window and the command line control it through
 // named events (stop, reload settings); the Task Scheduler task "WSA-Next" starts it at logon with
 // the highest privileges (both bridges need administrator rights). Closing the window does not
@@ -95,6 +96,14 @@ Result<> SetKeymapper(bool enabled);
 // for that); on again: back at once, also without a running host. The apps stay in Android.
 [[nodiscard]] bool AppsInWindowsEnabled();
 Result<> SetAppsInWindows(bool shown);
+
+// The Start menu folder of Android apps (setting "AppsFolder", none by default; #53): the host moves
+// WsaClient's shortcuts of Android apps (and Android's Settings) into the Start menu's Programs
+// folder \ `name` as WsaClient writes them. Empty: none, the shortcuts go back to the Start menu
+// itself and the folder goes once nothing else is in it. A name Install::IsAppsFolderName refuses
+// is an error.
+[[nodiscard]] std::wstring AppsFolder();
+Result<> SetAppsFolder(const std::wstring& name);
 
 // The host's icon in the notification area (setting "Tray", on by default; src/host/Tray.h).
 [[nodiscard]] bool TrayEnabled();

@@ -82,6 +82,7 @@ void MainWindow::BuildMenus() {
     item(android, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
     item(android, CmdTray, IDS_MI_TRAY);
     item(android, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
+    item(android, CmdAppsFolder, IDS_MI_APPS_FOLDER);
     m.AddSeparator(android);
     HMENU keymapper = m.AddSubmenu(android, Text::Get(IDS_MI_KEYMAPPER));
     item(keymapper, CmdKeymapper, IDS_MI_KEYMAPPER_ON);
@@ -208,6 +209,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdStopWithLastWindow: checked = Host::StopWithLastWindowEnabled(); break;
             case CmdKeymapper: checked = Host::KeymapperEnabled(); break;
             case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;
+            case CmdAppsFolder: checked = !Host::AppsFolder().empty(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;
             case CmdHelloRemember30: checked = remember == 30; break;

@@ -518,6 +518,7 @@
 11071=Tastenbelegung importieren…
 11072=Ordner der Tastenbelegungen öffnen
 11073=Android-Apps im Startmenü und in den Einstellungen
+11074=Startmenü-Ordner für Android-Apps…
 15049=Tastatur und Maus in Spielen
 15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Enter speichert, Esc bricht ab.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
 15051=Tastenbelegung importieren
@@ -525,5 +526,12 @@
 15053=Tastenbelegung ersetzen?
 15054={} hat bereits eine Tastenbelegung. Durch die importierte ersetzen?
 15055=Ersetzen
+15056=Startmenü-Ordner für Android-Apps
+15057=WSA-Next fasst die Startmenü-Einträge Ihrer Android-Apps in einem Ordner des Startmenüs zusammen, auch die von später installierten Apps. Die Apps selbst bleiben unverändert.
+15058=Ordnername
+15059=Kein Ordner
+15060=Wählen Sie einen anderen Namen: ein Ordnername mit höchstens 80 Zeichen, ohne \\ / : * ? < > | und Anführungszeichen, nicht der Autostart-Ordner.
 17080=Tastenbelegung für {} importiert: Sie gilt, sobald das Spiel das nächste Mal im Vordergrund ist.
 17081={} ist keine Tastenbelegung, die WSA-Next verwenden kann: {}
+17082=Die Startmenü-Einträge der Android-Apps kommen in den Ordner {}.
+17083=Die Startmenü-Einträge der Android-Apps stehen wieder direkt im Startmenü.

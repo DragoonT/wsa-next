@@ -518,6 +518,7 @@
 11071=Importovat mapování kláves…
 11072=Otevřít složku s mapováním kláves
 11073=Aplikace pro Android v nabídce Start a v Nastavení
+11074=Složka v nabídce Start pro aplikace pro Android…
 15049=Klávesnice a myš ve hrách
 15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Enter uloží, Esc zruší.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).
 15051=Importovat mapování kláves
@@ -525,5 +526,12 @@
 15053=Nahradit mapování kláves?
 15054={} už mapování kláves má. Nahradit ho importovaným?
 15055=Nahradit
+15056=Složka v nabídce Start pro aplikace pro Android
+15057=WSA-Next drží položky nabídky Start vašich aplikací pro Android pohromadě v jedné složce nabídky Start, i u aplikací nainstalovaných později. Samotné aplikace zůstávají beze změny.
+15058=Název složky
+15059=Bez složky
+15060=Zvolte jiný název: jeden název složky o nejvýše 80 znacích, bez \\ / : * ? < > | a uvozovek, a ne složku Po spuštění.
 17080=Mapování kláves pro {} importováno: platí od chvíle, kdy bude hra příště v popředí.
 17081={} není mapování kláves, které WSA-Next může použít: {}
+17082=Položky nabídky Start aplikací pro Android jdou do složky {}.
+17083=Položky nabídky Start aplikací pro Android jsou opět přímo v nabídce Start.

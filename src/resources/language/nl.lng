@@ -518,6 +518,7 @@
 11071=Een toetstoewijzing importeren…
 11072=Map met toetstoewijzingen openen
 11073=Android-apps in het startmenu en in Instellingen
+11074=Startmenumap voor Android-apps…
 15049=Toetsenbord en muis in games
 15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Enter slaat op, Esc annuleert.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).
 15051=Een toetstoewijzing importeren
@@ -525,5 +526,12 @@
 15053=Toetstoewijzing vervangen?
 15054={} heeft al een toetstoewijzing. Vervangen door de geïmporteerde?
 15055=Vervangen
+15056=Startmenumap voor Android-apps
+15057=WSA-Next zet de startmenu-items van je Android-apps samen in één map van het startmenu, ook die van apps die je later installeert. De apps zelf blijven zoals ze zijn.
+15058=Mapnaam
+15059=Geen map
+15060=Kies een andere naam: één mapnaam van maximaal 80 tekens, zonder \\ / : * ? < > | of aanhalingstekens, en niet de map Opstarten.
 17080=Toetstoewijzing voor {} geïmporteerd: die geldt zodra de game de volgende keer op de voorgrond komt.
 17081={} is geen toetstoewijzing die WSA-Next kan gebruiken: {}
+17082=De startmenu-items van Android-apps gaan naar de map {}.
+17083=De startmenu-items van Android-apps staan weer direct in het startmenu.

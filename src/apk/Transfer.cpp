@@ -413,6 +413,52 @@ void DeleteLauncherShortcut(const LauncherApp& app) {
 
 }  // namespace
 
+namespace {
+
+// WSA's app execution alias, the program of WsaClient's shortcuts.
+std::filesystem::path WsaClientAlias() {
+    PWSTR local = nullptr;
+    std::filesystem::path alias;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)))
+        alias = std::filesystem::path(local) / L"Microsoft" / L"WindowsApps" / Config::kPackageFamily / L"WsaClient.exe";
+    CoTaskMemFree(local);
+    return alias;
+}
+
+void CollectLauncherApps(const std::filesystem::path& shortcuts, const std::filesystem::path& alias, std::vector<LauncherApp>& found) {
+    if (shortcuts.empty()) return;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(shortcuts, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != L".lnk") continue;
+        Microsoft::WRL::ComPtr<IShellLinkW> link;
+        Microsoft::WRL::ComPtr<IPersistFile> file;
+        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
+            FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
+            continue;
+        wchar_t arguments[1024]{};
+        if (FAILED(link->GetArguments(arguments, 1024))) continue;
+        const std::wstring_view text(arguments);
+        const std::size_t at = text.find(L"wsa://");
+        if (at == std::wstring_view::npos) continue;
+        std::wstring package(text.substr(at + 6));
+        package = package.substr(0, package.find_first_of(L" \"/"));
+        // "system": WSA-Next's own entry for Android's Settings starts Android itself, not an app.
+        if (package.empty() || package == L"system") continue;
+        // A shortcut in two folders for a moment (moved while WsaClient wrote it again): once.
+        if (std::ranges::any_of(found, [&](const LauncherApp& app) { return app.package == package; })) continue;
+        wchar_t icon[MAX_PATH]{};
+        int index = 0;
+        if (FAILED(link->GetIconLocation(icon, MAX_PATH, &index))) icon[0] = 0;
+        wchar_t target[MAX_PATH * 2]{};
+        const bool wsaAlias = !alias.empty() && text == L"/launch wsa://" + package &&
+            link->GetPath(target, static_cast<int>(std::size(target)), nullptr, SLGP_RAWPATH) == S_OK &&
+            _wcsicmp(target, alias.c_str()) == 0;
+        found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index, wsaAlias});
+    }
+}
+
+}  // namespace
+
 // WSA's Start menu shortcuts of Android apps: "<label>.lnk" starting "WsaClient ... wsa://<package>".
 std::vector<LauncherApp> LauncherApps() {
     std::vector<LauncherApp> found;
@@ -420,42 +466,18 @@ std::vector<LauncherApp> LauncherApps() {
     if (FAILED(SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &programs))) return found;
     const std::filesystem::path folder = programs;
     CoTaskMemFree(programs);
-    PWSTR local = nullptr;
-    std::filesystem::path alias;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)))
-        alias = std::filesystem::path(local) / L"Microsoft" / L"WindowsApps" / Config::kPackageFamily / L"WsaClient.exe";
-    CoTaskMemFree(local);
-    // Also those WSA-Next keeps out of the Start menu while Android apps stay out of Windows (#51).
-    for (const std::filesystem::path& shortcuts : {folder, Install::HiddenShortcutsFolder()}) {
-        std::error_code ec;
-        for (std::filesystem::directory_iterator it(shortcuts, ec), end; !ec && it != end; it.increment(ec)) {
-            if (it->path().extension() != L".lnk") continue;
-            Microsoft::WRL::ComPtr<IShellLinkW> link;
-            Microsoft::WRL::ComPtr<IPersistFile> file;
-            if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
-                FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
-                continue;
-            wchar_t arguments[1024]{};
-            if (FAILED(link->GetArguments(arguments, 1024))) continue;
-            const std::wstring_view text(arguments);
-            const std::size_t at = text.find(L"wsa://");
-            if (at == std::wstring_view::npos) continue;
-            std::wstring package(text.substr(at + 6));
-            package = package.substr(0, package.find_first_of(L" \"/"));
-            // "system": WSA-Next's own entry for Android's Settings starts Android itself, not an app.
-            if (package.empty() || package == L"system") continue;
-            // A shortcut in both folders for a moment (moved back while WsaClient wrote it again): once.
-            if (std::ranges::any_of(found, [&](const LauncherApp& app) { return app.package == package; })) continue;
-            wchar_t icon[MAX_PATH]{};
-            int index = 0;
-            if (FAILED(link->GetIconLocation(icon, MAX_PATH, &index))) icon[0] = 0;
-            wchar_t target[MAX_PATH * 2]{};
-            const bool wsaAlias = !alias.empty() && text == L"/launch wsa://" + package &&
-                link->GetPath(target, static_cast<int>(std::size(target)), nullptr, SLGP_RAWPATH) == S_OK &&
-                _wcsicmp(target, alias.c_str()) == 0;
-            found.push_back({std::move(package), it->path().stem().wstring(), it->path(), icon, index, wsaAlias});
-        }
-    }
+    const std::filesystem::path alias = WsaClientAlias();
+    // Also those in the Start menu folder chosen for them (#53) and those WSA-Next keeps out of the
+    // Start menu while Android apps stay out of Windows (#51). The Start menu's own come first: a
+    // shortcut WsaClient has just written again there is the newest.
+    for (const std::filesystem::path& shortcuts : {folder, Install::AppsStartMenuFolder(), Install::HiddenShortcutsFolder()})
+        CollectLauncherApps(shortcuts, alias, found);
+    return found;
+}
+
+std::vector<LauncherApp> LauncherAppsIn(const std::filesystem::path& folder) {
+    std::vector<LauncherApp> found;
+    CollectLauncherApps(folder, WsaClientAlias(), found);
     return found;
 }
 

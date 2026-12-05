@@ -518,6 +518,7 @@
 11071=Nhập ánh xạ phím…
 11072=Mở thư mục ánh xạ phím
 11073=Ứng dụng Android trong menu Start và Cài đặt
+11074=Thư mục menu Start cho ứng dụng Android…
 15049=Bàn phím và chuột trong trò chơi
 15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Enter để lưu, Esc để hủy.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).
 15051=Nhập ánh xạ phím
@@ -525,5 +526,12 @@
 15053=Thay thế ánh xạ phím?
 15054={} đã có ánh xạ phím. Thay bằng ánh xạ vừa nhập?
 15055=Thay thế
+15056=Thư mục menu Start cho ứng dụng Android
+15057=WSA-Next gom các mục menu Start của ứng dụng Android vào một thư mục trong menu Start, kể cả ứng dụng bạn cài sau này. Bản thân các ứng dụng không thay đổi.
+15058=Tên thư mục
+15059=Không dùng thư mục
+15060=Hãy chọn tên khác: một tên thư mục tối đa 80 ký tự, không có \\ / : * ? < > | hoặc dấu ngoặc kép, và không phải thư mục Startup.
 17080=Đã nhập ánh xạ phím cho {}: có hiệu lực vào lần tới trò chơi ở phía trước.
 17081={} không phải là ánh xạ phím mà WSA-Next dùng được: {}
+17082=Các mục menu Start của ứng dụng Android được đưa vào thư mục {}.
+17083=Các mục menu Start của ứng dụng Android lại nằm trực tiếp trong menu Start.

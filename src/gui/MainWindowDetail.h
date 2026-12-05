@@ -65,10 +65,11 @@ enum Command : UINT {
     CmdKeymapImport,        // ... > Import a key map (keymap/Profile.h)
     CmdKeymapFolder,        // ... > Open the key maps folder
     CmdAppsInWindows,       // Android > Android apps in the Start menu and Settings (Host::SetAppsInWindows, #51)
+    CmdAppsFolder,          // Android > Start menu folder for Android apps (Host::SetAppsFolder, #53)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };
-static_assert(CmdAppsInWindows < CmdLanguageAuto);
+static_assert(CmdAppsFolder < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
 inline constexpr int kIdApps = 2002;
 

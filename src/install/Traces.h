@@ -13,6 +13,7 @@
 #include "support/Common.h"
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace WN::Install {
@@ -51,6 +52,13 @@ void RemoveAndroidAppTraces(const std::wstring& package);
 // %LOCALAPPDATA%\WSA-Next\Hidden apps: WsaClient's Start menu shortcuts moved out of the Start menu
 // (WSA-Next's apps panel still lists and starts them from here).
 std::filesystem::path HiddenShortcutsFolder();
+// The Start menu folder chosen for the shortcuts of Android apps (setting "AppsFolder", #53): the
+// Start menu's Programs folder \ <name>. Empty when there is none (they stay in the Start menu).
+std::filesystem::path AppsStartMenuFolder();
+// A usable name for it: one folder name without the characters Windows refuses in file names,
+// not "." or "..", without a leading or trailing space or a trailing dot, at most 80 characters,
+// and not the Startup folder.
+bool IsAppsFolderName(std::wstring_view name);
 // `hide`: WsaClient's "Installed apps" entries of Android apps get SystemComponent=1, which hides
 // an entry from Settings > Apps and Programs and Features, and their RegisteredApplications values
 // (Settings > Default apps) move under WSA-Next's settings. False puts back only what an earlier

@@ -97,6 +97,7 @@ BEGIN
     IDS_MI_KEYMAP_IMPORT             "Import a key map…"
     IDS_MI_KEYMAP_FOLDER             "Open the key maps folder"
     IDS_MI_APPS_IN_WINDOWS           "Android apps in the Start menu and Settings"
+    IDS_MI_APPS_FOLDER               "Start menu folder for Android apps…"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -257,6 +258,11 @@ BEGIN
     IDS_KEYMAP_REPLACE_HEADING       "Replace the key map?"
     IDS_KEYMAP_REPLACE_TEXT          "{} already has a key map. Replace it with the imported one?"
     IDS_KEYMAP_REPLACE_OK            "Replace"
+    IDS_APPS_FOLDER_HEADING          "Start menu folder for Android apps"
+    IDS_APPS_FOLDER_TEXT             "WSA-Next keeps the Start menu entries of your Android apps together in one folder of the Start menu, also those of apps you install later. The apps themselves stay as they are."
+    IDS_APPS_FOLDER_FIELD            "Folder name"
+    IDS_APPS_FOLDER_NONE             "No folder"
+    IDS_APPS_FOLDER_BAD              "Choose another name: one folder name of up to 80 characters, without \\ / : * ? < > | or quotation marks, and not the Startup folder."
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -373,6 +379,8 @@ BEGIN
     IDS_LOG_NETWORK_WAIT             "No network: the download goes on as soon as there is one again."
     IDS_LOG_KEYMAP_IMPORTED          "Key map for {} imported: it plays the next time the game comes to the front."
     IDS_LOG_KEYMAP_BAD               "{} is not a key map WSA-Next can use: {}"
+    IDS_LOG_APPS_FOLDER_ON           "The Start menu entries of Android apps go to the folder {}."
+    IDS_LOG_APPS_FOLDER_OFF          "The Start menu entries of Android apps are in the Start menu itself again."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."

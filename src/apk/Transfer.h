@@ -60,6 +60,8 @@ struct LauncherApp {
     bool wsaAlias = false;
 };
 std::vector<LauncherApp> LauncherApps();
+// The same, read from one folder only.
+std::vector<LauncherApp> LauncherAppsIn(const std::filesystem::path& folder);
 // While Android runs, remove WSA shortcuts and WsaClient's other records (Install::AndroidAppTraces)
 // whose packages are absent from its complete package list.
 void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop);
