@@ -1580,6 +1580,7 @@ from work created and shared by Google and used according to the terms of the Cr
 
 WSA-Next is not affiliated with Microsoft or Google. Windows Subsystem for Android (its Windows
 package and vendor image) is Microsoft's, the Linux 6.18 kernel is GPL-2.0 (built from
-Microsoft's `WSL2-Linux-Kernel` with AOSP ACK ports), and Google Mobile Services and Google's
+Microsoft's `WSL2-Linux-Kernel` with AOSP ACK ports; the base commit, the patches and the
+configurations are in [`android/tools/kernel`](android/tools/kernel)), and Google Mobile Services and Google's
 apps are Google's: the MIT License does not cover them, this repository does not contain them,
 and the WSA package keeps Microsoft's identity only so that Windows integration works.
