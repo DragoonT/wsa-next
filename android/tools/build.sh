@@ -82,6 +82,15 @@ for patch in "${patches[@]}"; do
     done
 done
 
+# Google's ARM64 translator (vendor/ndk_translation, fetch_gms.sh step 4): translated code that
+# opens the host linker gets the ARM64 linker (#67). A patched file is left as it is; a translator
+# the patch was not made for stops the build.
+NDK_TRANSLATION=$AOSP/vendor/ndk_translation/system/lib64/libndk_translation.so
+if [[ -f $NDK_TRANSLATION ]]; then
+    ndk_patch=$(python3 "$REPO/tools/patch-ndk-translation.py" "$NDK_TRANSLATION")  # set -e stops here
+    log "$ndk_patch"
+fi
+
 cd "$AOSP"
 set +u
 # shellcheck disable=SC1091

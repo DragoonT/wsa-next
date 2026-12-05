@@ -235,7 +235,7 @@ flowchart LR
 |---|---|
 | Release | `manifest.json` from GitHub Releases, the kvc.pl mirror, a local test server or any URL (HTTPS; plain HTTP only for `localhost`) |
 | Plan | each component (`system`, `system_ext`, `product`, `vendor`, kernel, initrd, the Windows part, the metadata and user data templates) is compared with `wsa-next.json` in the install folder; unchanged ones are not downloaded |
-| Download | WinHTTP, resumed with HTTP range requests after an interruption or on the next start, up to five attempts, SHA-256 of every file |
+| Download | WinHTTP, resumed with HTTP range requests after an interruption or on the next start, up to five attempts, SHA-256 of every file; IPv6 falls back to IPv4 at once when the IPv6 route leads nowhere, and after a network error the next attempt switches between HTTP/2 and HTTP/1.1, as some proxies and security programs break HTTP/2 and the request only times out (WinHTTP 12002, #66) |
 | Unpack | one zstd stream per component (`--long=31`), every file to `<name>.new` next to the installed one, bounded by the size in the manifest and checked against its SHA-256 while it is written; the Windows part is a tar unpacked with checked paths (no `..`, drive letters or device names) |
 | Switch | only when every component has unpacked: WSA is stopped and all `.new` files are renamed over the installed ones, so a failure or a cancellation leaves the previous release untouched and WSA keeps running while the new one unpacks |
 | Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept |
@@ -803,6 +803,7 @@ android/                      everything that builds the Android images
     build.sh                  sync into AOSP, apply patches, lunch, build, convert to VHDX
     fetch_gms.sh              prepare vendor/gapps, vendor/google_apps and vendor/ndk_translation
                               (Google Play variant)
+    patch-ndk-translation.py  translated code that opens the host linker gets the ARM64 one (#67)
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
     locales/SetLocales.java   list every language on the device (Play then adds all language splits)
@@ -952,6 +953,8 @@ where possible.
 | `packages/modules/Bluetooth` 0002 A2DP: announce the devices Windows connects or drops | Apps that read the connected list only at start learn about later changes from the `CONNECTION_STATE_CHANGED` broadcast. A2DP now sends it when the bridge's list changes (`__system_property_wait` on `sys.wsa.bluetooth.connected` in `libbluetooth_jni`). |
 | `packages/modules/Bluetooth` 0003 Headset profile: devices Windows has connected | Smart Control Plus (Flutter) refuses headphones without both A2DP and HFP (`ERRA2DPNA`). With `bluetooth.profile.hfp.ag.enabled` on, HeadsetService answers apps' binder calls (connected devices, connection state) from the same list. No HFP broadcast and no state machine change, so Telecom keeps calls on Windows (#12). |
 | `art` 0004 seal the JNI function tables in translated processes | Under the ARM translator a guest gets a copy of `JNIEnv` that still points to ART's own function table. Apps that hook JNI (Xiaohongshu / rednote through `libtiny`) `mprotect` that table writable and put ARM code into it, and the next JNI call from x86_64 code crashed. After the native bridge is loaded, ART seals the tables with `mseal`, so the hook fails cleanly and the app runs (#20). |
+| `art` 0005 seal the JNI function tables only in 64-bit processes | `mseal` is a 64-bit system call, and the seccomp policy of 32-bit apps traps it: every 32-bit ARM app (Houdini) was killed with `SIGSYS` at start (#64). The 64-bit translator has no 32-bit counterpart, so 32-bit processes skip the sealing. |
+| `frameworks/base` 0010 WM: fixed-size apps scale up to their window | An app that cannot be resized (most Unity games) runs in size compatibility mode, and Android 14 and later scale it only down to its window, or up in desktop mode. Every WSA app window is a freeform Windows window, so a maximized 1280x720 game stayed 1280x720 in the middle of the window (#65). Freeform windows scale such apps up again, as Microsoft's Android 13 did. |
 
 ## Device configuration notes
 
@@ -1335,6 +1338,14 @@ translated code its own copy, and every host library it needs is present in Andr
   points to the vendor's 32-bit Houdini and the ARM entries of `binfmt_misc` stay Houdini's.
 * `libberberis_exec_region.so` is built from AOSP; the guest files are copied as they are
   (`BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES`).
+* `tools/build.sh` patches the translator itself with `tools/patch-ndk-translation.py` (#67).
+  A translated process's `AT_BASE` points at the ARM64 linker, which calls itself
+  `/system/bin/linker64` as on a phone, but that file is the x86_64 linker. Hooking libraries take
+  the ELF header from memory and the section headers and `.symtab` from that file, so ByteHook's
+  init failed (`INITERR_SYM`) and games built on it, like Blue Archive, quit at start. Translated
+  code that opens the host linker now gets `/system/bin/arm64/linker64`, the same way the
+  translator already gives it its own `/proc/cpuinfo`. The script knows the translator build it
+  was written for: it leaves a patched file as it is and stops the build on any other.
 
 Output: `system.vhdx`, `system_ext.vhdx`, `product.vhdx` in `out/target/product/wsa_x86_64/`,
 as dynamic VHDX: the file holds only the written blocks, so it is the size of the image.

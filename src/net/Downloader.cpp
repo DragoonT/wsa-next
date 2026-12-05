@@ -204,7 +204,8 @@ bool IsLoopback(std::wstring host) {
 }
 
 // Sends one request, watched by `watch`. `from` > 0 asks for the bytes from that offset on (Range).
-Result<Http> Open(const std::wstring& url, const wchar_t* verb, std::uint64_t from, DWORD connectMs, DWORD ioMs, Watch& watch) {
+// `http2` false: HTTP/1.1 only.
+Result<Http> Open(const std::wstring& url, const wchar_t* verb, std::uint64_t from, DWORD connectMs, DWORD ioMs, bool http2, Watch& watch) {
     wchar_t host[256]{}, path[2048]{}, extra[2048]{};
     URL_COMPONENTSW uc{};
     uc.dwStructSize = sizeof uc;
@@ -223,8 +224,14 @@ Result<Http> Open(const std::wstring& url, const wchar_t* verb, std::uint64_t fr
     if (!http.session) return Fail(ErrorText(L"WinHttpOpen", GetLastError()));
     WinHttpSetTimeouts(http.session.get(), static_cast<int>(connectMs), static_cast<int>(connectMs), static_cast<int>(ioMs),
                        static_cast<int>(ioMs));
-    DWORD protocols = WINHTTP_PROTOCOL_FLAG_HTTP2;  // GitHub's CDN speaks HTTP/2
-    WinHttpSetOption(http.session.get(), WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL, &protocols, sizeof protocols);
+    // IPv6 fast fallback (Happy Eyeballs): on a network whose IPv6 leads nowhere the connection goes
+    // over IPv4 at once instead of after the connect time-out (#66). Windows 10 refuses the option.
+    BOOL fastFallback = TRUE;
+    WinHttpSetOption(http.session.get(), WINHTTP_OPTION_IPV6_FAST_FALLBACK, &fastFallback, sizeof fastFallback);
+    if (http2) {
+        DWORD protocols = WINHTTP_PROTOCOL_FLAG_HTTP2;  // GitHub's CDN speaks HTTP/2
+        WinHttpSetOption(http.session.get(), WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL, &protocols, sizeof protocols);
+    }
 
     http.connection.reset(WinHttpConnect(http.session.get(), host, uc.nPort, 0));
     if (!http.connection) return Fail(ErrorText(Text::Get(IDS_CTX_CONNECT), GetLastError()));
@@ -284,8 +291,8 @@ Result<> HashExisting(const fs::path& file, std::uint64_t bytes, Sha256& hash, s
 
 // One attempt: continues `part` from its current size.
 Result<> Attempt(const std::wstring& url, const fs::path& part, std::uint64_t expectedSize, std::unique_ptr<Sha256>& hash, std::uint64_t& done,
-                 const ProgressFn& progress, std::stop_token stop, Watch& watch) {
-    auto http = Open(url, L"GET", done, 15000, 60000, watch);
+                 const ProgressFn& progress, std::stop_token stop, bool http2, Watch& watch) {
+    auto http = Open(url, L"GET", done, 15000, 60000, http2, watch);
     if (!http) return Fail(http.error());
     if (done && http->status == 200) {  // server ignored the range: start over
         done = 0;
@@ -316,21 +323,40 @@ Result<> Attempt(const std::wstring& url, const fs::path& part, std::uint64_t ex
     });
 }
 
-}  // namespace
-
-Result<std::string> FetchText(const std::wstring& url, std::size_t limit, std::stop_token stop, DWORD connectMs, DWORD ioMs) {
-    Watch watch(stop, false);
-    auto http = Open(url, L"GET", 0, connectMs, ioMs, watch);
+// One request for FetchText. `network` false: the server answered (a status, a body too large),
+// so trying again changes nothing.
+Result<std::string> FetchOnce(const std::wstring& url, std::size_t limit, std::stop_token stop, DWORD connectMs, DWORD ioMs, bool http2,
+                              Watch& watch, bool& network) {
+    network = true;
+    auto http = Open(url, L"GET", 0, connectMs, ioMs, http2, watch);
     if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
     if (!http) return Fail(http.error());
-    if (http->status != 200) return Fail(Text::Format(IDS_HTTP_STATUS_URL, http->status, url));
+    if (http->status != 200) {
+        network = false;
+        return Fail(Text::Format(IDS_HTTP_STATUS_URL, http->status, url));
+    }
     std::string body;
     auto r = ReadBody(http->request.get(), stop, [&](const char* data, DWORD n) -> Result<> {
-        if (body.size() + n > limit) return Fail(Text::Get(IDS_DOWNLOAD_TOO_LARGE));
+        if (body.size() + n > limit) {
+            network = false;
+            return Fail(Text::Get(IDS_DOWNLOAD_TOO_LARGE));
+        }
         body.append(data, n);
         return {};
     });
     if (!r) return Fail(r.error());
+    return body;
+}
+
+}  // namespace
+
+Result<std::string> FetchText(const std::wstring& url, std::size_t limit, std::stop_token stop, DWORD connectMs, DWORD ioMs) {
+    Watch watch(stop, false);
+    // After a network error once more over HTTP/1.1: filtering proxies and security software on some
+    // networks break HTTP/2, and the request only times out (WinHTTP 12002, #66).
+    bool network = false;
+    auto body = FetchOnce(url, limit, stop, connectMs, ioMs, true, watch, network);
+    if (!body && network && !stop.stop_requested()) body = FetchOnce(url, limit, stop, connectMs, ioMs, false, watch, network);
     return body;
 }
 
@@ -352,10 +378,11 @@ Result<> Download(const std::wstring& url, const fs::path& part, std::uint64_t e
     // once when its own address went away, and once there is a network again when there was none.
     Watch watch(stop, true);
     Result<> last;
+    bool http2 = true;
     for (int attempt = 1;;) {
         if (done == expectedSize) { last = {}; break; }
         const std::uint64_t changes = watch.Changes();
-        last = Attempt(url, part, expectedSize, hash, done, progress, stop, watch);
+        last = Attempt(url, part, expectedSize, hash, done, progress, stop, http2, watch);
         if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
         if (last && done == expectedSize) break;
         if (last) last = Fail(Text::Get(IDS_INCOMPLETE));
@@ -366,6 +393,7 @@ Result<> Download(const std::wstring& url, const fs::path& part, std::uint64_t e
             if (attempt >= attempts) break;
             log(Text::Format(IDS_LOG_RETRY, attempt, attempts, last.error()));
             ++attempt;
+            http2 = !http2;  // the next attempt over the other protocol: some networks break HTTP/2 (#66)
         }
         if (watch.Offline()) log(Text::Get(IDS_LOG_NETWORK_WAIT));
         watch.Pause(std::chrono::seconds(2) * attempt);
