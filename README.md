@@ -805,7 +805,8 @@ android/                      everything that builds the Android images
     fetch_gms.sh              prepare vendor/gapps, vendor/google_apps and vendor/ndk_translation
                               (Google Play variant)
     patch-ndk-translation.py  translator patches: the ARM64 linker for translated code (#67),
-                              zero-argument JNI calls and CheckMachineIR failures (#29)
+                              zero-argument JNI calls and CheckMachineIR failures (#29),
+                              JNI_ERR for a null JNIEnv**
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -1354,6 +1355,10 @@ translated code its own copy, and every host library it needs is present in Andr
   checked before it knew there was nothing to read, and aborted; it now reads the `va_list` only
   for methods with arguments. When the optimizing translator's `CheckMachineIR` rejects a region,
   the region falls back to the lite translator or the interpreter instead of aborting the app.
+* A third patch makes the translator answer `AttachCurrentThread`, `AttachCurrentThreadAsDaemon`
+  and `GetEnv` with `JNI_ERR` when the `JNIEnv**` is null, as ART does. The translator stored the
+  guest's `JNIEnv` through that pointer after the host call, and Alipay, which makes such a call
+  from a native thread right after its privacy dialog, crashed at address 0.
 * Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
   platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
   because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy

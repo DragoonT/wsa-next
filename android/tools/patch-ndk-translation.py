@@ -2,7 +2,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Patches Google's ARM64 translator (vendor/ndk_translation/system/lib64/libndk_translation.so,
 # berberis from the Android 16 emulator image x86_64-36_r07, see fetch_gms.sh step 4) in place.
-# Two patches, applied in this order:
+# Three patches, applied in this order:
 #
 # 1. Translated code that opens the host linker gets its own ARM64 linker (#67).
 #
@@ -44,16 +44,29 @@
 #       0x351807) and TranslateRegionAtFirstGear (0x35623f) to the interpreter (cave in GenCode's
 #       now dead assert block, 0x370de0).
 #
+# 3. JavaVM calls with a null JNIEnv** return JNI_ERR, as ART does.
+#
+#    ART answers AttachCurrentThread, AttachCurrentThreadAsDaemon and GetEnv with JNI_ERR when the
+#    JNIEnv** is null. The translator's trampolines call the host JavaVM with a local and then store
+#    the guest's JNIEnv through the guest's pointer, so a null one is a SIGSEGV at address 0 (Alipay,
+#    DoJavaVMTrampoline_AttachCurrentThread+158 in its HomeGrid thread). Each trampoline's call to
+#    std::mutex::lock now goes through a check (0x351821, after the CheckMachineIR caves): with a
+#    JNIEnv** (r12) it goes on to the lock; without one it leaves with JNI_ERR in the guest's x0
+#    through AttachCurrentThread's epilogue (0x351963, in the padding after it), before the lock and
+#    before the host call. The three trampolines have the same frame.
+#
 # Usage: patch-ndk-translation.py <libndk_translation.so>
-#   the original translator and one with patch 1 only (builds before #29) get what is missing, a
-#   fully patched one is left as it is, anything else is an error
+#   a translator with some of the patches (the original, or one from an older build) gets the ones
+#   it is missing, a fully patched one is left as it is, anything else is an error
 import hashlib
 import struct
 import sys
 
-ORIGINAL = "fbadc774c989534a"   # SHA-256 prefix of x86_64-36_r07's libndk_translation.so
-LINKER_ONLY = "72428dccf2d5be15"  # with patch 1 (WSA-Next 0.2.4 / 15.0.20261205.3)
-PATCHED = "f9649e9d2aef4093"    # with both patches
+# SHA-256 prefixes: x86_64-36_r07's libndk_translation.so, then after each patch.
+ORIGINAL = "fbadc774c989534a"
+LINKER_ONLY = "72428dccf2d5be15"     # patch 1 (WSA-Next 0.2.4 / 15.0.20261205.3)
+LINKER_VA_LIST = "f9649e9d2aef4093"  # patches 1 and 2
+PATCHED = "40d2fd13d789405c"         # all three
 
 
 def rel32(at, target):
@@ -256,24 +269,63 @@ def patch_va_list_and_gencode(data):
     data[FIRSTGEAR_CALL_HEAVY:FIRSTGEAR_CALL_HEAVY + 12] = b"\xe9" + rel32(FIRSTGEAR_CALL_HEAVY, GENCODE_DEAD_ASSERT) + b"\x90" * 7
 
 
+# --- 3. Null JNIEnv** -> JNI_ERR ------------------------------------------------------------------
+JVM_TRAMPOLINES = (0x3518A0, 0x3519E0, 0x351AB0)  # DoJavaVMTrampoline_AttachCurrentThread, _GetEnv,
+                                                  # _AttachCurrentThreadAsDaemon
+JVM_PROLOGUE = bytes.fromhex("554889e5415741564154534883ec104889f3")  # frame and rbx = guest state
+JVM_LOAD_P_ENV, JVM_LOCK_CALL = 0x22, 0x31  # movq 0x8(%rsi), %r12 (x1); callq std::mutex::lock
+MUTEX_LOCK_PLT = 0x45CE00
+JVM_EPILOGUE = 0x351942         # AttachCurrentThread's stack check, pops and ret
+JVM_CHECK, JVM_CHECK_END = 0x351821, 0x351830
+JVM_ERR, JVM_ERR_END = 0x351963, 0x351970
+
+
+def patch_null_env(data):
+    for f in JVM_TRAMPOLINES:
+        expect(data, f, JVM_PROLOGUE, f"JavaVM trampoline 0x{f:x}")
+        expect(data, f + JVM_LOAD_P_ENV, bytes.fromhex("4c8b6608"), f"JNIEnv** load at 0x{f:x}")
+        expect(data, f + JVM_LOCK_CALL, b"\xe8" + rel32(f + JVM_LOCK_CALL, MUTEX_LOCK_PLT), f"lock call at 0x{f:x}")
+    expect(data, JVM_EPILOGUE, bytes.fromhex("64488b042528000000483b45d8750d4883c4105b415c415e415f5dc3"),
+           "AttachCurrentThread's epilogue")
+    expect(data, JVM_CHECK, b"\xcc" * (JVM_CHECK_END - JVM_CHECK), "padding after the CheckMachineIR caves")
+    expect(data, JVM_ERR, b"\xcc" * (JVM_ERR_END - JVM_ERR), "padding after AttachCurrentThread")
+
+    check = bytes.fromhex("4d85e4")                                        # testq %r12, %r12
+    check += b"\x0f\x85" + rel32_next(JVM_CHECK + len(check) + 6, MUTEX_LOCK_PLT)  # jne std::mutex::lock
+    check += b"\xe9" + rel32(JVM_CHECK + len(check), JVM_ERR)              # jmp JNI_ERR
+    err = bytes.fromhex("58" "c703ffffffff")    # popq %rax (our return address); movl $-1, (%rbx)
+    err += b"\xeb" + rel8(JVM_ERR + len(err) + 2, JVM_EPILOGUE)            # jmp the epilogue
+    if JVM_CHECK + len(check) > JVM_CHECK_END or JVM_ERR + len(err) > JVM_ERR_END:
+        sys.exit("JNIEnv** check does not fit")
+    data[JVM_CHECK:JVM_CHECK + len(check)] = check
+    data[JVM_ERR:JVM_ERR + len(err)] = err
+    for f in JVM_TRAMPOLINES:
+        call = f + JVM_LOCK_CALL
+        data[call:call + 5] = b"\xe8" + rel32(call, JVM_CHECK)
+
+
+STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, PATCHED)
+PATCHES = (patch_linker, patch_va_list_and_gencode, patch_null_env)
+
+
 def main(path):
     data = bytearray(open(path, "rb").read())
     digest = hashlib.sha256(data).hexdigest()
-    if digest.startswith(PATCHED):
-        print(f"{path}: patched already")
-        return
-    if digest.startswith(ORIGINAL):
-        patch_linker(data)
-    elif not digest.startswith(LINKER_ONLY):
+    stage = next((i for i, prefix in enumerate(STAGES) if digest.startswith(prefix)), None)
+    if stage is None:
         sys.exit(f"{path}: SHA-256 {digest[:16]} is not the translator these patches were made for; "
                  "the new build needs the patches worked out again")
-    patch_va_list_and_gencode(data)
+    if stage == len(PATCHES):
+        print(f"{path}: patched already")
+        return
+    for patch in PATCHES[stage:]:
+        patch(data)
     digest = hashlib.sha256(data).hexdigest()
     if not digest.startswith(PATCHED):
         sys.exit(f"{path}: patched file has SHA-256 {digest[:16]}, expected {PATCHED}")
     open(path, "wb").write(data)
     print(f"{path}: ARM64 linker for translated code (#67), zero-argument JNI calls and "
-          "CheckMachineIR fallback (#29)")
+          "CheckMachineIR fallback (#29), JNI_ERR for a null JNIEnv**")
 
 
 if __name__ == "__main__":
