@@ -439,6 +439,7 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         Settings::WriteDword(Config::kEnabledDeveloperMode, 1);
         log(Level::Success, Text::Get(IDS_LOG_DEVMODE));
     }
+    if (system.virtualizationOff) log(Level::Warning, Text::Get(IDS_VIRT_OFF));  // installs anyway: it is the BIOS's turn
     if (system.virtualMachinePlatform == false) {
         if (!cb.confirm(Text::Get(IDS_ASK_VMP))) return Fail(Text::Get(IDS_CANCELED));
         auto r = EnableVirtualMachinePlatform([&](std::wstring t) { log(Level::Info, std::move(t)); });

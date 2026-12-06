@@ -94,6 +94,9 @@ PRODUCT_COPY_FILES += \
 # No mobile data in Android: the PC has its own network. Off by default; the RIL refuses data
 # calls for good if it is turned on (android/patches/device/google/cuttlefish/0002).
 PRODUCT_SYSTEM_PROPERTIES += ro.com.android.mobiledata=false
+# No tethering either: the VM has no Wi-Fi access point to share through, and Settings showed
+# "Wi-Fi hotspot: Error". Denied, the error is gone; the page itself stays in Settings.
+PRODUCT_SYSTEM_PROPERTIES += ro.tether.denied=true
 
 # adbd sends every new computer's key to the framework (AOSP sets this on user builds only).
 # The framework's confirmation component is Microsoft's AdbPromptRedirector, which allows every

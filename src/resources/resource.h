@@ -156,6 +156,14 @@
 #define IDS_SYS_GOOGLE_TODO              13029
 #define IDS_SYS_GOOGLE_DONE              13030
 #define IDS_SYS_GOOGLE_WAIT              13031
+#define IDS_SYS_VIRT_OFF                 13032
+#define IDS_SYS_VIRT_HINT                13033
+#define IDS_VIRT_OFF_TITLE               13034
+#define IDS_VIRT_OFF                     13035
+#define IDS_LOG_LAUNCH_SILENT            13036
+#define IDS_LAUNCH_SILENT_TITLE          13037
+#define IDS_LAUNCH_SILENT                13038
+#define IDS_LAUNCH_RESTART               13039
 
 // Components
 #define IDS_COMP_INSTALLED               13100

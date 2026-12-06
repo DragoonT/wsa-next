@@ -180,6 +180,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Memory (PC)               {}", MemoryText()));
     con.Line(std::format(L"Supported                 {}", s.Supported() ? L"yes" : L"no (Windows 11 required)"));
     con.Line(std::format(L"Virtual Machine Platform  {}", YesNo(s.virtualMachinePlatform)));
+    if (s.virtualizationOff) con.Line(L"Virtualization            OFF in the BIOS/UEFI: turn on Intel VT-x or AMD SVM there, Android cannot start");
     con.Line(std::format(L"Developer mode            {}", s.developerMode ? L"on" : L"off"));
     if (s.NeedsPatch()) con.Line(L"WSAPatch                  needed on this build");
     if (s.package) {

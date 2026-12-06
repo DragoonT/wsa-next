@@ -121,6 +121,14 @@
 13029=chưa đăng ký từ máy tính này
 13030=đã đăng ký từ máy tính này
 13031=đang chờ Android...
+13032=ảo hóa đang tắt trong BIOS/UEFI
+13033=bật VT-x / AMD-V
+13034=Ảo hóa đang tắt
+13035=Android chạy trong máy ảo, và ảo hóa bộ xử lý của máy tính này đang bị tắt trong BIOS/UEFI. Hãy khởi động lại máy, mở phần cài đặt BIOS/UEFI (thường là F2, F10 hoặc Del ngay khi bật máy), bật Intel Virtualization Technology (VT-x) hoặc AMD SVM Mode, lưu lại và khởi động lại. Cho đến lúc đó Android không thể khởi động.
+13036=Android không hiển thị ứng dụng trong 20 giây sau khi Khởi chạy
+13037=Android không phản hồi
+13038=WSA đang chạy nền, và Android đã 20 giây không hiển thị ứng dụng. Sau khi ngủ lâu, đôi khi nó không thức dậy. Khởi động lại Android ngay? Mất khoảng nửa phút; nếu máy chỉ chậm, hãy đợi thêm một chút.
+13039=Khởi động lại Android
 
 # Components
 13100=đã cài đặt

@@ -121,6 +121,14 @@
 13029=non registrato da questo PC
 13030=registrato da questo PC
 13031=in attesa di Android...
+13032=la virtualizzazione è disattivata nel BIOS/UEFI
+13033=attiva VT-x / AMD-V
+13034=La virtualizzazione è disattivata
+13035=Android funziona in una macchina virtuale e la virtualizzazione del processore di questo PC è disattivata nel BIOS/UEFI. Riavvia il PC, apri la configurazione del BIOS/UEFI (di solito F2, F10 o Canc subito dopo l'accensione), attiva Intel Virtualization Technology (VT-x) o AMD SVM Mode, salva e riavvia. Fino ad allora Android non può avviarsi.
+13036=Android non ha mostrato l'app entro 20 secondi dall'avvio
+13037=Android non risponde
+13038=WSA era in esecuzione in background e Android non mostra l'app da 20 secondi. Dopo una lunga sospensione a volte non si risveglia. Riavviare Android ora? Ci vuole circa mezzo minuto; se il PC è solo lento, attendi ancora un po'.
+13039=Riavvia Android
 
 # Components
 13100=installato

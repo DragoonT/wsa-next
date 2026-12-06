@@ -3,6 +3,7 @@
 // status and log.
 #include "install/Package.h"
 #include "install/Privacy.h"
+#include "gui/Dialogs.h"
 #include "gui/MainWindow.h"
 #include "gui/MainWindowDetail.h"
 #include "app/Cli.h"
@@ -113,6 +114,11 @@ void MainWindow::OnRefreshed(Core::SystemInfo system, std::optional<Core::Manife
     Layout();  // the components card grows with the release
     UpdateControls();
     m_access.ChildrenChanged();
+    // Nothing starts without the processor's virtualization: said once, with how to turn it on.
+    if (m_system->virtualizationOff && !m_virtualizationTold) {
+        m_virtualizationTold = true;
+        Inform(m_hwnd, Text::Get(IDS_VIRT_OFF_TITLE), Text::Get(IDS_VIRT_OFF));
+    }
 }
 
 void MainWindow::UpdatePlan() {
