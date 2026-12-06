@@ -381,6 +381,8 @@ BEGIN
     IDS_LOG_KEYMAP_BAD               "{} is not a key map WSA-Next can use: {}"
     IDS_LOG_APPS_FOLDER_ON           "The Start menu entries of Android apps go to the folder {}."
     IDS_LOG_APPS_FOLDER_OFF          "The Start menu entries of Android apps are in the Start menu itself again."
+    IDS_LOG_MIC_BLOCKED              "Windows blocks the microphone for Android apps. Turn it on in Windows' privacy settings."
+    IDS_LOG_CAMERA_BLOCKED           "Windows blocks the camera for Android apps. Turn it on in Windows' privacy settings."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."
@@ -447,6 +449,10 @@ BEGIN
     IDS_TRAY_REGISTER                "Register with Google Play…"
     IDS_TRAY_APP_AVAILABLE           "WSA-Next {} is available"
     IDS_TRAY_RELEASE_AVAILABLE       "Android release {} is available"
+    IDS_TRAY_MIC_BLOCKED             "Microphone blocked for Android"
+    IDS_TRAY_MIC_BLOCKED_TEXT        "Windows does not let Android apps use the microphone. Click here to open the privacy settings."
+    IDS_TRAY_CAMERA_BLOCKED          "Camera blocked for Android"
+    IDS_TRAY_CAMERA_BLOCKED_TEXT     "Windows does not let Android apps use the camera. Click here to open the privacy settings."
 
     // Installing Android apps from Windows
     IDS_APK_TITLE                    "Install Android app"

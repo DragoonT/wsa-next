@@ -373,6 +373,10 @@
 19019=在 Google Play 註冊…
 19020=WSA-Next {} 已推出
 19021=Android 版本 {} 已推出
+19022=已為 Android 封鎖麥克風
+19023=Windows 不允許 Android 應用程式使用麥克風。按一下這裡開啟隱私權設定。
+19024=已為 Android 封鎖相機
+19025=Windows 不允許 Android 應用程式使用相機。按一下這裡開啟隱私權設定。
 
 # Installing Android apps from Windows
 19100=安裝 Android 應用程式
@@ -536,3 +540,5 @@
 17081={} 不是 WSA-Next 可用的按鍵對應：{}
 17082=Android 應用程式的「開始」功能表項目會放入資料夾 {}。
 17083=Android 應用程式的「開始」功能表項目已重新直接顯示在「開始」功能表中。
+17084=Windows 封鎖了 Android 應用程式使用麥克風。請在 Windows 隱私權設定中開啟。
+17085=Windows 封鎖了 Android 應用程式使用相機。請在 Windows 隱私權設定中開啟。

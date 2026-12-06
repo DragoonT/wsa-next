@@ -373,6 +373,10 @@
 19019=Đăng ký với Google Play…
 19020=Đã có WSA-Next {}
 19021=Đã có bản phát hành Android {}
+19022=Micrô bị chặn đối với Android
+19023=Windows không cho phép ứng dụng Android dùng micrô. Nhấp vào đây để mở cài đặt quyền riêng tư.
+19024=Camera bị chặn đối với Android
+19025=Windows không cho phép ứng dụng Android dùng camera. Nhấp vào đây để mở cài đặt quyền riêng tư.
 
 # Installing Android apps from Windows
 19100=Cài đặt ứng dụng Android
@@ -536,3 +540,5 @@
 17081={} không phải là ánh xạ phím mà WSA-Next dùng được: {}
 17082=Các mục menu Start của ứng dụng Android được đưa vào thư mục {}.
 17083=Các mục menu Start của ứng dụng Android lại nằm trực tiếp trong menu Start.
+17084=Windows đang chặn micrô đối với ứng dụng Android. Hãy bật trong cài đặt quyền riêng tư của Windows.
+17085=Windows đang chặn camera đối với ứng dụng Android. Hãy bật trong cài đặt quyền riêng tư của Windows.

@@ -373,6 +373,10 @@
 19019=在 Google Play 中注册…
 19020=WSA-Next {} 可用
 19021=Android 版本 {} 可用
+19022=已为 Android 阻止麦克风
+19023=Windows 不允许 Android 应用使用麦克风。点击此处打开隐私设置。
+19024=已为 Android 阻止摄像头
+19025=Windows 不允许 Android 应用使用摄像头。点击此处打开隐私设置。
 
 # Installing Android apps from Windows
 19100=安装 Android 应用
@@ -536,3 +540,5 @@
 17081={} 不是 WSA-Next 可用的按键映射：{}
 17082=Android 应用的“开始”菜单项将放入文件夹 {}。
 17083=Android 应用的“开始”菜单项已重新直接显示在“开始”菜单中。
+17084=Windows 阻止了 Android 应用使用麦克风。请在 Windows 隐私设置中打开。
+17085=Windows 阻止了 Android 应用使用摄像头。请在 Windows 隐私设置中打开。

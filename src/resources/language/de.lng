@@ -373,6 +373,10 @@
 19019=Bei Google Play registrieren…
 19020=WSA-Next {} ist verfügbar
 19021=Android-Release {} ist verfügbar
+19022=Mikrofon für Android gesperrt
+19023=Windows lässt Android-Apps das Mikrofon nicht verwenden. Hier klicken, um die Datenschutzeinstellungen zu öffnen.
+19024=Kamera für Android gesperrt
+19025=Windows lässt Android-Apps die Kamera nicht verwenden. Hier klicken, um die Datenschutzeinstellungen zu öffnen.
 
 # Installing Android apps from Windows
 19100=Android-App installieren
@@ -536,3 +540,5 @@
 17081={} ist keine Tastenbelegung, die WSA-Next verwenden kann: {}
 17082=Die Startmenü-Einträge der Android-Apps kommen in den Ordner {}.
 17083=Die Startmenü-Einträge der Android-Apps stehen wieder direkt im Startmenü.
+17084=Windows sperrt das Mikrofon für Android-Apps. In den Datenschutzeinstellungen von Windows einschalten.
+17085=Windows sperrt die Kamera für Android-Apps. In den Datenschutzeinstellungen von Windows einschalten.

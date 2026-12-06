@@ -373,6 +373,10 @@
 19019=Daftar ke Google Play…
 19020=WSA-Next {} tersedia
 19021=Rilis Android {} tersedia
+19022=Mikrofon diblokir untuk Android
+19023=Windows tidak mengizinkan aplikasi Android menggunakan mikrofon. Klik di sini untuk membuka pengaturan privasi.
+19024=Kamera diblokir untuk Android
+19025=Windows tidak mengizinkan aplikasi Android menggunakan kamera. Klik di sini untuk membuka pengaturan privasi.
 
 # Installing Android apps from Windows
 19100=Instal aplikasi Android
@@ -536,3 +540,5 @@
 17081={} bukan pemetaan tombol yang dapat digunakan WSA-Next: {}
 17082=Entri menu Start aplikasi Android masuk ke folder {}.
 17083=Entri menu Start aplikasi Android kembali langsung berada di menu Start.
+17084=Windows memblokir mikrofon untuk aplikasi Android. Aktifkan di pengaturan privasi Windows.
+17085=Windows memblokir kamera untuk aplikasi Android. Aktifkan di pengaturan privasi Windows.

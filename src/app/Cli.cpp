@@ -23,6 +23,7 @@
 #include "core/Uninstall.h"
 #include "core/Update.h"
 #include "install/Package.h"
+#include "install/Privacy.h"
 #include "install/Setup.h"
 #include "install/Traces.h"
 #include "support/Config.h"
@@ -152,6 +153,21 @@ std::wstring AndroidGpuText() {
     return L"none (no hardware GPU)";
 }
 
+// Windows' consent for WSA's microphone or camera (install/Privacy.h): Android's own permission
+// says nothing about it.
+std::wstring DeviceAccessText(Install::Device device) {
+    const wchar_t* page = device == Install::Device::Microphone ? L"Microphone" : L"Camera";
+    switch (Install::DeviceAccess(device)) {
+    case Install::Access::Allowed: return L"allowed by Windows";
+    case Install::Access::Ask: return L"Windows asks when Android first uses it";
+    case Install::Access::BlockedForWsa: return std::format(L"blocked by Windows for WSA (Settings > Privacy & security > {})", page);
+    case Install::Access::BlockedForApps: return std::format(L"blocked by Windows for all apps (Settings > Privacy & security > {})", page);
+    case Install::Access::BlockedOnPc: return std::format(L"turned off for this PC (Settings > Privacy & security > {})", page);
+    case Install::Access::Unknown: break;
+    }
+    return L"not asked yet";
+}
+
 int Status(Console& con, const Args& args) {
     const Core::SystemInfo s = Core::Inspect();
     const Signature::Origin origin = Signature::Check();
@@ -175,6 +191,8 @@ int Status(Console& con, const Args& args) {
         con.Line(L"WSA package               not registered");
     }
     con.Line(std::format(L"GPU for Android           {}", AndroidGpuText()));
+    con.Line(std::format(L"Microphone for Android    {}", DeviceAccessText(Install::Device::Microphone)));
+    con.Line(std::format(L"Camera for Android        {}", DeviceAccessText(Install::Device::Camera)));
     const fs::path folder = FolderOf(args);
     const Core::InstalledState state = Core::ReadState(folder);
     con.Line(std::format(L"Install folder            {}", folder.wstring()));

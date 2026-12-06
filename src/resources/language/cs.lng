@@ -373,6 +373,10 @@
 19019=Zaregistrovat v Google Play…
 19020=Je k dispozici WSA-Next {}
 19021=Je k dispozici vydání Androidu {}
+19022=Mikrofon je pro Android zablokovaný
+19023=Windows nedovoluje aplikacím pro Android používat mikrofon. Klikněte sem a otevře se nastavení ochrany osobních údajů.
+19024=Kamera je pro Android zablokovaná
+19025=Windows nedovoluje aplikacím pro Android používat kameru. Klikněte sem a otevře se nastavení ochrany osobních údajů.
 
 # Installing Android apps from Windows
 19100=Instalace aplikace pro Android
@@ -536,3 +540,5 @@
 17081={} není mapování kláves, které WSA-Next může použít: {}
 17082=Položky nabídky Start aplikací pro Android jdou do složky {}.
 17083=Položky nabídky Start aplikací pro Android jsou opět přímo v nabídce Start.
+17084=Windows blokuje mikrofon pro aplikace pro Android. Zapněte ho v nastavení ochrany osobních údajů ve Windows.
+17085=Windows blokuje kameru pro aplikace pro Android. Zapněte ji v nastavení ochrany osobních údajů ve Windows.

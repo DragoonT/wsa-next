@@ -373,6 +373,10 @@
 19019=Google Play'e kaydet…
 19020=WSA-Next {} kullanılabilir
 19021=Android sürümü {} kullanılabilir
+19022=Android için mikrofon engellendi
+19023=Windows, Android uygulamalarının mikrofonu kullanmasına izin vermiyor. Gizlilik ayarlarını açmak için buraya tıklayın.
+19024=Android için kamera engellendi
+19025=Windows, Android uygulamalarının kamerayı kullanmasına izin vermiyor. Gizlilik ayarlarını açmak için buraya tıklayın.
 
 # Installing Android apps from Windows
 19100=Android uygulaması yükle
@@ -536,3 +540,5 @@
 17081={}, WSA-Next'in kullanabileceği bir tuş eşleme değil: {}
 17082=Android uygulamalarının Başlat menüsü girişleri {} klasörüne gider.
 17083=Android uygulamalarının Başlat menüsü girişleri yeniden doğrudan Başlat menüsünde.
+17084=Windows, Android uygulamaları için mikrofonu engelliyor. Windows gizlilik ayarlarından açın.
+17085=Windows, Android uygulamaları için kamerayı engelliyor. Windows gizlilik ayarlarından açın.

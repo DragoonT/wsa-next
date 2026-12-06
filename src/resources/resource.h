@@ -386,6 +386,8 @@
 #define IDS_LOG_KEYMAP_BAD               17081
 #define IDS_LOG_APPS_FOLDER_ON           17082
 #define IDS_LOG_APPS_FOLDER_OFF          17083
+#define IDS_LOG_MIC_BLOCKED              17084
+#define IDS_LOG_CAMERA_BLOCKED           17085
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -451,6 +453,10 @@
 #define IDS_TRAY_REGISTER                19019
 #define IDS_TRAY_APP_AVAILABLE           19020
 #define IDS_TRAY_RELEASE_AVAILABLE       19021
+#define IDS_TRAY_MIC_BLOCKED             19022
+#define IDS_TRAY_MIC_BLOCKED_TEXT        19023
+#define IDS_TRAY_CAMERA_BLOCKED          19024
+#define IDS_TRAY_CAMERA_BLOCKED_TEXT     19025
 
 // Installing Android apps from Windows (open-apk, install-apk)
 #define IDS_APK_TITLE                    19100

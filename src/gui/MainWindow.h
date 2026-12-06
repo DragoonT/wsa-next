@@ -115,6 +115,7 @@ private:
     void SetHelloRemember(std::uint32_t minutes, UINT choice);
     void BluetoothLog();
     void UpdateBluetoothRunning();  // on the host's change notification (and on activation)
+    void LogBlockedDevices();       // Windows blocks WSA's microphone or camera: once in the log
     void RegisterWithGoogle();      // Google Play registration through the background host
     void UpdateApp();               // WSA-Next Setup of the newer version (core/Update.h)
     void ToggleMagisk();            // Magisk mode (core/Magisk.h)
@@ -212,6 +213,7 @@ private:
     Core::Release::State m_release = Core::Release::State::Unknown;  // the host's check of the installed release
     bool m_googleRegistered = false;  // Google Play: an ID was registered from this PC (host/Registration.cpp)
     bool m_googleWaiting = false;     // asked to register while Android had not handed over the ID yet
+    bool m_deviceBlocked[2]{};        // microphone, camera: said in the log as blocked by Windows
     std::wstring m_appUpdate;         // a newer WSA-Next the source offers, "" = none
     bool m_magiskRestart = false;     // Magisk mode changed: restart Android once Android confirms it
     bool m_relaunchAfterStop = false; // a setting Android reads at its start changed: open it again after the stop

@@ -127,6 +127,12 @@ PRODUCT_PACKAGES += \
     wsa-touch \
     wsa-next-touch.idc
 
+# The Windows host's Wi-Fi: WSA's VM has no Wi-Fi adapter, so WifiManager reported Wi-Fi off. WSA-Next
+# on Windows sends the connection Windows reports over vsock; wsa-wifi publishes it and the Wi-Fi
+# service answers with it (device/wsa/wsa_x86_64/wifi, patches/packages/modules/Wifi). Read only.
+PRODUCT_PACKAGES += \
+    wsa-wifi
+
 # App data backup (WSA 2407 had none): the backup service only starts when the device
 # declares the feature.
 PRODUCT_COPY_FILES += \

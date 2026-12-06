@@ -373,6 +373,10 @@
 19019=Google Play에 등록…
 19020=WSA-Next {}을(를) 사용할 수 있습니다
 19021=Android 릴리스 {}을(를) 사용할 수 있습니다
+19022=Android 마이크 차단됨
+19023=Windows에서 Android 앱의 마이크 사용을 허용하지 않습니다. 여기를 클릭하면 개인 정보 설정이 열립니다.
+19024=Android 카메라 차단됨
+19025=Windows에서 Android 앱의 카메라 사용을 허용하지 않습니다. 여기를 클릭하면 개인 정보 설정이 열립니다.
 
 # Installing Android apps from Windows
 19100=Android 앱 설치
@@ -536,3 +540,5 @@
 17081={}은(는) WSA-Next가 사용할 수 있는 키 매핑이 아닙니다: {}
 17082=Android 앱의 시작 메뉴 항목이 {} 폴더로 들어갑니다.
 17083=Android 앱의 시작 메뉴 항목이 다시 시작 메뉴에 바로 표시됩니다.
+17084=Windows가 Android 앱의 마이크를 차단하고 있습니다. Windows 개인 정보 설정에서 켜세요.
+17085=Windows가 Android 앱의 카메라를 차단하고 있습니다. Windows 개인 정보 설정에서 켜세요.
