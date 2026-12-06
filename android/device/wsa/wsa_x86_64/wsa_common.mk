@@ -183,6 +183,13 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
 PRODUCT_PRODUCT_PROPERTIES += \
     persist.sys.fuse.passthrough.enable=true
 
+# Games run at the Windows monitor's refresh rate, as other apps (#76). Android 15 gives every app
+# in the game category a default frame rate of 60, and with WSA's single display mode at the
+# monitor's rate SurfaceFlinger rounds that down to a divisor of it: 48 frames on 144 Hz, 24 for a
+# game limited to 30. 0 turns the default off; a game can still ask for a rate of its own.
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.surface_flinger.game_default_frame_rate_override=0
+
 # The WSA vendor partition links against VNDK 33 (ro.vndk.version=33). Android 15
 # no longer builds a VNDK of its own, so ship the v33 snapshot like the GSI does.
 PRODUCT_EXTRA_VNDK_VERSIONS := 33
