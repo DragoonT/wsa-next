@@ -8,12 +8,13 @@
 //
 // build.sh builds it with AOSP's clang for aarch64 without an NDK or a sysroot, so this file uses
 // no headers: its own entry point (what crtbegin_dynamic.o does, as in Google's binary) and stub
-// libraries for the four symbols it needs.
+// libraries for the symbols it needs.
 
 #define RTLD_NOW 2  // bionic, LP64
 
 void* dlopen(const char* filename, int flags);
 void* dlsym(void* handle, const char* symbol);
+int dlclose(void* handle);
 void native_bridge_post_init(void);
 
 typedef struct {
@@ -31,14 +32,13 @@ typedef void* (*get_exported_namespace_fn)(const char* name);
 __attribute__((visibility("default"))) void* FindNamespaceByClassLoader(void* env, void* class_loader) {
   (void)env;
   (void)class_loader;
-  static void* cached_ns;
-  if (cached_ns) return cached_ns;
   void* handle = dlopen("libdl_android.so", RTLD_NOW);
   if (!handle) return 0;
   const get_exported_namespace_fn get = (get_exported_namespace_fn)dlsym(handle, "android_get_exported_namespace");
-  if (!get) return 0;
-  cached_ns = get("default");
-  return cached_ns;
+  // The namespace is owned by the linker. The handle is only needed for the lookup.
+  void* ns = get ? get("default") : 0;
+  dlclose(handle);
+  return ns;
 }
 
 static int shim_main(int argc, char** argv, char** envp) {

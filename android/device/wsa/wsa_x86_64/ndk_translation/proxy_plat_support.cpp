@@ -276,9 +276,11 @@ static void PatchDrawFunctorNatives(JNIEnv* env) {
       g_guest_table_init = true;
     }
   }
-  const JNINativeMethod method = {
-      "nativeGetFunctionTable", "()J", reinterpret_cast<void*>(&Shim_GetFunctionTable)};
-  env->RegisterNatives(cls, &method, 1);
+  if (g_guest_table_init) {
+    const JNINativeMethod method = {
+        "nativeGetFunctionTable", "()J", reinterpret_cast<void*>(&Shim_GetFunctionTable)};
+    env->RegisterNatives(cls, &method, 1);
+  }
   env->DeleteLocalRef(cls);
 }
 
@@ -289,10 +291,14 @@ void Trampoline_JNI_OnLoad(const void* callee, berberis::ThreadState* state) {
     return;
   }
   JavaVM* host_vm = g_berberis.to_host_java_vm(x[0]);
+  if (!host_vm) {
+    *reinterpret_cast<int32_t*>(&x[0]) = JNI_ERR;
+    return;
+  }
   auto fn = reinterpret_cast<jint (*)(JavaVM*, void*)>(const_cast<void*>(callee));
   jint ret = fn(host_vm, reinterpret_cast<void*>(x[1]));
   JNIEnv* host_env = nullptr;
-  if (host_vm && host_vm->GetEnv(reinterpret_cast<void**>(&host_env), JNI_VERSION_1_4) == JNI_OK) {
+  if (host_vm->GetEnv(reinterpret_cast<void**>(&host_env), JNI_VERSION_1_4) == JNI_OK) {
     PatchDrawFunctorNatives(host_env);
   }
   *reinterpret_cast<int32_t*>(&x[0]) = ret;

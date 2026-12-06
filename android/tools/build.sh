@@ -104,7 +104,7 @@ if [[ -f $GUEST_APP_PROCESS ]]; then
     shim=$(mktemp -d)
     printf 'void native_bridge_post_init(void) {}\n' > "$shim/vdso.c"
     printf 'void __libc_init(void) {}\n' > "$shim/libc.c"
-    printf 'void *dlopen(void) { return 0; }\nvoid *dlsym(void) { return 0; }\n' > "$shim/libdl.c"
+    printf 'void *dlopen(void) { return 0; }\nvoid *dlsym(void) { return 0; }\nint dlclose(void) { return 0; }\n' > "$shim/libdl.c"
     for stub in vdso:linux-vdso.so.1 libc:libc.so libdl:libdl.so; do
         "$CLANG" --target=aarch64-linux-android35 -shared -nostdlib -fuse-ld=lld \
             -Wl,-soname,"${stub#*:}" -o "$shim/${stub%%:*}.so" "$shim/${stub%%:*}.c"
