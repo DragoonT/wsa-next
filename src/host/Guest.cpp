@@ -118,13 +118,16 @@ private:
 // Why WSA's VM ended, in the log (discussion #58: Android that never finishes booting). Each port's
 // thread sees the same end, so it is written once per VM.
 void LogVmExit(const GUID& vm, const VmExitWatch& watch) {
+    const std::wstring detail = watch.ExitDetail();
+    // A port without HCS's notification (it could not open the compute system) logs nothing, so it
+    // never hides the status another port got.
+    if (detail.empty()) return;
     static std::mutex lock;
     static GUID logged{};
     const std::scoped_lock guard(lock);
     if (IsEqualGUID(logged, vm)) return;
     logged = vm;
-    const std::wstring detail = watch.ExitDetail();
-    Bt::Log("host: WSA VM {} {}", GuidText(vm), detail.empty() ? std::string("ended (no exit status from HCS)") : Utf8(detail));
+    Bt::Log("host: WSA VM {} {}", GuidText(vm), Utf8(detail));
 }
 
 // One connection attempt to the guest's port (blocking, at most kConnectTimeoutMs).
@@ -244,7 +247,7 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
     WSACleanup();
 }
 
-std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& vmMissing) {
+std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& start) {
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
     const ULONGLONG deadline = GetTickCount64() + limitMs;
@@ -252,14 +255,18 @@ std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsign
     for (ULONGLONG now = GetTickCount64(); !stop.stop_requested() && now < deadline; now = GetTickCount64()) {
         const auto vm = FindWsaVm();
         if (!vm) {
-            if (!told && vmMissing) vmMissing();
+            if (!told && start) start();
             told = true;
             WaitForSingleObject(stopEvent.get(), static_cast<DWORD>(std::min<ULONGLONG>(kVmLookupMs, deadline - now)));
             continue;
         }
         const SOCKET s = Connect(vm->id, port);
         if (s != INVALID_SOCKET) return static_cast<std::uintptr_t>(s);
-        // Android boots (nothing listens yet): the rest of the attempt, so that retries stay paced.
+        // Nothing listens yet: Android boots, or it waits in a "partially running" VM for an app to
+        // open. Starting it continues that boot (and changes nothing in one already starting).
+        if (!told && start) start();
+        told = true;
+        // The rest of the attempt, so that retries stay paced.
         const ULONGLONG spent = GetTickCount64() - now;
         if (spent < kConnectTimeoutMs) WaitForSingleObject(stopEvent.get(), static_cast<DWORD>(kConnectTimeoutMs - spent));
     }

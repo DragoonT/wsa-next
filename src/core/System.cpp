@@ -46,7 +46,8 @@ RTL_OSVERSIONINFOW RealVersion() {
 std::optional<bool> FeatureEnabled(const wchar_t* name) {
     const std::wstring key = std::format(L"{}\\{}", kOptionalFeatures, name);
     DWORD selection = 0, bytes = sizeof selection;
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"Selection", RRF_RT_REG_DWORD, nullptr, &selection, &bytes) == ERROR_SUCCESS)
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"Selection", RRF_RT_REG_DWORD, nullptr, &selection, &bytes) == ERROR_SUCCESS &&
+        selection <= 1)
         return selection == 1;
     const Wmi::ComScope com;
     auto svc = Wmi::Service::Connect(L"ROOT\\CIMV2");
