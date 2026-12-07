@@ -554,3 +554,14 @@
 17084=Windows đang chặn micrô đối với ứng dụng Android. Hãy bật trong cài đặt quyền riêng tư của Windows.
 17085=Windows đang chặn camera đối với ứng dụng Android. Hãy bật trong cài đặt quyền riêng tư của Windows.
 17086=Tệp Windows được gửi tới ứng dụng Android qua Gửi tới > {}
+
+# Windows drives and folders in Android
+11077=Ổ đĩa Windows trong Android
+11078=Thư mục Windows trong Android
+11079=Thêm thư mục…
+15061=Chọn một thư mục cho Android (thư mục sẽ xuất hiện trong /sdcard/PC)
+15062=Windows không tìm thấy thư mục {}.
+17087={} có trong Android tại {} khi WSA đang chạy.
+17088={} không còn trong Android.
+17089=Các ổ đĩa của PC này có trong Android tại /sdcard/PC khi WSA đang chạy.
+17090=Các ổ đĩa của PC này không còn trong Android.

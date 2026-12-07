@@ -5,5 +5,6 @@
 service wsa-smbd /system_ext/bin/wsa-smbd
     class main
     user system
-    group system inet
+    group system inet media_rw
     capabilities NET_ADMIN
+    socket wsa_smbd stream 0660 system system

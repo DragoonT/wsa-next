@@ -554,3 +554,14 @@
 17084=Windows memblokir mikrofon untuk aplikasi Android. Aktifkan di pengaturan privasi Windows.
 17085=Windows memblokir kamera untuk aplikasi Android. Aktifkan di pengaturan privasi Windows.
 17086=File Windows dikirim ke aplikasi Android lewat Kirim ke > {}
+
+# Windows drives and folders in Android
+11077=Drive Windows di Android
+11078=Folder Windows di Android
+11079=Tambahkan folder…
+15061=Pilih folder untuk Android (muncul di /sdcard/PC)
+15062=Windows tidak menemukan folder {}.
+17087={} ada di Android di {} selama WSA berjalan.
+17088={} tidak lagi ada di Android.
+17089=Drive PC ini ada di Android di /sdcard/PC selama WSA berjalan.
+17090=Drive PC ini tidak lagi ada di Android.

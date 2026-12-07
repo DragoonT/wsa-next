@@ -554,3 +554,14 @@
 17084=Windows blocca il microfono per le app Android. Attivalo nelle impostazioni di privacy di Windows.
 17085=Windows blocca la fotocamera per le app Android. Attivala nelle impostazioni di privacy di Windows.
 17086=I file di Windows arrivano alle app Android con Invia a > {}
+
+# Windows drives and folders in Android
+11077=Unità di Windows in Android
+11078=Cartelle di Windows in Android
+11079=Aggiungi una cartella…
+15061=Scegli una cartella per Android (compare in /sdcard/PC)
+15062=Windows non trova la cartella {}.
+17087={} è in Android in {} mentre WSA è in esecuzione.
+17088={} non è più in Android.
+17089=Le unità di questo PC sono in Android in /sdcard/PC mentre WSA è in esecuzione.
+17090=Le unità di questo PC non sono più in Android.

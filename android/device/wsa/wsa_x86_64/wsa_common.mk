@@ -142,6 +142,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     wsa-smbd
 
+# Windows drives and folders in Android (the other direction of #90): WSA-Next on Windows serves them
+# with Windows' own Plan9 file server, as the user without administrator rights; wsa-folders mounts
+# each one at /sdcard/PC (device/wsa/wsa_x86_64/folders). Nothing is mounted until Windows shares.
+PRODUCT_PACKAGES += \
+    wsa-folders
+
 # App data backup (WSA 2407 had none): the backup service only starts when the device
 # declares the feature.
 PRODUCT_COPY_FILES += \

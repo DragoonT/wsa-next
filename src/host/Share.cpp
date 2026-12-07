@@ -354,7 +354,11 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
     DWORD status = ERROR_NO_MORE_DEVICES;
     if (!letter.empty()) {
         const AsShellUser asUser(shellToken.get());
-        status = mapHere(letter);
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            status = mapHere(letter);
+            if (status == NERR_Success || status != ERROR_BAD_NETPATH || stop.stop_requested()) break;
+            Sleep(500);
+        }
     }
     const bool mapped = status == NERR_Success;
     bool mappedElevated = false;

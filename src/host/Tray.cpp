@@ -36,7 +36,7 @@ constexpr UINT kRefresh = WM_APP + 2;      // from the host: the state changed
 constexpr UINT kNotice = WM_APP + 3;       // from a bridge: a notification to show
 constexpr UINT kRegistration = WM_APP + 4; // from the registration helper: offer Google Play registration
 
-enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdLastWindow, CmdAndroidDrive, CmdLog, CmdHide, CmdExit };
+enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdLog, CmdHide, CmdExit };
 
 struct Notice {
     std::wstring title, text;
@@ -345,6 +345,7 @@ void Tray::ShowMenu() {
     item(CmdStopWsa, IDS_MI_STOP_WSA, false, android);
     item(CmdLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW, StopWithLastWindowEnabled());
     if (AndroidDriveSupported()) item(CmdAndroidDrive, IDS_MI_ANDROID_DRIVE, AndroidDriveEnabled());
+    item(CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES, WindowsDrivesEnabled());
     item(CmdLog, IDS_MI_BT_LOG);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     item(CmdHide, IDS_TRAY_HIDE);
@@ -389,6 +390,7 @@ void Tray::Command(UINT id) {
         break;
     case CmdLastWindow: (void)SetStopWithLastWindow(!StopWithLastWindowEnabled()); break;
     case CmdAndroidDrive: (void)SetAndroidDrive(!AndroidDriveEnabled()); break;
+    case CmdWindowsDrives: (void)SetWindowsDrives(!WindowsDrivesEnabled()); break;
     case CmdLog: ShellExecuteW(nullptr, L"open", (Bt::LogFolder() / L"bluetooth.log").c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdHide: (void)SetTrayEnabled(false); break;
     case CmdExit: SetEvent(m_stopHost); break;

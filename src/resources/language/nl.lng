@@ -554,3 +554,14 @@
 17084=Windows blokkeert de microfoon voor Android-apps. Zet hem aan in de privacyinstellingen van Windows.
 17085=Windows blokkeert de camera voor Android-apps. Zet hem aan in de privacyinstellingen van Windows.
 17086=Windows-bestanden gaan naar Android-apps via Kopiëren naar > {}
+
+# Windows drives and folders in Android
+11077=Windows-stations in Android
+11078=Windows-mappen in Android
+11079=Een map toevoegen…
+15061=Kies een map voor Android (die verschijnt in /sdcard/PC)
+15062=Windows kan de map {} niet vinden.
+17087={} staat in Android op {} zolang WSA draait.
+17088={} staat niet meer in Android.
+17089=De stations van deze pc staan in Android op /sdcard/PC zolang WSA draait.
+17090=De stations van deze pc staan niet meer in Android.

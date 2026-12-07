@@ -554,3 +554,14 @@
 17084=Windows sperrt das Mikrofon für Android-Apps. In den Datenschutzeinstellungen von Windows einschalten.
 17085=Windows sperrt die Kamera für Android-Apps. In den Datenschutzeinstellungen von Windows einschalten.
 17086=Windows-Dateien gehen über Senden an > {} an Android-Apps
+
+# Windows drives and folders in Android
+11077=Windows-Laufwerke in Android
+11078=Windows-Ordner in Android
+11079=Ordner hinzufügen…
+15061=Wählen Sie einen Ordner für Android (er erscheint in /sdcard/PC)
+15062=Windows findet den Ordner {} nicht.
+17087={} ist in Android unter {}, solange WSA läuft.
+17088={} ist nicht mehr in Android.
+17089=Die Laufwerke dieses PCs sind in Android unter /sdcard/PC, solange WSA läuft.
+17090=Die Laufwerke dieses PCs sind nicht mehr in Android.

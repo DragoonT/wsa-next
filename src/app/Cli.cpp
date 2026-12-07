@@ -7,6 +7,7 @@
 #include "biometrics/HelloBridge.h"
 #include "biometrics/WindowsHello.h"
 #include "bluetooth/Bridge.h"
+#include "host/Folders.h"
 #include "host/Host.h"
 #include "support/Signature.h"
 #include "host/Guest.h"
@@ -213,6 +214,11 @@ int Status(Console& con, const Args& args) {
                                                                            : std::wstring(serial.begin(), serial.end())));
     if (const std::wstring drive = Host::AndroidDriveLetter(); !drive.empty())
         con.Line(std::format(L"Android's storage         {}", drive));
+    if (const auto shares = Host::WindowsShares(); !shares.empty()) {
+        std::wstring names;
+        for (const Host::WindowsShare& share : shares) names += (names.empty() ? L"" : L", ") + share.name;
+        con.Line(std::format(L"Windows in Android        /sdcard/PC: {}", names));
+    }
     con.Line(std::format(L"Windows Hello             {}", Bio::StatusText(Bio::CheckAvailability())));
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
@@ -814,6 +820,10 @@ std::wstring HelpText() {
         L"  android-drive [on|off]\n"
         L"                       Android's storage (/sdcard) as a drive in Windows while WSA runs (off by\n"
         L"                       default; Windows 11 24H2 or later)\n"
+        L"  windows-folders [drives on|off | add <folder> | remove <folder>]\n"
+        L"                       Windows drives and folders in Android while WSA runs: every local drive\n"
+        L"                       (off by default) at /sdcard/PC/C, /sdcard/PC/D..., and the folders added\n"
+        L"                       at /sdcard/PC/<name>, with your rights but not an administrator's\n"
         L"  share [--package <package>] <file>...\n"
         L"                       hand files to an Android app as Android shares files (a menu of the\n"
         L"                       apps without --package; Explorer: Send to > Android app)\n"
@@ -991,6 +1001,38 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, value == L"on" ? L"Android's storage is a drive in Windows while WSA runs" : L"Android's drive is off");
+        return kOk;
+    }
+    if (args.command == L"windows-folders") {
+        // The other direction of #90: Windows drives and folders in Android (host/Folders.h).
+        const std::wstring action = args.positional.empty() ? std::wstring() : Lower(args.positional[0]);
+        if (action.empty()) {
+            con.Line(std::format(L"Windows drives in Android  {}", Host::WindowsDrivesEnabled() ? L"on" : L"off"));
+            for (const Host::WindowsShare& share : Host::WindowsShares())
+                con.Line(std::format(L"  /sdcard/PC/{}  =  {}", share.name, share.path));
+            return kOk;
+        }
+        Result<> r;
+        std::wstring done;
+        const std::wstring value = args.positional.size() == 2 ? Lower(args.positional[1]) : std::wstring();
+        if (action == L"drives" && (value == L"on" || value == L"off")) {
+            r = Host::SetWindowsDrives(value == L"on");
+            done = value == L"on" ? L"the PC's drives are in Android at /sdcard/PC while WSA runs" : L"the PC's drives are no longer in Android";
+        } else if (action == L"add" && args.positional.size() == 2) {
+            r = Host::AddWindowsFolder(args.positional[1]);
+            done = args.positional[1] + L" is in Android at /sdcard/PC while WSA runs";
+        } else if (action == L"remove" && args.positional.size() == 2) {
+            r = Host::RemoveWindowsFolder(args.positional[1]);
+            done = args.positional[1] + L" is no longer in Android";
+        } else {
+            con.Err(L"windows-folders: drives on|off, add <folder> or remove <folder>\n");
+            return kUsage;
+        }
+        if (!r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, done);
         return kOk;
     }
     if (args.command == L"apps-in-windows") {

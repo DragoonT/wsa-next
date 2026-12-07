@@ -11,21 +11,27 @@
 //   password from the seed DPAPI keeps there). Files are touched as media_rw with ext_data_rw and
 //   ext_obb_rw, the ids MediaProvider uses, so apps' own folders in Android/data can be read;
 // - one share, protocol.h kShare: /data/media/0, the storage apps see as /sdcard. Mounts below it
-//   are not followed and the Windows folder WSA mounts there is hidden: the drive would show
-//   Windows its own user folder again;
+//   are not followed, and the Windows folders mounted there (WSA's /sdcard/Windows, WSA-Next's
+//   /sdcard/PC) are hidden: the drive would show Windows its own folders again;
 // - no RPC over IPC$ (lists of shares): Windows maps the share by its name.
 // Windows reaches the server over vsock (protocol.h): WSA-Next's host listens on a loopback port of
 // its own and relays each connection here, and it goes on to 127.0.0.1:445. Nothing on any network
 // sees the server, whatever WSA's network mode. All waits block on descriptors, without timeouts.
 #define LOG_TAG "wsa-smbd"
 
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stddef.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/eventfd.h>
+#include <sys/inotify.h>
 #include <sys/socket.h>  // before linux/vm_sockets.h, which needs struct sockaddr
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <linux/genetlink.h>
@@ -33,11 +39,17 @@
 #include <linux/vm_sockets.h>
 
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <map>
 #include <mutex>
+#include <set>
+#include <string>
 #include <thread>
 #include <vector>
 
+#include "cutils/sockets.h"
 #include "log/log.h"
 #include "protocol.h"
 
@@ -182,16 +194,39 @@ constexpr uint32_t kMediaRw = 1023, kExtDataRw = 1078, kExtObbRw = 1079;
 // WSA's init from WSL), and the server resolves share paths from the root of the process that
 // started it, this one (kernel patch 0004; its kernel threads alone would look in the VM's root).
 constexpr char kSharePath[] = "/data/media/0";
-// Hidden from Windows: WSA's mount of the Windows user folder. Every folder of /sdcard that Windows
-// folders get mounted on belongs here too (the server does not cross mounts anyway).
-constexpr char kVetoList[] = "Windows";
+// Hidden from Windows: WSA's mount of the Windows user folder and PC, where wsa-folders mounts the
+// Windows drives and folders WSA-Next shares (device/wsa/wsa_x86_64/folders): the drive would show
+// Windows its own folders again (the server does not cross mounts anyway). NUL-separated.
+constexpr char kVetoList[] = "Windows\0PC";
 constexpr char kIpcShare[] = "IPC$";
+constexpr char kMediaSocketName[] = "wsa_smbd";
+constexpr char kEmulatedPrefix[] = "/storage/emulated/0/";
+constexpr size_t kMaxWatches = 2048;
+constexpr int64_t kSmbActivityWindowMs = 3000;
+constexpr int kDebounceMs = 300;
 
 std::mutex g_lock;
 bool g_active = false;              // a control connection is open
 uint64_t g_generation = 0;          // of the newest control connection
 std::array<uint8_t, kPasswordHashSize> g_hash{};  // the account's NT hash while active
 std::array<uint8_t, kServerSidSize> g_sid{};      // the server SID's sub-authorities, from the host
+std::atomic<int64_t> g_last_smb_ms{0};
+
+std::mutex g_media_lock;
+int g_media_client = -1;
+int g_watch_event = -1;
+
+int64_t NowMs() {
+  using namespace std::chrono;
+  return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+void WakeWatcher() {
+  if (g_watch_event >= 0) {
+    const uint64_t one = 1;
+    (void)TEMP_FAILURE_RETRY(write(g_watch_event, &one, sizeof one));
+  }
+}
 
 bool Active() {
   std::lock_guard guard(g_lock);
@@ -525,6 +560,188 @@ bool StartServer() {
   return started;
 }
 
+// ---- MediaStore notifications for files written over SMB ----
+// ksmbd writes directly to /data/media/0, bypassing MediaProvider's FUSE, so Gallery and file
+// pickers would miss changes made from Windows. While the drive is on, this thread watches the
+// user's folders there with inotify (skipping Android/, Windows/, PC/, dot-folders and .nomedia
+// subtrees) and streams paths touched during recent SMB traffic to StorageManagerService over
+// /dev/socket/wsa_smbd so it calls MediaStore.scanFile() on them.
+
+bool SkipTopLevel(const char* name) {
+  return strcmp(name, "Android") == 0 || strcmp(name, "Windows") == 0 || strcmp(name, "PC") == 0;
+}
+
+bool HasNoMedia(const std::string& dir) {
+  struct stat st {};
+  const std::string probe = dir + "/.nomedia";
+  return lstat(probe.c_str(), &st) == 0;
+}
+
+// Only the watcher thread touches this: the limit of watches was reported (once per run of the drive).
+bool g_watch_limit_logged = false;
+
+void AddWatchTree(int inotify_fd, std::map<int, std::string>& watches, const std::string& rel) {
+  if (watches.size() >= kMaxWatches) {
+    if (!g_watch_limit_logged) {
+      ALOGW("%zu directories are watched: files Windows writes in the others are not told to MediaStore", kMaxWatches);
+      g_watch_limit_logged = true;
+    }
+    return;
+  }
+  const std::string full = rel.empty() ? std::string(kSharePath) : std::string(kSharePath) + "/" + rel;
+  if (!rel.empty() && HasNoMedia(full)) return;
+  constexpr uint32_t kMask =
+      IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE | IN_CREATE | IN_DELETE_SELF | IN_ONLYDIR;
+  const int wd = inotify_add_watch(inotify_fd, full.c_str(), kMask);
+  if (wd < 0) {
+    if (errno == ENOSPC && !g_watch_limit_logged) {
+      ALOGW("The system's limit of inotify watches is reached: some folders are not watched");
+      g_watch_limit_logged = true;
+    }
+    return;
+  }
+  watches[wd] = rel;
+  DIR* dir = opendir(full.c_str());
+  if (dir == nullptr) return;
+  while (const dirent* entry = readdir(dir)) {
+    if (entry->d_name[0] == '.') continue;
+    if (rel.empty() && SkipTopLevel(entry->d_name)) continue;
+    const std::string child_rel = rel.empty() ? std::string(entry->d_name) : rel + "/" + entry->d_name;
+    bool is_dir = (entry->d_type == DT_DIR);
+    if (entry->d_type == DT_UNKNOWN) {
+      struct stat st {};
+      const std::string child_full = full + "/" + entry->d_name;
+      is_dir = (lstat(child_full.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
+    }
+    if (is_dir) AddWatchTree(inotify_fd, watches, child_rel);
+  }
+  closedir(dir);
+}
+
+// A directory that left the watched tree (deleted, or moved out of it): its watches and those of its
+// subdirectories go. Without this they keep reporting under the old path. A directory moved inside
+// the tree comes back with IN_MOVED_TO, which watches it again under its new path.
+void RemoveWatchTree(int inotify_fd, std::map<int, std::string>& watches, const std::string& rel) {
+  const std::string below = rel + "/";
+  for (auto it = watches.begin(); it != watches.end();) {
+    if (it->second == rel || it->second.compare(0, below.size(), below) == 0) {
+      inotify_rm_watch(inotify_fd, it->first);
+      it = watches.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+void FlushMediaPaths(std::set<std::string>& pending) {
+  if (pending.empty()) return;
+  std::string payload;
+  for (const std::string& path : pending) {
+    payload += path;
+    payload.push_back('\n');
+  }
+  pending.clear();
+  std::lock_guard guard(g_media_lock);
+  if (g_media_client < 0) return;
+  if (!SendAll(g_media_client, payload.data(), payload.size())) {
+    close(g_media_client);
+    g_media_client = -1;
+  }
+}
+
+void MediaAcceptLoop(int listener) {
+  for (;;) {
+    const int client = TEMP_FAILURE_RETRY(accept4(listener, nullptr, nullptr, SOCK_CLOEXEC));
+    if (client < 0) continue;
+    std::lock_guard guard(g_media_lock);
+    if (g_media_client >= 0) close(g_media_client);
+    g_media_client = client;
+  }
+}
+
+void MediaWatchLoop() {
+  int inotify_fd = -1;
+  std::map<int, std::string> watches;
+  std::set<std::string> pending;
+  alignas(inotify_event) char buffer[8192];
+
+  for (;;) {
+    const bool active = Active();
+    if (active) {
+      if (inotify_fd < 0) inotify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+      if (inotify_fd >= 0 && watches.empty()) AddWatchTree(inotify_fd, watches, {});
+    } else if (inotify_fd >= 0) {
+      FlushMediaPaths(pending);
+      close(inotify_fd);
+      inotify_fd = -1;
+      watches.clear();
+      g_watch_limit_logged = false;
+    }
+
+    pollfd fds[2]{};
+    nfds_t nfds = 0;
+    fds[nfds++] = {g_watch_event, POLLIN, 0};
+    if (inotify_fd >= 0) fds[nfds++] = {inotify_fd, POLLIN, 0};
+    const int timeout = !pending.empty() ? kDebounceMs : (active && watches.empty() ? 2000 : -1);
+    const int ready = TEMP_FAILURE_RETRY(poll(fds, nfds, timeout));
+    if (ready < 0) continue;
+    if (ready == 0) {
+      FlushMediaPaths(pending);
+      continue;
+    }
+    if (fds[0].revents & POLLIN) {
+      uint64_t val = 0;
+      while (read(g_watch_event, &val, sizeof val) > 0) {
+      }
+    }
+    if (nfds > 1 && (fds[1].revents & POLLIN)) {
+      const bool smb_recent = Active() && (NowMs() - g_last_smb_ms.load(std::memory_order_relaxed) <= kSmbActivityWindowMs);
+      bool overflow = false;
+      for (;;) {
+        const ssize_t n = read(inotify_fd, buffer, sizeof buffer);
+        if (n <= 0) break;
+        for (ssize_t off = 0; off < n;) {
+          const auto* ev = reinterpret_cast<const inotify_event*>(buffer + off);
+          off += static_cast<ssize_t>(sizeof(inotify_event) + ev->len);
+          if (ev->mask & IN_Q_OVERFLOW) {  // the kernel dropped events: wd is -1
+            overflow = true;
+            continue;
+          }
+          if (ev->mask & (IN_IGNORED | IN_DELETE_SELF)) {
+            watches.erase(ev->wd);
+            continue;
+          }
+          const auto it = watches.find(ev->wd);
+          if (it == watches.end() || ev->len == 0 || ev->name[0] == '.' || ev->name[0] == '\0') continue;
+          if (it->second.empty() && SkipTopLevel(ev->name)) continue;
+          const std::string child_rel =
+              it->second.empty() ? std::string(ev->name) : it->second + "/" + ev->name;
+          if (ev->mask & IN_ISDIR) {
+            if (ev->mask & (IN_CREATE | IN_MOVED_TO)) {
+              AddWatchTree(inotify_fd, watches, child_rel);
+              if (smb_recent) pending.insert(std::string(kEmulatedPrefix) + child_rel);
+            } else if (ev->mask & (IN_MOVED_FROM | IN_DELETE)) {
+              RemoveWatchTree(inotify_fd, watches, child_rel);
+              if (smb_recent) pending.insert(std::string(kEmulatedPrefix) + child_rel);
+            }
+          } else if (smb_recent && (ev->mask & (IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE))) {
+            pending.insert(std::string(kEmulatedPrefix) + child_rel);
+          }
+          if (pending.size() >= 64) FlushMediaPaths(pending);
+        }
+      }
+      if (overflow) {
+        // Events (and maybe new folders) were lost: start over with a fresh instance and tree.
+        ALOGW("inotify queue overflowed: some changes in /sdcard were not told to MediaStore");
+        close(inotify_fd);
+        inotify_fd = -1;
+        watches.clear();
+        g_watch_limit_logged = false;
+      }
+    }
+  }
+}
+
 // ---- Connections from the Windows host ----
 
 void Control(int fd) {
@@ -540,6 +757,7 @@ void Control(int fd) {
     generation = ++g_generation;
   }
   hash.fill(0);
+  WakeWatcher();
   const uint8_t reply = StartServer() ? kStarted : kNotStarted;
   if (reply == kStarted) ALOGI("Drive in Windows turned on");
   if (SendAll(fd, &reply, 1)) {
@@ -547,20 +765,25 @@ void Control(int fd) {
     while (TEMP_FAILURE_RETRY(read(fd, &rest, 1)) > 0) {
     }
   }
-  std::lock_guard guard(g_lock);
-  if (g_generation == generation) {
-    g_active = false;
-    g_hash.fill(0);
-    ALOGI("Drive in Windows turned off");
+  {
+    std::lock_guard guard(g_lock);
+    if (g_generation == generation) {
+      g_active = false;
+      g_hash.fill(0);
+      ALOGI("Drive in Windows turned off");
+    }
   }
+  WakeWatcher();
 }
 
 // Copies `from` to `to` until `from` ends, then ends the sending direction of `to`.
-void Pump(int from, int to) {
+void Pump(int from, int to, bool track_smb) {
   std::vector<uint8_t> buffer(256 * 1024);
   for (;;) {
     const ssize_t n = TEMP_FAILURE_RETRY(read(from, buffer.data(), buffer.size()));
-    if (n <= 0 || !SendAll(to, buffer.data(), static_cast<size_t>(n))) break;
+    if (n <= 0) break;
+    if (track_smb) g_last_smb_ms.store(NowMs(), std::memory_order_relaxed);
+    if (!SendAll(to, buffer.data(), static_cast<size_t>(n))) break;
   }
   shutdown(to, SHUT_WR);
   shutdown(from, SHUT_RD);
@@ -580,8 +803,8 @@ void Data(int fd) {
     if (server >= 0) close(server);
     return;
   }
-  std::thread back(Pump, server, fd);
-  Pump(fd, server);
+  std::thread back(Pump, server, fd, false);
+  Pump(fd, server, true);
   back.join();
   close(server);
 }
@@ -600,6 +823,14 @@ void Serve(int fd) {
 
 int main() {
   signal(SIGPIPE, SIG_IGN);
+  g_watch_event = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+  const int media_listener = android_get_control_socket(kMediaSocketName);
+  if (media_listener >= 0 && listen(media_listener, 4) == 0) {
+    std::thread(MediaAcceptLoop, media_listener).detach();
+  } else {
+    ALOGW("No %s socket from init: MediaStore notifications disabled", kMediaSocketName);
+  }
+  if (g_watch_event >= 0) std::thread(MediaWatchLoop).detach();
   const int listener = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
   sockaddr_vm addr{};
   addr.svm_family = AF_VSOCK;

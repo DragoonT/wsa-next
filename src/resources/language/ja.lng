@@ -554,3 +554,14 @@
 17084=Windows が Android アプリのマイクをブロックしています。Windows のプライバシー設定でオンにしてください。
 17085=Windows が Android アプリのカメラをブロックしています。Windows のプライバシー設定でオンにしてください。
 17086=Windows のファイルは [送る] > {} で Android アプリに送れます
+
+# Windows drives and folders in Android
+11077=Android で Windows のドライブを使う
+11078=Android で Windows のフォルダーを使う
+11079=フォルダーを追加…
+15061=Android で使うフォルダーを選択 (/sdcard/PC に表示されます)
+15062=Windows でフォルダー {} が見つかりません。
+17087={} は WSA の実行中、Android の {} にあります。
+17088={} は Android から外されました。
+17089=この PC のドライブは WSA の実行中、Android の /sdcard/PC にあります。
+17090=この PC のドライブは Android から外されました。

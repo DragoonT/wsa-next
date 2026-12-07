@@ -94,6 +94,7 @@
     <ClCompile Include="src\install\Setup.cpp" />
     <ClCompile Include="src\host\Registration.cpp" />
     <ClCompile Include="src\host\Identity.cpp" />
+    <ClCompile Include="src\host\Folders.cpp" />
     <ClCompile Include="src\host\Share.cpp" />
     <ClCompile Include="src\host\Tray.cpp" />
     <ClCompile Include="src\host\LastWindow.cpp" />
@@ -196,6 +197,7 @@
     <ClInclude Include="src\install\Setup.h" />
     <ClInclude Include="src\host\Registration.h" />
     <ClInclude Include="src\host\Identity.h" />
+    <ClInclude Include="src\host\Folders.h" />
     <ClInclude Include="src\host\Share.h" />
     <ClInclude Include="src\host\Tray.h" />
     <ClInclude Include="src\host\LastWindow.h" />

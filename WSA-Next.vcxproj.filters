@@ -156,6 +156,8 @@
     <ClCompile Include="src\host\Registration.cpp"><Filter>Host</Filter></ClCompile>
     <ClCompile Include="src\host\Identity.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\Identity.h"><Filter>Host</Filter></ClInclude>
+    <ClCompile Include="src\host\Folders.cpp"><Filter>Host</Filter></ClCompile>
+    <ClInclude Include="src\host\Folders.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\Share.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\Share.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\Tray.cpp"><Filter>Host</Filter></ClCompile>

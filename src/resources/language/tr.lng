@@ -554,3 +554,14 @@
 17084=Windows, Android uygulamaları için mikrofonu engelliyor. Windows gizlilik ayarlarından açın.
 17085=Windows, Android uygulamaları için kamerayı engelliyor. Windows gizlilik ayarlarından açın.
 17086=Windows dosyaları Gönder > {} ile Android uygulamalarına gider
+
+# Windows drives and folders in Android
+11077=Android'de Windows sürücüleri
+11078=Android'de Windows klasörleri
+11079=Klasör ekle…
+15061=Android için bir klasör seçin (/sdcard/PC içinde görünür)
+15062=Windows {} klasörünü bulamıyor.
+17087={}, WSA çalıştığı sürece Android'de {} konumunda.
+17088={} artık Android'de değil.
+17089=Bu bilgisayarın sürücüleri, WSA çalıştığı sürece Android'de /sdcard/PC içinde.
+17090=Bu bilgisayarın sürücüleri artık Android'de değil.

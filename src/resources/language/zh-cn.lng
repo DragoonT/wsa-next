@@ -554,3 +554,14 @@
 17084=Windows 阻止了 Android 应用使用麦克风。请在 Windows 隐私设置中打开。
 17085=Windows 阻止了 Android 应用使用摄像头。请在 Windows 隐私设置中打开。
 17086=Windows 文件可通过“发送到 > {}”发给 Android 应用
+
+# Windows drives and folders in Android
+11077=Android 中的 Windows 驱动器
+11078=Android 中的 Windows 文件夹
+11079=添加文件夹…
+15061=为 Android 选择文件夹（显示在 /sdcard/PC 中）
+15062=Windows 找不到文件夹 {}。
+17087=WSA 运行期间，{} 位于 Android 的 {}。
+17088={} 已不在 Android 中。
+17089=WSA 运行期间，此电脑的驱动器位于 Android 的 /sdcard/PC。
+17090=此电脑的驱动器已不在 Android 中。

@@ -179,6 +179,8 @@ bool MainWindow::Can(UINT command) const {
     case CmdAppsInWindows:  // and keeps Android apps out of Windows
     case CmdAppsFolder: return !m_removing && Signature::OfficialFeatures();  // or in their Start menu folder
     case CmdAndroidDrive: return !m_removing && Signature::OfficialFeatures() && Host::AndroidDriveSupported();  // SMB on its own port
+    case CmdWindowsDrives:
+    case CmdWindowsFolderAdd: return !m_removing && Signature::OfficialFeatures();  // the background host serves them
     case CmdHelloRememberOff: case CmdHelloRemember5: case CmdHelloRemember30: case CmdHelloRememberLock:
         return !m_removing && Signature::OfficialFeatures();
     // Magisk brings its own su: the link to 0 stays off while Magisk mode is on.

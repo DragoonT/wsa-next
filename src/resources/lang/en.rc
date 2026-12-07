@@ -100,6 +100,9 @@ BEGIN
     IDS_MI_APPS_FOLDER               "Start menu folder for Android apps…"
     IDS_MI_ANDROID_DRIVE             "Android's storage as a drive in Windows"
     IDS_SENDTO_ANDROID_APP           "Android app"
+    IDS_MI_WINDOWS_DRIVES            "Windows drives in Android"
+    IDS_MI_WINDOWS_FOLDERS           "Windows folders in Android"
+    IDS_MI_WINDOWS_FOLDER_ADD        "Add a folder…"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -273,6 +276,8 @@ BEGIN
     IDS_APPS_FOLDER_FIELD            "Folder name"
     IDS_APPS_FOLDER_NONE             "No folder"
     IDS_APPS_FOLDER_BAD              "Choose another name: one folder name of up to 80 characters, without \\ / : * ? < > | or quotation marks, and not the Startup folder."
+    IDS_WINDOWS_FOLDER_PICK          "Choose a folder for Android (it shows in /sdcard/PC)"
+    IDS_ERR_WINDOWS_FOLDER           "{} is not a folder Windows can find."
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -394,6 +399,10 @@ BEGIN
     IDS_LOG_MIC_BLOCKED              "Windows blocks the microphone for Android apps. Turn it on in Windows' privacy settings."
     IDS_LOG_CAMERA_BLOCKED           "Windows blocks the camera for Android apps. Turn it on in Windows' privacy settings."
     IDS_LOG_SENDTO_SHORTCUT          "Windows files go to Android apps through Send to > {}"
+    IDS_LOG_WINDOWS_FOLDER_ADDED     "{} is in Android at {} while WSA runs."
+    IDS_LOG_WINDOWS_FOLDER_REMOVED   "{} is no longer in Android."
+    IDS_LOG_WINDOWS_DRIVES_ON        "The PC's drives are in Android at /sdcard/PC while WSA runs."
+    IDS_LOG_WINDOWS_DRIVES_OFF       "The PC's drives are no longer in Android."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."

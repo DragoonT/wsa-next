@@ -5,6 +5,7 @@
 #include "app/Cli.h"
 #include "gui/Dialogs.h"
 #include "bluetooth/Log.h"
+#include "host/Folders.h"
 #include "host/Host.h"
 #include "host/LastWindow.h"
 #include "core/Backup.h"
@@ -37,6 +38,14 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     if (id == IDOK) return;               // Enter: no default action
     if (id >= CmdLanguageAuto && id <= CmdLanguageLast) {
         SetLanguage(id);
+        return;
+    }
+    if (id >= CmdWindowsFolderFirst && id <= CmdWindowsFolderLast) {
+        if (const std::size_t index = id - CmdWindowsFolderFirst; index < m_folderItems.size()) {
+            const std::wstring folder = m_folderItems[index];
+            if (auto r = Host::RemoveWindowsFolder(folder); !r) Log(Level::Error, r.error());
+            else Log(Level::Success, Text::Format(IDS_LOG_WINDOWS_FOLDER_REMOVED, folder));
+        }
         return;
     }
     if (!Can(id)) return;
@@ -96,6 +105,13 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdAndroidDrive:
         if (auto r = Host::SetAndroidDrive(!Host::AndroidDriveEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdWindowsDrives: {
+        const bool on = !Host::WindowsDrivesEnabled();
+        if (auto r = Host::SetWindowsDrives(on); !r) Log(Level::Error, r.error());
+        else Log(Level::Success, Text::Get(on ? IDS_LOG_WINDOWS_DRIVES_ON : IDS_LOG_WINDOWS_DRIVES_OFF));
+        break;
+    }
+    case CmdWindowsFolderAdd: AddWindowsFolder(); break;
     case CmdAppsInWindows:
         if (auto r = Host::SetAppsInWindows(!Host::AppsInWindowsEnabled()); !r) Log(Level::Error, r.error());
         break;
@@ -708,6 +724,20 @@ std::optional<std::filesystem::path> PickFolder(HWND owner, const std::wstring& 
 }
 
 }  // namespace
+
+// A Windows folder for Android: the background host shares it at /sdcard/PC/<its name> while WSA runs.
+void MainWindow::AddWindowsFolder() {
+    const auto folder = PickFolder(m_hwnd, Text::Get(IDS_WINDOWS_FOLDER_PICK));
+    if (!folder) return;
+    if (auto r = Host::AddWindowsFolder(folder->wstring()); !r) {
+        Log(Level::Error, r.error());
+        return;
+    }
+    std::wstring where = L"/sdcard/PC";
+    for (const Host::WindowsShare& share : Host::WindowsShares())
+        if (_wcsicmp(share.path.c_str(), folder->c_str()) == 0) where += L"/" + share.name;
+    Log(Level::Success, Text::Format(IDS_LOG_WINDOWS_FOLDER_ADDED, folder->wstring(), where));
+}
 
 // Android's data (core/Backup.h): WSA stops, its disks are copied with the progress bar.
 void MainWindow::BackupData() {

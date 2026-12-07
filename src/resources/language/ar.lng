@@ -554,3 +554,14 @@
 17084=يحظر Windows الميكروفون على تطبيقات Android. فعّله في إعدادات الخصوصية في Windows.
 17085=يحظر Windows الكاميرا على تطبيقات Android. فعّلها في إعدادات الخصوصية في Windows.
 17086=تُرسَل ملفات Windows إلى تطبيقات Android عبر إرسال إلى > {}
+
+# Windows drives and folders in Android
+11077=محركات أقراص Windows في Android
+11078=مجلدات Windows في Android
+11079=إضافة مجلد…
+15061=اختر مجلدًا لـ Android (يظهر في /sdcard/PC)
+15062=لا يجد Windows المجلد {}.
+17087={} موجود في Android في {} ما دام WSA يعمل.
+17088=لم يعد {} في Android.
+17089=محركات أقراص هذا الكمبيوتر موجودة في Android في /sdcard/PC ما دام WSA يعمل.
+17090=لم تعد محركات أقراص هذا الكمبيوتر في Android.

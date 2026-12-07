@@ -554,3 +554,14 @@
 17084=Windows blokuje mikrofon dla aplikacji Androida. Włącz go w ustawieniach prywatności Windows.
 17085=Windows blokuje kamerę dla aplikacji Androida. Włącz ją w ustawieniach prywatności Windows.
 17086=Pliki z Windows trafiają do aplikacji Androida przez Wyślij do > {}
+
+# Windows drives and folders in Android
+11077=Dyski Windows w Androidzie
+11078=Foldery Windows w Androidzie
+11079=Dodaj folder…
+15061=Wybierz folder dla Androida (pojawi się w /sdcard/PC)
+15062=Windows nie znajduje folderu {}.
+17087={} jest w Androidzie jako {}, gdy działa WSA.
+17088={} nie jest już w Androidzie.
+17089=Dyski tego komputera są w Androidzie w /sdcard/PC, gdy działa WSA.
+17090=Dysków tego komputera nie ma już w Androidzie.
