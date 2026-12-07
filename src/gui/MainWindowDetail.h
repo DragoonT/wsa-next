@@ -69,6 +69,7 @@ enum Command : UINT {
     CmdKeymapFolder,        // ... > Open the key maps folder
     CmdAppsInWindows,       // Android > Android apps in the Start menu and Settings (Host::SetAppsInWindows, #51)
     CmdAppsFolder,          // Android > Start menu folder for Android apps (Host::SetAppsFolder, #53)
+    CmdAndroidDrive,        // Android > Android's storage as a drive in Windows (Host::SetAndroidDrive, #90)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
 };

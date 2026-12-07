@@ -7,8 +7,10 @@
 #include "host/AdbRelay.h"
 #include "keymap/Session.h"
 #include "host/Guest.h"
+#include "host/Identity.h"
 #include "host/LastWindow.h"
 #include "host/Registration.h"
+#include "host/Share.h"
 #include "host/Tray.h"
 #include "host/Updates.h"
 #include "apk/AppsInWindows.h"
@@ -64,6 +66,7 @@ constexpr std::uint32_t kMagiskUnconfirmed = 2;                     // changed s
 constexpr wchar_t kTraySetting[] = L"Tray";
 constexpr wchar_t kStopWithLastWindowSetting[] = L"StopWithLastWindow";
 constexpr wchar_t kKeymapperSetting[] = L"Keymapper";
+constexpr wchar_t kAndroidDriveSetting[] = L"AndroidDrive";
 constexpr wchar_t kAppsInWindowsSetting[] = L"AppsInWindows";
 constexpr wchar_t kAppsHidden[] = L"|hidden";  // the host's place of hidden apps (never a path: '|')
 constexpr wchar_t kHelloRememberSetting[] = L"HelloRemember";
@@ -164,6 +167,14 @@ int RunBackground() {
         if (std::filesystem::equivalent(ModulePath(), folder / Config::kExeName, ec)) {
             Install::CancelPendingDeletions(folder);
             NotifyFileTypes(folder / Config::kExeName);
+            // "Send to > Android app" (#93) once for this user: WSA-Next Setup, which brings app
+            // updates, works in session 0 and cannot make it; one the user deleted stays deleted.
+            if (Settings::ReadDword(Config::kSendToSetting, 0) == 0) {
+                const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+                if (Install::CreateSendToShortcut(Text::Get(IDS_SENDTO_ANDROID_APP), folder / Config::kExeName))
+                    Settings::WriteDword(Config::kSendToSetting, 1);
+                if (SUCCEEDED(com)) CoUninitialize();
+            }
         }
     }
     if (!Signature::OfficialFeatures()) {
@@ -202,6 +213,8 @@ int RunBackground() {
     const KernelHandle registerEvent(CreateEventW(nullptr, FALSE, FALSE, kHostRegisterEvent));
     Settings::WriteDword(kGooglePlayIdKnownSetting, 0);  // until Android hands the ID to this host
     std::jthread registration = StartBridge([](std::stop_token stop) { RunRegistration(stop); });
+    // This installation's own serial number for Android (host/Identity.h): DPAPI keeps its seed.
+    std::jthread identity = StartBridge([](std::stop_token stop) { RunIdentity(stop); });
     // The PC's modem as Android's SIM, network and SMS (ends at once on a PC without one).
     std::jthread modem = StartBridge([](std::stop_token stop) { Tel::RunBridge(stop); });
     // The PC's Wi-Fi connection for Android's WifiManager (wifi/WifiBridge.h); read only.
@@ -216,7 +229,7 @@ int RunBackground() {
     std::atomic<bool> adbEnded{false};
     bool appsShown = false;  // Android apps were put back in the Start menu since this host started
     std::wstring appsPlace;  // where appsPlacing keeps them: kAppsHidden, a Start menu folder, or empty
-    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsPlacing;
+    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsPlacing, androidDrive;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
     // A bridge that follows its setting: started when turned on, stopped (and joined) when off.
@@ -240,6 +253,7 @@ int RunBackground() {
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
         follow(lastWindow, StopWithLastWindowEnabled(), [](std::stop_token stop) { RunLastWindowWatch(stop); });
         follow(keymapper, KeymapperEnabled(), [](std::stop_token stop) { Keymap::RunKeymapper(stop); });
+        follow(androidDrive, AndroidDriveEnabled() && AndroidDriveSupported(), [](std::stop_token stop) { RunAndroidDrive(stop); });
         // Android apps kept out of the Start menu and Settings while the setting is off, or kept in
         // their own Start menu folder (#53); back at once when neither is wanted any more (and at
         // the start, for what an earlier host left hidden).
@@ -432,6 +446,17 @@ bool StopWithLastWindowEnabled() { return Settings::ReadDword(kStopWithLastWindo
 
 Result<> SetStopWithLastWindow(bool enabled) {
     Settings::WriteDword(kStopWithLastWindowSetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return enabled ? Start() : Result<>{};
+}
+
+bool AndroidDriveEnabled() { return Settings::ReadDword(kAndroidDriveSetting, 0) != 0; }
+
+Result<> SetAndroidDrive(bool enabled) {
+    Settings::WriteDword(kAndroidDriveSetting, enabled ? 1 : 0);
     if (Running()) {
         Signal(kReloadEvent);
         return {};

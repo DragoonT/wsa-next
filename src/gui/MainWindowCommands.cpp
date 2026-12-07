@@ -93,6 +93,9 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdKeymapper:
         if (auto r = Host::SetKeymapper(!Host::KeymapperEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdAndroidDrive:
+        if (auto r = Host::SetAndroidDrive(!Host::AndroidDriveEnabled()); !r) Log(Level::Error, r.error());
+        break;
     case CmdAppsInWindows:
         if (auto r = Host::SetAppsInWindows(!Host::AppsInWindowsEnabled()); !r) Log(Level::Error, r.error());
         break;
@@ -296,7 +299,7 @@ void MainWindow::Uninstall() {
     // Installed with WSA-Next Setup: Windows Installer removes WSA-Next (with its own progress bar)
     // and this window closes, so that WSA-Next.exe is not in use.
     if (const auto product = Install::SetupProduct()) {
-        if (auto r = Install::RemoveThroughSetup(*product, everything); !r) {
+        if (auto r = Install::RemoveThroughSetup(*product, everything, false); !r) {
             Log(Level::Error, r.error());
             SetStatus(Level::Error, r.error());
             return;

@@ -136,6 +136,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     wsa-wifi
 
+# Android's storage as a drive in Windows (github.com/wesmar/wsa-next/discussions/90): wsa-smbd
+# configures the kernel's SMB server for /sdcard and relays WSA-Next's connections from Windows
+# over vsock (device/wsa/wsa_x86_64/smb). The server starts only when the drive is turned on.
+PRODUCT_PACKAGES += \
+    wsa-smbd
+
 # App data backup (WSA 2407 had none): the backup service only starts when the device
 # declares the feature.
 PRODUCT_COPY_FILES += \

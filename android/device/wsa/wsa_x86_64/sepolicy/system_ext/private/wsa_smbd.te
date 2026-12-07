@@ -1,0 +1,18 @@
+# WSA-Next © 2026 Marek Wesołowski - wesmar
+#
+# Android's storage as a drive in Windows (device/wsa/wsa_x86_64/smb): wsa-smbd answers the kernel's
+# SMB server (ksmbd) over generic netlink and relays WSA-Next's connections from the Windows host
+# (vsock port "WSSM", the Windows host only) to it on 127.0.0.1:445. The files themselves are
+# touched by ksmbd's kernel threads, which AOSP's kernel.te already lets reach /data/media.
+type wsa_smbd, domain, coredomain;
+type wsa_smbd_exec, system_file_type, exec_type, file_type;
+init_daemon_domain(wsa_smbd)
+
+allow wsa_smbd self:vsock_socket { create bind listen accept read write getattr getopt setopt shutdown };
+allow wsa_smbd self:netlink_generic_socket { create bind read write getattr setopt getopt };
+allow wsa_smbd self:global_capability_class_set net_admin;
+net_domain(wsa_smbd)  # the TCP connection to the server on lo
+
+# The server's kernel thread binds port 445 (below 1024, so no Android app can take it first while
+# the drive is off: the server starts only when Windows turns it on).
+allow kernel self:global_capability_class_set net_bind_service;

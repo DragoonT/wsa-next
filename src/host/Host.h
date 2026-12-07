@@ -91,6 +91,11 @@ Result<> SetStopWithLastWindow(bool enabled);
 [[nodiscard]] bool KeymapperEnabled();
 Result<> SetKeymapper(bool enabled);
 
+// Android's storage as a drive in Windows (setting "AndroidDrive", off by default; host/Share.h):
+// applied to the running host like Bluetooth. Needs Windows 11 24H2 (Host::AndroidDriveSupported).
+[[nodiscard]] bool AndroidDriveEnabled();
+Result<> SetAndroidDrive(bool enabled);
+
 // Android apps in the Start menu and in Settings > Apps (setting "AppsInWindows", on by default;
 // apk/AppsInWindows.h, #51). Off: the host keeps them out as WsaClient writes them (it is started
 // for that); on again: back at once, also without a running host. The apps stay in Android.
