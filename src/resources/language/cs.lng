@@ -175,6 +175,7 @@
 14029=ID zkopírováno - na stránce Googlu: přihlaste se, vložte (Ctrl+V), Registrovat.
 14030=Spouštím Android - stránka Googlu se otevře, jakmile předá ID.
 14031=Služba WSA-Next na pozadí neběží.
+14035=Otevřete Obchod Play a spusťte nové ověření u Googlu.
 14032=Instalační služba systému Windows aktualizuje WSA-Next na verzi {}. Po dokončení se WSA-Next znovu otevře.
 14033=Nainstalováno je {0}, novější než {1} z tohoto zdroje. Není co aktualizovat.
 14034=nic: nainstalované vydání je novější
@@ -559,6 +560,7 @@
 11077=Disky Windows v Androidu
 11078=Složky Windows v Androidu
 11079=Přidat složku…
+11080=Znovu ověřit Google Play
 15061=Vyberte složku pro Android (objeví se v /sdcard/PC)
 15062=Windows nenašel složku {}.
 17087={} je v Androidu jako {}, dokud běží WSA.

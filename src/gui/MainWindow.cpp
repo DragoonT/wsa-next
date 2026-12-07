@@ -337,6 +337,19 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
         else if (done->magisk) OnMagiskDone(done->ok, done->canceled, done->error, done->magiskVersion);
+        else if (done->refreshGooglePlay) {
+            m_busy = false;
+            m_failed = !done->ok && !done->canceled;
+            m_finished = done->ok;
+            StartAnimation();
+            SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
+            const Level level = done->ok ? Level::Success : done->canceled ? Level::Warning : Level::Error;
+            const std::wstring text = done->ok ? Text::Get(IDS_STATUS_GOOGLE_PLAY_REFRESHED) :
+                done->canceled ? Text::Get(IDS_CANCELED) : done->error;
+            Log(level, text);
+            SetStatus(level, text);
+            UpdateControls();
+        }
         else if (done->removal) OnUninstallDone(done->ok, done->everything, done->restart, done->leftovers, done->error);
         else OnInstallDone(done->ok, done->canceled, done->restart, done->error);
         return 0;

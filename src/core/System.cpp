@@ -65,22 +65,53 @@ bool SystemInfo::Supported() const { return build >= Config::kMinWindowsBuild; }
 bool SystemInfo::NeedsPatch() const { return build >= Config::kPatchFromBuild && !clientPatched; }
 
 bool WsaClientPatched(const std::filesystem::path& folder) {
-    // WSAPatch: 0xC943 75 -> EB (jne -> jmp), 0x81EE7 78 26 -> 90 90 (js -> nop nop). Any other
-    // client (another WSA version, the clean one) counts as not patched.
+    // WSAPatch for WSA 2407.40000.4.0:
+    //   x64:   0xC943 75 -> EB (jne -> jmp), 0x81EE7 78 26 -> 90 90 (js -> nop nop)
+    //   ARM64: 0x5614 E1 00 00 54 -> 07 00 00 14 (b.ne +0x1c -> b +0x1c),
+    //          0x8B1D4 E0 00 F8 37 -> 1F 20 03 D5 (tbnz w0,#31 -> nop)
+    // Any other client (another WSA version, the clean one) counts as not patched.
+    const FileHandle file(CreateFileW((folder / L"WsaClient" / L"WsaClient.exe").c_str(), GENERIC_READ,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!file) return false;
+
+    auto readAt = [&](LONG offset, void* out, DWORD bytes) -> bool {
+        DWORD got = 0;
+        return SetFilePointer(file.get(), offset, nullptr, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
+               ReadFile(file.get(), out, bytes, &got, nullptr) && got == bytes;
+    };
+
+    IMAGE_DOS_HEADER dos{};
+    DWORD peSig = 0;
+    WORD machine = 0;
+    if (!readAt(0, &dos, sizeof dos) || dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew < 0 ||
+        !readAt(dos.e_lfanew, &peSig, sizeof peSig) || peSig != IMAGE_NT_SIGNATURE ||
+        !readAt(dos.e_lfanew + static_cast<LONG>(sizeof peSig), &machine, sizeof machine))
+        return false;
+
     struct Byte {
         LONG offset;
         BYTE value;
     };
-    constexpr Byte kPatch[] = {{0xC943, 0xEB}, {0x81EE7, 0x90}, {0x81EE8, 0x90}};
-    const FileHandle file(CreateFileW((folder / L"WsaClient" / L"WsaClient.exe").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
-    if (!file) return false;
-    for (const Byte& b : kPatch) {
+    static constexpr Byte kX64[] = {{0xC943, 0xEB}, {0x81EE7, 0x90}, {0x81EE8, 0x90}};
+    static constexpr Byte kArm64[] = {
+        {0x5614, 0x07},  {0x5615, 0x00},  {0x5616, 0x00},  {0x5617, 0x14},
+        {0x8B1D4, 0x1F}, {0x8B1D5, 0x20}, {0x8B1D6, 0x03}, {0x8B1D7, 0xD5},
+    };
+    const Byte* patch = nullptr;
+    size_t count = 0;
+    if (machine == IMAGE_FILE_MACHINE_AMD64) {
+        patch = kX64;
+        count = std::size(kX64);
+    } else if (machine == IMAGE_FILE_MACHINE_ARM64) {
+        patch = kArm64;
+        count = std::size(kArm64);
+    } else {
+        return false;
+    }
+    for (size_t i = 0; i < count; ++i) {
         BYTE value = 0;
-        DWORD read = 0;
-        if (SetFilePointer(file.get(), b.offset, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER ||
-            !ReadFile(file.get(), &value, 1, &read, nullptr) || read != 1 || value != b.value)
-            return false;
+        if (!readAt(patch[i].offset, &value, 1) || value != patch[i].value) return false;
     }
     return true;
 }

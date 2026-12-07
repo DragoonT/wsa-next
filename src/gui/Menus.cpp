@@ -273,19 +273,21 @@ LRESULT CALLBACK MenuBar::Filter(int code, WPARAM wParam, LPARAM lParam) {
             return TRUE;
         }
         if (msg.message == WM_MOUSEMOVE || msg.message == WM_LBUTTONDOWN) {
-            POINT p = msg.pt;
-            ScreenToClient(self->m_owner, &p);
-            const int index = self->HitTest(p);
-            if (msg.message == WM_MOUSEMOVE && index >= 0 && index != self->m_open) {
-                self->m_switchTo = index;
-                self->m_switchByKeyboard = false;
-                EndMenu();
-                return TRUE;
-            }
-            if (msg.message == WM_LBUTTONDOWN && index == self->m_open) {
-                self->m_switchTo = -1;  // clicking the open menu's title closes it
-                EndMenu();
-                return TRUE;
+            if (WindowFromPoint(msg.pt) == self->m_owner) {
+                POINT p = msg.pt;
+                ScreenToClient(self->m_owner, &p);
+                const int index = self->HitTest(p);
+                if (msg.message == WM_MOUSEMOVE && index >= 0 && index != self->m_open) {
+                    self->m_switchTo = index;
+                    self->m_switchByKeyboard = false;
+                    EndMenu();
+                    return TRUE;
+                }
+                if (msg.message == WM_LBUTTONDOWN && index == self->m_open) {
+                    self->m_switchTo = -1;  // clicking the open menu's title closes it
+                    EndMenu();
+                    return TRUE;
+                }
             }
         }
     }

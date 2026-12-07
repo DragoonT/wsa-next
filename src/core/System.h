@@ -31,7 +31,7 @@ struct SystemInfo {
 // Reads everything above. Blocking (WMI, package manager): call it on a worker thread.
 SystemInfo Inspect();
 
-// Whether WsaClient\WsaClient.exe in `folder` carries WSAPatch's three bytes (WSA 2407.40000.4.0).
+// Whether WsaClient\WsaClient.exe in `folder` carries the 26H1 WSAPatch bytes (x64 or ARM64, WSA 2407.40000.4.0).
 bool WsaClientPatched(const std::filesystem::path& folder);
 
 // Turns developer mode on (HKLM AppModelUnlock, administrator).

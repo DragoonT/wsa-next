@@ -58,6 +58,7 @@ void MainWindow::BuildMenus() {
     HMENU android = m.AddMenu(Text::Get(IDS_MENU_ANDROID));
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
     item(android, CmdRegister, IDS_TRAY_REGISTER);
+    item(android, CmdRefreshGooglePlay, IDS_MI_REFRESH_GOOGLE_PLAY);
     item(android, CmdShareFolders, IDS_MI_SHARE_FOLDERS);
     item(android, CmdOpenSharedFolder, IDS_MI_OPEN_SHARED);
     item(android, CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES);

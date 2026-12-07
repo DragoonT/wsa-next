@@ -105,6 +105,7 @@
 #define IDS_MI_WINDOWS_DRIVES            11077
 #define IDS_MI_WINDOWS_FOLDERS           11078
 #define IDS_MI_WINDOWS_FOLDER_ADD        11079
+#define IDS_MI_REFRESH_GOOGLE_PLAY       11080
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -218,6 +219,7 @@
 #define IDS_STATUS_APP_SETUP             14032
 #define IDS_STATUS_NEWER                 14033
 #define IDS_SUMMARY_NEWER                14034
+#define IDS_STATUS_GOOGLE_PLAY_REFRESHED 14035
 
 // Dialogs
 #define IDS_CUSTOM_HEADING               15000

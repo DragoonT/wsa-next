@@ -42,6 +42,7 @@ enum Command : UINT {
     CmdHelloRememberOff, CmdHelloRemember5, CmdHelloRemember30, CmdHelloRememberLock,  // Android > Remember Windows Hello
     CmdAndroidSettings,  // Android > Android settings (com.android.settings)
     CmdRegister,  // Google Play registration: Android > menu and the button in the "This PC" card
+    CmdRefreshGooglePlay,
     CmdSupport,   // the "Support" button on the menu bar's line
     CmdUpdateApp,    // Help > Update WSA-Next, and the button left of "Support" while a newer one is out
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
@@ -101,6 +102,7 @@ struct DoneMessage {
     bool setup = false;                        // WSA-Next's own update (Core::Update) instead
     bool magisk = false;                       // the Magisk download of Magisk mode instead
     std::wstring magiskVersion;
+    bool refreshGooglePlay = false;
     bool backup = false, restore = false;      // Android's data copied out or back (core/Backup.h) instead
     std::filesystem::path backupFolder;         // backup: the new backup's folder; restore: the one restored
 };

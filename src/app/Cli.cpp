@@ -810,6 +810,7 @@ std::wstring HelpText() {
         L"  register             register this PC with Google Play: the background host copies the device\n"
         L"                       ID and opens Google's page (Android is started first when it has not\n"
         L"                       handed the ID over yet)\n"
+        L"  refresh-google-play  clear the cached verdict after Google accepts the registration\n"
         L"  stop                 stop WSA and free its memory, nothing is removed; it starts again\n"
         L"                       with the next Android app (administrator)\n"
         L"  auto-stop [on|off]   stop WSA as soon as the last Android window closes (off by default: WSA\n"
@@ -1344,6 +1345,16 @@ int Run(int argc, wchar_t** argv) {
             con.Status(Level::Error, r.error());
             return kFailed;
         }
+        return kOk;
+    }
+    if (args.command == L"refresh-google-play") {
+        if (!args.positional.empty()) return kUsage;
+        const auto result = Apk::RefreshGooglePlay({});
+        if (!result) {
+            con.Status(Level::Error, result.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Get(IDS_STATUS_GOOGLE_PLAY_REFRESHED));
         return kOk;
     }
     if (args.command == L"register") {

@@ -175,6 +175,7 @@
 14029=Kimlik kopyalandı - Google sayfasında: oturum açın, yapıştırın (Ctrl+V), Kaydet.
 14030=Android başlatılıyor - kimliği verdiğinde Google sayfası açılacak.
 14031=WSA-Next arka plan hizmeti çalışmıyor.
+14035=Google ile yeniden kontrol etmek için Play Store’u açın.
 14032=Windows Installer, WSA-Next'i {} sürümüne güncelliyor. İşlem bitince WSA-Next yeniden açılır.
 14033={0} yüklü ve bu kaynaktaki {1} sürümünden daha yeni. Güncellenecek bir şey yok.
 14034=yok: yüklü sürüm daha yeni
@@ -559,6 +560,7 @@
 11077=Android'de Windows sürücüleri
 11078=Android'de Windows klasörleri
 11079=Klasör ekle…
+11080=Google Play kontrolünü yenile
 15061=Android için bir klasör seçin (/sdcard/PC içinde görünür)
 15062=Windows {} klasörünü bulamıyor.
 17087={}, WSA çalıştığı sürece Android'de {} konumunda.

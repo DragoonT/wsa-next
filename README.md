@@ -61,6 +61,11 @@ with Google Play…**, the menu of WSA-Next's notification-area icon, or
 `WSA-Next.exe register`. When Android has not handed the ID over yet, WSA-Next starts it and
 opens the page as soon as the ID arrives.
 
+If Google accepts the ID but the certification screen persists, choose **Android › Refresh
+Google Play check** or run `WSA-Next.exe refresh-google-play`. Then open Play Store so it checks
+with Google again. This refresh clears the two cached verdict files and keeps the device ID
+and your sign-in.
+
 ```mermaid
 %%{init: {"flowchart": {"curve": "basis"}} }%%
 flowchart LR

@@ -175,6 +175,7 @@
 14029=ID disalin - di halaman Google: masuk, tempel (Ctrl+V), Daftar.
 14030=Menjalankan Android - halaman Google terbuka begitu ID diberikan.
 14031=Layanan latar belakang WSA-Next tidak berjalan.
+14035=Buka Play Store untuk memeriksa ulang dengan Google.
 14032=Windows Installer sedang memperbarui WSA-Next ke {}. WSA-Next akan terbuka lagi setelah selesai.
 14033={0} terpasang, lebih baru daripada {1} dari sumber ini. Tidak ada yang perlu diperbarui.
 14034=tidak ada: rilis yang terpasang lebih baru
@@ -559,6 +560,7 @@
 11077=Drive Windows di Android
 11078=Folder Windows di Android
 11079=Tambahkan folder…
+11080=Periksa ulang Google Play
 15061=Pilih folder untuk Android (muncul di /sdcard/PC)
 15062=Windows tidak menemukan folder {}.
 17087={} ada di Android di {} selama WSA berjalan.

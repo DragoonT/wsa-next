@@ -175,6 +175,7 @@
 14029=ID gekopieerd - op de pagina van Google: aanmelden, plakken (Ctrl+V), Registreren.
 14030=Android start - de pagina van Google opent zodra het de ID doorgeeft.
 14031=De achtergrondservice van WSA-Next draait niet.
+14035=Open de Play Store om de controle bij Google opnieuw uit te voeren.
 14032=Windows Installer werkt WSA-Next bij naar {}. Daarna wordt WSA-Next opnieuw geopend.
 14033={0} is geïnstalleerd, nieuwer dan {1} van deze bron. Niets bij te werken.
 14034=niets: de geïnstalleerde release is nieuwer
@@ -559,6 +560,7 @@
 11077=Windows-stations in Android
 11078=Windows-mappen in Android
 11079=Een map toevoegen…
+11080=Google Play opnieuw controleren
 15061=Kies een map voor Android (die verschijnt in /sdcard/PC)
 15062=Windows kan de map {} niet vinden.
 17087={} staat in Android op {} zolang WSA draait.

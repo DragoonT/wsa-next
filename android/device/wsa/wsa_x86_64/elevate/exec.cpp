@@ -52,6 +52,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -352,6 +353,58 @@ int AnswerManage(const char* what, const std::string& package) {
   return ok ? 0 : 1;
 }
 
+// Walk only fixed directories. A link in app-owned storage must not redirect an elevated unlink.
+int RemoveVerdictCache(const char* root, std::initializer_list<const char*> directories, const char* filename) {
+  constexpr int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+  int directory = open(root, flags);
+  if (directory < 0) return errno;
+  for (const char* name : directories) {
+    const int next = openat(directory, name, flags);
+    const int error = errno;
+    close(directory);
+    if (next < 0) return error == ENOENT ? 0 : error;
+    directory = next;
+  }
+  const int error = unlinkat(directory, filename, 0) == 0 ? 0 : errno;
+  close(directory);
+  return error == ENOENT ? 0 : error;
+}
+
+int AnswerRefreshGooglePlay(const char* root) {
+  if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
+    Answer(kInstallFailed, "Android did not finish starting");
+    return 1;
+  }
+  std::string output;
+  if (Run({"/system/bin/cmd", "package", "path", "--user", "0", "com.android.vending"}, output) != 0 ||
+      output.find("package:") == std::string::npos) {
+    Answer(kInstallFailed, "Google Play Store is not installed for the primary Android user");
+    return 1;
+  }
+  if (ReadGsfId().empty()) {
+    Answer(kInstallFailed, "Google Play services have not checked in yet");
+    return 1;
+  }
+  // Either running package can put the old verdict back. Stop both before changing either file.
+  for (const char* package : {"com.android.vending", "com.google.android.gms"}) {
+    output.clear();
+    if (Run({"/system/bin/cmd", "activity", "force-stop", "--user", "0", package}, output) != 0) {
+      Answer(kInstallFailed, std::string("Could not stop ") + package + ": " + Trimmed(output));
+      return 1;
+    }
+  }
+  const int store = RemoveVerdictCache(root, {"com.android.vending", "cache"}, "gmscompliance.pb");
+  const int services = RemoveVerdictCache(root, {"com.google.android.gms", "files", "gmscompliance", "shared"}, "cache.pb");
+  if (store || services) {
+    Answer(kInstallFailed, std::string("Could not clear the verdict cache in ") +
+                             (store ? "Google Play Store: " : "Google Play services: ") +
+                             strerror(store ? store : services));
+    return 1;
+  }
+  Answer(kInstallDone, "");
+  return 0;
+}
+
 // WSA's developer mode as its own switch applies it (protocol.h, kDeveloperMagic).
 int AnswerDeveloper(bool enabled) {
   if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::seconds(2))) {
@@ -380,6 +433,13 @@ int InstallFromHost() {
   const bool query = header.magic == kQueryMagic, list = header.magic == kListMagic;
   const bool manage = header.magic == kUninstallMagic || header.magic == kClearMagic;
   const bool developer = header.magic == kDeveloperMagic;
+  if (header.magic == kRefreshGooglePlayMagic) {
+    if (header.version != kInstallVersion || header.packageLength != 0 || header.count != 0) {
+      Answer(kInstallInvalid, "Unsupported request");
+      return 1;
+    }
+    return AnswerRefreshGooglePlay("/data/data");
+  }
   if (header.magic == kInstalledPackagesMagic) {
     if (header.version != kInstallVersion || header.packageLength != 0 || header.count != 0) {
       Answer(kInstallInvalid, "Unsupported request");

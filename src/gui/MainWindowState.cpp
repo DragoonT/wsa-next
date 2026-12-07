@@ -204,6 +204,7 @@ bool MainWindow::Can(UINT command) const {
         return !m_busy && m_system && m_system->package && GlobalMemoryStatusEx(&status) && size + (4ULL << 30) <= status.ullTotalPhys;
     }
     case CmdRegister: return !m_busy && ShowsGooglePlay() && Signature::OfficialFeatures();  // the host does it
+    case CmdRefreshGooglePlay: return !m_busy && ShowsGooglePlay() && m_system && m_system->package;
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;
     case CmdAndroidSettings: return !m_busy && m_system && m_system->package;

@@ -103,6 +103,7 @@ BEGIN
     IDS_MI_WINDOWS_DRIVES            "Windows drives in Android"
     IDS_MI_WINDOWS_FOLDERS           "Windows folders in Android"
     IDS_MI_WINDOWS_FOLDER_ADD        "Add a folder…"
+    IDS_MI_REFRESH_GOOGLE_PLAY       "Refresh Google Play check"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -213,6 +214,7 @@ BEGIN
     IDS_STATUS_REGISTER              "ID copied - on Google's page: sign in, paste (Ctrl+V), Register."
     IDS_STATUS_REGISTER_WAIT         "Starting Android - Google's page opens once it hands over the ID."
     IDS_STATUS_REGISTER_NOHOST       "WSA-Next's background service is not running."
+    IDS_STATUS_GOOGLE_PLAY_REFRESHED "Open Play Store to check with Google again."
     IDS_STATUS_APP_SETUP             "Windows Installer is updating WSA-Next to {}. WSA-Next opens again when it is done."
     IDS_STATUS_NEWER                 "{0} is installed, newer than {1} from this source. Nothing to update."
     IDS_SUMMARY_NEWER                "nothing: the installed release is newer"

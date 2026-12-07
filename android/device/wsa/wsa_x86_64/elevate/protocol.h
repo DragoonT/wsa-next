@@ -147,6 +147,9 @@ constexpr uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr uint32_t kClearMagic = 0x43415357;      // 'W','S','A','C'
 // All installed packages for user 0, including system apps. The answer keeps pm's package: lines.
 constexpr uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
+// Refreshes the compliance verdict caches for Google Play on the primary user after registration.
+// The header has no package name or files. The guest chooses both packages and both cache paths.
+constexpr uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
 
 // WSA's developer mode switched from WSA-Next while Android runs (no restart): the same header
 // with this magic, `count` 1 (on) or 0 (off) and no package name. Android gets what WSA's own

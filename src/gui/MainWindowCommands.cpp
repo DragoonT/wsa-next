@@ -3,6 +3,7 @@
 #include "gui/MainWindow.h"
 #include "gui/MainWindowDetail.h"
 #include "app/Cli.h"
+#include "apk/Transfer.h"
 #include "gui/Dialogs.h"
 #include "bluetooth/Log.h"
 #include "host/Folders.h"
@@ -131,6 +132,20 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdCheck: Refresh(); break;
     case CmdLaunch: Launch(); break;
     case CmdRegister: RegisterWithGoogle(); break;
+    case CmdRefreshGooglePlay: {
+        BeginWork();
+        HWND hwnd = m_hwnd;
+        m_worker = std::jthread([hwnd](std::stop_token stop) {
+            const auto result = Apk::RefreshGooglePlay(stop);
+            auto done = std::make_unique<DoneMessage>();
+            done->refreshGooglePlay = true;
+            done->ok = result.has_value();
+            done->canceled = stop.stop_requested();
+            if (!result) done->error = result.error();
+            PostOwned(hwnd, WM_APP_DONE, std::move(done));
+        });
+        break;
+    }
     case CmdAndroidSettings:
         if (auto r = Install::LaunchAndroidSettings(); !r) {
             Log(Level::Error, r.error());

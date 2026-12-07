@@ -175,6 +175,7 @@
 14029=Đã sao chép ID - trên trang Google: đăng nhập, dán (Ctrl+V), Đăng ký.
 14030=Đang khởi động Android - trang Google sẽ mở khi nó cung cấp ID.
 14031=Dịch vụ nền của WSA-Next không chạy.
+14035=Mở Cửa hàng Play để kiểm tra lại với Google.
 14032=Windows Installer đang cập nhật WSA-Next lên {}. WSA-Next sẽ mở lại khi hoàn tất.
 14033={0} đã được cài đặt, mới hơn {1} từ nguồn này. Không có gì để cập nhật.
 14034=không có: bản đã cài mới hơn
@@ -559,6 +560,7 @@
 11077=Ổ đĩa Windows trong Android
 11078=Thư mục Windows trong Android
 11079=Thêm thư mục…
+11080=Kiểm tra lại Google Play
 15061=Chọn một thư mục cho Android (thư mục sẽ xuất hiện trong /sdcard/PC)
 15062=Windows không tìm thấy thư mục {}.
 17087={} có trong Android tại {} khi WSA đang chạy.

@@ -175,6 +175,7 @@
 14029=ID 已复制 - 在 Google 页面上：登录，粘贴 (Ctrl+V)，然后点击“注册”。
 14030=正在启动 Android - 它提供 ID 后将打开 Google 页面。
 14031=WSA-Next 后台服务未运行。
+14035=打开 Play 商店以重新向 Google 发起检查。
 14032=Windows Installer 正在将 WSA-Next 更新到 {}。完成后 WSA-Next 将重新打开。
 14033=已安装 {0}，比此来源的 {1} 更新。无需更新。
 14034=无：已安装的版本更新
@@ -559,6 +560,7 @@
 11077=Android 中的 Windows 驱动器
 11078=Android 中的 Windows 文件夹
 11079=添加文件夹…
+11080=重新检查 Google Play
 15061=为 Android 选择文件夹（显示在 /sdcard/PC 中）
 15062=Windows 找不到文件夹 {}。
 17087=WSA 运行期间，{} 位于 Android 的 {}。

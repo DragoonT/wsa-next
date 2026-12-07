@@ -37,6 +37,7 @@ constexpr std::uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr std::uint32_t kClearMagic = 0x43415357;    // 'W','S','A','C'
 constexpr std::uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
 constexpr std::uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
+constexpr std::uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
 constexpr std::uint32_t kInstallVersion = 1;
 constexpr char kReceived = 'R', kDone = 'O', kNotInstalled = 'N';
 // Client -> host on the pipe, first: what it wants. An installation may start Android; a query
@@ -560,6 +561,8 @@ Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token s
 }
 
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop) { return Request(kClearMagic, package, stop); }
+
+Result<std::wstring> RefreshGooglePlay(std::stop_token stop) { return Request(kRefreshGooglePlayMagic, {}, stop); }
 
 bool ApplyDeveloperMode(bool enabled) {
     WSADATA wsa{};
