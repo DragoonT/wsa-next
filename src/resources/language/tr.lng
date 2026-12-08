@@ -573,3 +573,24 @@
 19417=Tuşuna basın veya fare düğmesiyle tıklayın. Dokunma süresi için kaydırın ({}).
 19418=Tuşuna basın, yön için ok ucunu sürükleyin. Süreyi değiştirmek için kaydırın ({} ms).
 19419=basılı tut
+
+# Android's Files app
+11081=Android dosyaları…
+11082=Android Dosyaları
+17091=Android dosya yöneticisi Başlat menüsünde: {}
+
+# Keep Android running in the background
+11083=Android'i arka planda çalışır tut
+17092=Android arka planda çalışmaya devam ediyor: penceresiz uygulamalar WSA durdurulana kadar çalışır ve WSA Windows ile başlar.
+17093=WSA, son uygulama kapandıktan bir süre sonra Android'i yeniden durdurur.
+
+# Android follows the Windows proxy
+11084=Android, Windows proxy'sini kullanır
+11085=Dosyalar ve sürücüler
+11086=Windows tümleştirmesi
+11087=Performans ve grafik
+11088=Arka planda çalışma
+11089=Root ve Windows Hello
+11090=Geliştirici araçları
+17094=Android, Windows proxy'sini kullanır: Windows bir HTTP proxy'si kullandığı sürece (elle, betikle ya da otomatik algılanarak), Android'in bağlantıları onun üzerinden geçer.
+17095=Android, Windows proxy'si olmadan yeniden doğrudan bağlanır.

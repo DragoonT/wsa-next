@@ -15,3 +15,4 @@
 /dev/socket/wsa_wifi    u:object_r:wsa_wifi_socket:s0
 /dev/socket/wsa_smbd    u:object_r:wsa_smbd_socket:s0
 /system_ext/bin/wsa-folders    u:object_r:wsa_folders_exec:s0
+/system_ext/bin/wsa-proxy      u:object_r:wsa_proxy_exec:s0

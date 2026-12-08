@@ -560,7 +560,7 @@
 11077=Drive Windows di Android
 11078=Folder Windows di Android
 11079=Tambahkan folder…
-11080=Periksa ulang Google Play
+11080=Segarkan pemeriksaan Google Play
 15061=Pilih folder untuk Android (muncul di /sdcard/PC)
 15062=Windows tidak menemukan folder {}.
 17087={} ada di Android di {} selama WSA berjalan.
@@ -573,3 +573,24 @@
 19417=Tekan tombolnya atau klik dengan tombol mouse. Gulir untuk durasi ketuk ({}).
 19418=Tekan tombolnya, seret ujung panah untuk arah. Gulir untuk mengubah durasi ({} ms).
 19419=tahan
+
+# Android's Files app
+11081=File Android…
+11082=File Android
+17091=Pengelola file Android ada di menu Start: {}
+
+# Keep Android running in the background
+11083=Biarkan Android tetap berjalan di latar belakang
+17092=Android tetap berjalan di latar belakang: aplikasi tanpa jendela terus bekerja sampai WSA dihentikan, dan WSA dimulai bersama Windows.
+17093=WSA kembali menghentikan Android beberapa saat setelah aplikasi terakhir ditutup.
+
+# Android follows the Windows proxy
+11084=Android memakai proxy Windows
+11085=File dan drive
+11086=Integrasi Windows
+11087=Performa dan grafis
+11088=Berjalan di latar belakang
+11089=Root dan Windows Hello
+11090=Alat pengembang
+17094=Android memakai proxy Windows: selama Windows memakai proxy HTTP (diatur manual, lewat skrip, atau terdeteksi otomatis), koneksi Android melewatinya.
+17095=Android kembali terhubung langsung, tanpa proxy Windows.

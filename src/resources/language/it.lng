@@ -560,7 +560,7 @@
 11077=Unità di Windows in Android
 11078=Cartelle di Windows in Android
 11079=Aggiungi una cartella…
-11080=Verifica di nuovo Google Play
+11080=Aggiorna verifica Google Play
 15061=Scegli una cartella per Android (compare in /sdcard/PC)
 15062=Windows non trova la cartella {}.
 17087={} è in Android in {} mentre WSA è in esecuzione.
@@ -573,3 +573,24 @@
 19417=Premi il tasto o fai clic con il mouse. Scorri con la rotella per la durata del tocco ({}).
 19418=Premi il tasto e trascina la punta della freccia. Scorri con la rotella per la durata ({} ms).
 19419=tieni premuto
+
+# Android's Files app
+11081=File di Android…
+11082=File di Android
+17091=Il gestore file di Android è nel menu Start: {}
+
+# Keep Android running in the background
+11083=Mantieni Android in esecuzione in background
+17092=Android resta in esecuzione in background: le app senza finestra continuano a funzionare finché WSA non viene arrestato, e WSA si avvia con Windows.
+17093=WSA torna ad arrestare Android poco dopo la chiusura dell'ultima app.
+
+# Android follows the Windows proxy
+11084=Android usa il proxy di Windows
+11085=File e unità
+11086=Integrazione con Windows
+11087=Prestazioni e grafica
+11088=Esecuzione in background
+11089=Root e Windows Hello
+11090=Strumenti per sviluppatori
+17094=Android usa il proxy di Windows: finché Windows utilizza un proxy HTTP (impostato manualmente, da script o rilevato), le connessioni di Android passano da lì.
+17095=Android si connette di nuovo direttamente, senza il proxy di Windows.

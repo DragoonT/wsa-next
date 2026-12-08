@@ -490,16 +490,24 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     // highest privileges, so it must run from a folder only administrators can change.
     if (auto r = InstallHost(folder, state, true, update); !r) log(Level::Warning, r.error());
     else if (Host::AutostartEnabled()) log(Level::Success, Text::Get(IDS_LOG_HOST_INSTALLED));
-    // Android's own Settings in the Start menu next to the Android apps (WsaClient leaves it out);
-    // its icon is icon number 1 of the installed WSA-Next.exe.
+    // Android's own Settings and Files in the Start menu next to the Android apps (WsaClient leaves
+    // them out); their icons are icons number 1 and 2 of the installed WSA-Next.exe.
     {
         std::error_code ec;
         const fs::path hostExe = HostFolder() / Config::kExeName;
+        const fs::path iconFile = fs::exists(hostExe, ec) ? hostExe : fs::path(ModulePath());
         const std::wstring name = Text::Get(IDS_START_ANDROID_SETTINGS);
-        if (auto r = Install::CreateAndroidSettingsShortcut(name, fs::exists(hostExe, ec) ? hostExe : fs::path(ModulePath()), 1); r)
+        if (auto r = Install::CreateSystemAppShortcut(Install::kAndroidSettingsPackage, name, iconFile, 1); r)
             log(Level::Info, Text::Format(IDS_LOG_SETTINGS_SHORTCUT, name));
         else
             log(Level::Warning, r.error());
+        const std::wstring files = Text::Get(IDS_START_ANDROID_FILES);
+        if (auto r = Install::CreateSystemAppShortcut(Install::kAndroidFilesPackage, files, iconFile, 2); r) {
+            Settings::WriteDword(Config::kFilesShortcutSetting, 1);
+            log(Level::Info, Text::Format(IDS_LOG_FILES_SHORTCUT, files));
+        } else {
+            log(Level::Warning, r.error());
+        }
         // "Send to > Android app": Windows files to an Android app (#93).
         const std::wstring sendTo = Text::Get(IDS_SENDTO_ANDROID_APP);
         if (auto r = Install::CreateSendToShortcut(sendTo, fs::exists(hostExe, ec) ? hostExe : fs::path(ModulePath())); r) {

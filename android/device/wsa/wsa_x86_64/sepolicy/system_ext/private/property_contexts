@@ -8,4 +8,5 @@ sys.wsa.touch.package                        u:object_r:wsa_touch_prop:s0 exact 
 sys.wsa.wifi.bridge                          u:object_r:wsa_wifi_prop:s0 exact bool
 sys.wsa.wifi.ssid                            u:object_r:wsa_wifi_prop:s0 exact string
 sys.wsa.wifi.info                            u:object_r:wsa_wifi_prop:s0 exact string
+sys.wsa.proxy                                u:object_r:wsa_proxy_prop:s0 exact int
 persist.wsa.serialno                         u:object_r:wsa_identity_prop:s0 exact string

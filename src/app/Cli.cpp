@@ -9,6 +9,7 @@
 #include "bluetooth/Bridge.h"
 #include "host/Folders.h"
 #include "host/Host.h"
+#include "proxy/ProxyBridge.h"
 #include "support/Signature.h"
 #include "host/Guest.h"
 #include "host/Identity.h"
@@ -807,12 +808,18 @@ std::wstring HelpText() {
         L"                       delete that replaced data once the restored Android works\n"
         L"  launch               start Android (the Play Store, or Android's Settings)\n"
         L"  settings             open Android's own settings (networks, the SIM, apps, storage)\n"
+        L"  files                open Android's own file manager (Downloads, shared storage, the PC's\n"
+        L"                       drives and folders in /sdcard/PC)\n"
         L"  register             register this PC with Google Play: the background host copies the device\n"
         L"                       ID and opens Google's page (Android is started first when it has not\n"
         L"                       handed the ID over yet)\n"
         L"  refresh-google-play  clear the cached verdict after Google accepts the registration\n"
         L"  stop                 stop WSA and free its memory, nothing is removed; it starts again\n"
         L"                       with the next Android app (administrator)\n"
+        L"  keep-running [on|off]\n"
+        L"                       keep Android running in the background (off by default): apps without a\n"
+        L"                       window go on working until WSA is stopped, and WSA starts with Windows\n"
+        L"                       (WSA's \"Continuous\" subsystem resources; turns auto-stop off)\n"
         L"  auto-stop [on|off]   stop WSA as soon as the last Android window closes (off by default: WSA\n"
         L"                       stops on its own after a while; music and Bluetooth audio from apps without\n"
         L"                       a window would end too)\n"
@@ -825,6 +832,9 @@ std::wstring HelpText() {
         L"                       Windows drives and folders in Android while WSA runs: every local drive\n"
         L"                       (off by default) at /sdcard/PC/C, /sdcard/PC/D..., and the folders added\n"
         L"                       at /sdcard/PC/<name>, with your rights but not an administrator's\n"
+        L"  proxy [on|off]       Android follows the proxy Windows uses (off by default): while Windows\n"
+        L"                       uses an HTTP proxy (set by hand, by a script or detected), Android's\n"
+        L"                       connections go through it; the status shows the proxy found now\n"
         L"  share [--package <package>] <file>...\n"
         L"                       hand files to an Android app as Android shares files (a menu of the\n"
         L"                       apps without --package; Explorer: Send to > Android app)\n"
@@ -943,6 +953,24 @@ int Run(int argc, wchar_t** argv) {
 #endif
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
+    if (args.command == L"keep-running") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Keep Android running in the background  {}", Host::KeepAndroidRunningEnabled() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"keep-running: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetKeepAndroidRunning(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, value == L"on" ? L"Android keeps running in the background until WSA is stopped, and WSA starts with Windows"
+                                                  : L"WSA stops Android again a while after the last app closes");
+        return kOk;
+    }
     if (args.command == L"auto-stop") {
         // Stop WSA when the last Android window closes: the background host follows Android's windows.
         if (args.positional.empty()) {
@@ -978,6 +1006,26 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, value == L"on" ? L"keys and the mouse play games that have a key map" : L"the keymapper is off");
+        return kOk;
+    }
+    if (args.command == L"proxy") {
+        // D#112: Android follows the proxy Windows uses (proxy/ProxyBridge.h).
+        if (args.positional.empty()) {
+            const std::wstring now = Proxy::Describe(Proxy::WindowsProxy());
+            con.Line(std::format(L"Android uses the Windows proxy  {}", Host::AndroidProxyEnabled() ? L"on" : L"off"));
+            con.Line(std::format(L"Windows proxy now               {}", now.empty() ? L"none (direct)" : now));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"proxy: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetAndroidProxy(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, value == L"on" ? L"Android follows the proxy Windows uses" : L"Android connects directly again");
         return kOk;
     }
     if (args.command == L"android-drive") {
@@ -1342,6 +1390,13 @@ int Run(int argc, wchar_t** argv) {
     }
     if (args.command == L"settings") {
         if (auto r = Install::LaunchAndroidSettings(); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        return kOk;
+    }
+    if (args.command == L"files") {
+        if (auto r = Install::LaunchAndroidFiles(); !r) {
             con.Status(Level::Error, r.error());
             return kFailed;
         }

@@ -560,7 +560,7 @@
 11077=Android 中的 Windows 驱动器
 11078=Android 中的 Windows 文件夹
 11079=添加文件夹…
-11080=重新检查 Google Play
+11080=刷新 Google Play 检查
 15061=为 Android 选择文件夹（显示在 /sdcard/PC 中）
 15062=Windows 找不到文件夹 {}。
 17087=WSA 运行期间，{} 位于 Android 的 {}。
@@ -573,3 +573,24 @@
 19417=按下对应按键或点击鼠标按钮。滚轮可调整点击时长（{}）。
 19418=按下对应按键，拖动箭头端点调整方向。滚轮可更改时长（{} ms）。
 19419=长按
+
+# Android's Files app
+11081=Android 文件…
+11082=Android 文件
+17091=Android 文件管理器已在“开始”菜单中：{}
+
+# Keep Android running in the background
+11083=让 Android 在后台保持运行
+17092=Android 在后台保持运行：没有窗口的应用会继续工作，直到 WSA 停止；WSA 会随 Windows 启动。
+17093=最后一个应用关闭一段时间后，WSA 会再次停止 Android。
+
+# Android follows the Windows proxy
+11084=Android 使用 Windows 代理
+11085=文件和驱动器
+11086=Windows 集成
+11087=性能和图形
+11088=后台运行
+11089=Root 和 Windows Hello
+11090=开发者工具
+17094=Android 使用 Windows 代理：只要 Windows 使用 HTTP 代理（手动设置、脚本或自动检测），Android 的连接就通过它。
+17095=Android 重新直接连接，不再使用 Windows 代理。

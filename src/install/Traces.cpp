@@ -474,13 +474,15 @@ unsigned HideAndroidAppEntries(bool hide) {
 
 namespace {
 
-constexpr wchar_t kSettingsArguments[] = L"/launch wsa://com.android.settings";
 // PKEY_AppUserModel_ID ({9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}, 5), without linking propsys.lib.
 constexpr PROPERTYKEY kAppUserModelId = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
 
-// This user's Start menu shortcuts that start Android's Settings (whatever their name: it follows
-// the language WSA-Next ran in when it made them), also in the folder of Android apps (#53).
-std::vector<fs::path> AndroidSettingsShortcuts() {
+std::wstring LaunchArguments(const std::wstring& package) { return L"/launch wsa://" + package; }
+
+// This user's Start menu shortcuts that start `package` (whatever their name: it follows the
+// language WSA-Next ran in when it made them), also in the folder of Android apps (#53).
+std::vector<fs::path> SystemAppShortcuts(const std::wstring& package) {
+    const std::wstring wanted = LaunchArguments(package);
     std::vector<fs::path> found;
     for (const fs::path& folder : {KnownFolder(FOLDERID_Programs), AppsStartMenuFolder()}) {
         std::error_code ec;
@@ -493,7 +495,7 @@ std::vector<fs::path> AndroidSettingsShortcuts() {
                 FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)))
                 continue;
             wchar_t arguments[1024]{};
-            if (SUCCEEDED(link->GetArguments(arguments, static_cast<int>(std::size(arguments)))) && _wcsicmp(arguments, kSettingsArguments) == 0)
+            if (SUCCEEDED(link->GetArguments(arguments, static_cast<int>(std::size(arguments)))) && _wcsicmp(arguments, wanted.c_str()) == 0)
                 found.push_back(it->path());
         }
     }
@@ -502,22 +504,22 @@ std::vector<fs::path> AndroidSettingsShortcuts() {
 
 }  // namespace
 
-Result<> CreateAndroidSettingsShortcut(const std::wstring& name, const fs::path& iconFile, int iconIndex) {
+Result<> CreateSystemAppShortcut(const std::wstring& package, const std::wstring& name, const fs::path& iconFile, int iconIndex) {
     const fs::path local = KnownFolder(FOLDERID_LocalAppData);
     const fs::path programs = KnownFolder(FOLDERID_Programs);
     if (local.empty() || programs.empty()) return Fail(Text::Get(IDS_UNKNOWN_ERROR));
     // The same form as WsaClient's own shortcuts: the package's execution alias, "/launch
-    // wsa://<package>", and the package name as AppUserModelID, so that the Settings window groups
+    // wsa://<package>", and the package name as AppUserModelID, so that the app's window groups
     // with its entry on the taskbar and can be pinned.
     const fs::path client = local / L"Microsoft\\WindowsApps" / kFamily / L"WsaClient.exe";
-    for (const auto& old : AndroidSettingsShortcuts()) {  // one entry, in the current language
+    for (const auto& old : SystemAppShortcuts(package)) {  // one entry, in the current language
         std::error_code ec;
         fs::remove(old, ec);
     }
     ComPtr<IShellLinkW> link;
     HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()));
     if (SUCCEEDED(hr)) hr = link->SetPath(client.c_str());
-    if (SUCCEEDED(hr)) hr = link->SetArguments(kSettingsArguments);
+    if (SUCCEEDED(hr)) hr = link->SetArguments(LaunchArguments(package).c_str());
     if (SUCCEEDED(hr)) hr = link->SetIconLocation(iconFile.c_str(), iconIndex);
     if (SUCCEEDED(hr)) hr = link->SetDescription(name.c_str());
     ComPtr<IPropertyStore> store;
@@ -526,7 +528,7 @@ Result<> CreateAndroidSettingsShortcut(const std::wstring& name, const fs::path&
         PROPVARIANT id;
         PropVariantInit(&id);
         id.vt = VT_LPWSTR;
-        id.pwszVal = const_cast<wchar_t*>(L"com.android.settings");
+        id.pwszVal = const_cast<wchar_t*>(package.c_str());
         hr = store->SetValue(kAppUserModelId, id);  // not cleared: the string is not ours to free
         if (SUCCEEDED(hr)) hr = store->Commit();
     }
@@ -539,8 +541,8 @@ Result<> CreateAndroidSettingsShortcut(const std::wstring& name, const fs::path&
     return {};
 }
 
-void RemoveAndroidSettingsShortcut() {
-    for (const auto& lnk : AndroidSettingsShortcuts()) {
+void RemoveSystemAppShortcut(const std::wstring& package) {
+    for (const auto& lnk : SystemAppShortcuts(package)) {
         std::error_code ec;
         if (fs::remove(lnk, ec)) SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, lnk.c_str(), nullptr);
     }

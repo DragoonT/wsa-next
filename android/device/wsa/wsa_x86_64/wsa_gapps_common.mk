@@ -8,6 +8,11 @@
 # permissions a phone's setup wizard gives it (gms/).
 PRODUCT_PACKAGES += WsaGoogleServicesOverlay wsa-next-gms-permissions
 
+# Google Play registration (registration/): hands the device ID to WSA-Next on Windows. It needs
+# only Play services, so it is here and not with Google's prebuilt apps below, which ARM64 does
+# not have yet (#24: Register waited for an ID that nothing on ARM64 sent).
+PRODUCT_PACKAGES += WsaNextRegistration
+
 # Google apps preinstalled on a stock Android 15 phone that make sense on a PC: Chrome and
 # Google WebView with their shared Trichrome library (one version, with the 32-bit libraries
 # 32-bit apps need), Gmail and YouTube (GOOGLE_APPS_DIR, prepared by tools/fetch_gms.sh from
@@ -25,8 +30,7 @@ PRODUCT_PACKAGES += \
     PrebuiltGmail \
     YouTube \
     Velvet \
-    WsaGoogleWebViewOverlay \
-    WsaNextRegistration
+    WsaGoogleWebViewOverlay
 # Privileged permissions of the apps above that the Android 15 allowlist does not name.
 PRODUCT_COPY_FILES += \
     $(GOOGLE_APPS_DIR)/etc/permissions/privapp-permissions-google-apps.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-google-apps.xml

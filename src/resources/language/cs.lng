@@ -560,7 +560,7 @@
 11077=Disky Windows v Androidu
 11078=Složky Windows v Androidu
 11079=Přidat složku…
-11080=Znovu ověřit Google Play
+11080=Obnovit ověření Google Play
 15061=Vyberte složku pro Android (objeví se v /sdcard/PC)
 15062=Windows nenašel složku {}.
 17087={} je v Androidu jako {}, dokud běží WSA.
@@ -573,3 +573,24 @@
 19417=Stiskněte jeho klávesu nebo klikněte tlačítkem myši. Kolečkem upravíte délku stisku ({}).
 19418=Stiskněte jeho klávesu, tažením hrotu šipky nastavte směr. Kolečkem změníte délku ({} ms).
 19419=podržení
+
+# Android's Files app
+11081=Soubory Androidu…
+11082=Soubory Androidu
+17091=Správce souborů Androidu je v nabídce Start: {}
+
+# Keep Android running in the background
+11083=Nechat Android běžet na pozadí
+17092=Android běží na pozadí: aplikace bez okna pracují dál, dokud se WSA nezastaví, a WSA se spouští s Windows.
+17093=WSA opět zastaví Android chvíli po zavření poslední aplikace.
+
+# Android follows the Windows proxy
+11084=Android používá proxy Windows
+11085=Soubory a disky
+11086=Integrace s Windows
+11087=Výkon a grafika
+11088=Běh na pozadí
+11089=Root a Windows Hello
+11090=Pro vývojáře
+17094=Android používá proxy Windows: dokud Windows používá HTTP proxy (nastavenou ručně, skriptem nebo zjištěnou automaticky), spojení Androidu vedou přes ni.
+17095=Android se opět připojuje přímo, bez proxy Windows.

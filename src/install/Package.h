@@ -76,6 +76,10 @@ Result<> LaunchAndroid();
 // Android's own Settings app (com.android.settings: networks, the SIM, apps, storage...), which WSA
 // labels "Windows Subsystem for Android Settings" and lists nowhere else; starts Android if needed.
 Result<> LaunchAndroidSettings();
+// Android's own file manager (com.android.documentsui: Downloads, the shared storage, the drives
+// and folders of Windows in /sdcard/PC), which WSA lists nowhere either (D#103); starts Android if
+// needed.
+Result<> LaunchAndroidFiles();
 Result<> OpenUri(const std::wstring& uri);  // also an Android app: "wsa://<package>"
 // Hands Windows files to the Android app `package` as Android shares files (#93): WsaClient /share
 // sends it content:// URIs with read access in ACTION_SEND (or SEND_MULTIPLE); starts Android if
@@ -117,6 +121,22 @@ Result<> OpenWsaDeveloperSettings();
 // Read when the VM starts.
 [[nodiscard]] std::uint64_t VmMemory();
 Result<> SetVmMemory(std::uint64_t bytes);
+
+// WSA's "Subsystem resources" (WSA Settings > Advanced settings > Memory and performance), which
+// are the states of two startup tasks of WSA's package that WSA Settings switches and WsaClient
+// reads: ContinuousVirtualMachine (WsaClient /restart 0 at sign-in; the VM keeps running while no
+// app has a window) and PartiallyRunningVirtualMachine (/partiallyrunning, the VM runs with minimal
+// resources); neither is "As needed" (WSA stops the VM a while after the last app). Stored in the
+// package's SystemAppData key, "State" 2 for enabled.
+enum class SubsystemResources { AsNeeded, PartiallyRunning, Continuous };
+[[nodiscard]] SubsystemResources WsaSubsystemResources();
+Result<> SetWsaSubsystemResources(SubsystemResources resources);
+
+// "Keep Android running in the background" (D#117): WSA's "Continuous" resources, so apps without
+// a window go on working until WSA is stopped. Turning it on remembers the resources it replaced
+// (setting "KeepRunningBefore") and turning it off puts them back.
+[[nodiscard]] bool KeepAndroidRunning();
+Result<> SetKeepAndroidRunning(bool enabled);
 
 // OpenGL ES 3.1 for Android (#8, experimental, off by default): OpenGL ES runs on the Vulkan backend
 // of WSA-Next's ANGLE (WSA-Next's setting GraphicsBackend = "vulkan"; D3D11 and OpenGL ES 3.0

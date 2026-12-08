@@ -13,22 +13,38 @@
 # the Google apps preinstalled on a stock phone (see step 5). Nothing downloaded here is
 # redistributed by this repository.
 #
-# Usage: fetch_gms.sh <aosp_dir> [work_dir]
+# With "arm64" it prepares the wsa_arm64_gapps product instead: only step 5, from Google's
+# arm64-v8a images, into vendor/google_apps_arm64. MindTheGapps' arm64 Play services are newer
+# than the Android 15 image's and run on Android 15, so they stay; the translator is x86 only.
+#
+# Usage: fetch_gms.sh <aosp_dir> [work_dir] [x86_64|arm64]
 set -euo pipefail
 
 AOSP=${1:?aosp dir}
 WORK=${2:-$HOME/gapps}
+ARCH=${3:-x86_64}
+case $ARCH in
+    x86_64) ABI=x86_64 SET=google_apps WORKSET= ;;
+    arm64) ABI=arm64-v8a SET=google_apps_arm64 WORKSET=-arm64 ;;
+    *) printf '[gms] unknown architecture %s (x86_64 or arm64)\n' "$ARCH" >&2; exit 1 ;;
+esac
 MTG_URL=https://gitlab.com/MindTheGapps/vendor_gapps.git
-EMU_ZIP=x86_64-35-ext15_r01.zip
+EMU_ZIP=$ABI-35-ext15_r01.zip
 NDK_ZIP=x86_64-36_r07.zip
-APPS_ZIP=x86_64-37.0_r08.zip
+APPS_ZIP=$ABI-37.0_r08.zip
 # The browser set (Chrome, its Trichrome library and WebView, one version) comes from the newest
 # image whose WebView still carries 32-bit x86 libraries next to x86_64 (see step 5).
-BROWSER_ZIP=x86_64-36.1_r04.zip
+BROWSER_ZIP=$ABI-36.1_r04.zip
 APPS_SET=4  # bump when step 5 changes, so it runs again
 IMG_URL=https://dl.google.com/android/repository/sys-img/google_apis_playstore
 HOST=$AOSP/out/host/linux-x86/bin
 log() { printf '[gms] %s\n' "$*" >&2; }
+
+# The image's SHA-1 as Google's repository catalog lists it.
+catalog_sha1() {
+    curl -sf "$IMG_URL/sys-img2-3.xml" | tr -d '\n' |
+        grep -oE "<checksum[^>]*>[0-9a-f]{40}</checksum>[[:space:]]*<url>$1</url>" | grep -oE '[0-9a-f]{40}' | head -1
+}
 
 # extract_image <zip> <dir> <partition>...: download an emulator image and unpack the
 # given partitions of its super partition to <dir>/x/<partition>; only the extracted
@@ -40,23 +56,37 @@ extract_image() {
         [[ -x $HOST/$tool ]] || { log "build $tool first: m lpunpack fsck.erofs"; exit 1; }
     done
     mkdir -p "$dir" && cd "$dir"
-    [[ -f $zip || -f x86_64/system.img ]] || { log "downloading $zip"; curl -f -o "$zip" "$IMG_URL/$zip"; }
-    [[ -f x86_64/system.img ]] || unzip -o -q "$zip" x86_64/system.img
+    [[ -f $zip || -f $ABI/system.img ]] || { log "downloading $zip"; curl -f -o "$zip" "$IMG_URL/$zip"; }
+    if [[ ! -f $ABI/system.img ]]; then
+        local want got
+        want=$(catalog_sha1 "$zip")
+        got=$(sha1sum "$zip" | cut -d' ' -f1)
+        [[ -n $want && $got == "$want" ]] || { log "$zip: SHA-1 $got, Google's catalog lists ${want:-nothing}"; exit 1; }
+        unzip -o -q "$zip" "$ABI/system.img"
+    fi
     # The disk holds vbmeta and super partitions; take super by its GPT entry.
-    read -r start end < <(sgdisk -i 2 x86_64/system.img |
+    read -r start end < <(sgdisk -i 2 "$ABI/system.img" |
         awk '/First sector/ {s=$3} /Last sector/ {e=$3} END {print s, e}')
-    dd if=x86_64/system.img of=super.img bs=512 skip="$start" count=$((end - start + 1)) status=none
+    dd if="$ABI/system.img" of=super.img bs=512 skip="$start" count=$((end - start + 1)) status=none
     rm -rf parts && mkdir parts
     "$HOST/lpunpack" $(printf -- '-p %s ' "$@") super.img parts/ >/dev/null
     for p in "$@"; do
         rm -rf "x/$p" && mkdir -p "x/$p"
         "$HOST/fsck.erofs" --extract="x/$p" "parts/$p.img" >/dev/null
     done
-    rm -rf super.img parts x86_64 "$zip"
+    rm -rf super.img parts "$ABI" "$zip"
 }
 
 mkdir -p "$WORK"
 G=$AOSP/vendor/gapps
+E=$WORK/emu$WORKSET/x
+
+if [[ $ARCH == arm64 ]]; then
+    # MindTheGapps' arm64 tree (sparse checkout with /arm64/, its APKs in git-lfs) is in place;
+    # the Google app there is only an LFS pointer and is replaced in step 5.
+    [[ -f $G/arm64/arm64-vendor.mk && $(stat -c %s "$G/arm64/proprietary/product/priv-app/GmsCore/GmsCore.apk") -gt 1000000 ]] ||
+        { log "vendor/gapps has no arm64 tree with its Play services (sparse checkout /arm64/, git lfs pull)"; exit 1; }
+else
 
 # 1. MindTheGapps without the arm/arm64 trees.
 if [[ ! -f $G/x86_64/x86_64-vendor.mk ]]; then
@@ -71,7 +101,6 @@ if [[ ! -f $G/x86_64/x86_64-vendor.mk ]]; then
 fi
 
 # 2. Official Android 15 emulator image: product and system_ext.
-E=$WORK/emu/x
 [[ -f $E/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk ]] ||
     extract_image "$EMU_ZIP" "$WORK/emu" product system_ext
 
@@ -118,6 +147,7 @@ if [[ $(cat "$N/source.txt" 2>/dev/null) != "$NDK_ZIP" ]]; then
     rm -rf "$WORK/ndk"
 fi
 log "vendor/ndk_translation ready (from $NDK_ZIP, $(find "$N/system" -type f | wc -l) files)"
+fi  # x86_64 steps 1-4
 
 # 5. Google apps of a stock Android 15 phone that make sense on a PC, for vendor/google_apps.
 #    Google ships them compressed behind stub APKs, which the package manager unpacks to /data
@@ -133,7 +163,10 @@ log "vendor/ndk_translation ready (from $NDK_ZIP, $(find "$N/system" -type f | w
 #    which load WebView in their own process, so WebView needs x86 next to x86_64 libraries; from
 #    API 37 on, the images carry a stand-alone 64-bit-only WebView. Google WebView replaces AOSP's
 #    (overrides): AOSP's is never updated, Google's is kept current by Google Play.
-A=$AOSP/vendor/google_apps
+#
+#    arm64 (vendor/google_apps_arm64): the same images for arm64-v8a. WSA on ARM runs 64-bit
+#    apps only (Snapdragon X has no 32-bit ARM), so the set needs arm64-v8a libraries.
+A=$AOSP/vendor/$SET
 APPS="app/PrebuiltGmail app/YouTube priv-app/Velvet"
 BROWSER="app/Chrome app/TrichromeLibrary app/WebViewGoogle"
 min_sdk() {
@@ -141,10 +174,10 @@ min_sdk() {
 }
 badging() { "$HOST/aapt2" dump badging "$1" 2>/dev/null; }
 if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]]; then
-    P=$WORK/apps/x/product
-    [[ -d $P/app ]] || extract_image "$APPS_ZIP" "$WORK/apps" product
-    B=$WORK/browser/x/product
-    [[ -d $B/app ]] || extract_image "$BROWSER_ZIP" "$WORK/browser" product
+    P=$WORK/apps$WORKSET/x/product
+    [[ -d $P/app ]] || extract_image "$APPS_ZIP" "$WORK/apps$WORKSET" product
+    B=$WORK/browser$WORKSET/x/product
+    [[ -d $B/app ]] || extract_image "$BROWSER_ZIP" "$WORK/browser$WORKSET" product
     rm -rf "$A" && mkdir -p "$A"
     # The browser set: from its image only, checked before anything else is taken.
     for entry in $BROWSER; do
@@ -156,8 +189,13 @@ if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]
         fi
         sdk=$(min_sdk "$dst")
         [[ -n $sdk && $sdk -le 35 ]] || { log "$name from $BROWSER_ZIP needs API ${sdk:-?}"; exit 1; }
-        badging "$dst" | grep -q "alt-native-code: 'x86'" || [[ $name == Chrome ]] ||
-            { log "$name from $BROWSER_ZIP has no 32-bit x86 libraries"; exit 1; }
+        if [[ $ARCH == x86_64 ]]; then
+            badging "$dst" | grep -q "alt-native-code: 'x86'" || [[ $name == Chrome ]] ||
+                { log "$name from $BROWSER_ZIP has no 32-bit x86 libraries"; exit 1; }
+        else
+            badging "$dst" | grep -qE "^(alt-)?native-code: .*'arm64-v8a'" || [[ $name == Chrome ]] ||
+                { log "$name from $BROWSER_ZIP has no arm64-v8a libraries"; exit 1; }
+        fi
         log "$name $(badging "$dst" | sed -nE "s/.*versionName='([^']*)'.*/\1/p" | head -1)"
     done
     trichrome=$(badging "$A/app/TrichromeLibrary/TrichromeLibrary.apk" | sed -nE "s/^static-library: .* version='([0-9]+)'.*/\1/p")
@@ -169,7 +207,11 @@ if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]
     for entry in $APPS; do
         name=${entry#*/} dst=$A/$entry/${entry#*/}.apk
         mkdir -p "$A/$entry"
-        for root in "$P" "$E/product"; do
+        for root in "$P" android15; do
+            if [[ $root == android15 ]]; then  # the Android 15 image, unpacked when first needed
+                [[ -d $E/product/app ]] || extract_image "$EMU_ZIP" "$WORK/emu$WORKSET" product
+                root=$E/product
+            fi
             src=$root/$entry/$name.apk
             if [[ -f $src.gz ]]; then gunzip -c "$src.gz" > "$dst"
             elif [[ -f $src ]]; then cp "$src" "$dst"
@@ -239,7 +281,7 @@ PY
         done
     } > "$A/Android.bp"
     echo "$APPS_ZIP $BROWSER_ZIP $APPS_SET" > "$A/source.txt"
-    rm -rf "$WORK/apps" "$WORK/browser"
+    rm -rf "$WORK/apps$WORKSET" "$WORK/browser$WORKSET"
 fi
-cp "$A/priv-app/Velvet/Velvet.apk" "$G/x86_64/proprietary/product/priv-app/Velvet/Velvet.apk"
-log "vendor/google_apps ready ($BROWSER $APPS)"
+cp "$A/priv-app/Velvet/Velvet.apk" "$G/$ARCH/proprietary/product/priv-app/Velvet/Velvet.apk"
+log "vendor/$SET ready ($BROWSER $APPS)"

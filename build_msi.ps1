@@ -293,7 +293,7 @@ try {
         LAUNCHAPP              = '1'
         DefaultUIFont          = 'FontNormal'
         ErrorDialog            = 'ErrorDlg'
-        SecureCustomProperties = 'OLDERVERSIONBEINGUPGRADED;NEWERVERSIONDETECTED;DESKTOPSHORTCUT;REMOVEDATA;EXISTINGEXE'
+        SecureCustomProperties = 'OLDERVERSIONBEINGUPGRADED;NEWERVERSIONDETECTED;DESKTOPSHORTCUT;REMOVEDATA;EXISTINGEXE;EXISTINGDESKTOPSHORTCUT'
         # The host is stopped by its own event (StopHosts); no Restart Manager dialogs.
         MSIRESTARTMANAGERCONTROL = 'Disable'
     }
@@ -372,6 +372,10 @@ try {
     Insert $db 'AppSearch' @('Property', 'Signature_') @('EXISTINGEXE', 'ExistingExe')
     Insert $db 'Signature' @('Signature', 'FileName', 'MinVersion', 'MaxVersion', 'MinSize', 'MaxSize', 'MinDate', 'MaxDate', 'Languages') @('ExistingExe', 'WSA-Next.exe', $null, $null, $null, $null, $null, $null, $null)
     Insert $db 'DrLocator' @('Signature_', 'Parent', 'Path', 'Depth') @('ExistingExe', $null, '[ProgramFiles64Folder]WSA-Next', 0)
+    # Whether the desktop shortcut is still there; on an upgrade, a deleted shortcut stays deleted (#128).
+    Insert $db 'AppSearch' @('Property', 'Signature_') @('EXISTINGDESKTOPSHORTCUT', 'ExistingDesktopShortcut')
+    Insert $db 'Signature' @('Signature', 'FileName', 'MinVersion', 'MaxVersion', 'MinSize', 'MaxSize', 'MinDate', 'MaxDate', 'Languages') @('ExistingDesktopShortcut', 'WSA-Next.lnk', $null, $null, $null, $null, $null, $null, $null)
+    Insert $db 'DrLocator' @('Signature_', 'Parent', 'Path', 'Depth') @('ExistingDesktopShortcut', $null, '[DesktopFolder]', 0)
 
     # Custom actions. Type bits: 34 an exe with a working folder, 51 set a property; +64 ignore the
     # exit code, +192 do not wait, +1024 deferred (in the script), +512 commit (after success),
@@ -379,6 +383,8 @@ try {
     # without elevation, so WSA-Next's own work runs as LocalSystem (app/SetupActions.h).
     $caColumns = @('Action', 'Type', 'Source', 'Target', 'ExtendedType')
     Insert $db 'CustomAction' $caColumns @('SetArpInstallLocation', 51, 'ARPINSTALLLOCATION', '[INSTALLDIR]', $null)
+    # Clear DESKTOPSHORTCUT ({} sets it empty in Type 51, unchecking the box and skipping CompDesktop).
+    Insert $db 'CustomAction' $caColumns @('ClearDesktopShortcut', 51, 'DESKTOPSHORTCUT', '{}', $null)
     # The background host of every signed-in user holds WSA-Next.exe open: it stops first.
     Insert $db 'CustomAction' $caColumns @('StopHosts', (34 + 64 + 1024 + 2048), 'INSTALLDIR', '"[EXISTINGEXE]" msi stop-hosts', $null)
     # Removing Setup removes WSA-Next: the WSA package, its disks and the host's logon task go, as
@@ -396,6 +402,7 @@ try {
     $removing = 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE AND EXISTINGEXE'
     $execute = @(
         @('LaunchConditions', $null, 100), @('FindRelatedProducts', $null, 200), @('AppSearch', $null, 400),
+        @('ClearDesktopShortcut', 'OLDERVERSIONBEINGUPGRADED AND NOT EXISTINGDESKTOPSHORTCUT AND UILevel < 4', 410),
         @('CostInitialize', $null, 800), @('FileCost', $null, 900), @('CostFinalize', $null, 1000),
         @('SetArpInstallLocation', $null, 1010),
         @('InstallValidate', $null, 1400), @('InstallInitialize', $null, 1500),
@@ -412,6 +419,7 @@ try {
     foreach ($a in $execute) { Insert $db 'InstallExecuteSequence' @('Action', 'Condition', 'Sequence') @($a[0], $a[1], $a[2]) }
     $ui = @(
         @('LaunchConditions', $null, 100), @('FindRelatedProducts', $null, 200), @('AppSearch', $null, 400),
+        @('ClearDesktopShortcut', 'OLDERVERSIONBEINGUPGRADED AND NOT EXISTINGDESKTOPSHORTCUT', 410),
         @('CostInitialize', $null, 800), @('FileCost', $null, 900), @('CostFinalize', $null, 1000),
         @('MaintenanceDlg', 'Installed AND NOT RESUME AND NOT Preselected', 1250),
         @('WelcomeDlg', 'NOT Installed', 1260),

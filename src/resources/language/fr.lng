@@ -560,7 +560,7 @@
 11077=Lecteurs Windows dans Android
 11078=Dossiers Windows dans Android
 11079=Ajouter un dossier…
-11080=Relancer la vérification Google Play
+11080=Actualiser la vérification Google Play
 15061=Choisissez un dossier pour Android (il apparaît dans /sdcard/PC)
 15062=Windows ne trouve pas le dossier {}.
 17087={} est dans Android sous {} tant que WSA fonctionne.
@@ -573,3 +573,24 @@
 19417=Appuyez sur sa touche ou cliquez avec la souris. Molette pour la durée d’appui ({}).
 19418=Appuyez sur sa touche, faites glisser la pointe de la flèche. Molette pour la durée ({} ms).
 19419=maintenir
+
+# Android's Files app
+11081=Fichiers Android…
+11082=Fichiers Android
+17091=Le gestionnaire de fichiers d'Android est dans le menu Démarrer : {}
+
+# Keep Android running in the background
+11083=Garder Android actif en arrière-plan
+17092=Android reste actif en arrière-plan : les applications sans fenêtre continuent de fonctionner jusqu'à l'arrêt de WSA, et WSA démarre avec Windows.
+17093=WSA arrête de nouveau Android peu après la fermeture de la dernière application.
+
+# Android follows the Windows proxy
+11084=Android utilise le proxy de Windows
+11085=Fichiers et lecteurs
+11086=Intégration à Windows
+11087=Performances et graphismes
+11088=Fonctionnement en arrière-plan
+11089=Root et Windows Hello
+11090=Outils de développement
+17094=Android utilise le proxy de Windows : tant que Windows utilise un proxy HTTP (configuré manuellement, par script ou détecté), les connexions d'Android passent par lui.
+17095=Android se connecte de nouveau directement, sans le proxy de Windows.

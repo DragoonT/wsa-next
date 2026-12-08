@@ -560,7 +560,7 @@
 11077=Ổ đĩa Windows trong Android
 11078=Thư mục Windows trong Android
 11079=Thêm thư mục…
-11080=Kiểm tra lại Google Play
+11080=Làm mới kiểm tra Google Play
 15061=Chọn một thư mục cho Android (thư mục sẽ xuất hiện trong /sdcard/PC)
 15062=Windows không tìm thấy thư mục {}.
 17087={} có trong Android tại {} khi WSA đang chạy.
@@ -573,3 +573,24 @@
 19417=Nhấn phím hoặc nhấp nút chuột. Cuộn để chỉnh thời lượng chạm ({}).
 19418=Nhấn phím và kéo đầu mũi tên để chỉnh hướng. Cuộn để đổi thời lượng ({} ms).
 19419=giữ
+
+# Android's Files app
+11081=Tệp Android…
+11082=Tệp Android
+17091=Trình quản lý tệp Android có trong menu Start: {}
+
+# Keep Android running in the background
+11083=Giữ Android chạy trong nền
+17092=Android tiếp tục chạy trong nền: ứng dụng không có cửa sổ vẫn hoạt động cho đến khi WSA dừng, và WSA khởi động cùng Windows.
+17093=WSA lại dừng Android một lúc sau khi ứng dụng cuối cùng đóng.
+
+# Android follows the Windows proxy
+11084=Android dùng proxy của Windows
+11085=Tệp và ổ đĩa
+11086=Tích hợp với Windows
+11087=Hiệu năng và đồ họa
+11088=Chạy trong nền
+11089=Root và Windows Hello
+11090=Công cụ nhà phát triển
+17094=Android dùng proxy của Windows: khi Windows dùng proxy HTTP (đặt thủ công, bằng script hoặc tự phát hiện), các kết nối của Android đi qua proxy đó.
+17095=Android lại kết nối trực tiếp, không qua proxy của Windows.

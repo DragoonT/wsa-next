@@ -560,7 +560,7 @@
 11077=Android에서 Windows 드라이브 사용
 11078=Android에서 Windows 폴더 사용
 11079=폴더 추가…
-11080=Google Play 다시 확인
+11080=Google Play 확인 새로고침
 15061=Android에서 사용할 폴더 선택(/sdcard/PC에 표시됨)
 15062=Windows에서 {} 폴더를 찾을 수 없습니다.
 17087={}은(는) WSA가 실행되는 동안 Android의 {}에 있습니다.
@@ -573,3 +573,24 @@
 19417=키를 누르거나 마우스 버튼으로 클릭하세요. 스크롤로 탭 길이를 조절합니다 ({}).
 19418=키를 누르고 화살표 끝을 끌어 방향을 맞추세요. 스크롤로 지속 시간을 변경합니다 ({} ms).
 19419=길게 누르기
+
+# Android's Files app
+11081=Android 파일…
+11082=Android 파일
+17091=Android 파일 관리자가 시작 메뉴에 있습니다: {}
+
+# Keep Android running in the background
+11083=Android를 백그라운드에서 계속 실행
+17092=Android가 백그라운드에서 계속 실행됩니다: 창이 없는 앱도 WSA를 중지할 때까지 계속 작동하며, WSA는 Windows와 함께 시작됩니다.
+17093=마지막 앱을 닫고 잠시 후 WSA가 다시 Android를 중지합니다.
+
+# Android follows the Windows proxy
+11084=Android가 Windows 프록시 사용
+11085=파일 및 드라이브
+11086=Windows 통합
+11087=성능 및 그래픽
+11088=백그라운드 실행
+11089=루트 및 Windows Hello
+11090=개발자 도구
+17094=Android가 Windows 프록시를 사용합니다. Windows가 HTTP 프록시(수동 설정, 스크립트 또는 자동 감지)를 사용하는 동안 Android 연결은 그 프록시를 거칩니다.
+17095=Android가 Windows 프록시 없이 다시 직접 연결합니다.

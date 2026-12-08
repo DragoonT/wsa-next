@@ -15,8 +15,6 @@ namespace WN::Apk {
 namespace fs = std::filesystem;
 namespace {
 
-constexpr wchar_t kAndroidSettings[] = L"com.android.settings";
-
 // Shortcuts are read through the shell; the background host's main thread and the command line
 // have no apartment of their own. Another apartment already on the thread serves as well.
 class ComForShortcuts {
@@ -75,10 +73,12 @@ unsigned PlaceAndroidApps(bool hide) {
     for (const fs::path& from : {start, group, hidden}) {
         if (from.empty()) continue;
         for (const auto& app : LauncherAppsIn(from)) {
-            // WsaClient's own entries (and WSA-Next's of Android's Settings, made the same way).
+            // WsaClient's own entries (and WSA-Next's of Android's Settings and Files, made the same way).
             if (!app.wsaAlias) continue;
-            // Android's Settings is WSA-Next's door to Android: grouped with the apps, never hidden.
-            const fs::path& to = hide && app.package != kAndroidSettings ? hidden : shown;
+            // Android's Settings and Files are WSA-Next's doors to Android: grouped with the apps,
+            // never hidden.
+            const bool door = app.package == Install::kAndroidSettingsPackage || app.package == Install::kAndroidFilesPackage;
+            const fs::path& to = hide && !door ? hidden : shown;
             if (to.empty() || SameFolder(from, to)) continue;
             if (PlaceShortcut(app.shortcut, to)) ++changed;
         }

@@ -180,7 +180,8 @@ bool MainWindow::Can(UINT command) const {
     case CmdAppsFolder: return !m_removing && Signature::OfficialFeatures();  // or in their Start menu folder
     case CmdAndroidDrive: return !m_removing && Signature::OfficialFeatures() && Host::AndroidDriveSupported();  // SMB on its own port
     case CmdWindowsDrives:
-    case CmdWindowsFolderAdd: return !m_removing && Signature::OfficialFeatures();  // the background host serves them
+    case CmdWindowsFolderAdd:  // the background host serves them
+    case CmdAndroidProxy: return !m_removing && Signature::OfficialFeatures();  // and takes Android's connections to the proxy
     case CmdHelloRememberOff: case CmdHelloRemember5: case CmdHelloRemember30: case CmdHelloRememberLock:
         return !m_removing && Signature::OfficialFeatures();
     // Magisk brings its own su: the link to 0 stays off while Magisk mode is on.
@@ -207,7 +208,9 @@ bool MainWindow::Can(UINT command) const {
     case CmdRefreshGooglePlay: return !m_busy && ShowsGooglePlay() && m_system && m_system->package;
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;
-    case CmdAndroidSettings: return !m_busy && m_system && m_system->package;
+    case CmdAndroidSettings:
+    case CmdAndroidFiles: return !m_busy && m_system && m_system->package;
+    case CmdKeepRunning: return !m_removing && m_system && m_system->package;  // WSA's own setting
     case CmdStopWsa: return !m_busy && m_system && m_system->package;
     case CmdOpenFolder: { std::error_code ec; return std::filesystem::exists(m_folder, ec); }
     case CmdChangeFolder:

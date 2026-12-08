@@ -560,7 +560,7 @@
 11077=Windows-Laufwerke in Android
 11078=Windows-Ordner in Android
 11079=Ordner hinzufügen…
-11080=Google Play erneut prüfen
+11080=Google Play-Prüfung aktualisieren
 15061=Wählen Sie einen Ordner für Android (er erscheint in /sdcard/PC)
 15062=Windows findet den Ordner {} nicht.
 17087={} ist in Android unter {}, solange WSA läuft.
@@ -573,3 +573,24 @@
 19417=Taste drücken oder mit der Maus klicken. Scrollen für die Tippdauer ({}).
 19418=Taste drücken, Pfeilspitze für Richtung ziehen. Scrollen für die Dauer ({} ms).
 19419=halten
+
+# Android's Files app
+11081=Android-Dateien…
+11082=Android-Dateien
+17091=Die Android-Dateiverwaltung ist im Startmenü: {}
+
+# Keep Android running in the background
+11083=Android im Hintergrund weiterlaufen lassen
+17092=Android läuft im Hintergrund weiter: Apps ohne Fenster arbeiten weiter, bis WSA beendet wird, und WSA startet mit Windows.
+17093=WSA beendet Android wieder eine Weile nach dem Schließen der letzten App.
+
+# Android follows the Windows proxy
+11084=Android nutzt den Windows-Proxy
+11085=Dateien und Laufwerke
+11086=Windows-Integration
+11087=Leistung und Grafik
+11088=Ausführung im Hintergrund
+11089=Root und Windows Hello
+11090=Entwicklertools
+17094=Android nutzt den Windows-Proxy: Solange Windows einen HTTP-Proxy verwendet (manuell, per Skript oder automatisch erkannt), laufen die Verbindungen von Android darüber.
+17095=Android verbindet sich wieder direkt, ohne den Windows-Proxy.

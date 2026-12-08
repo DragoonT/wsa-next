@@ -560,7 +560,7 @@
 11077=Windows-stations in Android
 11078=Windows-mappen in Android
 11079=Een map toevoegen…
-11080=Google Play opnieuw controleren
+11080=Google Play-controle vernieuwen
 15061=Kies een map voor Android (die verschijnt in /sdcard/PC)
 15062=Windows kan de map {} niet vinden.
 17087={} staat in Android op {} zolang WSA draait.
@@ -573,3 +573,24 @@
 19417=Druk op de toets of klik met een muisknop. Scroll voor de tikduur ({}).
 19418=Druk op de toets en sleep de pijlpunt voor de richting. Scroll voor de duur ({} ms).
 19419=vasthouden
+
+# Android's Files app
+11081=Android-bestanden…
+11082=Android-bestanden
+17091=Het Android-bestandsbeheer staat in het Startmenu: {}
+
+# Keep Android running in the background
+11083=Android op de achtergrond laten draaien
+17092=Android blijft op de achtergrond draaien: apps zonder venster blijven werken tot WSA wordt gestopt, en WSA start met Windows.
+17093=WSA stopt Android weer een tijdje nadat de laatste app is gesloten.
+
+# Android follows the Windows proxy
+11084=Android gebruikt de Windows-proxy
+11085=Bestanden en stations
+11086=Windows-integratie
+11087=Prestaties en graphics
+11088=Uitvoeren op de achtergrond
+11089=Root en Windows Hello
+11090=Ontwikkelaarstools
+17094=Android gebruikt de Windows-proxy: zolang Windows een HTTP-proxy gebruikt (handmatig, via een script of automatisch gevonden), lopen de verbindingen van Android erdoor.
+17095=Android maakt weer rechtstreeks verbinding, zonder de Windows-proxy.

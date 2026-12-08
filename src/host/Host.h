@@ -88,6 +88,12 @@ void SetHelloRememberMinutes(std::uint32_t minutes);
 [[nodiscard]] bool StopWithLastWindowEnabled();
 Result<> SetStopWithLastWindow(bool enabled);
 
+// Keep Android running in the background (D#117, WSA's "Continuous" resources,
+// Install::KeepAndroidRunning). It and stopping WSA with the last window exclude each other:
+// turning one on turns the other off.
+[[nodiscard]] bool KeepAndroidRunningEnabled();
+Result<> SetKeepAndroidRunning(bool enabled);
+
 // The keymapper for games (setting "Keymapper", on by default; src/keymap/Session.h): applied to
 // the running host like Bluetooth. It does nothing for an app without a key map.
 [[nodiscard]] bool KeymapperEnabled();
@@ -97,6 +103,11 @@ Result<> SetKeymapper(bool enabled);
 // applied to the running host like Bluetooth. Needs Windows 11 24H2 (Host::AndroidDriveSupported).
 [[nodiscard]] bool AndroidDriveEnabled();
 Result<> SetAndroidDrive(bool enabled);
+
+// Android follows the proxy Windows uses (setting "AndroidProxy", off by default; proxy/ProxyBridge.h,
+// D#112): applied to the running host like Bluetooth.
+[[nodiscard]] bool AndroidProxyEnabled();
+Result<> SetAndroidProxy(bool enabled);
 
 // Windows drives and folders in Android, at /sdcard/PC (host/Folders.h): every local drive (setting
 // "WindowsDrives", off by default) and the folders added (setting "WindowsFolders", none by default),

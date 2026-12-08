@@ -10,7 +10,7 @@ inline constexpr wchar_t kAppTitle[] = L"WSA-Next";
 // Major.minor.patch, compared field by field (core/Update.h) and as WSA-Next Setup's ProductVersion
 // (Windows Installer compares three fields, the third at most 65535): every published build of
 // WSA-Next.exe raises the patch number, or the update does not reach anyone.
-inline constexpr wchar_t kAppVersion[] = L"0.3.2";
+inline constexpr wchar_t kAppVersion[] = L"0.3.3";
 inline constexpr wchar_t kCopyright[] = L"© 2026 Marek Wesołowski - wesmar";
 inline constexpr wchar_t kExeName[] = L"WSA-Next.exe";
 inline constexpr wchar_t kRegKey[] = L"Software\\KVC\\WSA-Next";
@@ -24,6 +24,9 @@ inline constexpr wchar_t kAppsFolderSetting[] = L"AppsFolder";
 // Value under kRegKey: 1 once WSA-Next made this user's "Send to > Android app" entry (#93), so
 // that one the user deleted stays deleted; an installation makes it again.
 inline constexpr wchar_t kSendToSetting[] = L"SendToShortcut";
+// Value under kRegKey: 1 once WSA-Next made this user's Start menu entry for Android's Files
+// (D#103), the same way.
+inline constexpr wchar_t kFilesShortcutSetting[] = L"FilesShortcut";
 // WSA-Next Setup (WSA-Next.msi, build_msi.ps1): the identity of the product in every version.
 // When it is installed it owns WSA-Next.exe and its language files in %ProgramFiles%\WSA-Next.
 inline constexpr wchar_t kSetupUpgradeCode[] = L"{8F4A9E21-6C3D-4B7A-9E12-5D8A1C3F4E90}";

@@ -31,13 +31,17 @@ TraceReport RemoveTraces(const std::filesystem::path& folder, const LogFn& log);
 // %LOCALAPPDATA%\Packages\<family>: the Android data disk (apps, accounts, files) and WSA's state.
 std::filesystem::path PackageDataFolder();
 
-// A Start menu entry for Android's own Settings (com.android.settings), which WsaClient leaves out of
-// the Android apps it lists: this user's, in the same form as WsaClient's entries (execution alias,
-// "/launch wsa://com.android.settings", AppUserModelID com.android.settings). `name` is the entry's
-// name; the icon is `iconFile`, icon number `iconIndex`. An earlier entry (another language) is
-// replaced. Removed by RemoveAndroidSettingsShortcut, found by its target, whatever its name.
-Result<> CreateAndroidSettingsShortcut(const std::wstring& name, const std::filesystem::path& iconFile, int iconIndex);
-void RemoveAndroidSettingsShortcut();
+// Android's own apps that WsaClient leaves out of the Android apps it lists, and WSA-Next puts in
+// the Start menu: Settings, and Files, Android's file manager (D#103).
+inline constexpr wchar_t kAndroidSettingsPackage[] = L"com.android.settings";
+inline constexpr wchar_t kAndroidFilesPackage[] = L"com.android.documentsui";
+
+// A Start menu entry for one of them: this user's, in the same form as WsaClient's entries
+// (execution alias, "/launch wsa://<package>", AppUserModelID <package>). `name` is the entry's
+// name; the icon is `iconFile`, icon number `iconIndex`. An earlier entry for the package (another
+// language) is replaced. Removed by RemoveSystemAppShortcut, found by its target, whatever its name.
+Result<> CreateSystemAppShortcut(const std::wstring& package, const std::wstring& name, const std::filesystem::path& iconFile, int iconIndex);
+void RemoveSystemAppShortcut(const std::wstring& package);
 
 // "Send to > <name>" for this user (#93): `exe` share, to which Explorer adds the selected files, all
 // of them in one process; WSA-Next then asks for the Android app (gui/ShareMenu.h). An earlier entry

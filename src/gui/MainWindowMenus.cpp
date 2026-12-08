@@ -55,47 +55,70 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(bluetooth);
     item(bluetooth, CmdBtLog, IDS_MI_BT_LOG);
 
+    // Android: the two things opened most often, then one submenu per subject.
     HMENU android = m.AddMenu(Text::Get(IDS_MENU_ANDROID));
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
-    item(android, CmdRegister, IDS_TRAY_REGISTER);
-    item(android, CmdRefreshGooglePlay, IDS_MI_REFRESH_GOOGLE_PLAY);
-    item(android, CmdShareFolders, IDS_MI_SHARE_FOLDERS);
-    item(android, CmdOpenSharedFolder, IDS_MI_OPEN_SHARED);
-    item(android, CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES);
-    m_foldersMenu = m.AddSubmenu(android, Text::Get(IDS_MI_WINDOWS_FOLDERS));
-    item(m_foldersMenu, CmdWindowsFolderAdd, IDS_MI_WINDOWS_FOLDER_ADD);  // the folders go above it as it opens
+    item(android, CmdAndroidFiles, IDS_MI_ANDROID_FILES);
     m.AddSeparator(android);
-    item(android, CmdDeveloperMode, IDS_MI_DEV_MODE);
-    item(android, CmdCopyAdb, IDS_MI_COPY_ADB);
-    HMENU memory = m.AddSubmenu(android, Text::Get(IDS_MI_MEMORY));
+
+    HMENU play = m.AddSubmenu(android, L"Google Play");  // a product name, the same in every language
+    item(play, CmdRegister, IDS_TRAY_REGISTER);
+    item(play, CmdRefreshGooglePlay, IDS_MI_REFRESH_GOOGLE_PLAY);
+
+    HMENU files = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_FILES));
+    item(files, CmdShareFolders, IDS_MI_SHARE_FOLDERS);
+    item(files, CmdOpenSharedFolder, IDS_MI_OPEN_SHARED);
+    m.AddSeparator(files);
+    item(files, CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES);
+    m_foldersMenu = m.AddSubmenu(files, Text::Get(IDS_MI_WINDOWS_FOLDERS));
+    item(m_foldersMenu, CmdWindowsFolderAdd, IDS_MI_WINDOWS_FOLDER_ADD);  // the folders go above it as it opens
+    m.AddSeparator(files);
+    item(files, CmdAndroidDrive, IDS_MI_ANDROID_DRIVE);
+
+    HMENU integration = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_WINDOWS));
+    item(integration, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
+    item(integration, CmdAppsFolder, IDS_MI_APPS_FOLDER);
+    m.AddSeparator(integration);
+    item(integration, CmdAndroidProxy, IDS_MI_ANDROID_PROXY);
+    m.AddSeparator(android);
+
+    HMENU performance = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_PERFORMANCE));
+    HMENU memory = m.AddSubmenu(performance, Text::Get(IDS_MI_MEMORY));
     item(memory, CmdMemoryDefault, IDS_MI_MEMORY_DEFAULT, L"", true);
     for (std::size_t i = 0; i < std::size(kMemorySizesGb); ++i)
         m.AddItem(memory, static_cast<UINT>(CmdMemory4 + i), Text::Format(IDS_MI_MEMORY_GB, kMemorySizesGb[i]), {}, true);
-    item(android, CmdGles31, IDS_MI_GLES31);  // built on WSA-Next's own host graphics libraries
-    item(android, CmdVulkanApps, IDS_MI_VULKAN_APPS);
-    m.AddSeparator(android);
-    item(android, CmdElevation, IDS_MI_ELEVATION);
-    item(android, CmdElevationSu, IDS_MI_ELEVATION_SU);
-    item(android, CmdElevationMagisk, IDS_MI_ELEVATION_MAGISK);
-    m.AddSeparator(android);
-    HMENU remember = m.AddSubmenu(android, Text::Get(IDS_MI_HELLO_REMEMBER));
-    item(remember, CmdHelloRememberOff, IDS_MI_HELLO_REMEMBER_OFF, L"", true);
-    item(remember, CmdHelloRemember5, IDS_MI_HELLO_REMEMBER_5, L"", true);
-    item(remember, CmdHelloRemember30, IDS_MI_HELLO_REMEMBER_30, L"", true);
-    item(remember, CmdHelloRememberLock, IDS_MI_HELLO_REMEMBER_LOCK, L"", true);
-    m.AddSeparator(android);
-    item(android, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
-    item(android, CmdTray, IDS_MI_TRAY);
-    item(android, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
-    item(android, CmdAppsFolder, IDS_MI_APPS_FOLDER);
-    item(android, CmdAndroidDrive, IDS_MI_ANDROID_DRIVE);
-    m.AddSeparator(android);
+    m.AddSeparator(performance);
+    item(performance, CmdGles31, IDS_MI_GLES31);  // built on WSA-Next's own host graphics libraries
+    item(performance, CmdVulkanApps, IDS_MI_VULKAN_APPS);
+
     HMENU keymapper = m.AddSubmenu(android, Text::Get(IDS_MI_KEYMAPPER));
     item(keymapper, CmdKeymapper, IDS_MI_KEYMAPPER_ON);
     item(keymapper, CmdKeymapperHelp, IDS_MI_KEYMAPPER_HELP);
     m.AddSeparator(keymapper);
     item(keymapper, CmdKeymapImport, IDS_MI_KEYMAP_IMPORT);
     item(keymapper, CmdKeymapFolder, IDS_MI_KEYMAP_FOLDER);
+
+    HMENU background = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_BACKGROUND));
+    item(background, CmdKeepRunning, IDS_MI_KEEP_RUNNING);
+    item(background, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
+    m.AddSeparator(background);
+    item(background, CmdTray, IDS_MI_TRAY);
+    m.AddSeparator(android);
+
+    HMENU root = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_SECURITY));
+    item(root, CmdElevation, IDS_MI_ELEVATION);
+    item(root, CmdElevationSu, IDS_MI_ELEVATION_SU);
+    item(root, CmdElevationMagisk, IDS_MI_ELEVATION_MAGISK);
+    m.AddSeparator(root);
+    HMENU remember = m.AddSubmenu(root, Text::Get(IDS_MI_HELLO_REMEMBER));
+    item(remember, CmdHelloRememberOff, IDS_MI_HELLO_REMEMBER_OFF, L"", true);
+    item(remember, CmdHelloRemember5, IDS_MI_HELLO_REMEMBER_5, L"", true);
+    item(remember, CmdHelloRemember30, IDS_MI_HELLO_REMEMBER_30, L"", true);
+    item(remember, CmdHelloRememberLock, IDS_MI_HELLO_REMEMBER_LOCK, L"", true);
+
+    HMENU developer = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_DEVELOPER));
+    item(developer, CmdDeveloperMode, IDS_MI_DEV_MODE);
+    item(developer, CmdCopyAdb, IDS_MI_COPY_ADB);
 
     HMENU view = m.AddMenu(Text::Get(IDS_MENU_VIEW));
     item(view, CmdApps, IDS_MI_APPS, L"Ctrl+P");
@@ -232,10 +255,12 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
                 break;
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdStopWithLastWindow: checked = Host::StopWithLastWindowEnabled(); break;
+            case CmdKeepRunning: checked = Host::KeepAndroidRunningEnabled(); break;
             case CmdKeymapper: checked = Host::KeymapperEnabled(); break;
             case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;
             case CmdAppsFolder: checked = !Host::AppsFolder().empty(); break;
             case CmdAndroidDrive: checked = Host::AndroidDriveEnabled(); break;
+            case CmdAndroidProxy: checked = Host::AndroidProxyEnabled(); break;
             case CmdWindowsDrives: checked = Host::WindowsDrivesEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;
             case CmdHelloRemember5: checked = remember == 5; break;

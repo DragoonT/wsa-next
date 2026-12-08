@@ -148,6 +148,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     wsa-folders
 
+# The proxy Windows uses, for Android (D#112): wsa-proxy hands the connections apps make to Android's
+# global proxy (its port on 127.0.0.1) to WSA-Next.exe over vsock, which takes them to that proxy
+# (device/wsa/wsa_x86_64/proxy). No global proxy until WSA-Next connects and Windows uses one.
+PRODUCT_PACKAGES += \
+    wsa-proxy
+
 # App data backup (WSA 2407 had none): the backup service only starts when the device
 # declares the feature.
 PRODUCT_COPY_FILES += \

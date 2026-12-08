@@ -100,12 +100,24 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdStopWithLastWindow:
         if (auto r = Host::SetStopWithLastWindow(!Host::StopWithLastWindowEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdKeepRunning: {
+        const bool on = !Host::KeepAndroidRunningEnabled();
+        if (auto r = Host::SetKeepAndroidRunning(on); !r) Log(Level::Error, r.error());
+        else Log(Level::Success, Text::Get(on ? IDS_LOG_KEEP_RUNNING_ON : IDS_LOG_KEEP_RUNNING_OFF));
+        break;
+    }
     case CmdKeymapper:
         if (auto r = Host::SetKeymapper(!Host::KeymapperEnabled()); !r) Log(Level::Error, r.error());
         break;
     case CmdAndroidDrive:
         if (auto r = Host::SetAndroidDrive(!Host::AndroidDriveEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdAndroidProxy: {
+        const bool on = !Host::AndroidProxyEnabled();
+        if (auto r = Host::SetAndroidProxy(on); !r) Log(Level::Error, r.error());
+        else Log(Level::Success, Text::Get(on ? IDS_LOG_PROXY_ON : IDS_LOG_PROXY_OFF));
+        break;
+    }
     case CmdWindowsDrives: {
         const bool on = !Host::WindowsDrivesEnabled();
         if (auto r = Host::SetWindowsDrives(on); !r) Log(Level::Error, r.error());
@@ -147,7 +159,8 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         break;
     }
     case CmdAndroidSettings:
-        if (auto r = Install::LaunchAndroidSettings(); !r) {
+    case CmdAndroidFiles:
+        if (auto r = id == CmdAndroidFiles ? Install::LaunchAndroidFiles() : Install::LaunchAndroidSettings(); !r) {
             Log(Level::Error, r.error());
             SetStatus(Level::Error, r.error());
         }
@@ -942,7 +955,7 @@ void MainWindow::OnLaunchSilent() {
 }
 
 // Google Play registration: the background host knows the device ID (Android hands it over at every
-// start) and does the work - the ID to the clipboard, Google's page in the browser. Without the ID yet,
+// start and whenever the host connects) and does the work - the ID to the clipboard, Google's page in the browser. Without the ID yet,
 // Android is started and the host finishes the job when the ID arrives.
 void MainWindow::RegisterWithGoogle() {
     if (!RequestHostRegistration()) {

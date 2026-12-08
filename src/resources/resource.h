@@ -6,6 +6,7 @@
 
 #define IDI_APP 1
 #define IDI_ANDROID_SETTINGS 2  // the Start menu entry for Android's Settings (icon number 1)
+#define IDI_ANDROID_FILES 3     // the Start menu entry for Android's Files (icon number 2)
 
 // General
 #define IDS_UNKNOWN                      10002
@@ -106,6 +107,16 @@
 #define IDS_MI_WINDOWS_FOLDERS           11078
 #define IDS_MI_WINDOWS_FOLDER_ADD        11079
 #define IDS_MI_REFRESH_GOOGLE_PLAY       11080
+#define IDS_MI_ANDROID_FILES             11081
+#define IDS_START_ANDROID_FILES          11082
+#define IDS_MI_KEEP_RUNNING              11083
+#define IDS_MI_ANDROID_PROXY             11084
+#define IDS_MI_GROUP_FILES               11085
+#define IDS_MI_GROUP_WINDOWS             11086
+#define IDS_MI_GROUP_PERFORMANCE         11087
+#define IDS_MI_GROUP_BACKGROUND          11088
+#define IDS_MI_GROUP_SECURITY            11089
+#define IDS_MI_GROUP_DEVELOPER           11090
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -410,6 +421,11 @@
 #define IDS_LOG_WINDOWS_FOLDER_REMOVED   17088
 #define IDS_LOG_WINDOWS_DRIVES_ON        17089
 #define IDS_LOG_WINDOWS_DRIVES_OFF       17090
+#define IDS_LOG_FILES_SHORTCUT           17091
+#define IDS_LOG_KEEP_RUNNING_ON          17092
+#define IDS_LOG_KEEP_RUNNING_OFF         17093
+#define IDS_LOG_PROXY_ON                 17094
+#define IDS_LOG_PROXY_OFF                17095
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001

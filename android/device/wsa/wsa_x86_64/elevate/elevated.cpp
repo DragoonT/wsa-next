@@ -321,6 +321,8 @@ HostLink& Host() {
   return *link;
 }
 
+std::string ReadGsfId();
+
 // The always-on link to WSA-Next on Windows for Google Play registration (vsock "WSRG",
 // protocol.h): the host connects whenever it runs, whether root for apps is on or not.
 class RegistrationLink {
@@ -357,10 +359,19 @@ class RegistrationLink {
     for (;;) {
       const int fd = accept4(listener, nullptr, nullptr, SOCK_CLOEXEC);
       if (fd < 0) continue;
-      std::lock_guard<std::mutex> guard(mLock);
-      if (mConnection >= 0) ::close(mConnection);
-      mConnection = fd;
+      {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mConnection >= 0) ::close(mConnection);
+        mConnection = fd;
+      }
       ALOGI("The registration helper connected");
+      // The registration app offers the ID at start and check-in only. A host that connects
+      // later (started or updated while Android runs, or simply after the start) gets it now,
+      // or "Register" on Windows would wait for the next start.
+      std::thread([this] {
+        const std::string id = ReadGsfId();
+        if (!id.empty()) (void)Offer(id);
+      }).detach();
     }
   }
 

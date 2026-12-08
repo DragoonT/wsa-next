@@ -105,6 +105,7 @@
     <ClCompile Include="src\telephony\Modem.cpp" />
     <ClCompile Include="src\telephony\MmsRelay.cpp" />
     <ClCompile Include="src\telephony\ModemBridge.cpp" />
+    <ClCompile Include="src\proxy\ProxyBridge.cpp" />
     <ClCompile Include="src\wifi\WifiBridge.cpp" />
     <ClCompile Include="src\install\Privacy.cpp" />
     <ClCompile Include="src\telephony\SimCard.cpp" />    <ClCompile Include="src\app\main.cpp" />
@@ -210,6 +211,8 @@
     <ClInclude Include="src\telephony\Modem.h" />
     <ClInclude Include="src\telephony\MmsRelay.h" />
     <ClInclude Include="src\telephony\ModemBridge.h" />
+    <ClInclude Include="src\proxy\Protocol.h" />
+    <ClInclude Include="src\proxy\ProxyBridge.h" />
     <ClInclude Include="src\wifi\Protocol.h" />
     <ClInclude Include="src\wifi\WifiBridge.h" />
     <ClInclude Include="src\install\Privacy.h" />
@@ -294,6 +297,7 @@
   <ItemGroup>
     <Image Include="src\resources\icon.ico" />
     <Image Include="src\resources\android-settings.ico" />
+    <Image Include="src\resources\android-files.ico" />
   </ItemGroup>
   <ItemGroup>
     <!-- Language files are not compiled in: they are copied next to the executable (bin\language). -->

@@ -43,6 +43,11 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
 // Administrator.
 std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& start);
 
+// One connection attempt to vsock `port` of the VM `vm`, as Serve makes them: a SOCKET, or
+// INVALID_SOCKET when nothing listens there (at most the connect timeout). The caller has called
+// WSAStartup.
+std::uintptr_t ConnectOnce(const GUID& vm, std::uint32_t port);
+
 // Ends WSA's VM. `request` asks Android to shut down (without waiting for it); the end of the VM
 // is an HCS notification. A VM still running after `graceMs` is terminated (like a power cut).
 enum class VmStop { NotRunning, ShutDown, Terminated, Failed };

@@ -36,7 +36,7 @@ constexpr UINT kRefresh = WM_APP + 2;      // from the host: the state changed
 constexpr UINT kNotice = WM_APP + 3;       // from a bridge: a notification to show
 constexpr UINT kRegistration = WM_APP + 4; // from the registration helper: offer Google Play registration
 
-enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdLog, CmdHide, CmdExit };
+enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdAndroidFiles, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdKeepRunning, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdAndroidProxy, CmdLog, CmdHide, CmdExit };
 
 struct Notice {
     std::wstring title, text;
@@ -336,6 +336,7 @@ void Tray::ShowMenu() {
         AppendMenuW(menu, MF_STRING, CmdUpdate, (Text::Format(IDS_TRAY_RELEASE_AVAILABLE, pending.release) + L"\x2026").c_str());
     if (pending.Any()) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     item(CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
+    item(CmdAndroidFiles, IDS_MI_ANDROID_FILES);
     if (!PendingRegistrationId().empty()) item(CmdRegister, IDS_TRAY_REGISTER);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     item(CmdBluetooth, IDS_TRAY_BLUETOOTH, BluetoothEnabled());
@@ -343,9 +344,11 @@ void Tray::ShowMenu() {
     item(CmdSu, IDS_MI_ELEVATION_SU, ElevationSuEnabled(), root);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     item(CmdStopWsa, IDS_MI_STOP_WSA, false, android);
+    item(CmdKeepRunning, IDS_MI_KEEP_RUNNING, KeepAndroidRunningEnabled());
     item(CmdLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW, StopWithLastWindowEnabled());
     if (AndroidDriveSupported()) item(CmdAndroidDrive, IDS_MI_ANDROID_DRIVE, AndroidDriveEnabled());
     item(CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES, WindowsDrivesEnabled());
+    item(CmdAndroidProxy, IDS_MI_ANDROID_PROXY, AndroidProxyEnabled());
     item(CmdLog, IDS_MI_BT_LOG);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     item(CmdHide, IDS_TRAY_HIDE);
@@ -370,6 +373,7 @@ void Tray::Command(UINT id) {
         }
         break;
     case CmdAndroidSettings: (void)Install::LaunchAndroidSettings(); break;
+    case CmdAndroidFiles: (void)Install::LaunchAndroidFiles(); break;
     case CmdRegister:
         m_registrationShown = false;
         (void)RegisterWithGoogle(m_hwnd);
@@ -388,9 +392,11 @@ void Tray::Command(UINT id) {
         // Up to half a minute: off the window's thread. The VM's end comes back as a change notice.
         std::thread([] { (void)Install::Stop(); }).detach();
         break;
+    case CmdKeepRunning: (void)SetKeepAndroidRunning(!KeepAndroidRunningEnabled()); break;
     case CmdLastWindow: (void)SetStopWithLastWindow(!StopWithLastWindowEnabled()); break;
     case CmdAndroidDrive: (void)SetAndroidDrive(!AndroidDriveEnabled()); break;
     case CmdWindowsDrives: (void)SetWindowsDrives(!WindowsDrivesEnabled()); break;
+    case CmdAndroidProxy: (void)SetAndroidProxy(!AndroidProxyEnabled()); break;
     case CmdLog: ShellExecuteW(nullptr, L"open", (Bt::LogFolder() / L"bluetooth.log").c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdHide: (void)SetTrayEnabled(false); break;
     case CmdExit: SetEvent(m_stopHost); break;

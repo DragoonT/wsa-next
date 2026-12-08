@@ -560,7 +560,7 @@
 11077=Android で Windows のドライブを使う
 11078=Android で Windows のフォルダーを使う
 11079=フォルダーを追加…
-11080=Google Play のチェックをやり直す
+11080=Google Play の確認を更新
 15061=Android で使うフォルダーを選択 (/sdcard/PC に表示されます)
 15062=Windows でフォルダー {} が見つかりません。
 17087={} は WSA の実行中、Android の {} にあります。
@@ -573,3 +573,24 @@
 19417=キーを押すかマウスボタンをクリックします。ホイールでタップ時間を変更（{}）。
 19418=キーを押し、矢印の先端をドラッグして方向を設定します。ホイールで時間を変更（{} ms）。
 19419=長押し
+
+# Android's Files app
+11081=Android のファイル…
+11082=Android のファイル
+17091=Android のファイル マネージャーはスタート メニューにあります: {}
+
+# Keep Android running in the background
+11083=Android をバックグラウンドで実行し続ける
+17092=Android はバックグラウンドで実行し続けます: ウィンドウのないアプリも WSA を停止するまで動作し、WSA は Windows と一緒に起動します。
+17093=最後のアプリを閉じてしばらくすると、WSA は再び Android を停止します。
+
+# Android follows the Windows proxy
+11084=Android で Windows のプロキシを使う
+11085=ファイルとドライブ
+11086=Windows との統合
+11087=パフォーマンスとグラフィックス
+11088=バックグラウンド実行
+11089=root と Windows Hello
+11090=開発者向けツール
+17094=Android は Windows のプロキシを使用します。Windows が HTTP プロキシ（手動設定、スクリプト、自動検出）を使っている間、Android の接続はそれを経由します。
+17095=Android は Windows のプロキシを使わず、再び直接接続します。

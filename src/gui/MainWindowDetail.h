@@ -41,6 +41,7 @@ enum Command : UINT {
     CmdBtStart, CmdBtStop, CmdBtToggle, CmdBtAutostart, CmdBtLog, CmdStopWsa, CmdElevation, CmdElevationSu, CmdTray,
     CmdHelloRememberOff, CmdHelloRemember5, CmdHelloRemember30, CmdHelloRememberLock,  // Android > Remember Windows Hello
     CmdAndroidSettings,  // Android > Android settings (com.android.settings)
+    CmdAndroidFiles,     // Android > Android files (com.android.documentsui, D#103)
     CmdRegister,  // Google Play registration: Android > menu and the button in the "This PC" card
     CmdRefreshGooglePlay,
     CmdSupport,   // the "Support" button on the menu bar's line
@@ -64,6 +65,7 @@ enum Command : UINT {
     CmdApps,             // View > Android apps and the "Apps" button: the apps panel (gui/AppsPanel.h)
     CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppsRefresh,  // its context menu
     CmdStopWithLastWindow,  // Android > Stop WSA when the last Android window closes (host/LastWindow.h)
+    CmdKeepRunning,         // Android > Keep Android running in the background (D#117)
     CmdKeymapper,           // Android > Keys and mouse in games > on/off (Host::SetKeymapper, keymap/Session.h)
     CmdKeymapperHelp,       // ... > How it works: the shortcuts
     CmdKeymapImport,        // ... > Import a key map (keymap/Profile.h)
@@ -73,6 +75,7 @@ enum Command : UINT {
     CmdAndroidDrive,        // Android > Android's storage as a drive in Windows (Host::SetAndroidDrive, #90)
     CmdWindowsDrives,       // Android > Windows drives in Android (Host::SetWindowsDrives, host/Folders.h)
     CmdWindowsFolderAdd,    // Android > Windows folders in Android > Add a folder (Host::AddWindowsFolder)
+    CmdAndroidProxy,        // Android > Android uses the Windows proxy (Host::SetAndroidProxy, D#112)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
     CmdWindowsFolderFirst = 1200,  // ... > Windows folders in Android: one per folder shared (a click removes it)

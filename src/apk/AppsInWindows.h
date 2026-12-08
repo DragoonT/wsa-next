@@ -15,9 +15,9 @@
 // installed in Android either way.
 //
 // With a Start menu folder chosen for them (setting "AppsFolder", Host::SetAppsFolder), the host
-// moves WsaClient's shortcuts into that folder as they come, Android's Settings with them
+// moves WsaClient's shortcuts into that folder as they come, Android's Settings and Files with them
 // (Install::AppsStartMenuFolder). Hidden apps go to the hidden folder all the same; Android's
-// Settings, WSA-Next's door to Android, is never hidden.
+// Settings and Files, WSA-Next's doors to Android, are never hidden.
 #pragma once
 #include <filesystem>
 #include <stop_token>

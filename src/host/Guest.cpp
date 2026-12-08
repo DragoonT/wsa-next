@@ -247,6 +247,8 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
     WSACleanup();
 }
 
+std::uintptr_t ConnectOnce(const GUID& vm, std::uint32_t port) { return static_cast<std::uintptr_t>(Connect(vm, port)); }
+
 std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& start) {
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });

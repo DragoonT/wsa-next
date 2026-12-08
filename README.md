@@ -56,12 +56,12 @@ Windows notification **"Register this PC with Google Play"**. Click it: the ID g
 Windows clipboard and <https://www.google.com/android/uncertified> opens in your Windows
 browser. Sign in with your Google account, paste the ID, press **Register**. The notification
 comes back after every start until you have clicked it. The same is always at hand: the
-**Register…** button in the window's **This PC** card (row **Google Play**), **Android › Register
+**Register…** button in the window's **This PC** card (row **Google Play**), **Android › Google Play › Register
 with Google Play…**, the menu of WSA-Next's notification-area icon, or
 `WSA-Next.exe register`. When Android has not handed the ID over yet, WSA-Next starts it and
 opens the page as soon as the ID arrives.
 
-If Google accepts the ID but the certification screen persists, choose **Android › Refresh
+If Google accepts the ID but the certification screen persists, choose **Android › Google Play › Refresh
 Google Play check** or run `WSA-Next.exe refresh-google-play`. Then open Play Store so it checks
 with Google again. This refresh clears the two cached verdict files and keeps the device ID
 and your sign-in.
@@ -106,7 +106,7 @@ If `--check` says it is not set up: Windows **Settings › Accounts › Sign-in 
 (and a fingerprint or face, if your PC has a reader).
 
 Apps that ask for your fingerprint often (a bank, a broker) can be let in without asking again
-for a while after one confirmation: menu **Android › Remember Windows Hello** (5 or 30 minutes,
+for a while after one confirmation: menu **Android › Root and Windows Hello › Remember Windows Hello** (5 or 30 minutes,
 or until Windows is locked), or `WSA-Next.exe hello remember 5|30|lock --yes`. It is off by
 default and at your own responsibility: whoever uses the unlocked PC meanwhile gets in too.
 Locking Windows (Win+L), sleep with a sign-in and signing out always end it, and root for
@@ -119,7 +119,7 @@ the same time and Android asks for the same code), and apps that talk over RFCOM
 serial port terminals, OBD-II adapters and the companion apps of headphones, reach them. Audio
 and hands-free stay with Windows.
 
-**4. Root for Android apps** (optional, off by default): menu **Android › Root for apps**, or
+**4. Root for Android apps** (optional, off by default): menu **Android › Root and Windows Hello › Root for apps**, or
 
 ```
 "C:\Program Files\WSA-Next\WSA-Next.exe" elevation on
@@ -137,7 +137,7 @@ Then, in Termux (or `adb shell`):
 Every time, Windows shows a Windows Hello dialog with the app and the command. Touch the
 fingerprint reader (or type the PIN) and the command runs; cancel and it does not. Apps that
 ask for root by themselves (file managers, AdAway) look for `su`: also turn on
-**Android › su for root apps** (`elevation su on`). Prefer Magisk? **Android › Magisk: su,
+**Android › Root and Windows Hello › su for root apps** (`elevation su on`). Prefer Magisk? **Android › Root and Windows Hello › Magisk: su,
 Zygisk and modules** (`elevation magisk on`) fetches the official Magisk and Android starts it at
 every boot (see [Magisk mode](#magisk-mode)).
 
@@ -148,7 +148,10 @@ named `su`; WSA-Next has none, so there is nothing to hide (see
 **5. Everyday things.** The WSA-Next icon in the notification area (next to the clock) shows
 what runs and has the switches. **Android › Android settings…** (also in the icon's menu, as
 **Android Settings** in the Start menu next to the Android apps, and `WSA-Next.exe settings`)
-opens Android's own settings: networks and the SIM, apps, storage, display. **Android › Share
+opens Android's own settings: networks and the SIM, apps, storage, display. **Android › Android
+files…** (the same places, **Android Files** in the Start menu, `WSA-Next.exe files`) opens
+Android's own file manager: Downloads, the shared storage, and the PC's drives and folders in
+`/sdcard/PC` when they are turned on. WsaClient lists neither of the two anywhere. **Android › Files and drives › Share
 Windows folders** (`WSA-Next.exe share-folders on`) turns on WSA's own "Share user folders", off
 by default and hidden among WSA's experimental features: Android then shows your Windows user
 folder as **Windows** in its storage, readable and writable by every app you let into storage;
@@ -181,10 +184,10 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Current ARM64-only apps built on Chromium (Microsoft Edge 157, with its sandboxed renderers) | works in the Google Play variant |
 | Notifications as Windows toasts | works |
 | Clipboard Windows to Android | works |
-| Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Share Windows folders**; off by default) |
+| Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Files and drives › Share Windows folders**; off by default) |
 | Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works |
 | GPU: OpenGL ES 3.0 through gfxstream and ANGLE M154 (built from source) to Direct3D 11 | works |
-| GPU: OpenGL ES 3.1 through ANGLE's Vulkan backend on the same GPU, and Vulkan 1.2 for Android apps through Mesa Dozen (built from source) to Direct3D 12 | experimental, off by default: **Android › OpenGL ES 3.1 (experimental)** (`gles31 on`) and **Android › Vulkan for Android apps (experimental)** (`vulkan-apps on`), see [Host graphics libraries](#host-graphics-libraries); 3DMark Sling Shot Extreme (ES 3.1) and Wild Life (Vulkan) run |
+| GPU: OpenGL ES 3.1 through ANGLE's Vulkan backend on the same GPU, and Vulkan 1.2 for Android apps through Mesa Dozen (built from source) to Direct3D 12 | experimental, off by default: **Android › Performance and graphics › OpenGL ES 3.1 (experimental)** (`gles31 on`) and **Android › Performance and graphics › Vulkan for Android apps (experimental)** (`vulkan-apps on`), see [Host graphics libraries](#host-graphics-libraries); 3DMark Sling Shot Extreme (ES 3.1) and Wild Life (Vulkan) run |
 | Hardware video decoding (H.264, HEVC, VP9, AV1 through the Windows host) | works, in Chrome too from Android 15.0.20261202 (Chrome stopped at the first frame before) |
 | Audio output and input | works |
 | Screen reader: WSA's own TalkBack, turned on and off with Windows Logo Key + Ctrl + T in any Android window, speaking with the voices of Windows | works (missing from the Android releases before 15.0.20261130.2) |
@@ -196,8 +199,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick and camera look controls onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keyboard and mouse in games** or `WSA-Next.exe keymapper on|off` |
-| Hide Android apps from Windows | **Android › Show Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
-| Android apps in one Start menu folder | **Android › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
+| Hide Android apps from Windows | **Android › Windows integration › Show Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
+| Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
 pages, packed libraries such as Edge's `libmsaoaidsec.so`). The Google Play variant
@@ -278,6 +281,8 @@ WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
 WSA-Next.exe auto-stop [on|off]      stop WSA as soon as the last Android window closes
+WSA-Next.exe keep-running [on|off]   keep Android running in the background until WSA is stopped
+WSA-Next.exe proxy [on|off]          Android follows the proxy Windows uses (status: the proxy found now)
 WSA-Next.exe install-apk <file>      install or update an Android app from an .apk, .apks, .apkm or .xapk file
 WSA-Next.exe apk-info <file>         what install-apk would install: the app, its APKs and OBB files
 WSA-Next.exe apps                    the apps you installed: name, package, version code
@@ -297,6 +302,7 @@ WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files)
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
 WSA-Next.exe launch                  start Android (opens the Play Store, or Android's Settings)
 WSA-Next.exe settings                open Android's own settings (networks, the SIM, apps, storage)
+WSA-Next.exe files                   open Android's own file manager (Downloads, shared storage, /sdcard/PC)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard
                                      and Google's page in the browser (starts Android when needed)
 WSA-Next.exe modem                   the PC's modem as Android sees it (SIM, network, stored messages)
@@ -313,15 +319,15 @@ last restore** (or `discard-previous --yes`) frees that space; the item shows on
 something to delete. WSA 2407's disk layout does not encrypt `/data`, so a copy also starts on another
 PC; apps that keep keys in Android's keystore (banking apps) may ask to sign in again there.
 
-**Android › Developer mode (adb)** turns adb on or off while Android runs, without a restart:
+**Android › Developer tools › Developer mode (adb)** turns adb on or off while Android runs, without a restart:
 WSA-Next sets WSA's own developer mode, Android takes it at once (Developer options and adb, as
 from WSA Settings), and the background host relays adb from this PC only, at `127.0.0.1:58526`
 (**Copy the adb address**); `adb connect` also starts Android when it is not running. WSA Settings'
 switch works side by side on the same setting, and the menu's check mark shows it.
 `developer-mode on|off` does the same from a terminal, `developer-mode settings` opens WSA
-Settings' developer page. **Android › Open the shared folder**
+Settings' developer page. **Android › Files and drives › Open the shared folder**
 opens the Windows folder Android sees as `/sdcard/Windows` while folders are shared.
-**Android › Memory for Android** (or `memory 8`) sets the memory of WSA's VM: WSA's default or
+**Android › Performance and graphics › Memory for Android** (or `memory 8`) sets the memory of WSA's VM: WSA's default or
 4 to 16 GB, always leaving Windows 4 GB (WSA's own `VMMemoryAllocation`, in bytes, the value WSA
 Settings writes for a custom size). WSA reads it when Android starts, so a running Android
 restarts.
@@ -359,19 +365,42 @@ CPU) without uninstalling anything: Android shuts down the way WSA's own setting
 of the VM arrives as a Host Compute Service notification, and a VM that has not ended after
 30 seconds is terminated. WSA starts again with the next Android app.
 
-WSA's own "As needed" mode ends the VM only after a long idle time. **Android › Stop WSA when the
+WSA's own "As needed" mode ends the VM only after a long idle time. **Android › Running in the background › Stop WSA when the
 last Android window closes** (or `auto-stop on`, off by default) makes the background host do it
 at once: it follows the windows WsaClient shows for Android apps through Windows' window events
 and stops WSA when the last one closes. Android started without a window (an app installed from
 Windows, the Google Play registration) keeps running. Closing the last window also ends music or
 Bluetooth audio an app plays in the background, which is why the option is off by default.
 
+The other way round, **Android › Running in the background › Keep Android running in the background** (or `keep-running on`,
+off by default) keeps apps without a window working: messengers, alarms, downloads and music go
+on after their window closes, until WSA is stopped, and WSA starts with Windows. It is WSA's own
+"Continuous" subsystem resources, the startup task WSA Settings turns on for it, so WSA Settings
+shows the same choice; it takes effect at once, also while Android runs. Turning it off puts back
+the mode that was set before ("As needed" or "Partially running"). The two options exclude each
+other: turning one on turns the other off.
+
+**Android › Windows integration › Android uses the Windows proxy** (or `proxy on`, off by default) gives Android the
+proxy Windows uses. WSA's network goes around a proxy set in Windows, so behind a company proxy,
+or where only a proxy reaches Google, Android's apps stayed offline. With the option on, while
+Windows uses an HTTP proxy (set by hand in Settings › Network › Proxy, by a setup script, or found
+by automatic detection), Android has `127.0.0.1:41080` as its global proxy: `wsa-proxy` in
+Android hands every connection apps make there to the background host over vsock, and the host
+takes it to the proxy the way Windows reaches it, whatever WSA's network mode, also when the proxy
+listens only on Windows' own `127.0.0.1` (Clash, v2rayN and the like). The host follows Windows'
+proxy settings and network changes through registry and address-change notifications, and
+Android's global proxy goes away when Windows uses none, when the option is turned off and when
+the host stops. Apps that use Android's proxy settings follow it (browsers, WebView, Google Play
+and most apps); a SOCKS-only proxy is not an HTTP proxy and is not used. `proxy` alone shows the
+setting and the proxy Windows uses now.
+
 The window is only for installing and settings; Bluetooth, Windows Hello and root for Android
 live in the background host (`host --background`, started at logon), so closing the window
-changes nothing. The host has an icon in the notification area (**Android › Icon in the
+changes nothing. The host has an icon in the notification area (**Android › Running in the background › Icon in the
 notification area**, on by default): its tooltip says whether Android runs, whether Bluetooth is
-connected and whether root is on; its menu opens WSA-Next or Android's settings, switches
-Bluetooth, root, su and the stop with the last window, stops WSA or the background services, and opens the log. Every root grant also shows as a
+connected and whether root is on; its menu opens WSA-Next, Android's settings or its files,
+switches Bluetooth, root, su, running in the background, the stop with the last window, the
+drives and the Windows proxy, stops WSA or the background services, and opens the log. Every root grant also shows as a
 Windows notification, so none goes unseen, and so does the Google Play registration of a new
 installation (with **Register with Google Play…** in the menu). The host keeps the device ID
 Android hands it at every start, so the window's **Register…** button, the menu item and
@@ -483,7 +512,7 @@ older release than the installed one, WSA-Next reports that yours is newer and d
 
 ### Root for apps (`0`)
 
-Root without Magisk and without changing a byte of the signed images. **Android › Root for apps**
+Root without Magisk and without changing a byte of the signed images. **Android › Root and Windows Hello › Root for apps**
 (or `elevation on`) turns it on; it is off by default.
 
 ```
@@ -548,7 +577,7 @@ So the clean state needs no hiding at all, and scripts written for `su -c "..."`
 and then because you chose it, visibly, with one switch you can turn off again.
 
 Apps that ask for root themselves (file managers, AdAway, anything built on libsu) look for `su`
-and cannot be taught a new name. For them there is **Android › su for root apps** (`elevation su
+and cannot be taught a new name. For them there is **Android › Root and Windows Hello › su for root apps** (`elevation su
 on`), off by default: the init script puts an empty `/dev/wsa/bin` last on every process's
 `PATH`, and while the switch is on and the bridge is connected, the daemon places the link
 `su -> /system_ext/bin/0` there. `0` called as `su` speaks su's syntax (`-c`, `-`, `--login`,
@@ -565,7 +594,7 @@ The dynamic linker drops `LD_PRELOAD` and similar variables on the way into the 
 
 ### Magisk mode
 
-The other choice next to `0`: **Android › Magisk: su, Zygisk and modules** (`elevation magisk
+The other choice next to `0`: **Android › Root and Windows Hello › Magisk: su, Zygisk and modules** (`elevation magisk
 on`, with root for apps on). It is for people who want the usual root ecosystem - Magisk's `su`,
 Zygisk, and modules such as LSPosed (its maintained fork, Vector) - and it keeps the rest of the
 design: the signed images stay unchanged and SELinux stays enforcing. WSA-Next does not ship
@@ -604,7 +633,7 @@ and root checks of other apps find Magisk.
 | Install folder | only what the installer wrote there (`wsa-next.json` lists it), then the folder if empty | same |
 | Android data disk (apps, accounts, files) in `%LOCALAPPDATA%\Packages\…` | **kept**, used again by the next installation | deleted |
 | Start menu entries, "Installed apps" entries, file and link associations of Android apps | removed by WSA with its package, created again by the next installation | removed, including what an earlier removal left behind |
-| WSA-Next's Start menu entry **Android Settings** (WsaClient lists Android's Settings nowhere) | removed | removed |
+| WSA-Next's Start menu entries **Android Settings** and **Android Files** (WsaClient lists Android's Settings and Files nowhere) | removed | removed |
 | Notification settings, tiles, privacy consent, Windows caches of the package and the install folder | kept | removed |
 | WSA-Next settings (`HKCU\Software\KVC\WSA-Next`) and the host's digest cache (`HKLM\Software\KVC\WSA-Next\Digests`) | kept | removed |
 | Background host with the Bluetooth and Windows Hello bridges | stopped, no longer starts with Windows, its copy in `%ProgramFiles%\WSA-Next` removed | same, and also the Hyper-V socket service registrations of test builds and the log |
@@ -809,10 +838,11 @@ android/                      everything that builds the Android images
   tools/
     build.sh                  sync into AOSP, apply patches, lunch, build, convert to VHDX
     fetch_gms.sh              prepare vendor/gapps, vendor/google_apps and vendor/ndk_translation
-                              (Google Play variant)
+                              (Google Play variant); with arm64, vendor/google_apps_arm64
     patch-ndk-translation.py  translator patches: the ARM64 linker for translated code (#67),
                               zero-argument JNI calls and CheckMachineIR failures (#29),
-                              JNI_ERR for a null JNIEnv**
+                              JNI_ERR for a null JNIEnv**, full signal context (#88), one
+                              linker in /proc/self/maps (#94), calls that change sp (#99)
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -968,6 +998,7 @@ where possible.
 | `frameworks/base` 0010 WM: fixed-size apps scale up to their window | An app that cannot be resized (most Unity games) runs in size compatibility mode, and Android 14 and later scale it only down to its window, or up in desktop mode. Every WSA app window is a freeform Windows window, so a maximized 1280x720 game stayed 1280x720 in the middle of the window (#65). Freeform windows scale such apps up again, as Microsoft's Android 13 did. |
 | `frameworks/native` 0005 libgui: ANativeWindow hooks callable from translated code | A window an arm64 app gets from Android is a `Surface` whose function pointers are x86_64 code. Libraries that call them directly, as the inline helpers of `<system/window.h>` do, crashed under ndk_translation with `SEGV_ACCERR`: video players froze on their first frame or cover image with sound, showed a black video area, or the app closed (#107, #108). In processes where the native bridge is initialized, the hooks are registered with the translator when the first `Surface` is created. |
 | `frameworks/base` 0014 input: WSA's mouse events come from Microsoft's touch screen, with `frameworks/native` 0006 | WSA turns the Windows mouse into injected touches, hover and wheel events, and since Android 13 every injected event carries the device id of no device. Apps that take input only from a real device ignored every click: WhatsApp Business at registration. All pointer events of WSA's input bridge (`com.microsoft.windows.userapp`) now carry the id of Microsoft's unused `virtual_touchscreen`, so they stay one device as before, and the dispatcher keeps it for them only. Other injectors, keys and other sources are unchanged. |
+| `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 
 ## Device configuration notes
 
@@ -998,7 +1029,8 @@ where possible.
   (WSA forwards the notification to Windows, but no click event reaches Android, for any of its
   buttons), so the notice is Windows' own: the app asks `wsa-elevated` ("RGWN"), which reads the
   ID and hands it to WSA-Next's host over vsock port `0x57535247` ("WSRG", connected whenever
-  the host runs, root for apps on or off). The host's notification-area icon shows the
+  the host runs, root for apps on or off). `wsa-elevated` also hands the ID over each time the
+  host connects, so a host started or updated while Android runs has it too. The host's notification-area icon shows the
   notification; a click (or the icon's menu item) copies the ID to the clipboard and opens
   Google's page through Explorer, so the browser does not run elevated like the host. The host
   then remembers a digest of the ID (not the ID) and answers later offers of it with "done".
@@ -1198,7 +1230,13 @@ Not distributed; listed so that the design is understandable.
   kept as compiled bytecode. A WM Shell transition handler ends window-level transitions
   (a task that opens, closes, comes to the front or goes to the back) at once: Windows animates
   its windows itself, and Android 15's own task animation inside the window arrived frame by
-  frame over the remote display and left a grey, half-transparent ghost when a window closed. Microsoft's protobuf-lite runtime is relocated with jarjar
+  frame over the remote display and left a grey, half-transparent ghost when a window closed.
+  A click on an Android notification in Windows' notification center comes back to Microsoft's
+  notification handler, which sent the notification's `PendingIntent` without options; since
+  Android 14 a sender that targets Android 14 or later lends the `PendingIntent` its right to
+  start an activity from the background only when it opts in, so the app did not open (#126). A
+  small subclass sends activities with `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, as AOSP's
+  SystemUI does for a click in its shade. Microsoft's protobuf-lite runtime is relocated with jarjar
   (Android 15 SystemUI links a newer, incompatible runtime). The SystemUI ProGuard rules
   are included (classes created from config strings, such as `VendorServices`).
 * **Ahead-of-time compilation**: WSA 2407 shipped oat files for all Microsoft apps; the
@@ -1252,6 +1290,10 @@ android/tools/fetch_gms.sh /path/to/aosp
 WSA_PRODUCT=wsa_x86_64_gapps android/tools/build.sh /path/to/aosp [vendor_wsa_dir] userdebug
 ```
 
+For Windows on ARM (`wsa_arm64_gapps`), `fetch_gms.sh /path/to/aosp ~/gapps arm64` prepares
+`vendor/google_apps_arm64`; MindTheGapps' arm64 tree has to be checked out (sparse checkout
+with `/arm64/`, then `git lfs pull` for its APKs).
+
 `fetch_gms.sh` uses MindTheGapps (branch `vic`) for the makefiles and common packages.
 Its x86_64 Play services (22.21) predate Android 15, so Play services, the Play Store and
 the Google Services Framework are replaced with the matching x86_64 builds from Google's
@@ -1288,7 +1330,13 @@ image, and Google Play updates them.
   `WebViewUpdateServiceImpl2` uses the first provider available by default and does not fall
   back to another). Google Play then updates Chrome, WebView and their library together.
 * The Google app is part of MindTheGapps, which adds it only together with its setup wizard
-  (left out: WSA starts provisioned), so `wsa_x86_64_gapps.mk` names it directly.
+  (left out: WSA starts provisioned), so `wsa_gapps_common.mk` names it directly.
+* ARM64 (`vendor/google_apps_arm64`): the same apps from the same images in their `arm64-v8a`
+  builds (`arm64-v8a-37.0_r08`, browser set `arm64-v8a-36.1_r04`). WSA on ARM runs 64-bit apps
+  only (Snapdragon X has no 32-bit ARM), so `fetch_gms.sh` checks for `arm64-v8a` libraries
+  instead of x86 ones. MindTheGapps' arm64 Play services (24.28) are newer than those of the
+  Android 15 image (24.23) and run on Android 15, so they stay. Every image is checked against
+  the SHA-1 that Google's repository catalog lists before it is unpacked.
 
 ### This month's Google apps in the image
 
@@ -1368,6 +1416,22 @@ translated code its own copy, and every host library it needs is present in Andr
   and `GetEnv` with `JNI_ERR` when the `JNIEnv**` is null, as ART does. The translator stored the
   guest's `JNIEnv` through that pointer after the host call, and Alipay, which makes such a call
   from a native thread right after its privacy dialog, crashed at address 0.
+* A fourth patch gives an ARM64 signal handler the context a phone gives it (#88). The translator
+  built the guest's `ucontext_t` with the general registers only, so `__reserved` held no
+  `fpsimd_context` record. Mono's thread suspend handler checks for that record and aborted the
+  app (Last War: Survival Game). The context now has the full size, the floating point and SIMD
+  registers, and the end record, and the handler's changes to them are read back.
+* A fifth patch makes the guest's `/proc/self/maps` show one linker, the ARM64 one, under the
+  name it has on a phone (#94). After the first patch the file `/system/bin/linker64` was the
+  ARM64 linker, but `maps` still listed the x86_64 one under that `/apex` name. The MSA OAID SDK
+  (miHoYo's HoYoLAB) took the linker's base from that line, read offsets from the ARM64 file and
+  crashed. The host linker now appears as `[anon:host linker]`.
+* A sixth patch lets a guest call end with a different stack pointer (#99). The translator
+  compares the guest's `sp` after every call it makes into guest code, handles a `longjmp` out to
+  an outer call, and aborted on anything else ("Guest call didn't restore sp"). Soul Knight
+  Prequel starts a thread whose function returns with `sp` 16 bytes lower and every register
+  cleared while it loads. On an ARM64 CPU that thread simply ends; under the
+  translator the game closed. The call now goes on with the `sp` it was made with.
 * Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
   platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
   because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy

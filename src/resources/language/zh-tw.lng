@@ -560,7 +560,7 @@
 11077=Android 中的 Windows 磁碟機
 11078=Android 中的 Windows 資料夾
 11079=新增資料夾…
-11080=重新檢查 Google Play
+11080=重新整理 Google Play 檢查
 15061=為 Android 選擇資料夾（會顯示在 /sdcard/PC 中）
 15062=Windows 找不到資料夾 {}。
 17087=WSA 執行期間，{} 位於 Android 的 {}。
@@ -573,3 +573,24 @@
 19417=按下對應按鍵或點擊滑鼠按鈕。滾輪可調整點擊時長（{}）。
 19418=按下對應按鍵，拖曳箭頭端點調整方向。滾輪可變更時長（{} ms）。
 19419=長按
+
+# Android's Files app
+11081=Android 檔案…
+11082=Android 檔案
+17091=Android 檔案管理員已在「開始」功能表中：{}
+
+# Keep Android running in the background
+11083=讓 Android 在背景持續執行
+17092=Android 在背景持續執行：沒有視窗的應用程式會繼續運作，直到 WSA 停止；WSA 會隨 Windows 啟動。
+17093=最後一個應用程式關閉一段時間後，WSA 會再次停止 Android。
+
+# Android follows the Windows proxy
+11084=Android 使用 Windows 的 Proxy
+11085=檔案和磁碟機
+11086=Windows 整合
+11087=效能和圖形
+11088=背景執行
+11089=Root 和 Windows Hello
+11090=開發人員工具
+17094=Android 使用 Windows 的 Proxy：只要 Windows 使用 HTTP Proxy（手動設定、指令碼或自動偵測），Android 的連線就會經過它。
+17095=Android 重新直接連線，不再使用 Windows 的 Proxy。

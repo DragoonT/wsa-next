@@ -79,7 +79,8 @@ constexpr char kRegistrationPackage[] = "org.wsanext.registration";
 // decimal ID; host -> daemon one byte), whose notification copies the ID and opens Google's page
 // in the Windows browser. Daemon -> client: that byte - kRegistrationShown, kRegistrationDone
 // (registered from Windows before), kRegistrationNotShown (no icon to show it) - or kUnavailable
-// (no WSA-Next host), kDenied, kFailed (no ID yet).
+// (no WSA-Next host), kDenied, kFailed (no ID yet). The daemon also offers the ID on its own each
+// time the host connects, so a host started while Android runs has it too.
 constexpr uint32_t kRegisterOnWindowsMagic = 0x4E574752;  // 'R','G','W','N'
 constexpr uint32_t kRegistrationPort = 0x57535247;        // "WSRG"
 constexpr uint8_t kRegistrationShown = 'S';

@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "install/Package.h"
+#include "install/Traces.h"
 #include "host/AdbRelay.h"
 #include "host/Guest.h"
 #include "support/Config.h"
@@ -510,6 +511,71 @@ Result<> SetVmMemory(std::uint64_t bytes) {
 }
 
 namespace {
+// The startup tasks behind WSA's "Subsystem resources" (AppxManifest.xml) and the key in which
+// Windows keeps their states, StartupTaskState: 0 disabled, 1 disabled by the user, 2 enabled, 3 and
+// 4 the same by policy. WSA Settings writes 2 for the one chosen (with UserEnabledStartupOnce 1) and
+// 0 for the other.
+constexpr wchar_t kContinuousTask[] = L"ContinuousVirtualMachine";
+constexpr wchar_t kPartiallyRunningTask[] = L"PartiallyRunningVirtualMachine";
+constexpr wchar_t kKeepRunningBefore[] = L"KeepRunningBefore";  // WSA-Next's: "as-needed", "partially-running"
+
+std::wstring StartupTaskKey(const wchar_t* task) {
+    return std::wstring(L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\") +
+           Config::kPackageFamily + L'\\' + task;
+}
+
+bool StartupTaskEnabled(const wchar_t* task) {
+    DWORD state = 0;
+    DWORD size = sizeof state;
+    if (RegGetValueW(HKEY_CURRENT_USER, StartupTaskKey(task).c_str(), L"State", RRF_RT_REG_DWORD, nullptr, &state, &size) != ERROR_SUCCESS)
+        return false;  // never switched: the manifest's Enabled="false"
+    return state == 2 || state == 4;
+}
+
+LSTATUS SetStartupTask(const wchar_t* task, bool enabled) {
+    const std::wstring key = StartupTaskKey(task);
+    const DWORD state = enabled ? 2 : 0;
+    LSTATUS status = RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), L"State", REG_DWORD, &state, sizeof state);
+    if (status == ERROR_SUCCESS && enabled) {
+        const DWORD once = 1;
+        status = RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), L"UserEnabledStartupOnce", REG_DWORD, &once, sizeof once);
+    }
+    return status;
+}
+}  // namespace
+
+SubsystemResources WsaSubsystemResources() {
+    if (StartupTaskEnabled(kContinuousTask)) return SubsystemResources::Continuous;
+    if (StartupTaskEnabled(kPartiallyRunningTask)) return SubsystemResources::PartiallyRunning;
+    return SubsystemResources::AsNeeded;
+}
+
+Result<> SetWsaSubsystemResources(SubsystemResources resources) {
+    // The task that goes off first: a failure in between leaves "As needed", never both on.
+    const bool continuous = resources == SubsystemResources::Continuous;
+    const bool partially = resources == SubsystemResources::PartiallyRunning;
+    LSTATUS status = SetStartupTask(continuous ? kPartiallyRunningTask : kContinuousTask, false);
+    if (status == ERROR_SUCCESS) status = SetStartupTask(continuous ? kContinuousTask : kPartiallyRunningTask, continuous || partially);
+    if (status != ERROR_SUCCESS) return Fail(ErrorText(Text::Get(IDS_MI_KEEP_RUNNING), static_cast<unsigned long>(status)));
+    return {};
+}
+
+bool KeepAndroidRunning() { return WsaSubsystemResources() == SubsystemResources::Continuous; }
+
+Result<> SetKeepAndroidRunning(bool enabled) {
+    const SubsystemResources now = WsaSubsystemResources();
+    if (enabled) {
+        if (now == SubsystemResources::Continuous) return {};
+        Settings::Write(kKeepRunningBefore, now == SubsystemResources::PartiallyRunning ? L"partially-running" : L"as-needed");
+        return SetWsaSubsystemResources(SubsystemResources::Continuous);
+    }
+    if (now != SubsystemResources::Continuous) return {};
+    // Chosen in WSA Settings rather than here: WSA's default, "As needed".
+    const bool partially = Settings::Read(kKeepRunningBefore) == L"partially-running";
+    return SetWsaSubsystemResources(partially ? SubsystemResources::PartiallyRunning : SubsystemResources::AsNeeded);
+}
+
+namespace {
 constexpr wchar_t kWsaClientKey[] = L"Software\\Microsoft\\WSA";  // WsaClient's own settings (HKCU)
 constexpr wchar_t kVulkanDriver[] = L"VulkanDriver";
 constexpr DWORD kVulkanDriverD3D12 = 2;
@@ -678,7 +744,13 @@ Result<> ShareWithAndroidApp(const std::wstring& package, const std::vector<fs::
 Result<> LaunchAndroidSettings() {
     fs::path folder;
     if (const auto package = FindWsa()) folder = package->location;
-    return LaunchAndroidApp(folder, L"com.android.settings");
+    return LaunchAndroidApp(folder, kAndroidSettingsPackage);
+}
+
+Result<> LaunchAndroidFiles() {
+    fs::path folder;
+    if (const auto package = FindWsa()) folder = package->location;
+    return LaunchAndroidApp(folder, kAndroidFilesPackage);
 }
 
 Result<> OpenUri(const std::wstring& uri) {

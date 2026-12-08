@@ -1,0 +1,23 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
+// The proxy Windows uses, for Android (D#112): wsa-proxy hands the connections apps make to its port
+// on 127.0.0.1 to WSA-Next.exe over vsock (ports "WSPX" and "WSPD", protocol.h), which takes them to
+// the proxy; WSA-Next's service in system_server makes that port Android's global proxy.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_binary {
+    name: "wsa-proxy",
+    system_ext_specific: true,
+    init_rc: ["wsa-proxy.rc"],
+    srcs: ["proxy.cpp"],
+    shared_libs: [
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

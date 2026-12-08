@@ -126,6 +126,9 @@
     <ClCompile Include="src\host\AdbRelay.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\AdbRelay.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\Guest.cpp"><Filter>Host</Filter></ClCompile>
+    <ClCompile Include="src\proxy\ProxyBridge.cpp"><Filter>Host</Filter></ClCompile>
+    <ClInclude Include="src\proxy\Protocol.h"><Filter>Host</Filter></ClInclude>
+    <ClInclude Include="src\proxy\ProxyBridge.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\wifi\WifiBridge.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\wifi\Protocol.h"><Filter>Host</Filter></ClInclude>
     <ClInclude Include="src\wifi\WifiBridge.h"><Filter>Host</Filter></ClInclude>

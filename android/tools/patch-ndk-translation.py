@@ -2,7 +2,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Patches Google's ARM64 translator (vendor/ndk_translation/system/lib64/libndk_translation.so,
 # berberis from the Android 16 emulator image x86_64-36_r07, see fetch_gms.sh step 4) in place.
-# Five patches, applied in this order:
+# Six patches, applied in this order:
 #
 # 1. Translated code that opens the host linker gets its own ARM64 linker (#67).
 #
@@ -93,6 +93,18 @@
 #    in the zero padding after the read-only segment (0x131720), which grows over them; the
 #    executable segment grows over the cave.
 #
+# 6. A guest call that returns with another stack pointer goes on with the one it was called with (#99).
+#
+#    berberis::ExecuteGuestCall (0x355490) remembers the guest's sp before it runs guest code and
+#    compares it afterwards. A different sp that belongs to an outer guest call is a longjmp out of
+#    this one and is handled; any other value aborts the process ("Guest call didn't restore sp").
+#    Soul Knight Prequel starts a thread whose function returns with sp 16 bytes lower and every
+#    register cleared; on an ARM64 CPU the thread simply ends. The search for the outer call is
+#    rewritten in place (0x35555b, 61 bytes) with rdx as the cursor, so rbx keeps the ThreadState:
+#    found -> rbx = that call, on to the longjmp path (0x35559d) as before; not found -> the guest's
+#    sp (ThreadState + 0x108) gets the value from before the call, and the function returns
+#    normally (0x355520). The call to __stack_chk_fail at 0x355598 stays where it is.
+#
 # Usage: patch-ndk-translation.py <libndk_translation.so>
 #   a translator with some of the patches (the original, or one from an older build) gets the ones
 #   it is missing, a fully patched one is left as it is, anything else is an error
@@ -106,7 +118,8 @@ LINKER_ONLY = "72428dccf2d5be15"     # patch 1 (WSA-Next 0.2.4 / 15.0.20261205.3
 LINKER_VA_LIST = "f9649e9d2aef4093"  # patches 1 and 2
 LINKER_VA_JVM = "40d2fd13d789405c"   # patches 1 to 3 (WSA-Next 0.2.5 - 0.2.7)
 LINKER_VA_JVM_FPSIMD = "88c80ab1b4e1e74f"  # patches 1 to 4 (WSA-Next 0.2.8 - 0.2.9)
-PATCHED = "e242aabd1dcba947"         # all five
+LINKER_VA_JVM_FPSIMD_MAPS = "e242aabd1dcba947"  # patches 1 to 5 (WSA-Next 0.3.0 - 0.3.2)
+PATCHED = "8e2801e2dbe6c6ab"         # all six
 
 
 def rel32(at, target):
@@ -475,9 +488,36 @@ def patch_maps_linker(data):
     resize_load(data, 5, SEGMENT_VADDR, MAPS_CAVE, MAPS_CAVE + len(MAPS_CAVE_CODE))
 
 
-STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, LINKER_VA_JVM, LINKER_VA_JVM_FPSIMD, PATCHED)
+# --- 6. A guest call that changed sp goes on with the sp it was called with (#99) ----------------
+SP_CHECK, SP_CHECK_END = 0x35555B, 0x355598     # up to the __stack_chk_fail call, which stays
+SP_CHECK_ORIGINAL = bytes.fromhex(
+    "4885c07421" "4889c3" "666666662e0f1f840000000000" "4c394308" "7427" "488b03" "4889c3" "4885c0"
+    "75ef" "488d35df22d5ff" "488d156ba4d5ff" "31c0" "89c7" "e818781000")
+SP_CHECK_CODE = bytes.fromhex(
+    "4889c2"            # mov rdx, rax              ; the outer guest call, or 0
+    "4885d2"            # loop: test rdx, rdx
+    "7410"              # je not_found
+    "4c394208"          # cmp [rdx+8], r8           ; its sp is the guest's sp now?
+    "7405"              # je found
+    "488b12"            # mov rdx, [rdx]            ; the next outer one
+    "ebf0"              # jmp loop
+    "4889d3"            # found: mov rbx, rdx
+    "eb2a"              # jmp 0x35559d              ; siglongjmp to it, as before
+    "48898b08010000"    # not_found: mov [rbx+0x108], rcx  ; the sp from before the call
+    "eba4")             # jmp 0x355520              ; stack check and return
+
+
+def patch_guest_sp(data):
+    expect(data, SP_CHECK, SP_CHECK_ORIGINAL, "ExecuteGuestCall's sp check")
+    if len(SP_CHECK_ORIGINAL) != SP_CHECK_END - SP_CHECK or len(SP_CHECK_CODE) > len(SP_CHECK_ORIGINAL):
+        sys.exit("the sp check replacement has an unexpected size")
+    data[SP_CHECK:SP_CHECK_END] = SP_CHECK_CODE + b"\xcc" * (len(SP_CHECK_ORIGINAL) - len(SP_CHECK_CODE))
+
+
+STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, LINKER_VA_JVM, LINKER_VA_JVM_FPSIMD, LINKER_VA_JVM_FPSIMD_MAPS,
+          PATCHED)
 PATCHES = (patch_linker, patch_va_list_and_gencode, patch_null_env, patch_signal_fpsimd,
-           patch_maps_linker)
+           patch_maps_linker, patch_guest_sp)
 
 
 def main(path):
@@ -498,7 +538,8 @@ def main(path):
     open(path, "wb").write(data)
     print(f"{path}: ARM64 linker for translated code (#67), zero-argument JNI calls and "
           "CheckMachineIR fallback (#29), JNI_ERR for a null JNIEnv**, "
-          "fpsimd_context in ARM64 signal ucontext (#88), one linker in /proc/self/maps (#94)")
+          "fpsimd_context in ARM64 signal ucontext (#88), one linker in /proc/self/maps (#94), "
+          "guest calls that change sp (#99)")
 
 
 if __name__ == "__main__":

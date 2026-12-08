@@ -32,6 +32,7 @@
 #include "support/Signature.h"
 #include "support/Text.h"
 #include "telephony/ModemBridge.h"
+#include "proxy/ProxyBridge.h"
 #include "wifi/WifiBridge.h"
 #include <objbase.h>
 #include <taskschd.h>
@@ -70,6 +71,7 @@ constexpr wchar_t kTraySetting[] = L"Tray";
 constexpr wchar_t kStopWithLastWindowSetting[] = L"StopWithLastWindow";
 constexpr wchar_t kKeymapperSetting[] = L"Keymapper";
 constexpr wchar_t kAndroidDriveSetting[] = L"AndroidDrive";
+constexpr wchar_t kAndroidProxySetting[] = L"AndroidProxy";
 constexpr wchar_t kWindowsDrivesSetting[] = L"WindowsDrives";
 constexpr wchar_t kWindowsFoldersSetting[] = L"WindowsFolders";
 constexpr wchar_t kAppsInWindowsSetting[] = L"AppsInWindows";
@@ -180,6 +182,14 @@ int RunBackground() {
                     Settings::WriteDword(Config::kSendToSetting, 1);
                 if (SUCCEEDED(com)) CoUninitialize();
             }
+            // Android's Files in the Start menu (D#103), likewise once, for installations made
+            // before WSA-Next had it.
+            if (Settings::ReadDword(Config::kFilesShortcutSetting, 0) == 0) {
+                const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+                if (Install::CreateSystemAppShortcut(Install::kAndroidFilesPackage, Text::Get(IDS_START_ANDROID_FILES), folder / Config::kExeName, 2))
+                    Settings::WriteDword(Config::kFilesShortcutSetting, 1);
+                if (SUCCEEDED(com)) CoUninitialize();
+            }
         }
     }
     if (!Signature::OfficialFeatures()) {
@@ -234,7 +244,7 @@ int RunBackground() {
     std::atomic<bool> adbEnded{false};
     bool appsShown = false;  // Android apps were put back in the Start menu since this host started
     std::wstring appsPlace;  // where appsPlacing keeps them: kAppsHidden, a Start menu folder, or empty
-    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsPlacing, androidDrive, windowsFolders;
+    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
     // A bridge that follows its setting: started when turned on, stopped (and joined) when off.
@@ -260,6 +270,7 @@ int RunBackground() {
         follow(keymapper, KeymapperEnabled(), [](std::stop_token stop) { Keymap::RunKeymapper(stop); });
         follow(androidDrive, AndroidDriveEnabled() && AndroidDriveSupported(), [](std::stop_token stop) { RunAndroidDrive(stop); });
         follow(windowsFolders, WindowsDrivesEnabled() || !WindowsFolders().empty(), [](std::stop_token stop) { RunWindowsFolders(stop); });
+        follow(proxy, AndroidProxyEnabled(), [](std::stop_token stop) { Proxy::RunBridge(stop); });
         WindowsFoldersChanged();  // a running bridge sends Android a changed list
         // Android apps kept out of the Start menu and Settings while the setting is off, or kept in
         // their own Start menu folder (#53); back at once when neither is wanted any more (and at
@@ -453,7 +464,27 @@ void SetHelloRememberMinutes(std::uint32_t minutes) { Settings::WriteDword(kHell
 bool StopWithLastWindowEnabled() { return Settings::ReadDword(kStopWithLastWindowSetting, 0) != 0; }
 
 Result<> SetStopWithLastWindow(bool enabled) {
+    if (enabled)
+        if (auto r = Install::SetKeepAndroidRunning(false); !r) return r;
     Settings::WriteDword(kStopWithLastWindowSetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return enabled ? Start() : Result<>{};
+}
+
+bool KeepAndroidRunningEnabled() { return Install::KeepAndroidRunning(); }
+
+Result<> SetKeepAndroidRunning(bool enabled) {
+    if (auto r = Install::SetKeepAndroidRunning(enabled); !r) return r;
+    return enabled && StopWithLastWindowEnabled() ? SetStopWithLastWindow(false) : Result<>{};
+}
+
+bool AndroidProxyEnabled() { return Settings::ReadDword(kAndroidProxySetting, 0) != 0; }
+
+Result<> SetAndroidProxy(bool enabled) {
+    Settings::WriteDword(kAndroidProxySetting, enabled ? 1 : 0);
     if (Running()) {
         Signal(kReloadEvent);
         return {};
