@@ -537,7 +537,7 @@
 11075=Pamięć Androida jako dysk w Windows
 11076=Aplikacja Androida
 15049=Klawiatura i mysz w grach
-15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Enter zapisuje, Esc anuluje.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
+15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
 15051=Importuj mapowanie klawiszy
 15052=Mapowania klawiszy
 15053=Zastąpić mapowanie klawiszy?

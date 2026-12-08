@@ -537,7 +537,7 @@
 11075=Úložiště Androidu jako disk ve Windows
 11076=Aplikace pro Android
 15049=Klávesnice a myš ve hrách
-15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Enter uloží, Esc zruší.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).
+15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).
 15051=Importovat mapování kláves
 15052=Mapování kláves
 15053=Nahradit mapování kláves?
