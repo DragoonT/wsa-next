@@ -192,9 +192,25 @@ class Relay {
     for (;;) {
       std::vector<pollfd> fds = {{control_, POLLIN, 0}, {data_, POLLIN, 0}, {local_, POLLIN, 0}, {host_, POLLIN, 0}};
       for (const Incoming& in : incoming_) fds.push_back({in.fd, POLLIN, 0});
+      // Apps waiting for the host's data connection: only their end is watched (their request
+      // stays unread for the proxy), so that one the host never connects for goes when the app
+      // gives up, not only when the host goes.
+      const size_t waitingStart = fds.size();
+      std::vector<uint32_t> waitingIds;
+      for (const auto& [id, fd] : waiting_) {
+        fds.push_back({fd, POLLRDHUP, 0});
+        waitingIds.push_back(id);
+      }
       if (TEMP_FAILURE_RETRY(poll(fds.data(), fds.size(), -1)) < 0) continue;
-      for (size_t i = fds.size(); i-- > 4;)
+      for (size_t i = waitingStart; i-- > 4;)
         if (fds[i].revents) OnIncoming(i - 4);
+      for (size_t i = 0; i < waitingIds.size(); ++i) {
+        if (!(fds[waitingStart + i].revents & (POLLRDHUP | POLLHUP | POLLERR))) continue;
+        const auto gaveUp = waiting_.find(waitingIds[i]);  // gone if its data connection came above
+        if (gaveUp == waiting_.end()) continue;
+        close(gaveUp->second);
+        waiting_.erase(gaveUp);
+      }
       if (host_ >= 0 && fds[3].revents && !OnHostFrame()) DropHost();
       if (fds[0].revents & POLLIN) {
         const int fd = AcceptHost(control_);

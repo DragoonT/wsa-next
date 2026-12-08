@@ -120,9 +120,11 @@ public:
     void Run() {
         std::jthread watch([this](std::stop_token stop) { Watch(stop); });
         ReadFrames();
+        // Android or the bridge went: connections still being made are given up, and what is
+        // still joined ends now.
+        SetEvent(m_ending.get());
         watch.request_stop();
         watch.join();
-        // Android or the bridge went: what is still joined ends now.
         std::unique_lock lock(m_mutex);
         for (const SOCKET s : m_open) {
             shutdown(s, SD_BOTH);
@@ -214,8 +216,10 @@ private:
                 return m_target;
             }();
             const SOCKET proxy = target ? ConnectTcp(*target) : INVALID_SOCKET;
-            if (proxy == INVALID_SOCKET && target) Bt::Log("proxy: cannot reach {}:{} ({})", target->host, target->port, WSAGetLastError());
-            const SOCKET data = static_cast<SOCKET>(Guest::ConnectOnce(m_vm, kDataPort));
+            const int connectError = WSAGetLastError();
+            const bool ending = WaitForSingleObject(m_ending.get(), 0) != WAIT_TIMEOUT;
+            if (proxy == INVALID_SOCKET && target && !ending) Bt::Log("proxy: cannot reach {}:{} ({})", target->host, target->port, connectError);
+            const SOCKET data = ending ? INVALID_SOCKET : static_cast<SOCKET>(Guest::ConnectOnce(m_vm, kDataPort));
             if (data != INVALID_SOCKET) {
                 // Without a proxy the hello alone tells wsa-proxy to close the app's connection.
                 const DataHello hello{kDataMagic, id};
@@ -266,22 +270,47 @@ private:
         }
     }
 
-    static SOCKET ConnectTcp(const Target& target) {
+    // The proxy Windows uses, or INVALID_SOCKET (WSAGetLastError says why). A proxy that does not
+    // answer can keep a connect waiting for some 20 seconds: the attempt waits for "connected"
+    // (FD_CONNECT) or for the end of the session, whichever comes first, so a session never waits
+    // for it to end. The socket is blocking again when returned, for Copy.
+    SOCKET ConnectTcp(const Target& target) const {
         addrinfo hints{};
         hints.ai_socktype = SOCK_STREAM;
         hints.ai_protocol = IPPROTO_TCP;
         addrinfo* found = nullptr;
         if (getaddrinfo(target.host.c_str(), std::to_string(target.port).c_str(), &hints, &found) != 0) return INVALID_SOCKET;
+        const KernelHandle connected(CreateEventW(nullptr, FALSE, FALSE, nullptr));
         SOCKET s = INVALID_SOCKET;
-        for (const addrinfo* a = found; a && s == INVALID_SOCKET; a = a->ai_next) {
+        int error = WSAEADDRNOTAVAIL;
+        for (const addrinfo* a = found; a && s == INVALID_SOCKET && error != WSAEINTR; a = a->ai_next) {
             s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-            if (s == INVALID_SOCKET) continue;
-            if (connect(s, a->ai_addr, static_cast<int>(a->ai_addrlen)) != 0) {
+            if (s == INVALID_SOCKET) {
+                error = WSAGetLastError();
+                continue;
+            }
+            error = connected && WSAEventSelect(s, connected.get(), FD_CONNECT) == 0 ? 0 : WSAGetLastError();
+            if (error == 0 && connect(s, a->ai_addr, static_cast<int>(a->ai_addrlen)) != 0) {
+                error = WSAGetLastError();
+                if (error == WSAEWOULDBLOCK) {
+                    const HANDLE events[] = {connected.get(), m_ending.get()};
+                    WSANETWORKEVENTS what{};
+                    if (WaitForMultipleObjects(2, events, FALSE, INFINITE) != WAIT_OBJECT_0) {
+                        error = WSAEINTR;  // the session ends
+                    } else {
+                        error = WSAEnumNetworkEvents(s, connected.get(), &what) == 0 ? what.iErrorCode[FD_CONNECT_BIT] : WSAGetLastError();
+                    }
+                }
+            }
+            u_long blocking = 0;
+            if (error == 0 && (WSAEventSelect(s, nullptr, 0) != 0 || ioctlsocket(s, FIONBIO, &blocking) != 0)) error = WSAGetLastError();
+            if (error != 0) {
                 closesocket(s);
                 s = INVALID_SOCKET;
             }
         }
         freeaddrinfo(found);
+        if (s == INVALID_SOCKET) WSASetLastError(error);
         if (s != INVALID_SOCKET) {
             const BOOL on = TRUE;
             setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&on), sizeof on);
@@ -313,6 +342,7 @@ private:
 
     const SOCKET m_control;
     const GUID m_vm;
+    const KernelHandle m_ending{CreateEventW(nullptr, TRUE, FALSE, nullptr)};  // set when the session ends
     std::mutex m_mutex;
     std::condition_variable m_idle;
     std::optional<Target> m_target;
