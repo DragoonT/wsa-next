@@ -562,4 +562,8 @@ BEGIN
     IDS_KM_LOOK_HELP                 "{} turns the camera on and off (press another key to change it). Scroll to change the speed ({})."
     IDS_KM_FREE_CURSOR               "Hold {} for the cursor"
     IDS_KM_KEYS                      "In the game: {} turns the key map on and off, {} opens this editor"
+    IDS_KM_SWIPE                     "Swipe"
+    IDS_KM_TAP_HELP                  "Press its key, or click with a mouse button. Scroll for tap length ({})."
+    IDS_KM_SWIPE_HELP                "Press its key, drag the arrow tip to aim. Scroll to change duration ({} ms)."
+    IDS_KM_HOLD                      "hold"
 END

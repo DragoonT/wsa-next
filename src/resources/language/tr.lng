@@ -567,3 +567,9 @@
 17088={} artık Android'de değil.
 17089=Bu bilgisayarın sürücüleri, WSA çalıştığı sürece Android'de /sdcard/PC içinde.
 17090=Bu bilgisayarın sürücüleri artık Android'de değil.
+
+# Keymapper swipe and short press
+19416=Kaydır
+19417=Tuşuna basın veya fare düğmesiyle tıklayın. Dokunma süresi için kaydırın ({}).
+19418=Tuşuna basın, yön için ok ucunu sürükleyin. Süreyi değiştirmek için kaydırın ({} ms).
+19419=basılı tut

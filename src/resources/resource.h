@@ -572,4 +572,8 @@
 #define IDS_KM_LOOK_HELP                 19413
 #define IDS_KM_FREE_CURSOR               19414
 #define IDS_KM_KEYS                      19415
+#define IDS_KM_SWIPE                     19416
+#define IDS_KM_TAP_HELP                  19417
+#define IDS_KM_SWIPE_HELP                19418
+#define IDS_KM_HOLD                      19419
 #endif

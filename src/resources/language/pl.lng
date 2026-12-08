@@ -567,3 +567,9 @@
 17088={} nie jest już w Androidzie.
 17089=Dyski tego komputera są w Androidzie w /sdcard/PC, gdy działa WSA.
 17090=Dysków tego komputera nie ma już w Androidzie.
+
+# Keymapper swipe and short press
+19416=Przesunięcie
+19417=Naciśnij klawisz albo kliknij przyciskiem myszy. Kółkiem ustawisz czas stuknięcia ({}).
+19418=Naciśnij klawisz i przeciągnij grot strzałki. Kółkiem zmienisz czas gestu ({} ms).
+19419=przytrzymanie

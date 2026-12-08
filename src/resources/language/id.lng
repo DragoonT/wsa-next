@@ -567,3 +567,9 @@
 17088={} tidak lagi ada di Android.
 17089=Drive PC ini ada di Android di /sdcard/PC selama WSA berjalan.
 17090=Drive PC ini tidak lagi ada di Android.
+
+# Keymapper swipe and short press
+19416=Usap
+19417=Tekan tombolnya atau klik dengan tombol mouse. Gulir untuk durasi ketuk ({}).
+19418=Tekan tombolnya, seret ujung panah untuk arah. Gulir untuk mengubah durasi ({} ms).
+19419=tahan

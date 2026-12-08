@@ -44,6 +44,7 @@ constexpr std::array kNamedKeys{
 
 const wchar_t* KindName(ControlKind kind) {
     switch (kind) {
+    case ControlKind::Swipe: return L"swipe";
     case ControlKind::Joystick: return L"joystick";
     case ControlKind::Look: return L"look";
     default: return L"tap";
@@ -142,6 +143,28 @@ Result<Profile> ParseProfile(std::string_view utf8) {
             auto key = KeyOf(item[L"key"], std::format(L"control {}", i + 1));
             if (!key) return Fail(key.error());
             control.key = *key;
+            if (item[L"duration"].kind() != Json::Value::Kind::Null) {
+                const auto d = item[L"duration"].Double();
+                if (!d || *d < 0 || (*d > 0 && *d < kMinTapDurationMs) || *d > kMaxDurationMs)
+                    return Fail(std::format(L"control {}: duration is 0 or {} to {} ms", i + 1, kMinTapDurationMs, kMaxDurationMs));
+                control.durationMs = static_cast<int>(*d + 0.5);
+            }
+        } else if (type == L"swipe") {
+            control.kind = ControlKind::Swipe;
+            auto key = KeyOf(item[L"key"], std::format(L"control {}", i + 1));
+            if (!key) return Fail(key.error());
+            control.key = *key;
+            const auto tx = item[L"toX"].Double(), ty = item[L"toY"].Double();
+            if (!tx || !ty || *tx < 0 || *tx > 1 || *ty < 0 || *ty > 1)
+                return Fail(std::format(L"control {}: toX and toY from 0 to 1", i + 1));
+            control.to = {*tx, *ty};
+            control.durationMs = kDefaultSwipeMs;
+            if (item[L"duration"].kind() != Json::Value::Kind::Null) {
+                const auto d = item[L"duration"].Double();
+                if (!d || *d < kMinSwipeDurationMs || *d > kMaxDurationMs)
+                    return Fail(std::format(L"control {}: duration from {} to {} ms", i + 1, kMinSwipeDurationMs, kMaxDurationMs));
+                control.durationMs = static_cast<int>(*d + 0.5);
+            }
         } else if (type == L"joystick") {
             control.kind = ControlKind::Joystick;
             const auto& keys = item[L"keys"].Items();
@@ -171,7 +194,7 @@ Result<Profile> ParseProfile(std::string_view utf8) {
                 control.sensitivity = *s;
             }
         } else {
-            return Fail(std::format(L"control {}: type is tap, joystick or look", i + 1));
+            return Fail(std::format(L"control {}: type is tap, swipe, joystick or look", i + 1));
         }
         profile.controls.push_back(control);
     }
@@ -186,7 +209,16 @@ std::string WriteProfile(const Profile& profile) {
     Json::Array controls;
     for (const Control& c : profile.controls) {
         Json::Object item{{L"type", KindName(c.kind)}, {L"x", Json::Value::Real(c.at.x)}, {L"y", Json::Value::Real(c.at.y)}};
-        if (c.kind == ControlKind::Tap) item[L"key"] = KeyName(c.key);
+        if (c.kind == ControlKind::Tap) {
+            item[L"key"] = KeyName(c.key);
+            if (c.durationMs > 0) item[L"duration"] = static_cast<std::uint64_t>(c.durationMs);
+        }
+        if (c.kind == ControlKind::Swipe) {
+            item[L"key"] = KeyName(c.key);
+            item[L"toX"] = Json::Value::Real(c.to.x);
+            item[L"toY"] = Json::Value::Real(c.to.y);
+            item[L"duration"] = static_cast<std::uint64_t>(c.durationMs > 0 ? c.durationMs : kDefaultSwipeMs);
+        }
         if (c.kind == ControlKind::Joystick) {
             item[L"keys"] = Json::Array{KeyName(c.up), KeyName(c.left), KeyName(c.down), KeyName(c.right)};
             item[L"radius"] = Json::Value::Real(c.radius);

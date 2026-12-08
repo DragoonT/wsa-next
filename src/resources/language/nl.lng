@@ -567,3 +567,9 @@
 17088={} staat niet meer in Android.
 17089=De stations van deze pc staan in Android op /sdcard/PC zolang WSA draait.
 17090=De stations van deze pc staan niet meer in Android.
+
+# Keymapper swipe and short press
+19416=Vegen
+19417=Druk op de toets of klik met een muisknop. Scroll voor de tikduur ({}).
+19418=Druk op de toets en sleep de pijlpunt voor de richting. Scroll voor de duur ({} ms).
+19419=vasthouden

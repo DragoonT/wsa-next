@@ -567,3 +567,9 @@
 17088={} n'est plus dans Android.
 17089=Les lecteurs de ce PC sont dans Android sous /sdcard/PC tant que WSA fonctionne.
 17090=Les lecteurs de ce PC ne sont plus dans Android.
+
+# Keymapper swipe and short press
+19416=Glisser
+19417=Appuyez sur sa touche ou cliquez avec la souris. Molette pour la durée d’appui ({}).
+19418=Appuyez sur sa touche, faites glisser la pointe de la flèche. Molette pour la durée ({} ms).
+19419=maintenir

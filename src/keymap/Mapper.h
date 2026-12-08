@@ -53,7 +53,12 @@ private:
         bool latched = false;  // was asked for since the last frame (a tap shorter than a frame still touches)
         bool down = false;     // as last sent
         bool relift = false;   // lift for one frame, then down again at the anchor
-        Point anchor, target, sent;
+        bool timed = false;    // lifts automatically after durationMs (short tap or swipe)
+        bool swipe = false;    // interpolates from anchor to swipeEnd over durationMs
+        bool arrived = false;  // swipe reached swipeEnd; lift on the next frame
+        Point anchor, target, sent, swipeEnd;
+        std::uint64_t startedAt = 0;
+        std::uint64_t durationMs = 0;
         int owner = -1;        // tap slots: the control holding it, or kPointer
     };
     static constexpr std::size_t kJoystick = 0, kLook = 1, kFirstTap = 2;
@@ -66,6 +71,7 @@ private:
 
     Profile m_profile;
     std::array<Finger, Touch::kSlots> m_fingers{};
+    std::vector<bool> m_controlHeld;  // per-control physical key state (ignores keyboard auto-repeat for timed taps & swipes)
     bool m_enabled = true;
     bool m_toggleHeld = false;
     bool m_free = false;        // the cursor is freed (freeCursor held)

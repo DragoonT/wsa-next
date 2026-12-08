@@ -567,3 +567,9 @@
 17088={} už v Androidu není.
 17089=Disky tohoto počítače jsou v Androidu v /sdcard/PC, dokud běží WSA.
 17090=Disky tohoto počítače už v Androidu nejsou.
+
+# Keymapper swipe and short press
+19416=Přejetí
+19417=Stiskněte jeho klávesu nebo klikněte tlačítkem myši. Kolečkem upravíte délku stisku ({}).
+19418=Stiskněte jeho klávesu, tažením hrotu šipky nastavte směr. Kolečkem změníte délku ({} ms).
+19419=podržení

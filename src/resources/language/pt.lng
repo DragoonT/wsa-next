@@ -567,3 +567,9 @@
 17088={} não está mais no Android.
 17089=As unidades deste PC estão no Android em /sdcard/PC enquanto o WSA estiver em execução.
 17090=As unidades deste PC não estão mais no Android.
+
+# Keymapper swipe and short press
+19416=Deslizar
+19417=Prima a tecla ou clique com o rato. Use a roda para a duração do toque ({}).
+19418=Prima a tecla e arraste a ponta da seta. Use a roda para mudar a duração ({} ms).
+19419=manter

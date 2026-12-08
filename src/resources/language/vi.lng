@@ -567,3 +567,9 @@
 17088={} không còn trong Android.
 17089=Các ổ đĩa của PC này có trong Android tại /sdcard/PC khi WSA đang chạy.
 17090=Các ổ đĩa của PC này không còn trong Android.
+
+# Keymapper swipe and short press
+19416=Vuốt
+19417=Nhấn phím hoặc nhấp nút chuột. Cuộn để chỉnh thời lượng chạm ({}).
+19418=Nhấn phím và kéo đầu mũi tên để chỉnh hướng. Cuộn để đổi thời lượng ({} ms).
+19419=giữ

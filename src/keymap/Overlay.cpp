@@ -28,7 +28,19 @@ constexpr D2D1_COLOR_F kButtonOff = Ui::Rgb(0x2C2C2C, 0.55f);
 constexpr D2D1_COLOR_F kSave = Ui::Rgb(0x1F8F55);
 
 enum class Mode { Hidden, Play, Edit };
-enum class Action { AddTap, AddJoystick, AddLook, Hints, Delete, Cancel, Save };
+enum class Action { AddTap, AddSwipe, AddJoystick, AddLook, Hints, Delete, Cancel, Save };
+
+int StepDurationMs(int current, bool up, bool allowZero) noexcept {
+    if (up) {
+        if (current <= 0) return kMinSwipeDurationMs;
+        const int step = current < 200 ? 10 : current < 500 ? 20 : 50;
+        return std::min(kMaxDurationMs, ((current / step) + 1) * step);
+    }
+    if (current <= kMinSwipeDurationMs) return allowZero ? 0 : kMinSwipeDurationMs;
+    const int step = current > 500 ? 50 : current > 200 ? 20 : 10;
+    const int next = ((current - 1) / step) * step;
+    return next < kMinSwipeDurationMs ? (allowZero ? 0 : kMinSwipeDurationMs) : next;
+}
 
 struct ToolButton {
     D2D1_RECT_F rect{};
@@ -56,8 +68,9 @@ std::wstring KeyLabel(unsigned key) {
 }
 
 bool SameControl(const Control& a, const Control& b) noexcept {
-    return a.kind == b.kind && a.at.x == b.at.x && a.at.y == b.at.y && a.key == b.key && a.up == b.up && a.left == b.left &&
-           a.down == b.down && a.right == b.right && a.radius == b.radius && a.sensitivity == b.sensitivity;
+    return a.kind == b.kind && a.at.x == b.at.x && a.at.y == b.at.y && a.to.x == b.to.x && a.to.y == b.to.y &&
+           a.key == b.key && a.up == b.up && a.left == b.left && a.down == b.down && a.right == b.right &&
+           a.radius == b.radius && a.sensitivity == b.sensitivity && a.durationMs == b.durationMs;
 }
 
 bool SameProfile(const Profile& a, const Profile& b) noexcept {
@@ -94,8 +107,9 @@ struct Overlay::Impl {
     int selected = -1;
     int assign = -1;  // the joystick key asked for: 0 up, 1 left, 2 down, 3 right; -1 none
     int dragging = -1;
+    bool draggingEnd = false;  // true while dragging a Swipe control's arrow endpoint
     POINT dragFrom{};
-    Point dragOrigin;
+    Point dragOrigin, dragEndOrigin;
     bool dragMoved = false, wasSelected = false;
     std::vector<ToolButton> toolbar;
 
@@ -171,6 +185,14 @@ struct Overlay::Impl {
         c.Text(label, {at.x - half, at.y - radius, at.x + half, at.y + radius}, Font::Label, Ui::White(alpha), Ui::Align::Center);
     }
 
+    void DrawDurationTag(Canvas& c, D2D1_POINT_2F at, float r, int ms, float alpha) {
+        const std::wstring tag = std::format(L"{} ms", ms);
+        const float half = c.Width(tag, Font::Caption) / 2 + fonts.F(6);
+        const D2D1_RECT_F pill{at.x - half, at.y + r + fonts.F(4), at.x + half, at.y + r + fonts.F(20)};
+        c.Fill(pill, Ui::Black(0.6f * alpha), fonts.F(8));
+        c.Text(tag, pill, Font::Caption, Ui::White(alpha), Ui::Align::Center);
+    }
+
     void DrawControl(Canvas& c, const Control& ctl, float alpha, bool chosen) {
         const D2D1_POINT_2F at = Pos(ctl.at);
         const float r = TapRadius();
@@ -186,6 +208,34 @@ struct Overlay::Impl {
             } else {
                 c.Text(ctl.key ? KeyLabel(ctl.key) : L"?", rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
             }
+            if (ctl.durationMs > 0) DrawDurationTag(c, at, r, ctl.durationMs, alpha);
+            break;
+        }
+        case ControlKind::Swipe: {
+            const D2D1_POINT_2F to = Pos(ctl.to);
+            const float dx = to.x - at.x, dy = to.y - at.y;
+            const float len = std::hypot(dx, dy);
+            const float endR = fonts.F(chosen ? 8.0f : 6.0f);
+            if (len > fonts.F(6)) {
+                const float ux = dx / len, uy = dy / len;
+                const D2D1_POINT_2F tip{to.x - ux * endR, to.y - uy * endR};
+                c.Line(at, tip, edge, fonts.F(chosen ? 2.6f : 1.8f));
+                const float head = fonts.F(10);
+                const float px = -uy, py = ux;
+                c.Line(tip, {tip.x - ux * head + px * (head * 0.55f), tip.y - uy * head + py * (head * 0.55f)}, edge, fonts.F(chosen ? 2.4f : 1.7f));
+                c.Line(tip, {tip.x - ux * head - px * (head * 0.55f), tip.y - uy * head - py * (head * 0.55f)}, edge, fonts.F(chosen ? 2.4f : 1.7f));
+            }
+            c.Circle(to, endR, chosen ? kGreen : Ui::Black(0.55f * alpha));
+            Ring(to, endR, edge, fonts.F(1.4f));
+            const D2D1_RECT_F rect = TapRect(c, ctl);
+            c.Fill(rect, Ui::Black(0.55f * alpha), r);
+            target->DrawRoundedRectangle(D2D1::RoundedRect(rect, r, r), Brush(edge), stroke);
+            if (ctl.key == VK_LBUTTON || ctl.key == VK_RBUTTON || ctl.key == VK_MBUTTON) {
+                DrawMouse(c, at, ctl.key, alpha);
+            } else {
+                c.Text(ctl.key ? KeyLabel(ctl.key) : L"?", rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
+            }
+            if (mode == Mode::Edit) DrawDurationTag(c, at, r, ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs, alpha);
             break;
         }
         case ControlKind::Joystick: {
@@ -227,6 +277,7 @@ struct Overlay::Impl {
         const Profile& p = *edit;
         const auto has = [&](ControlKind kind) { return std::ranges::any_of(p.controls, [kind](const Control& x) { return x.kind == kind; }); };
         toolbar.push_back({{}, Action::AddTap, L"+  " + Text::Get(IDS_KM_TAP)});
+        toolbar.push_back({{}, Action::AddSwipe, L"+  " + Text::Get(IDS_KM_SWIPE)});
         toolbar.push_back({{}, Action::AddJoystick, L"+  " + Text::Get(IDS_KM_JOYSTICK), !has(ControlKind::Joystick)});
         toolbar.push_back({{}, Action::AddLook, L"+  " + Text::Get(IDS_KM_LOOK), !has(ControlKind::Look)});
         toolbar.push_back({{}, Action::Hints, Text::Get(IDS_KM_HINTS), true, p.hints, true});
@@ -275,7 +326,10 @@ struct Overlay::Impl {
         if (selected < 0) return Text::Get(IDS_KM_HELP);
         const Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
         switch (ctl.kind) {
-        case ControlKind::Tap: return Text::Get(IDS_KM_PRESS_KEY);
+        case ControlKind::Tap:
+            return Text::Format(IDS_KM_TAP_HELP, ctl.durationMs > 0 ? std::format(L"{} ms", ctl.durationMs) : Text::Get(IDS_KM_HOLD));
+        case ControlKind::Swipe:
+            return Text::Format(IDS_KM_SWIPE_HELP, ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs);
         case ControlKind::Joystick: return assign >= 0 ? Text::Get(IDS_KM_PRESS_UP + static_cast<UINT>(assign)) : Text::Get(IDS_KM_JOYSTICK_HELP);
         case ControlKind::Look: return Text::Format(IDS_KM_LOOK_HELP, KeyLabel(ctl.key), std::format(L"{:.1f}", ctl.sensitivity));
         }
@@ -378,21 +432,35 @@ struct Overlay::Impl {
 
     // The editor.
 
-    int HitControl(D2D1_POINT_2F p) {
+    struct Hit {
+        int index = -1;
+        bool endHandle = false;
+    };
+
+    Hit HitControl(D2D1_POINT_2F p) {
         Canvas canvas(*target.Get(), fonts);  // measures only
+        // Check swipe arrow endpoints first so grabbing the tip always works even on short swipes.
+        const float tipReach = fonts.F(13);
+        for (int i = static_cast<int>(edit->controls.size()) - 1; i >= 0; --i) {
+            const Control& ctl = edit->controls[static_cast<std::size_t>(i)];
+            if (ctl.kind != ControlKind::Swipe) continue;
+            const D2D1_POINT_2F to = Pos(ctl.to);
+            const float dx = p.x - to.x, dy = p.y - to.y;
+            if (dx * dx + dy * dy <= tipReach * tipReach) return {i, true};
+        }
         for (int i = static_cast<int>(edit->controls.size()) - 1; i >= 0; --i) {
             const Control& ctl = edit->controls[static_cast<std::size_t>(i)];
             const D2D1_POINT_2F at = Pos(ctl.at);
             const float dx = p.x - at.x, dy = p.y - at.y;
-            if (ctl.kind == ControlKind::Tap) {
+            if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe) {
                 const D2D1_RECT_F r = TapRect(canvas, ctl);
-                if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) return i;
+                if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) return {i, false};
             } else {
                 const float reach = ctl.kind == ControlKind::Joystick ? JoyRadius(ctl) + fonts.F(13) : TapRadius();
-                if (dx * dx + dy * dy <= reach * reach) return i;
+                if (dx * dx + dy * dy <= reach * reach) return {i, false};
             }
         }
-        return -1;
+        return {};
     }
 
     Point FreeSpot(Point from) const {
@@ -409,6 +477,12 @@ struct Overlay::Impl {
         switch (action) {
         case Action::AddTap:
             c.at = FreeSpot({0.5, 0.5});
+            break;
+        case Action::AddSwipe:
+            c.kind = ControlKind::Swipe;
+            c.at = FreeSpot({0.42, 0.5});
+            c.to = {std::min(0.95, c.at.x + 0.16), c.at.y};
+            c.durationMs = kDefaultSwipeMs;
             break;
         case Action::AddJoystick:
             c.kind = ControlKind::Joystick;
@@ -443,7 +517,7 @@ struct Overlay::Impl {
         // Not the toggle, and only keys a key map file can name (it would not load again).
         if (selected < 0 || KeyMatches(edit->toggle, key) || KeyName(key).empty()) return;
         Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
-        if (ctl.kind == ControlKind::Tap) {
+        if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe) {
             ctl.key = key;
         } else if (ctl.kind == ControlKind::Look) {
             // Left and right are the game's (fire, aim); the free-cursor key frees the cursor.
@@ -462,11 +536,14 @@ struct Overlay::Impl {
         if (!edit) return;
         std::optional<Profile> result;
         if (save) {
-            std::erase_if(edit->controls, [](const Control& c) { return c.kind == ControlKind::Tap && !c.key; });  // never given a key
+            std::erase_if(edit->controls, [](const Control& c) {
+                return (c.kind == ControlKind::Tap || c.kind == ControlKind::Swipe) && !c.key;
+            });  // never given a key
             result = std::move(*edit);
         }
         edit.reset();
         selected = assign = dragging = -1;
+        draggingEnd = false;
         if (GetCapture() == hwnd) ReleaseCapture();
         mode = Mode::Hidden;
         if (hwnd) ShowWindow(hwnd, SW_HIDE);
@@ -501,14 +578,17 @@ struct Overlay::Impl {
                     return true;
                 }
             }
-            const int hit = target ? HitControl(p) : -1;
-            wasSelected = hit >= 0 && hit == selected;
-            if (hit != selected) assign = -1;
-            selected = hit;
-            if (hit >= 0) {
-                dragging = hit;
+            const Hit hit = target ? HitControl(p) : Hit{};
+            wasSelected = hit.index >= 0 && hit.index == selected && !hit.endHandle;
+            if (hit.index != selected) assign = -1;
+            selected = hit.index;
+            if (hit.index >= 0) {
+                dragging = hit.index;
+                draggingEnd = hit.endHandle;
                 dragFrom = pt;
-                dragOrigin = edit->controls[static_cast<std::size_t>(hit)].at;
+                const Control& ctl = edit->controls[static_cast<std::size_t>(hit.index)];
+                dragOrigin = ctl.at;
+                dragEndOrigin = ctl.to;
                 dragMoved = false;
                 SetCapture(hwnd);
             }
@@ -519,20 +599,44 @@ struct Overlay::Impl {
             if (dragging < 0) return true;
             if (!dragMoved && std::abs(pt.x - dragFrom.x) + std::abs(pt.y - dragFrom.y) < fonts.S(4)) return true;
             dragMoved = true;
-            Point& at = edit->controls[static_cast<std::size_t>(dragging)].at;
-            at.x = std::clamp(dragOrigin.x + (pt.x - dragFrom.x) / static_cast<double>(W()), 0.0, 1.0);
-            at.y = std::clamp(dragOrigin.y + (pt.y - dragFrom.y) / static_cast<double>(H()), 0.0, 1.0);
+            Control& ctl = edit->controls[static_cast<std::size_t>(dragging)];
+            const double dx = (pt.x - dragFrom.x) / static_cast<double>(W());
+            const double dy = (pt.y - dragFrom.y) / static_cast<double>(H());
+            if (draggingEnd && ctl.kind == ControlKind::Swipe) {
+                ctl.to.x = std::clamp(dragEndOrigin.x + dx, 0.0, 1.0);
+                ctl.to.y = std::clamp(dragEndOrigin.y + dy, 0.0, 1.0);
+            } else if (ctl.kind == ControlKind::Swipe) {
+                const double minDx = std::max(-dragOrigin.x, -dragEndOrigin.x);
+                const double maxDx = std::min(1.0 - dragOrigin.x, 1.0 - dragEndOrigin.x);
+                const double minDy = std::max(-dragOrigin.y, -dragEndOrigin.y);
+                const double maxDy = std::min(1.0 - dragOrigin.y, 1.0 - dragEndOrigin.y);
+                const double cdx = std::clamp(dx, minDx, maxDx);
+                const double cdy = std::clamp(dy, minDy, maxDy);
+                ctl.at = {dragOrigin.x + cdx, dragOrigin.y + cdy};
+                ctl.to = {dragEndOrigin.x + cdx, dragEndOrigin.y + cdy};
+            } else {
+                ctl.at.x = std::clamp(dragOrigin.x + dx, 0.0, 1.0);
+                ctl.at.y = std::clamp(dragOrigin.y + dy, 0.0, 1.0);
+            }
             Render();
             return true;
         }
         case WM_LBUTTONUP: {
             if (dragging < 0) return true;
             const bool click = !dragMoved;
+            const bool wasEnd = draggingEnd;
             dragging = -1;
+            draggingEnd = false;
             ReleaseCapture();
-            // A click on a chosen button gives it the left mouse button.
-            if (click && wasSelected && edit->controls[static_cast<std::size_t>(selected)].kind == ControlKind::Tap) Bind(VK_LBUTTON);
-            else Render();
+            // A click on a chosen button or swipe start gives it the left mouse button.
+            if (click && wasSelected && !wasEnd) {
+                const ControlKind kind = edit->controls[static_cast<std::size_t>(selected)].kind;
+                if (kind == ControlKind::Tap || kind == ControlKind::Swipe) {
+                    Bind(VK_LBUTTON);
+                    return true;
+                }
+            }
+            Render();
             return true;
         }
         case WM_RBUTTONUP:
@@ -542,7 +646,7 @@ struct Overlay::Impl {
                                     : message == WM_MBUTTONUP ? VK_MBUTTON
                                     : GET_XBUTTON_WPARAM(wp) == XBUTTON2 ? VK_XBUTTON2
                                                                          : VK_XBUTTON1;
-            if (selected >= 0 && target && HitControl(p) == selected) Bind(button);
+            if (selected >= 0 && target && HitControl(p).index == selected) Bind(button);
             result = message == WM_XBUTTONUP ? TRUE : 0;
             return true;
         }
@@ -596,6 +700,7 @@ void Overlay::Edit(const GameWindow& game, Profile profile) {
     profile.package = game.package;
     m->edit = std::move(profile);
     m->selected = m->assign = m->dragging = -1;
+    m->draggingEnd = false;
     m->game = game;
     m->mode = Mode::Edit;
     m->looking = false;
@@ -635,6 +740,9 @@ bool Overlay::EditorWheel(POINT screen, int delta) {
     if (m->selected >= 0) {
         Control& ctl = m->edit->controls[static_cast<std::size_t>(m->selected)];
         const double step = delta > 0 ? 1.08 : 1 / 1.08;
+        if (ctl.kind == ControlKind::Tap) ctl.durationMs = StepDurationMs(ctl.durationMs, delta > 0, true);
+        if (ctl.kind == ControlKind::Swipe)
+            ctl.durationMs = StepDurationMs(ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs, delta > 0, false);
         if (ctl.kind == ControlKind::Joystick) ctl.radius = std::clamp(ctl.radius * step, 0.03, 0.5);
         if (ctl.kind == ControlKind::Look) ctl.sensitivity = std::clamp(ctl.sensitivity * step, 0.1, 20.0);
         m->Render();

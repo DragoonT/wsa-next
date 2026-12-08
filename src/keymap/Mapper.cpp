@@ -23,7 +23,7 @@ std::uint16_t Scale(double pixel, LONG size) {
 
 }  // namespace
 
-Mapper::Mapper(Profile profile) : m_profile(std::move(profile)) {
+Mapper::Mapper(Profile profile) : m_profile(std::move(profile)), m_controlHeld(m_profile.controls.size(), false) {
     for (const Control& c : m_profile.controls) {
         if (c.kind == ControlKind::Joystick) m_fingers[kJoystick].anchor = m_fingers[kJoystick].target = c.at;
         if (c.kind == ControlKind::Look) m_fingers[kLook].anchor = m_fingers[kLook].target = c.at;
@@ -100,18 +100,67 @@ bool Mapper::Button(unsigned key, bool down) {
             taken = true;
         } else if (c.kind == ControlKind::Tap && KeyMatches(c.key, key)) {
             taken = true;
-            Finger* f = TapFinger(i);
-            if (down) {
+            const auto idx = static_cast<std::size_t>(i);
+            if (c.durationMs > 0) {
+                if (down && !m_controlHeld[idx]) {
+                    Finger* f = TapFinger(i);
+                    if (!f) {
+                        f = FreeTapFinger();
+                        if (!f) {
+                            m_controlHeld[idx] = true;
+                            continue;
+                        }
+                        f->owner = i;
+                    }
+                    f->relift = f->down;
+                    f->anchor = f->target = c.at;
+                    f->timed = true;
+                    f->swipe = false;
+                    f->arrived = false;
+                    f->startedAt = 0;
+                    f->durationMs = static_cast<std::uint64_t>(c.durationMs);
+                    f->want = f->latched = true;
+                }
+                m_controlHeld[idx] = down;
+            } else {
+                Finger* f = TapFinger(i);
+                if (down) {
+                    if (!f) {
+                        f = FreeTapFinger();
+                        if (!f) continue;
+                        f->owner = i;
+                        f->anchor = f->target = c.at;
+                    }
+                    f->timed = f->swipe = f->arrived = false;
+                    f->want = f->latched = true;
+                } else if (f) {
+                    f->want = false;
+                }
+            }
+        } else if (c.kind == ControlKind::Swipe && KeyMatches(c.key, key)) {
+            taken = true;
+            const auto idx = static_cast<std::size_t>(i);
+            if (down && !m_controlHeld[idx]) {
+                Finger* f = TapFinger(i);
                 if (!f) {
                     f = FreeTapFinger();
-                    if (!f) continue;
+                    if (!f) {
+                        m_controlHeld[idx] = true;
+                        continue;
+                    }
                     f->owner = i;
-                    f->anchor = f->target = c.at;
                 }
+                f->relift = f->down;
+                f->anchor = f->target = c.at;
+                f->swipeEnd = c.to;
+                f->timed = true;
+                f->swipe = true;
+                f->arrived = false;
+                f->startedAt = 0;
+                f->durationMs = static_cast<std::uint64_t>(c.durationMs > 0 ? c.durationMs : kDefaultSwipeMs);
                 f->want = f->latched = true;
-            } else if (f) {
-                f->want = false;
             }
+            m_controlHeld[idx] = down;
         }
     }
     return taken;
@@ -169,8 +218,26 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
         }
     }
 
+    const std::uint64_t now = GetTickCount64();
     for (std::size_t s = 0; s < m_fingers.size(); ++s) {
         Finger& f = m_fingers[s];
+        if (s >= kFirstTap && f.down && !f.relift && f.timed) {
+            if (f.swipe) {
+                if (f.arrived) {
+                    f.want = false;
+                } else {
+                    const double elapsed = static_cast<double>(now - f.startedAt);
+                    const double t = f.durationMs > 0 ? std::clamp(elapsed / static_cast<double>(f.durationMs), 0.0, 1.0) : 1.0;
+                    f.target = {f.anchor.x + (f.swipeEnd.x - f.anchor.x) * t, f.anchor.y + (f.swipeEnd.y - f.anchor.y) * t};
+                    if (t >= 1.0) {
+                        f.target = f.swipeEnd;
+                        f.arrived = true;
+                    }
+                }
+            } else if (now - f.startedAt >= f.durationMs) {
+                f.want = false;
+            }
+        }
         Touch::Contact contact;
         contact.slot = static_cast<std::uint8_t>(s);
         const auto place = [&](const Point& p) {
@@ -187,6 +254,10 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             place(f.anchor);
             f.down = true;
             f.latched = false;
+            if (f.timed) {
+                f.startedAt = now;
+                f.arrived = false;
+            }
             frame.push_back(contact);
         } else if (f.down && (f.target.x != f.sent.x || f.target.y != f.sent.y)) {
             contact.flags = Touch::kDown;
@@ -196,7 +267,10 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
         } else {
             f.latched = false;
         }
-        if (s >= kFirstTap && !f.down && !f.want && !f.latched) f.owner = -1;  // the tap's slot is free again
+        if (s >= kFirstTap && !f.down && !f.want && !f.latched) {  // the tap's slot is free again
+            f.owner = -1;
+            f.timed = f.swipe = f.arrived = false;
+        }
     }
     return frame;
 }
@@ -206,7 +280,8 @@ bool Mapper::Busy() const noexcept {
 }
 
 void Mapper::Reset() {
-    for (Finger& f : m_fingers) f.want = f.latched = false;
+    for (Finger& f : m_fingers) f.want = f.latched = f.timed = f.swipe = f.arrived = false;
+    std::ranges::fill(m_controlHeld, false);
     m_up = m_left = m_down = m_right = false;
     m_free = m_camera = false;
     m_lookX = m_lookY = 0;
