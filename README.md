@@ -137,7 +137,7 @@ Then, in Termux (or `adb shell`):
 Every time, Windows shows a Windows Hello dialog with the app and the command. Touch the
 fingerprint reader (or type the PIN) and the command runs; cancel and it does not. Apps that
 ask for root by themselves (file managers, AdAway) look for `su`: also turn on
-**Android › Root and Windows Hello › su for root apps** (`elevation su on`). Prefer Magisk? **Android › Root and Windows Hello › Magisk: su,
+**Android › Root and Windows Hello › 'SU' for root apps** (`elevation su on`). Prefer Magisk? **Android › Root and Windows Hello › Magisk: su,
 Zygisk and modules** (`elevation magisk on`) fetches the official Magisk and Android starts it at
 every boot (see [Magisk mode](#magisk-mode)).
 
@@ -185,7 +185,11 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Notifications as Windows toasts | works |
 | Clipboard Windows to Android | works |
 | Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Files and drives › Share Windows folders**; off by default) |
+| Android's storage as a drive in Windows (`Z:`) | works on Windows 11 24H2 and later: **Android › Files and drives › Android's storage as a drive in Windows** (`android-drive on`, off by default), see [Files and drives](#files-and-drives-in-both-directions) |
+| Windows drives and folders in Android (`/sdcard/PC`) | works on Windows 10 and 11: **Windows drives in Android** and **Windows folders in Android** in the same submenu (`windows-folders`), with the user's rights, not an administrator's |
 | Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works |
+| Wi-Fi as Windows sees it | works, read-only: apps see the Wi-Fi network Windows is connected to (`VirtWifi` on a cable) and the access points of Windows' scans (see [Network](#network-the-windows-wi-fi-state-and-the-windows-proxy)) |
+| The Windows proxy for Android's apps | works: **Android › Windows integration › Android uses the Windows proxy** (`proxy on`, off by default), also a proxy that listens only on the PC |
 | GPU: OpenGL ES 3.0 through gfxstream and ANGLE M154 (built from source) to Direct3D 11 | works |
 | GPU: OpenGL ES 3.1 through ANGLE's Vulkan backend on the same GPU, and Vulkan 1.2 for Android apps through Mesa Dozen (built from source) to Direct3D 12 | experimental, off by default: **Android › Performance and graphics › OpenGL ES 3.1 (experimental)** (`gles31 on`) and **Android › Performance and graphics › Vulkan for Android apps (experimental)** (`vulkan-apps on`), see [Host graphics libraries](#host-graphics-libraries); 3DMark Sling Shot Extreme (ES 3.1) and Wild Life (Vulkan) run |
 | Hardware video decoding (H.264, HEVC, VP9, AV1 through the Windows host) | works, in Chrome too from Android 15.0.20261202 (Chrome stopped at the first frame before) |
@@ -198,8 +202,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
-| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick and camera look controls onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keyboard and mouse in games** or `WSA-Next.exe keymapper on|off` |
-| Hide Android apps from Windows | **Android › Windows integration › Show Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
+| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick and camera look controls onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
+| Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
@@ -280,6 +284,11 @@ WSA-Next.exe elevation [on|off]      root for Android apps, every request confir
 WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
+WSA-Next.exe android-drive [on|off]  Android's storage as a drive in Windows (Windows 11 24H2 or later)
+WSA-Next.exe windows-folders [drives on|off | add <folder> | remove <folder>]
+                                     Windows drives and folders in Android, at /sdcard/PC
+WSA-Next.exe share [--package <package>] <file>...
+                                     hand files to an Android app (Explorer: Send to > Android app)
 WSA-Next.exe auto-stop [on|off]      stop WSA as soon as the last Android window closes
 WSA-Next.exe keep-running [on|off]   keep Android running in the background until WSA is stopped
 WSA-Next.exe proxy [on|off]          Android follows the proxy Windows uses (status: the proxy found now)
@@ -305,6 +314,7 @@ WSA-Next.exe settings                open Android's own settings (networks, the 
 WSA-Next.exe files                   open Android's own file manager (Downloads, shared storage, /sdcard/PC)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard
                                      and Google's page in the browser (starts Android when needed)
+WSA-Next.exe refresh-google-play     clear Google Play's cached verdict after Google accepted the device ID
 WSA-Next.exe modem                   the PC's modem as Android sees it (SIM, network, stored messages)
 WSA-Next.exe lng-export|lng-check    language files (see Languages)
 ```
@@ -380,19 +390,8 @@ shows the same choice; it takes effect at once, also while Android runs. Turning
 the mode that was set before ("As needed" or "Partially running"). The two options exclude each
 other: turning one on turns the other off.
 
-**Android › Windows integration › Android uses the Windows proxy** (or `proxy on`, off by default) gives Android the
-proxy Windows uses. WSA's network goes around a proxy set in Windows, so behind a company proxy,
-or where only a proxy reaches Google, Android's apps stayed offline. With the option on, while
-Windows uses an HTTP proxy (set by hand in Settings › Network › Proxy, by a setup script, or found
-by automatic detection), Android has `127.0.0.1:41080` as its global proxy: `wsa-proxy` in
-Android hands every connection apps make there to the background host over vsock, and the host
-takes it to the proxy the way Windows reaches it, whatever WSA's network mode, also when the proxy
-listens only on Windows' own `127.0.0.1` (Clash, v2rayN and the like). The host follows Windows'
-proxy settings and network changes through registry and address-change notifications, and
-Android's global proxy goes away when Windows uses none, when the option is turned off and when
-the host stops. Apps that use Android's proxy settings follow it (browsers, WebView, Google Play
-and most apps); a SOCKS-only proxy is not an HTTP proxy and is not used. `proxy` alone shows the
-setting and the proxy Windows uses now.
+**Android › Windows integration › Android uses the Windows proxy** (or `proxy on`, off by default)
+gives Android the proxy Windows uses (see [Network](#network-the-windows-wi-fi-state-and-the-windows-proxy)).
 
 The window is only for installing and settings; Bluetooth, Windows Hello and root for Android
 live in the background host (`host --background`, started at logon), so closing the window
@@ -442,6 +441,23 @@ a newer file offers **Update** with both versions shown, the same version **Rein
 older one only a warning, since Android does not replace an app with an older version and the
 file would travel for nothing. With Android off, the dialog asks nothing and simply installs.
 
+```mermaid
+%%{init: {"flowchart": {"curve": "basis"}} }%%
+flowchart LR
+    classDef win fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f0f9ff
+    classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
+    classDef you fill:#2e1065,stroke:#a78bfa,stroke-width:2px,color:#ffffff
+
+    F(["Double click<br/>.apk · .apks · .apkm · .xapk"]):::you --> O(["WSA-Next.exe open-apk<br/>not elevated · reads the file"]):::win
+    O -->|"named pipe · this session"| H(["background host<br/>elevated · same user only"]):::win
+    H -->|"vsock WSAP · starts Android when off"| E(["wsa-elevated<br/>Windows host connections only"]):::droid
+    E --> X(["wsa-elevate-exec --install<br/>/data/local/tmp"]):::droid
+    X --> PM(["package manager<br/>OBB files to Android/obb"]):::droid
+    PM -.->|"answer and progress"| O
+```
+
+In detail:
+
 ```
 WSA-Next.exe open-apk <file> (not elevated)
     reads the file itself and streams its bytes through the named pipe WSA-Next.Apk.<session>
@@ -471,6 +487,111 @@ deflated entries are read without any library beyond Mark Adler's `puff` (zlib l
 key is refused by Android, which says so in the dialog. `install-apk` does the same on the
 command line (elevated it reaches Android without the host), and `apk-info` shows what a file
 holds without installing it.
+
+### Files and drives in both directions
+
+Three ways, all in **Android › Files and drives**. They go over vsock or virtiofs whatever WSA's
+network mode, and nothing outside the PC reaches them.
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis"}} }%%
+flowchart LR
+    classDef win fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f0f9ff
+    classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
+
+    subgraph WINSIDE["Windows"]
+        Z(["drive Z:<br/>share Android on 127.0.0.1"]):::win
+        P9(["Windows' Plan9 file server<br/>user's rights, not admin"]):::win
+        UF(["your user folder"]):::win
+    end
+    subgraph DROIDSIDE["Android"]
+        SD(["/sdcard<br/>kernel ksmbd · wsa-smbd"]):::droid
+        PC(["/sdcard/PC/C · /sdcard/PC/name<br/>wsa-folders · 9P2000.L"]):::droid
+        WF(["/sdcard/Windows"]):::droid
+    end
+    Z <-->|"SMB relayed by the host · vsock WSSM"| SD
+    P9 <-->|"vsock WSP9 · mounts told over WSFD"| PC
+    UF <-->|"virtiofs · WSA's Share user folders"| WF
+```
+
+| Direction | How it works |
+|---|---|
+| Android's storage as `Z:` in Windows (**Android's storage as a drive in Windows**, `android-drive on`, off by default) | `wsa-smbd` hands `/sdcard` to the kernel's SMB server (`ksmbd`), which listens on Android's loopback only. The background host turns it on over vsock `WSSM` with the NT hash of a password derived from the seed DPAPI keeps for this Windows user (nobody types it, it is stored nowhere), listens on `127.0.0.1` on a port Windows picks, relays each connection to Android over vsock, and maps `\\127.0.0.1\Android` to a free drive letter in the user's own logon session. Files copied from Windows reach `MediaStore` at once (`frameworks/base` 0013). SMB on a port other than 445 needs Windows 11 24H2 (build 26100). |
+| Windows drives and folders in Android (**Windows drives in Android**, **Windows folders in Android › Add a folder…**, `windows-folders`) | The host starts Windows' own file server for virtual machines, the Plan9 server WSL's drvfs uses (`vp9fs.dll`), for WSA's VM on vsock `WSP9`, in a process of its own with the user's rights but not an administrator's: Android reaches files as the user would in Explorer, whatever runs as root in Android. `wsa-folders` learns over vsock `WSFD` what to mount with 9P2000.L: drives at `/sdcard/PC/C`, `/sdcard/PC/D`..., folders at `/sdcard/PC/<name>`. The media scan stays out of `/sdcard/PC` (`MediaProvider` 0001). Works on Windows 10 and 11. |
+| Your Windows user folder as `/sdcard/Windows` (**Share Windows folders**, `share-folders on`) | WSA's own "Share user folders" over virtiofs, off by default and hidden among WSA's experimental features. Android restarts to take it; **Open the shared folder** opens it in Explorer. |
+
+Explorer's **Send to › Android app** (or `share`) hands files to an Android app the way Android
+shares files.
+
+### Network: the Windows Wi-Fi state and the Windows proxy
+
+WSA gives Android an Ethernet interface that apps see as Wi-Fi, with Windows' metered and
+roaming state (`packages/modules/Connectivity` 0001). The Wi-Fi bridge goes further and stays
+read-only: `WSA-Next.exe` reads Windows' Wi-Fi through WlanApi and sends `wsa-wifi` (vsock
+`WSWF`) the connection whenever it changes and the access points of Windows' scans with their raw
+802.11 information elements. `WifiManager` then reports that network (`VirtWifi` on a PC on a
+cable), and apps that scan get Windows' access points (`packages/modules/Wifi` 0001-0003).
+Nothing in Android changes Windows' Wi-Fi.
+
+WSA's network goes around a proxy set in Windows, so behind a company proxy, or where only a
+proxy reaches Google, Android's apps stayed offline. **Android › Windows integration › Android
+uses the Windows proxy** (or `proxy on`, off by default) changes that:
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis"}} }%%
+flowchart LR
+    classDef win fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f0f9ff
+    classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
+    classDef net fill:#2e1065,stroke:#a78bfa,stroke-width:1.5px,color:#ede9fe
+
+    APP(["Android app<br/>browser · WebView · Google Play"]):::droid -->|"HTTP and CONNECT"| WP(["wsa-proxy<br/>global proxy 127.0.0.1:41080"]):::droid
+    WP -->|"vsock WSPD · one connection each"| H(["background host<br/>follows Windows' proxy settings"]):::win
+    H -->|"as Windows reaches it"| P(["the proxy Windows uses<br/>manual · script · detected · 127.0.0.1"]):::net
+    P --> NET(["Internet"]):::net
+    H -.->|"vsock WSPX · proxy on or gone"| WP
+```
+
+While Windows uses an HTTP proxy (set by hand in Settings › Network › Proxy, by a setup script,
+or found by automatic detection), Android has `127.0.0.1:41080` as its global proxy: `wsa-proxy`
+in Android hands every connection apps make there to the background host over vsock, and the
+host takes it to the proxy the way Windows reaches it (WinHTTP's own proxy resolution), whatever
+WSA's network mode, also when the proxy listens only on Windows' own `127.0.0.1` (Clash, v2rayN
+and the like). The host follows Windows' proxy settings and network changes through registry and
+address-change notifications, and Android's global proxy goes away when Windows uses none, when
+the option is turned off and when the host stops. Apps that use Android's proxy settings follow
+it (browsers, WebView, Google Play and most apps); a SOCKS-only proxy is not an HTTP proxy and is
+not used. `proxy` alone shows the setting and the proxy Windows uses now.
+
+### Keys and mouse in games (keymapper)
+
+**Android › Keys and mouse in games › On** (`keymapper on|off`) maps keys and the mouse to
+touches in Android games that have a key map; `F12` in the game turns its key map on and off.
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis"}} }%%
+flowchart LR
+    classDef win fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f0f9ff
+    classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
+    classDef you fill:#2e1065,stroke:#a78bfa,stroke-width:2px,color:#ffffff
+
+    K(["keyboard and mouse"]):::you -->|"low-level hooks<br/>only while a mapped game is in front"| M(["mapper<br/>key map of the package"]):::win
+    M -->|"vsock WSKM · one frame per display refresh"| T(["wsa-touch<br/>/dev/uinput · 10 fingers"]):::droid
+    T --> G(["the game<br/>sees a touch screen"]):::droid
+    M --- O(["Direct2D overlay<br/>click-through · editor Ctrl+Shift+K"]):::win
+```
+
+* **Editor.** `Ctrl+Shift+K` over the game opens the editor in an overlay that never takes the
+  focus (WSA would cover an Android window that is not in front): tap buttons (hold, or a timed
+  short press set with the wheel), swipes with a draggable direction and distance, a WASD
+  joystick and a mouse-look area, each given its key by pressing it.
+* **In play.** `` ` `` toggles the camera look, `LAlt` frees the cursor for a moment. A joystick
+  finger touches at its centre first and moves in the next frame, as a thumb does, which floating
+  joysticks need. Everything that is not a mapped game reaches Windows untouched.
+* **Displays.** WSA gives every monitor an Android display of its own, one to one with its
+  physical pixels, and the mapper follows the display the game's window is on.
+* **Key maps.** One JSON file per Android package in `%LOCALAPPDATA%\WSA-Next\keymaps`, removed
+  with "Remove everything". **Import a key map…**, **Open the key maps folder** and **How it
+  works** are in the same submenu.
 
 ### Official builds and releases
 
@@ -577,7 +698,7 @@ So the clean state needs no hiding at all, and scripts written for `su -c "..."`
 and then because you chose it, visibly, with one switch you can turn off again.
 
 Apps that ask for root themselves (file managers, AdAway, anything built on libsu) look for `su`
-and cannot be taught a new name. For them there is **Android › Root and Windows Hello › su for root apps** (`elevation su
+and cannot be taught a new name. For them there is **Android › Root and Windows Hello › 'SU' for root apps** (`elevation su
 on`), off by default: the init script puts an empty `/dev/wsa/bin` last on every process's
 `PATH`, and while the switch is on and the bridge is connected, the daemon places the link
 `su -> /system_ext/bin/0` there. `0` called as `su` speaks su's syntax (`-c`, `-`, `--login`,
@@ -617,7 +738,7 @@ Turning Magisk mode off (or root for apps as a whole) clears the switch in Andro
 keeps the bridge until Android confirms it, even with root off, and answers every `0` request
 with "denied" meanwhile. Magisk's modules, its database and the Magisk app stay in Android's
 data, so turning it on again brings them back. A newer Magisk installed through the Magisk app
-is used from then on; `0` keeps working and still asks Windows Hello. **su for root apps** is
+is used from then on; `0` keeps working and still asks Windows Hello. **'SU' for root apps** is
 unavailable while Magisk is on, because Magisk brings its own `su`.
 
 The price is the one Magisk always has: Magisk, not Windows Hello, decides which apps get root,
@@ -727,7 +848,7 @@ flowchart LR
     end
     subgraph VM["Hyper-V VM · Linux 6.18.64.1 LTS (WSA-Next)"]
         SYS(["system · system_ext · product<br/>Android 15 · WSA-Next"]):::droid
-        HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · RIL · wsa-mms · wsa-elevated"]):::droid
+        HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · RIL · wsa-mms · wsa-elevated<br/>wsa-smbd · wsa-folders · wsa-touch · wsa-wifi · wsa-proxy"]):::droid
         VEN(["vendor · Android 13 HALs<br/>Microsoft WSA 2407"]):::ms
     end
     HW -->|"WinRT · mbnapi · Windows Hello"| EXE
@@ -738,7 +859,8 @@ flowchart LR
 ```
 
 The background host connects to Android over Hyper-V sockets (vsock in the guest); each HAL or
-daemon listens on its own port, and the host connects as soon as WSA's VM is up:
+daemon listens on its own port, and the host connects as soon as WSA's VM is up. Twelve bridges,
+plus the adb relay for developer mode:
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "basis"}} }%%
@@ -747,7 +869,7 @@ flowchart LR
     classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
     classDef hw fill:#2e1065,stroke:#a78bfa,stroke-width:1.5px,color:#ede9fe
 
-    API(["Windows APIs<br/>WinRT Bluetooth LE and RFCOMM · UserConsentVerifier<br/>mbnapi · ConnectivityManager · SMS router"]):::hw
+    API(["Windows APIs<br/>WinRT Bluetooth LE and RFCOMM · UserConsentVerifier<br/>mbnapi · ConnectivityManager · SMS router<br/>WlanApi · Plan9 file server · WinHTTP proxy"]):::hw
     HOST(["WSA-Next background host<br/>started at logon · checks the release first"]):::win
     API --- HOST
     HOST -->|"WSBT · HCI in H4 framing"| BT(["Bluetooth HAL<br/>IBluetoothHci"]):::droid
@@ -757,6 +879,11 @@ flowchart LR
     HOST -->|"WSMM · one exchange per connection"| MMS(["wsa-mms<br/>MMS tunnel"]):::droid
     HOST -->|"WSRG · device ID"| REG(["wsa-elevated<br/>Google Play registration"]):::droid
     HOST -->|"WSAP · app files, relayed for open-apk · developer mode"| APK(["wsa-elevated<br/>app installer · package manager · developer mode"]):::droid
+    HOST -->|"WSSM · SMB relayed from 127.0.0.1"| SMB(["wsa-smbd · kernel ksmbd<br/>Android's storage as Z: in Windows"]):::droid
+    HOST -->|"WSFD · WSP9 · 9P2000.L"| FLD(["wsa-folders<br/>Windows drives and folders in /sdcard/PC"]):::droid
+    HOST -->|"WSKM · touch frames"| TCH(["wsa-touch · /dev/uinput<br/>keymapper's touch screen"]):::droid
+    HOST -->|"WSWF · connection and scans"| WIFI(["wsa-wifi<br/>Windows Wi-Fi, read-only"]):::droid
+    HOST -->|"WSPX · WSPD"| PRX(["wsa-proxy<br/>Android follows the Windows proxy"]):::droid
     HOST -->|"vsock 5555 · adb from 127.0.0.1:58526"| ADB(["adbd<br/>while developer mode is on"]):::droid
 ```
 
@@ -970,6 +1097,7 @@ where possible.
 | `system/linkerconfig` 0001 vendor native bridge | Houdini lives in /vendor and is reached through a /system symlink; Android 15's isolated system namespace rejected it silently, so ARM apps failed with `EM_AARCH64 instead of EM_X86_64`. /vendor is permitted only when a native bridge is configured. |
 | `packages/modules/Connectivity` 0001 Ethernet capabilities on PC devices | WSA mirrors the host network into eth0 (Wi-Fi transport for app compatibility, metered, roaming). Android 14 limited this to automotive devices and a single transport. Restored for `FEATURE_PC` devices. |
 | `packages/modules/Connectivity` 0002 Ethernet: no IP configuration from the host means DHCP | WSA's SystemApp gives eth0 a static address while the host routes Android through NAT, and none while the host mirrors its own network into eth0 (WSA Settings › Local network access), where eth0 gets the host's address by DHCP. Android 15 kept the stored NAT address, and Android had no network with local network access on (#26). |
+| `packages/modules/Wifi` 0001-0003 Wi-Fi through the Windows host | WSA has no Wi-Fi adapter, and apps that check Wi-Fi found none. `wsa-wifi` gets the Wi-Fi connection Windows reports and the access points of Windows' scans from `WSA-Next.exe` over vsock `WSWF`; `WifiManager` reports that connection (or `VirtWifi` on a wired PC), `startScan` asks Windows for a scan, and `getScanResults` returns its access points with their raw 802.11 information elements and positive timestamps. Read-only: nothing in Android changes Windows' Wi-Fi. |
 | `art` 0001 settle the JNI id type in translated child zygotes | A child zygote (an app's app zygote) returned from post-fork setup before choosing its final JNI id type, so it preloaded guest libraries with one JNI function table and its children switched to another one that the native bridge had never made callable from guest code. Chromium's sandboxed renderers crashed on their first JNI call. |
 | `art` 0002 nativeloader: an app on a system partition loads its own libraries | A class loader an app makes itself gets an isolated linker namespace that may load anything under `/data` and `/mnt/expand` (AOSP's workaround for apps that call `System.load()` with absolute paths). An app on a system partition keeps its libraries in its folder there: Chrome, which makes the class loaders of its isolated splits itself, crashed at start when integrated into `/product` (`libelements.so ... is not accessible for the namespace`) although its base loaded `libchrome.so` from the same APK. Such a namespace now also permits the folder of the calling APK when that is an app folder on a system partition - the app's own files and nothing else. |
 | `art` 0003 RegisterNatives: trampolines for guest code outside bridged namespaces | ART wrapped the function pointers of `RegisterNatives` for the native bridge only when the class's loader had a bridged library namespace. Android's frame pacing library Swappy (Unity and many other games) loads its own Java class from dex bytes and registers its native methods there, so ART kept raw ARM pointers and the Java thread that called them crashed (Candy Crush Saga, Subway Surfers). A pointer into memory the host may not execute is guest code and now gets the trampoline too. |
@@ -987,16 +1115,23 @@ where possible.
 | `frameworks/base` 0005 input: no layout notification for built-in keyboards | WSA's keyboard is built in, and Windows applies the user's layout before Android sees a key, so Polish, German or other letters arrive right with Android's default layout. Android 15 still posted "Keyboard layout set to English (US). Tap to change" as a Windows notification after every start, and changing the layout there would translate the keys twice. External keyboards (USB, Bluetooth) still get the notification. |
 | `frameworks/base` 0006 WM: an app's window place is remembered for its launcher trampoline | Many apps start from a trampoline that starts the real activity in a new task and finishes (the Play Store's AssetBrowserActivity). Its splash screen makes it a Windows window for a moment; WSA's launch params modifier opens the real activity exactly there. When the app's window is saved (moved, closed), its place is now remembered for the trampoline too, so the next start opens both where the user left the app instead of a window that appears in one place and the app in another. |
 | `frameworks/native` 0003 RenderEngine: publish the OpenGL ES version | Android reported the vendor's fixed `ro.opengles.version` (3.0). SurfaceFlinger's RenderEngine now publishes the version its GL context really has (`sys.wsa.opengles.version`, `wsa_gles.te`): 3.1 with OpenGL ES 3.1 on, 3.0 otherwise. |
+| `frameworks/native` 0004 libvulkan: the core command for the KHR descriptor template update | WSA's gfxstream guest driver sends `vkUpdateDescriptorSetWithTemplateKHR` straight to the host, past the bookkeeping its batched descriptor updates depend on. The host never created the descriptor set, and every draw that bound it read no textures and no uniforms: Unity games showed a black screen with sound. `VK_KHR_descriptor_update_template` became core in Vulkan 1.1 unchanged, so the KHR name now gets the core command whenever the driver has it. |
 | `frameworks/base` 0007 OpenGL ES version from SurfaceFlinger | PackageManager's feature list and the configuration apps read (`reqGlEsVersion`) take that version, so Google Play and apps see 3.1 exactly when the host offers it. |
 | `frameworks/base` 0008 SystemUI: keep the biometric prompt for Windows Hello | When Windows Hello asks for a fingerprint, face or PIN, its dialog takes the focus, WSA puts its placeholder activity in front, and Android's prompt took that for "cancel" and closed: the PIN then went nowhere (#13). A cancel, back or credential abort while the WSA placeholder is on top is now ignored, so the prompt waits for Windows Hello's answer. |
+| `frameworks/base` 0009 PackageManager: list packages with their labels | `cmd package list packages --show-label` adds each app's label, so WSA-Next's **Apps** panel on Windows shows the apps' names from Android in one call. |
 | `frameworks/av` 0001 ACodec: room for held frames with single-buffer decoders | WSA's hardware decoders (Microsoft's Latte, decoding on the Windows host) ask for one output buffer, and ACodec gave a decoder exactly its minimum to share with the app. An app that keeps a few decoded frames before showing them (Chrome) got one frame and waited forever: YouTube in Chrome stopped at its first frame. Such decoders now get at least 8 (as many as they ask for if they refuse more). |
+| `frameworks/av` 0002 OmxInfoBuilder: no Microsoft AV1 decoder | Microsoft's `OMX.android.latte.av1.decoder` leaked `av1decodermft_store.dll` threads and memory in `WsaClient.exe`. It is skipped for `video/av01`, so apps decode AV1 through `dav1d` inside Android. |
 | `packages/modules/Bluetooth` 0001 A2DP: devices connected in Windows count as connected | Companion apps (Sennheiser Smart Control and others) look for their headphones among A2DP's connected devices before they open their own RFCOMM channel. WSA-Next's Bluetooth bridge sends the headphones Windows has connected (a vendor event the HAL turns into `sys.wsa.bluetooth.connected`), and A2DP counts the ones bonded with Android as connected (#12). No state machine connects and the active device never changes, so the sound stays with Windows. |
 | `packages/modules/Bluetooth` 0002 A2DP: announce the devices Windows connects or drops | Apps that read the connected list only at start learn about later changes from the `CONNECTION_STATE_CHANGED` broadcast. A2DP now sends it when the bridge's list changes (`__system_property_wait` on `sys.wsa.bluetooth.connected` in `libbluetooth_jni`). |
 | `packages/modules/Bluetooth` 0003 Headset profile: devices Windows has connected | Smart Control Plus (Flutter) refuses headphones without both A2DP and HFP (`ERRA2DPNA`). With `bluetooth.profile.hfp.ag.enabled` on, HeadsetService answers apps' binder calls (connected devices, connection state) from the same list. No HFP broadcast and no state machine change, so Telecom keeps calls on Windows (#12). |
 | `art` 0004 seal the JNI function tables in translated processes | Under the ARM translator a guest gets a copy of `JNIEnv` that still points to ART's own function table. Apps that hook JNI (Xiaohongshu / rednote through `libtiny`) `mprotect` that table writable and put ARM code into it, and the next JNI call from x86_64 code crashed. After the native bridge is loaded, ART seals the tables with `mseal`, so the hook fails cleanly and the app runs (#20). |
 | `art` 0005 seal the JNI function tables only in 64-bit processes | `mseal` is a 64-bit system call, and the seccomp policy of 32-bit apps traps it: every 32-bit ARM app (Houdini) was killed with `SIGSYS` at start (#64). The 64-bit translator has no 32-bit counterpart, so 32-bit processes skip the sealing. |
+| `art` 0006 the function pointer for a native bridge older than version 7 | Intel Houdini runs armeabi-v7a code in 32-bit processes. The one in Microsoft's Android 13 vendor image implements native bridge version 6, which has no `getTrampolineForFunctionPointer`: it wraps the functions guest code registers with `RegisterNatives` itself, as Android 13 expected. Android 15 asked the bridge for that trampoline and got a null pointer, so every 32-bit ARM app that registers natives aborted ("Check failed: native_method != nullptr", VLC as soon as its media library starts). Older bridges keep the pointer as it is. |
 | `frameworks/base` 0010 WM: fixed-size apps scale up to their window | An app that cannot be resized (most Unity games) runs in size compatibility mode, and Android 14 and later scale it only down to its window, or up in desktop mode. Every WSA app window is a freeform Windows window, so a maximized 1280x720 game stayed 1280x720 in the middle of the window (#65). Freeform windows scale such apps up again, as Microsoft's Android 13 did. |
+| `frameworks/base` 0011 WM: fixed-size apps scale up in full screen too | F11 in WsaClient makes the window full screen, and Android moves the app's task to the fullscreen windowing mode with it, so the app went back to its own size in the middle of the screen, with the size compatibility restart button in the corner (#76). Up-scaling is allowed in the fullscreen windowing mode as well, as on Microsoft's Android 13. |
+| `frameworks/base` 0012 AM: no app zygote for apps run through a native bridge | Isolated services with `useAppZygote` start from the app's own child zygote, which preloads the app's code. When that code runs through a native bridge, the translator in the app zygote has already mapped its code cache from a memfd shared between its writable and executable mappings, and every forked process inherits the same pages: the isolated processes wrote their translations over each other's. Renderers of ARM-only Chromium browsers (Microsoft Edge from Google Play) crashed in translated code, and a tab showed an empty or "offline" page until it was reloaded. Such services start from the regular zygote, where the bridge sets up a code cache of its own after the fork. |
 | `frameworks/native` 0005 libgui: ANativeWindow hooks callable from translated code | A window an arm64 app gets from Android is a `Surface` whose function pointers are x86_64 code. Libraries that call them directly, as the inline helpers of `<system/window.h>` do, crashed under ndk_translation with `SEGV_ACCERR`: video players froze on their first frame or cover image with sound, showed a black video area, or the app closed (#107, #108). In processes where the native bridge is initialized, the hooks are registered with the translator when the first `Surface` is created. |
+| `frameworks/base` 0013 StorageManager: scan files written over WSA-Next's SMB drive | The kernel's SMB server (`ksmbd`) writes straight to `/data/media/0`, past MediaProvider's FUSE, so photos and files copied from Windows through drive `Z:` did not appear in Gallery until a rescan. `wsa-smbd` watches `/data/media/0` with inotify while the drive is on and sends the paths touched by SMB traffic over `/dev/socket/wsa_smbd`; after boot StorageManagerService calls `MediaStore.scanFile()` for each, so new, renamed and deleted files show at once. |
 | `frameworks/base` 0014 input: WSA's mouse events come from Microsoft's touch screen, with `frameworks/native` 0006 | WSA turns the Windows mouse into injected touches, hover and wheel events, and since Android 13 every injected event carries the device id of no device. Apps that take input only from a real device ignored every click: WhatsApp Business at registration. All pointer events of WSA's input bridge (`com.microsoft.windows.userapp`) now carry the id of Microsoft's unused `virtual_touchscreen`, so they stay one device as before, and the dispatcher keeps it for them only. Other injectors, keys and other sources are unchanged. |
 | `frameworks/base` 0015 WM: check a transition again after a pause timeout | Closing an app's window in Windows removes its task, and the CLOSE transition does not count the closing activity as ready while it pauses. A busy app (Microsoft Edge, translated from ARM, among others) did not answer the pause, and after the 500 ms pause timeout nothing asked for a layout, so the transition waited for its 5 s sync timeout and held the transitions queued behind it. A layout is now requested when a pause completes for an activity in a sync. WsaSystemUI also removes the Windows window as soon as the task is being removed, instead of after Android destroyed its activities (up to 10 s more for an app that does not answer). |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
