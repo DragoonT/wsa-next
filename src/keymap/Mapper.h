@@ -6,7 +6,8 @@
 // finger that comes down first touches at its anchor (the joystick's centre, the look's start)
 // and only in the next frame goes where it should be: a game sees a touch begin at the centre and
 // then move, like a thumb does, which floating joysticks need. The look's finger is lifted and put
-// back at its start when it would leave its area, as a thumb does on a phone.
+// back at its start when it reaches the edge of its area, as a thumb does on a phone; the mouse
+// motion it has not made yet waits meanwhile, so a fast turn is never lost (#137).
 #pragma once
 #include <Windows.h>
 #include "keymap/Profile.h"
@@ -78,7 +79,9 @@ private:
     bool m_camera = false;      // the look control's key turned the camera on
     bool m_cameraHeld = false;  // that key is down (its auto-repeat does not toggle again)
     bool m_up = false, m_left = false, m_down = false, m_right = false;
-    double m_lookX = 0, m_lookY = 0;  // the look finger's offset from its start, physical pixels
+    double m_lookX = 0, m_lookY = 0;      // mouse motion the look finger has not made yet, physical pixels
+    double m_lookAtX = 0, m_lookAtY = 0;  // the look finger's offset from its start, physical pixels
+    bool m_lookEdge = false;              // it reached the edge of its reach: lift it in the next frame
 };
 
 }  // namespace WN::Keymap

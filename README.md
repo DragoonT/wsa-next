@@ -203,7 +203,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick and camera look controls onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
-| Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
+| Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
@@ -375,7 +375,7 @@ CPU) without uninstalling anything: Android shuts down the way WSA's own setting
 of the VM arrives as a Host Compute Service notification, and a VM that has not ended after
 30 seconds is terminated. WSA starts again with the next Android app.
 
-WSA's own "As needed" mode ends the VM only after a long idle time. **Android › Running in the background › Stop WSA when the
+WSA's own "As needed" mode ends the VM 10 minutes after the last window closes. **Android › Running in the background › Stop WSA when the
 last Android window closes** (or `auto-stop on`, off by default) makes the background host do it
 at once: it follows the windows WsaClient shows for Android apps through Windows' window events
 and stops WSA when the last one closes. Android started without a window (an app installed from
@@ -385,8 +385,10 @@ Bluetooth audio an app plays in the background, which is why the option is off b
 The other way round, **Android › Running in the background › Keep Android running in the background** (or `keep-running on`,
 off by default) keeps apps without a window working: messengers, alarms, downloads and music go
 on after their window closes, until WSA is stopped, and WSA starts with Windows. It is WSA's own
-"Continuous" subsystem resources, the startup task WSA Settings turns on for it, so WSA Settings
-shows the same choice; it takes effect at once, also while Android runs. Turning it off puts back
+"Continuous" subsystem resources: the mode WSA Settings stores for WSA, which WsaClient checks
+before it ends an idle VM, and the startup task that goes with it, so WSA Settings shows the same
+choice. It takes effect at once, also while Android runs; earlier versions set only the startup
+task, and WSA still ended the VM after 10 minutes (D#117). Turning it off puts back
 the mode that was set before ("As needed" or "Partially running"). The two options exclude each
 other: turning one on turns the other off.
 
@@ -969,7 +971,8 @@ android/                      everything that builds the Android images
     patch-ndk-translation.py  translator patches: the ARM64 linker for translated code (#67),
                               zero-argument JNI calls and CheckMachineIR failures (#29),
                               JNI_ERR for a null JNIEnv**, full signal context (#88), one
-                              linker in /proc/self/maps (#94), calls that change sp (#99)
+                              linker in /proc/self/maps (#94), calls that change sp (#99),
+                              an ARM64 /proc/self/auxv for Go libraries (D#117)
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -1568,6 +1571,11 @@ translated code its own copy, and every host library it needs is present in Andr
   Prequel starts a thread whose function returns with `sp` 16 bytes lower and every register
   cleared while it loads. On an ARM64 CPU that thread simply ends; under the
   translator the game closed. The call now goes on with the `sp` it was made with.
+* A seventh patch gives translated code an ARM64 `/proc/self/auxv` (D#117). `getauxval` already
+  returned the ARM64 values, but the file was the kernel's, with the x86 `AT_HWCAP`, and read as
+  ARM64 bits it claims `HWCAP_CPUID`. Libraries written in Go read that file, then read the
+  `MIDR_EL1` register, which the translator does not emulate, and the app closed at start
+  (Netfly). The file is now `/system/etc/auxv.arm64`, with the values `getauxval` gives.
 * Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
   platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
   because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy

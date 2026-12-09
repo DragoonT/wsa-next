@@ -17,3 +17,4 @@ android/** text eol=lf
 *.ico binary
 *.png binary
 *.zst binary
+*.arm64 binary

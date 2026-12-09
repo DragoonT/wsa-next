@@ -86,8 +86,9 @@ done
 # opens the host linker gets the ARM64 linker (#67); zero-argument JNI calls and CheckMachineIR
 # failures no longer abort (#29); JavaVM calls with a null JNIEnv** get JNI_ERR, as in ART; ARM64
 # signal handlers get an fpsimd_context (#88); the guest's /proc/self/maps shows only the ARM64
-# linker (#94). A patched file is left as it is; a translator the patches were not made for stops
-# the build.
+# linker (#94); a guest call that changes sp goes on (#99); the guest's /proc/self/auxv gives the
+# ARM64 values (/system/etc/auxv.arm64), so Go libraries do not read MIDR_EL1 (D#117). A patched
+# file is left as it is; a translator the patches were not made for stops the build.
 NDK_TRANSLATION=$AOSP/vendor/ndk_translation/system/lib64/libndk_translation.so
 if [[ -f $NDK_TRANSLATION ]]; then
     ndk_patch=$(python3 "$REPO/tools/patch-ndk-translation.py" "$NDK_TRANSLATION")  # set -e stops here

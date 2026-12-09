@@ -2,7 +2,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Patches Google's ARM64 translator (vendor/ndk_translation/system/lib64/libndk_translation.so,
 # berberis from the Android 16 emulator image x86_64-36_r07, see fetch_gms.sh step 4) in place.
-# Six patches, applied in this order:
+# Seven patches, applied in this order:
 #
 # 1. Translated code that opens the host linker gets its own ARM64 linker (#67).
 #
@@ -105,6 +105,19 @@
 #    sp (ThreadState + 0x108) gets the value from before the call, and the function returns
 #    normally (0x355520). The call to __stack_chk_fail at 0x355598 stays where it is.
 #
+# 7. The guest's /proc/self/auxv holds the ARM64 values getauxval gives it (D#117).
+#
+#    The kernel's /proc/self/auxv is the host's: AT_HWCAP 0x1f8bfbff is x86 CPUID bits, and read
+#    as ARM64 bits it claims HWCAP_CPUID (bit 11), SHA512, SB and more. Go libraries loaded by
+#    Android read that file (runtime sysargs, golang.org/x/sys/cpu), then run "mrs MIDR_EL1",
+#    which the translator does not emulate: SIGILL. getauxval in translated code already gives
+#    AT_HWCAP 0x19b. The jump at 0x4433aa now goes to a cave in the zero padding before .text
+#    (0x133000; the executable segment starts there instead of 0x134000, file offset = vaddr),
+#    which does what patch 1's cave did and then, for a path under /proc/ that names the same
+#    file as /proc/self/auxv (stat: st_dev, st_ino), opens /system/etc/auxv.arm64 instead
+#    (device/wsa/wsa_x86_64/ndk_translation/auxv.arm64). Patch 1's cave stays, unused.
+#    Another process's auxv is not this process's file and is left alone.
+#
 # Usage: patch-ndk-translation.py <libndk_translation.so>
 #   a translator with some of the patches (the original, or one from an older build) gets the ones
 #   it is missing, a fully patched one is left as it is, anything else is an error
@@ -119,7 +132,8 @@ LINKER_VA_LIST = "f9649e9d2aef4093"  # patches 1 and 2
 LINKER_VA_JVM = "40d2fd13d789405c"   # patches 1 to 3 (WSA-Next 0.2.5 - 0.2.7)
 LINKER_VA_JVM_FPSIMD = "88c80ab1b4e1e74f"  # patches 1 to 4 (WSA-Next 0.2.8 - 0.2.9)
 LINKER_VA_JVM_FPSIMD_MAPS = "e242aabd1dcba947"  # patches 1 to 5 (WSA-Next 0.3.0 - 0.3.2)
-PATCHED = "8e2801e2dbe6c6ab"         # all six
+LINKER_VA_JVM_FPSIMD_MAPS_SP = "8e2801e2dbe6c6ab"  # patches 1 to 6 (WSA-Next 0.3.3)
+PATCHED = "ed4d39f6b6351ed5"         # all seven
 
 
 def rel32(at, target):
@@ -514,10 +528,51 @@ def patch_guest_sp(data):
     data[SP_CHECK:SP_CHECK_END] = SP_CHECK_CODE + b"\xcc" * (len(SP_CHECK_ORIGINAL) - len(SP_CHECK_CODE))
 
 
+# --- 7. The guest's /proc/self/auxv: ARM64 values (D#117) ---------------------------------------
+AUXV_CAVE = 0x133000            # zero padding before .text; the executable segment starts here now
+# Linked at AUXV_CAVE: patch 1's cave plus the auxv check, stat@plt 0x45f580, back to 0x4433b1.
+# Source: WSA-Next-work\berberis-linker\auxv-cave.S.
+AUXV_CAVE_CODE = bytes.fromhex(
+    "4885c00f85bc0000004881ec300100004c89e74889e6e865c5320085c00f8596000000488d3da3000000488db424"
+    "90000000e849c5320085c07526488b0424483b8424900000007518488b442408483b84249800000075094c8d2583"
+    "000000eb58488d35950000004c89e78a0684c0740c3a07754448ffc648ffc7ebee488d3d80000000488db4249000"
+    "0000e8efc4320085c07524488b0424483b8424900000007516488b442408483b84249800000075074c8d255b0000"
+    "004881c430010000e9ec0231004989c4e9e40231002f73797374656d2f62696e2f6c696e6b65723634002f737973"
+    "74656d2f62696e2f61726d36342f6c696e6b65723634002f70726f632f002f70726f632f73656c662f6175787600"
+    "2f73797374656d2f6574632f617578762e61726d363400")
+
+
+def move_load_start(data, flags, old_vaddr, new_vaddr):
+    """Starts the LOAD segment with these flags at old_vaddr earlier, at new_vaddr (offset = vaddr)."""
+    phoff = struct.unpack_from("<Q", data, 0x20)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+    for i in range(phnum):
+        off = phoff + i * phentsize
+        p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
+        if p_type == 1 and p_flags == flags and p_vaddr == old_vaddr:
+            if p_offset != old_vaddr or (new_vaddr - p_offset) % 0x1000 or old_vaddr - new_vaddr >= p_align:
+                sys.exit(f"the LOAD segment at 0x{old_vaddr:x} cannot start at 0x{new_vaddr:x}")
+            grow = old_vaddr - new_vaddr
+            struct.pack_into("<QQQQQ", data, off + 8, new_vaddr, new_vaddr, new_vaddr, p_filesz + grow, p_memsz + grow)
+            return
+    sys.exit(f"LOAD segment at 0x{old_vaddr:x} not found")
+
+
+def patch_auxv(data):
+    expect(data, SITE, b"\xe9" + rel32(SITE, CAVE) + b"\x90\x90", "patch 1's jump in OpenatForGuest")
+    if AUXV_CAVE + len(AUXV_CAVE_CODE) > SEGMENT_VADDR:
+        sys.exit("the auxv cave does not fit before .text")
+    expect(data, RECORDS + len(NAME_RECORDS), bytes(SEGMENT_VADDR - RECORDS - len(NAME_RECORDS)),
+           "padding between the read-only and the executable segment")
+    data[AUXV_CAVE:AUXV_CAVE + len(AUXV_CAVE_CODE)] = AUXV_CAVE_CODE
+    data[SITE:SITE + 5] = b"\xe9" + rel32(SITE, AUXV_CAVE)   # patch 1's cave stays, unused
+    move_load_start(data, 5, SEGMENT_VADDR, AUXV_CAVE)
+
+
 STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, LINKER_VA_JVM, LINKER_VA_JVM_FPSIMD, LINKER_VA_JVM_FPSIMD_MAPS,
-          PATCHED)
+          LINKER_VA_JVM_FPSIMD_MAPS_SP, PATCHED)
 PATCHES = (patch_linker, patch_va_list_and_gencode, patch_null_env, patch_signal_fpsimd,
-           patch_maps_linker, patch_guest_sp)
+           patch_maps_linker, patch_guest_sp, patch_auxv)
 
 
 def main(path):
@@ -539,7 +594,7 @@ def main(path):
     print(f"{path}: ARM64 linker for translated code (#67), zero-argument JNI calls and "
           "CheckMachineIR fallback (#29), JNI_ERR for a null JNIEnv**, "
           "fpsimd_context in ARM64 signal ucontext (#88), one linker in /proc/self/maps (#94), "
-          "guest calls that change sp (#99)")
+          "guest calls that change sp (#99), ARM64 /proc/self/auxv (D#117)")
 
 
 if __name__ == "__main__":

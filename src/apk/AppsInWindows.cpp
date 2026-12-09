@@ -73,12 +73,10 @@ unsigned PlaceAndroidApps(bool hide) {
     for (const fs::path& from : {start, group, hidden}) {
         if (from.empty()) continue;
         for (const auto& app : LauncherAppsIn(from)) {
-            // WsaClient's own entries (and WSA-Next's of Android's Settings and Files, made the same way).
+            // WsaClient's own entries, and WSA-Next's of Android's Settings and Files, made the same
+            // way: hidden with the apps too (#138), WSA-Next's Android menu and apps panel open them.
             if (!app.wsaAlias) continue;
-            // Android's Settings and Files are WSA-Next's doors to Android: grouped with the apps,
-            // never hidden.
-            const bool door = app.package == Install::kAndroidSettingsPackage || app.package == Install::kAndroidFilesPackage;
-            const fs::path& to = hide && !door ? hidden : shown;
+            const fs::path& to = hide ? hidden : shown;
             if (to.empty() || SameFolder(from, to)) continue;
             if (PlaceShortcut(app.shortcut, to)) ++changed;
         }

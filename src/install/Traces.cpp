@@ -480,11 +480,12 @@ constexpr PROPERTYKEY kAppUserModelId = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD
 std::wstring LaunchArguments(const std::wstring& package) { return L"/launch wsa://" + package; }
 
 // This user's Start menu shortcuts that start `package` (whatever their name: it follows the
-// language WSA-Next ran in when it made them), also in the folder of Android apps (#53).
+// language WSA-Next ran in when it made them), also in the folder of Android apps (#53) and among
+// the hidden ones (#138).
 std::vector<fs::path> SystemAppShortcuts(const std::wstring& package) {
     const std::wstring wanted = LaunchArguments(package);
     std::vector<fs::path> found;
-    for (const fs::path& folder : {KnownFolder(FOLDERID_Programs), AppsStartMenuFolder()}) {
+    for (const fs::path& folder : {KnownFolder(FOLDERID_Programs), AppsStartMenuFolder(), HiddenShortcutsFolder()}) {
         std::error_code ec;
         if (folder.empty() || !fs::is_directory(folder, ec)) continue;
         for (fs::directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {

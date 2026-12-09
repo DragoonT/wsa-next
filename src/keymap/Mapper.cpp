@@ -7,8 +7,8 @@
 namespace WN::Keymap {
 namespace {
 
-// The look finger is put back at its start when it would go further than this from it (a
-// fraction of the game's height).
+// The look finger is put back at its start when it gets this far from it (a fraction of the
+// game's height, along either axis).
 constexpr double kLookReach = 0.25;
 
 bool Mouse(unsigned key) noexcept {
@@ -208,13 +208,33 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
         } else if (c.kind == ControlKind::Look) {
             Finger& f = m_fingers[kLook];
             f.want = Looking();
-            if (!f.want || !f.down) {
-                m_lookX = m_lookY = 0;  // a new drag starts at the start
-            } else if (std::abs(m_lookX) > kLookReach * height || std::abs(m_lookY) > kLookReach * height) {
-                f.relift = true;  // out of reach: lift, then start again from the start
-                m_lookX = m_lookY = 0;
+            if (!f.want) {
+                m_lookX = m_lookY = 0;  // nothing waits once the mouse stops looking around
+                m_lookAtX = m_lookAtY = 0;
+                m_lookEdge = false;
+            } else if (!f.down || f.relift) {
+                m_lookAtX = m_lookAtY = 0;  // it comes down at its start; the motion meanwhile waits
+            } else if (m_lookEdge) {
+                // At the edge since the last frame: lift it there, then down at the start again.
+                f.relift = true;
+                m_lookAtX = m_lookAtY = 0;
+                m_lookEdge = false;
+            } else if (m_lookX != 0 || m_lookY != 0) {
+                // The waiting motion, as far as the finger can go: it stops on the edge of its reach
+                // (a square around its start) and the rest waits for the next drag. A fast turn
+                // used to throw the motion away there, so the camera stood still (#137).
+                const double reach = kLookReach * height;
+                const auto room = [reach](double at, double step) {
+                    return step > 0 ? (reach - at) / step : step < 0 ? (-reach - at) / step : 1.0;
+                };
+                const double part = std::clamp(std::min(room(m_lookAtX, m_lookX), room(m_lookAtY, m_lookY)), 0.0, 1.0);
+                m_lookAtX += m_lookX * part;
+                m_lookAtY += m_lookY * part;
+                m_lookX -= m_lookX * part;
+                m_lookY -= m_lookY * part;
+                m_lookEdge = part < 1.0;
             }
-            f.target = {c.at.x + m_lookX / width, c.at.y + m_lookY / height};
+            f.target = {c.at.x + m_lookAtX / width, c.at.y + m_lookAtY / height};
         }
     }
 
@@ -285,6 +305,8 @@ void Mapper::Reset() {
     m_up = m_left = m_down = m_right = false;
     m_free = m_camera = false;
     m_lookX = m_lookY = 0;
+    m_lookAtX = m_lookAtY = 0;
+    m_lookEdge = false;
 }
 
 }  // namespace WN::Keymap

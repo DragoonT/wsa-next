@@ -122,12 +122,13 @@ Result<> OpenWsaDeveloperSettings();
 [[nodiscard]] std::uint64_t VmMemory();
 Result<> SetVmMemory(std::uint64_t bytes);
 
-// WSA's "Subsystem resources" (WSA Settings > Advanced settings > Memory and performance), which
-// are the states of two startup tasks of WSA's package that WSA Settings switches and WsaClient
-// reads: ContinuousVirtualMachine (WsaClient /restart 0 at sign-in; the VM keeps running while no
-// app has a window) and PartiallyRunningVirtualMachine (/partiallyrunning, the VM runs with minimal
-// resources); neither is "As needed" (WSA stops the VM a while after the last app). Stored in the
-// package's SystemAppData key, "State" 2 for enabled.
+// WSA's "Subsystem resources" (WSA Settings > Advanced settings > Memory and performance). WsaClient
+// goes by the package's LocalSettings value "VMLifeCycleMode" (D#117): Continuous keeps the VM
+// running while no app has a window, As needed stops it 600 s after the last one, Partially running
+// keeps it ready with minimal resources. Two startup tasks of the package follow it, and WsaClient
+// sets them to match the value when it starts: ContinuousVirtualMachine (WsaClient /restart 0 at
+// sign-in) and PartiallyRunningVirtualMachine (/partiallyrunning). No value: WsaClient's default,
+// never Continuous.
 enum class SubsystemResources { AsNeeded, PartiallyRunning, Continuous };
 [[nodiscard]] SubsystemResources WsaSubsystemResources();
 Result<> SetWsaSubsystemResources(SubsystemResources resources);

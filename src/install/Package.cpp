@@ -25,6 +25,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <regex>
 #include <sstream>
 #include <vector>
@@ -511,25 +512,53 @@ Result<> SetVmMemory(std::uint64_t bytes) {
 }
 
 namespace {
-// The startup tasks behind WSA's "Subsystem resources" (AppxManifest.xml) and the key in which
-// Windows keeps their states, StartupTaskState: 0 disabled, 1 disabled by the user, 2 enabled, 3 and
-// 4 the same by policy. WSA Settings writes 2 for the one chosen (with UserEnabledStartupOnce 1) and
-// 0 for the other.
+// WsaClient's own record of "Subsystem resources", the one it goes by (D#117): the package's
+// LocalSettings value "VMLifeCycleMode", Int32: 0 Continuous, 1 As needed, 2 Partially running.
+// Missing, WsaClient takes its default (As needed, or Partially running on a PC with more memory).
+// Its idle check stops the VM 600 s after the last app window unless the mode is Continuous, and
+// when it starts it sets the two startup tasks below to match the mode.
+constexpr wchar_t kLifeCycleMode[] = L"VMLifeCycleMode";
+
+// The startup tasks behind it (AppxManifest.xml): the continuous one starts WSA at sign-in. The key
+// in which Windows keeps their states, StartupTaskState: 0 disabled, 1 disabled by the user, 2
+// enabled, 3 and 4 the same by policy. WSA Settings writes 2 for the one chosen (with
+// UserEnabledStartupOnce 1) and 0 for the other.
 constexpr wchar_t kContinuousTask[] = L"ContinuousVirtualMachine";
 constexpr wchar_t kPartiallyRunningTask[] = L"PartiallyRunningVirtualMachine";
-constexpr wchar_t kKeepRunningBefore[] = L"KeepRunningBefore";  // WSA-Next's: "as-needed", "partially-running"
+constexpr wchar_t kKeepRunningBefore[] = L"KeepRunningBefore";  // WSA-Next's: "as-needed", "partially-running", "wsa-default"
+
+winrt::Windows::Foundation::Collections::IPropertySet WsaLocalSettings() {
+    return winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily).LocalSettings().Values();
+}
+
+// Nothing when WsaClient goes by its default (or the value is one it would not know either).
+std::optional<SubsystemResources> LifeCycleMode() {
+    try {
+        const auto values = WsaLocalSettings();
+        if (!values.HasKey(kLifeCycleMode)) return std::nullopt;
+        switch (winrt::unbox_value_or<std::int32_t>(values.Lookup(kLifeCycleMode), -1)) {
+        case 0: return SubsystemResources::Continuous;
+        case 1: return SubsystemResources::AsNeeded;
+        case 2: return SubsystemResources::PartiallyRunning;
+        default: return std::nullopt;
+        }
+    } catch (const winrt::hresult_error&) {
+        return std::nullopt;
+    }
+}
+
+std::int32_t LifeCycleValue(SubsystemResources resources) {
+    switch (resources) {
+    case SubsystemResources::Continuous: return 0;
+    case SubsystemResources::PartiallyRunning: return 2;
+    case SubsystemResources::AsNeeded: break;
+    }
+    return 1;
+}
 
 std::wstring StartupTaskKey(const wchar_t* task) {
     return std::wstring(L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\") +
            Config::kPackageFamily + L'\\' + task;
-}
-
-bool StartupTaskEnabled(const wchar_t* task) {
-    DWORD state = 0;
-    DWORD size = sizeof state;
-    if (RegGetValueW(HKEY_CURRENT_USER, StartupTaskKey(task).c_str(), L"State", RRF_RT_REG_DWORD, nullptr, &state, &size) != ERROR_SUCCESS)
-        return false;  // never switched: the manifest's Enabled="false"
-    return state == 2 || state == 4;
 }
 
 LSTATUS SetStartupTask(const wchar_t* task, bool enabled) {
@@ -542,15 +571,8 @@ LSTATUS SetStartupTask(const wchar_t* task, bool enabled) {
     }
     return status;
 }
-}  // namespace
 
-SubsystemResources WsaSubsystemResources() {
-    if (StartupTaskEnabled(kContinuousTask)) return SubsystemResources::Continuous;
-    if (StartupTaskEnabled(kPartiallyRunningTask)) return SubsystemResources::PartiallyRunning;
-    return SubsystemResources::AsNeeded;
-}
-
-Result<> SetWsaSubsystemResources(SubsystemResources resources) {
+Result<> SetStartupTasks(SubsystemResources resources) {
     // The task that goes off first: a failure in between leaves "As needed", never both on.
     const bool continuous = resources == SubsystemResources::Continuous;
     const bool partially = resources == SubsystemResources::PartiallyRunning;
@@ -560,19 +582,50 @@ Result<> SetWsaSubsystemResources(SubsystemResources resources) {
     return {};
 }
 
-bool KeepAndroidRunning() { return WsaSubsystemResources() == SubsystemResources::Continuous; }
+// Back to WsaClient's default: the value removed and both tasks off, as on a new installation.
+Result<> ResetWsaSubsystemResources() {
+    try {
+        if (auto values = WsaLocalSettings(); values.HasKey(kLifeCycleMode)) values.Remove(kLifeCycleMode);
+    } catch (const winrt::hresult_error& e) {
+        return Fail(ErrorText(Text::Get(IDS_MI_KEEP_RUNNING), static_cast<unsigned long>(e.code())));
+    }
+    return SetStartupTasks(SubsystemResources::AsNeeded);
+}
+}  // namespace
+
+SubsystemResources WsaSubsystemResources() {
+    // Missing: WsaClient's default, which is never Continuous.
+    return LifeCycleMode().value_or(SubsystemResources::AsNeeded);
+}
+
+Result<> SetWsaSubsystemResources(SubsystemResources resources) {
+    // The value WsaClient goes by first, then the tasks it would set to match it at its next start.
+    try {
+        WsaLocalSettings().Insert(kLifeCycleMode, winrt::box_value(LifeCycleValue(resources)));
+    } catch (const winrt::hresult_error& e) {
+        return Fail(ErrorText(Text::Get(IDS_MI_KEEP_RUNNING), static_cast<unsigned long>(e.code())));
+    }
+    return SetStartupTasks(resources);
+}
+
+bool KeepAndroidRunning() { return LifeCycleMode() == SubsystemResources::Continuous; }
 
 Result<> SetKeepAndroidRunning(bool enabled) {
-    const SubsystemResources now = WsaSubsystemResources();
+    const std::optional<SubsystemResources> mode = LifeCycleMode();
+    const bool continuous = mode == SubsystemResources::Continuous;
     if (enabled) {
-        if (now == SubsystemResources::Continuous) return {};
-        Settings::Write(kKeepRunningBefore, now == SubsystemResources::PartiallyRunning ? L"partially-running" : L"as-needed");
+        if (continuous) return {};
+        Settings::Write(kKeepRunningBefore, !mode                                         ? L"wsa-default"
+                                            : *mode == SubsystemResources::PartiallyRunning ? L"partially-running"
+                                                                                            : L"as-needed");
         return SetWsaSubsystemResources(SubsystemResources::Continuous);
     }
-    if (now != SubsystemResources::Continuous) return {};
-    // Chosen in WSA Settings rather than here: WSA's default, "As needed".
-    const bool partially = Settings::Read(kKeepRunningBefore) == L"partially-running";
-    return SetWsaSubsystemResources(partially ? SubsystemResources::PartiallyRunning : SubsystemResources::AsNeeded);
+    if (!continuous) return {};
+    // What it replaced; chosen in WSA Settings rather than here (nothing remembered): WsaClient's default.
+    const std::wstring before = Settings::Read(kKeepRunningBefore);
+    if (before == L"partially-running") return SetWsaSubsystemResources(SubsystemResources::PartiallyRunning);
+    if (before == L"as-needed") return SetWsaSubsystemResources(SubsystemResources::AsNeeded);
+    return ResetWsaSubsystemResources();
 }
 
 namespace {

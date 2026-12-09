@@ -27,9 +27,13 @@ NDK_TRANSLATION_FILES := $(filter-out \
     system/lib64/libberberis_exec_region.so \
     system/lib64/libndk_translation_proxy_libwebviewchromium_plat_support.so, \
     $(shell cd $(NDK_TRANSLATION_DIR) && find system -type f | sort))
+# auxv.arm64: what translated code reads for /proc/self/auxv (patch 7 in
+# tools/patch-ndk-translation.py), the values getauxval gives it: AT_HWCAP 0x19b,
+# AT_HWCAP2 0, AT_PAGESZ 4096, AT_CLKTCK 100, AT_SECURE 0, AT_NULL; 64-bit pairs.
 PRODUCT_COPY_FILES += \
     $(foreach f,$(NDK_TRANSLATION_FILES),$(NDK_TRANSLATION_DIR)/$(f):$(f)) \
-    device/wsa/wsa_x86_64/ndk_translation/ndk_translation.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/ndk_translation.rc
+    device/wsa/wsa_x86_64/ndk_translation/ndk_translation.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/ndk_translation.rc \
+    device/wsa/wsa_x86_64/ndk_translation/auxv.arm64:$(TARGET_COPY_OUT_SYSTEM)/etc/auxv.arm64
 PRODUCT_PACKAGES += \
     wsa_ndk_translation32_houdini \
     libberberis_exec_region \
@@ -40,6 +44,7 @@ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
     system/lib64/libberberis_exec_region.so \
     system/lib64/libndk_translation_proxy_libwebviewchromium_plat_support.so \
     system/etc/init/ndk_translation.rc \
+    system/etc/auxv.arm64 \
     system/lib/libndk_translation.so
 # Product properties are loaded after the vendor's (libhoudini.so) and override them.
 PRODUCT_PRODUCT_PROPERTIES += \
