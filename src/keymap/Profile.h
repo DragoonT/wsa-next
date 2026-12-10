@@ -10,13 +10,18 @@
 //       { "type": "tap", "key": "A", "x": 0.20, "y": 0.80, "duration": 50 },
 //       { "type": "swipe", "key": "E", "x": 0.50, "y": 0.70, "toX": 0.50, "toY": 0.35, "duration": 120 } ] }
 //
+// A tap's, a swipe's or a skill's key can be a combination with Ctrl, Shift or both (#155):
+// "Ctrl+Q", "Shift+1", "Ctrl+Shift+E". While Ctrl is held, Q is Ctrl+Q's when there is one.
+//
 // MOBA games (#148) add the hero, where the game keeps the player's character on screen, a mouse
-// button that walks the hero to the cursor, and skills aimed with the mouse:
+// button that walks the hero to the cursor, and skills aimed with the mouse. Their joystick has no
+// keys unless the player gives it some ("keys": [] or none of them; "" for one that is not there):
 //
 //   { ..., "heroX": 0.5, "heroY": 0.5, "walkSpeed": 0.5,
 //     "controls": [
-//       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "keys": ["W", "A", "S", "D"], "walk": "RButton" },
-//       { "type": "skill", "key": "Q", "x": 0.80, "y": 0.85, "radius": 0.1, "range": 0.4 } ] }
+//       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "keys": [], "walk": "RButton" },
+//       { "type": "skill", "key": "Q", "x": 0.80, "y": 0.85, "radius": 0.1, "range": 0.4 },
+//       { "type": "tap", "key": "Ctrl+Q", "x": 0.78, "y": 0.70, "duration": 50 } ] }
 //
 // Positions are fractions of the game's part of the window (0 to 1 across and down), so they
 // follow it when the window is moved or resized; a joystick's or a skill's radius and a skill's
@@ -54,13 +59,16 @@ constexpr double kDefaultSkillRange = 0.4;   // how far from the hero the cursor
 constexpr double kDefaultWalkSpeed = 0.5;    // game heights a second: how long a click walks the hero
 constexpr double kMinWalkSpeed = 0.05, kMaxWalkSpeed = 5.0;
 constexpr double kMinSkillRange = 0.05, kMaxSkillRange = 1.5;
+// The modifiers a tap's, a swipe's or a skill's key is pressed with (Control::mods).
+constexpr unsigned kCtrl = 1, kShift = 2;
 
 struct Control {
     ControlKind kind = ControlKind::Tap;
     Point at;                                     // tap/swipe/skill: start point; joystick: centre; look: where a drag starts
     Point to{0.66, 0.5};                          // swipe: end point
     unsigned key = 0;                             // tap/swipe/skill: virtual key (mouse buttons too: VK_LBUTTON...); look: turns the camera on and off
-    unsigned up = 'W', left = 'A', down = 'S', right = 'D';  // joystick
+    unsigned mods = 0;                            // tap/swipe/skill: kCtrl, kShift held with the key (Ctrl+Q)
+    unsigned up = 'W', left = 'A', down = 'S', right = 'D';  // joystick (0: no key)
     unsigned walk = 0;                            // joystick: a mouse button that walks the hero to the cursor (0: none)
     double radius = kDefaultJoystickRadius;       // joystick; skill: how far its finger drags at most
     double range = kDefaultSkillRange;            // skill: the cursor this far from the hero drags it all the way
@@ -81,6 +89,11 @@ struct Profile {
     bool Moba() const noexcept;   // walks to the cursor or has a skill: the hero counts
 };
 
+// A tap's, a swipe's or a skill's key: these take combinations with Ctrl and Shift.
+bool Keyed(const Control& control) noexcept;
+// A joystick that has keys (a MOBA one may walk with the mouse only).
+bool HasKeys(const Control& joystick) noexcept;
+
 // %LOCALAPPDATA%\WSA-Next\keymaps
 std::filesystem::path ProfileFolder();
 
@@ -94,6 +107,14 @@ Result<> SaveProfile(const Profile& profile);
 // Key names as profiles write them ("W", "Space", "LButton", "F12", "LAlt"); 0 / empty when unknown.
 unsigned KeyFromName(std::wstring_view name);
 std::wstring KeyName(unsigned key);
+// A key with its modifiers ("Ctrl+Q", "Shift+1", "Q"); the key 0 when the name is not one.
+struct Chord {
+    unsigned key = 0, mods = 0;
+};
+Chord ChordFromName(std::wstring_view name);
+std::wstring ChordName(unsigned key, unsigned mods);
+// Ctrl and Shift, either side: they make combinations and bind on their own only when let go.
+bool ModifierKey(unsigned key) noexcept;
 
 // Whether a key from the keyboard hook (which tells left from right) is the profile's `key`
 // ("Shift" matches both shift keys, "LShift" only the left one).

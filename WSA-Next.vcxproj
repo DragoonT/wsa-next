@@ -138,6 +138,8 @@
     <ClCompile Include="src\core\Uninstall.cpp" />
     <ClCompile Include="src\core\Update.cpp" />
     <ClCompile Include="src\core\Magisk.cpp" />
+    <ClCompile Include="src\core\ApkStore.cpp" />
+    <ClCompile Include="src\core\KernelSu.cpp" />
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
     <ClCompile Include="src\gui\ApkDialog.cpp" />
@@ -279,6 +281,8 @@
     <ClInclude Include="src\support\Settings.h" />
     <ClInclude Include="src\support\Signature.h" />
     <ClInclude Include="src\core\Release.h" />
+    <ClInclude Include="src\core\ApkStore.h" />
+    <ClInclude Include="src\core\KernelSu.h" />
     <ClInclude Include="src\support\Sha256.h" />
     <ClInclude Include="src\support\Text.h" />
     <ClInclude Include="src\support\Wmi.h" />

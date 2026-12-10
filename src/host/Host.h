@@ -75,6 +75,15 @@ void ConfirmMagisk(bool onInAndroid);  // the bridge, with the state Android rep
 // Android's last confirmation: Magisk at its next start or not; nullopt while a change waits for it.
 [[nodiscard]] std::optional<bool> MagiskInAndroid();
 
+// KernelSU-Next mode (setting "ElevationKernelSu", off; core/KernelSu.h), the same way: with root for
+// apps on, Android loads its kernelsu.ko and starts the official manager's ksud before zygote. One
+// of Magisk and KernelSU-Next at a time: turning one on turns the other off.
+[[nodiscard]] bool KernelSuEnabled();
+Result<> SetKernelSuEnabled(bool enabled);
+[[nodiscard]] bool KernelSuOffPending();
+void ConfirmKernelSu(bool onInAndroid);
+[[nodiscard]] std::optional<bool> KernelSuInAndroid();
+
 // How long a Windows Hello verification is remembered for Android apps that ask for a fingerprint
 // (setting "HelloRemember", in minutes; 0 = ask every time, the default; kHelloUntilLocked = until
 // Windows is locked). Locking Windows, signing out or disconnecting always forgets it. Read by the

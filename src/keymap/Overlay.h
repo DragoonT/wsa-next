@@ -38,7 +38,7 @@ public:
     // Ends the editor as if Save or Cancel was clicked.
     void Finish(bool save);
     // The editor's keyboard and wheel, from the session's hooks; true when taken.
-    bool EditorKey(unsigned key, bool down);
+    bool EditorKey(unsigned key, bool down, unsigned mods = 0);
     bool EditorWheel(POINT screen, int delta);
 
     struct Impl;

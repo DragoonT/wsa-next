@@ -16,6 +16,12 @@
 // it from there the way the cursor lies from the hero, further the further the cursor is (all the
 // way at the skill's range); the release casts. A press shorter than a frame still aims before it
 // lifts, so a short press casts at the cursor at once.
+//
+// Combinations (#155): a tap, a swipe or a skill can be Ctrl+Q while another is Q. A press goes
+// to the bindings with the most of the held modifiers: with Ctrl down, Q is Ctrl+Q's alone (the
+// joystick does not move either when Q is one of its keys). A key with no binding for what is
+// held is the plain one's, so Shift held for running stops nothing. The release goes to whatever
+// the press went to, whichever modifier was let go first.
 #pragma once
 #include <Windows.h>
 #include "keymap/Profile.h"
@@ -31,9 +37,10 @@ public:
 
     const Profile& profile() const noexcept { return m_profile; }
 
-    // A key or a mouse button (VK_LBUTTON...) from the hooks; true when the game must not see it.
-    // The toggle key turns the key map on and off; while off, only the toggle key is taken.
-    bool Button(unsigned key, bool down);
+    // A key or a mouse button (VK_LBUTTON...) from the hooks, with the modifiers held (kCtrl,
+    // kShift, counting this key); true when the game must not see it. The toggle key turns the key
+    // map on and off; while off, only the toggle key is taken.
+    bool Button(unsigned key, bool down, unsigned mods = 0);
     // Mouse movement in physical pixels; used while Looking().
     void Move(int dx, int dy);
     // The free cursor's left button over the game: a finger where it points (`at` from 0 to 1
@@ -92,7 +99,7 @@ private:
 
     Profile m_profile;
     std::array<Finger, Touch::kSlots> m_fingers{};
-    std::vector<bool> m_controlHeld;  // per-control physical key state (ignores keyboard auto-repeat for timed taps & swipes)
+    std::vector<bool> m_controlHeld;  // per control: its key went down for it and is not up yet (auto-repeat is no new press)
     bool m_enabled = true;
     bool m_toggleHeld = false;
     bool m_free = false;        // the cursor is freed (freeCursor held)

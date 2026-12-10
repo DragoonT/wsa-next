@@ -226,6 +226,15 @@ Result<> Record(const fs::path& folder, const Manifest& manifest) {
     return WriteAll(folder / kInstalledCatalog, manifest.catalog);
 }
 
+std::optional<Manifest> Installed(const fs::path& folder) {
+    if (folder.empty()) return std::nullopt;
+    const std::string raw = ReadAll(folder / kInstalledManifest);
+    if (raw.empty() || !VouchesFile(folder / kInstalledCatalog, raw)) return std::nullopt;
+    auto manifest = ParseManifest(raw, (folder / kInstalledManifest).wstring());
+    if (!manifest) return std::nullopt;
+    return std::move(*manifest);
+}
+
 State VerifyInstalled(const fs::path& folder, const std::function<bool()>& canceled) {
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(folder, ec)) return State::Missing;

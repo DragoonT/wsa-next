@@ -123,6 +123,15 @@ Result<Manifest> ParseManifest(std::string_view utf8, const std::wstring& url) {
             m.app = std::move(a);
         }
     }
+    // KernelSU-Next: a tag such as "v3.4.2" (it becomes part of a GitHub URL) and its version code.
+    if (const Json::Value& ksu = root[L"kernelsu"]; ksu.IsObject()) {
+        KernelSuRelease k;
+        k.tag = ksu.StringOr(L"tag");
+        k.version = static_cast<std::uint32_t>(ksu[L"version"].UInt().value_or(0));
+        const bool tag = k.tag.size() > 1 && k.tag.size() < 32 && k.tag[0] == L'v' &&
+                         std::ranges::all_of(k.tag.substr(1), [](wchar_t ch) { return (ch >= L'0' && ch <= L'9') || ch == L'.'; });
+        if (tag && k.version) m.kernelsu = std::move(k);
+    }
     return m;
 }
 

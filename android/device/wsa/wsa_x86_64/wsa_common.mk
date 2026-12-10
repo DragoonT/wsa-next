@@ -123,6 +123,13 @@ PRODUCT_PACKAGES_DEBUG += \
 PRODUCT_PACKAGES_DEBUG += \
     wsa-magisk
 
+# KernelSU-Next mode, the third choice: KernelSU-Next's kernelsu.ko, built with the release's kernel,
+# and the official manager's ksud, started before zygote while WSA-Next on Windows has it on
+# (device/wsa/wsa_x86_64/kernelsu). One of Magisk and KernelSU-Next at a time.
+PRODUCT_PACKAGES_DEBUG += \
+    wsa-kernelsu \
+    wsa-kernelsu-module
+
 # The keymapper's touchscreen: WSA-Next on Windows turns keys and the mouse into fingers for
 # games and sends them over vsock (only from the Windows host); wsa-touch plays them through a
 # uinput multi-touch device, so games see a real touchscreen (device/wsa/wsa_x86_64/touch).

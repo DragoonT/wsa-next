@@ -31,6 +31,10 @@ inline constexpr wchar_t kInstalledCatalog[] = L"release.cat";
 // the release is not official).
 Result<> Record(const std::filesystem::path& folder, const Manifest& manifest);
 
+// The installed release's manifest (release.json in the install folder), when its catalog vouches
+// for it - what the installed images are, such as their KernelSU-Next release.
+[[nodiscard]] std::optional<Manifest> Installed(const std::filesystem::path& folder);
+
 enum class State : DWORD {
     Unknown = 0,
     Official = 1,   // the publisher's release, unchanged

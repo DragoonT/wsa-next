@@ -20,6 +20,7 @@
 #include "keymap/TouchLink.h"
 #include "bluetooth/Log.h"
 #include "core/Install.h"
+#include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Manifest.h"
 #include "core/Release.h"
@@ -666,6 +667,65 @@ int Elevation(Console& con, const Args& args) {
                              stored ? L" (Magisk " + stored->version + L" kept for Android)" : std::wstring()));
         const std::optional<bool> inAndroid = Host::MagiskInAndroid();
         con.Line(std::format(L"Magisk in Android      {}", !inAndroid ? L"waiting for Android to confirm the change" : *inAndroid ? L"on from its next start" : L"off"));
+        const auto release = Core::KernelSu::Installed();
+        const auto manager = Core::KernelSu::Verified();
+        con.Line(std::format(L"KernelSU-Next mode     {}{}", Host::KernelSuEnabled() ? L"on" : L"off",
+                             !release ? std::wstring(L" (the installed release does not have it)")
+                             : manager ? L" (manager " + manager->version + L" kept for Android)" : std::wstring()));
+        const std::optional<bool> ksuInAndroid = Host::KernelSuInAndroid();
+        con.Line(std::format(L"KernelSU-Next in Android {}", !ksuInAndroid ? L"waiting for Android to confirm the change" : *ksuInAndroid ? L"on from its next start" : L"off"));
+        return kOk;
+    }
+    if (Lower(args.positional[0]) == L"kernelsu") {
+        const std::wstring value = args.positional.size() > 1 ? Lower(args.positional[1]) : std::wstring();
+        if (value != L"on" && value != L"off") {
+            con.Err(L"elevation kernelsu: on or off\n");
+            return kUsage;
+        }
+        if (value == L"on") {
+            if (!Signature::OfficialFeatures()) {
+                con.Status(Level::Error, L"KernelSU-Next mode is only in the official (signed) WSA-Next");
+                return kUnavailable;
+            }
+            const auto release = Core::KernelSu::Installed();
+            if (!release) {
+                con.Status(Level::Error, L"the installed Android release does not have KernelSU-Next (an official release that lists it is needed)");
+                return kUnavailable;
+            }
+            auto manager = Core::KernelSu::Find(*release, {});
+            if (!manager) {
+                con.Status(Level::Error, manager.error());
+                return kUnavailable;
+            }
+            const auto stored = Core::KernelSu::Verified();
+            const bool kept = stored && stored->sha256 == manager->sha256;  // Download skips it
+            const std::wstring phase = std::format(L"KernelSU-Next {}", manager->version);
+            con.set_progress_enabled(!args.noProgress);
+            auto r = Core::KernelSu::Download(
+                *manager,
+                [&](std::uint64_t done, std::uint64_t total) {
+                    if (total)
+                        con.Progress(phase, static_cast<double>(done) / static_cast<double>(total),
+                                     std::format(L"{} / {}", FormatBytes(done), FormatBytes(total)));
+                },
+                [&](std::wstring text) { con.Status(Level::Info, text); }, {});
+            con.EndProgress();
+            if (!r) {
+                con.Status(Level::Error, r.error());
+                return kFailed;
+            }
+            con.Status(Level::Success, std::format(L"KernelSU-Next manager {} {} (SHA-256 {})", manager->version,
+                                                   kept ? L"is already here, checked" : L"downloaded from GitHub and checked", manager->sha256));
+        }
+        const bool magiskWasOn = Host::MagiskEnabled();
+        if (auto r = Host::SetKernelSuEnabled(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        if (value == L"on" && magiskWasOn) con.Status(Level::Info, L"Magisk mode is off now: one of Magisk and KernelSU-Next at a time");
+        if (value == L"on" && !Host::ElevationEnabled()) con.Status(Level::Warning, L"root for Android apps is off: KernelSU-Next mode starts once it is on");
+        con.Status(Level::Success, value == L"on" ? L"KernelSU-Next mode is on: Android loads it from its next start (\"stop\" restarts it now)"
+                                                  : L"KernelSU-Next mode is off: Android drops it at its next start (\"stop\" restarts it now)");
         return kOk;
     }
     if (Lower(args.positional[0]) == L"magisk") {
@@ -704,10 +764,12 @@ int Elevation(Console& con, const Args& args) {
             con.Status(Level::Success, std::format(L"Magisk {} {} (SHA-256 {})", release->version,
                                                    kept ? L"is already here, checked" : L"downloaded from GitHub and checked", release->sha256));
         }
+        const bool kernelSuWasOn = Host::KernelSuEnabled();
         if (auto r = Host::SetMagiskEnabled(value == L"on"); !r) {
             con.Status(Level::Error, r.error());
             return kFailed;
         }
+        if (value == L"on" && kernelSuWasOn) con.Status(Level::Info, L"KernelSU-Next mode is off now: one of Magisk and KernelSU-Next at a time");
         if (value == L"on" && !Host::ElevationEnabled()) con.Status(Level::Warning, L"root for Android apps is off: Magisk mode starts once it is on");
         con.Status(Level::Success, value == L"on" ? L"Magisk mode is on: Android starts Magisk from its next start (\"stop\" restarts it now)"
                                                   : L"Magisk mode is off: Android drops Magisk at its next start (\"stop\" restarts it now)");
@@ -788,6 +850,10 @@ std::wstring HelpText() {
         L"  elevation magisk on|off\n"
         L"                       root through the official Magisk instead (downloaded from topjohnwu's GitHub\n"
         L"                       releases and checked): su for the apps granted in Magisk, Zygisk, modules\n"
+        L"  elevation kernelsu on|off\n"
+        L"                       root through KernelSU-Next instead of Magisk (x64 releases that list it): its\n"
+        L"                       kernel module is in the signed images, its official manager comes from its\n"
+        L"                       GitHub release, checked; su for the apps granted in the manager, modules\n"
         L"  share-folders [on|off]\n"
         L"                       WSA's Share user folders: Android shows your Windows user folder as\n"
         L"                       /sdcard/Windows (off by default; from Android's next start)\n"

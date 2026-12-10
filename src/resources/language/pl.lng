@@ -480,6 +480,7 @@
 18047=Nie ma jeszcze danych Androida do skopiowania: najpierw uruchom raz Androida.
 18048=Kopia wymaga {0} wolnego miejsca, a na {1} go brakuje.
 18049={} nie zawiera kopii danych Androida zrobionej przez WSA-Next.
+18050=Nie znaleziono aplikacji KernelSU-Next {} na GitHubie ({}).
 11049=Pamięć dla Androida
 11050=Domyślna WSA
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Pamięć Androida jako dysk w Windows
 11076=Aplikacja Androida
 15049=Klawiatura i mysz w grach
-15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nGry MOBA: + MOBA sprawia, że prawy przycisk myszy prowadzi bohatera do kursora (przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce), i pokazuje postać, którą przeciągasz na swojego bohatera. + Umiejętność kładziesz na przycisku umiejętności: jej klawisz celuje od bohatera w kursor i rzuca ją po puszczeniu.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
+15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nKombinacje: naciśnij klawisz z przytrzymanym Ctrl albo Shift. Wtedy Ctrl+Q stuka w jeden przycisk, a samo Q w inny.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nGry MOBA: + MOBA sprawia, że prawy przycisk myszy prowadzi bohatera do kursora (przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce), i pokazuje postać, którą przeciągasz na swojego bohatera. + Umiejętność kładziesz na przycisku umiejętności: jej klawisz celuje od bohatera w kursor i rzuca ją po puszczeniu. Joystick dodany przez + MOBA nie ma klawiszy, więc litery zostają wolne na przedmioty i zaklęcia; zaznacz go i naciśnij cztery klawisze, by dodać górę, lewo, dół i prawo.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
 15051=Importuj mapowanie klawiszy
 15052=Mapowania klawiszy
 15053=Zastąpić mapowanie klawiszy?
@@ -570,6 +571,9 @@
 15061=Wybierz folder dla Androida (pojawi się w /sdcard/PC)
 15062=Windows nie znajduje folderu {}.
 15063=Android przed chwilą zgłosił się do Google, a Google teraz nie dopuszcza ID tego urządzenia. Do tego czasu Sklep Play nie zadziała.\n\nJeśli ID zarejestrowano kilka minut temu, Google może je jeszcze przetwarzać: odśwież ponownie za chwilę. Jeśli nie, zarejestruj je teraz: WSA-Next skopiuje ID i otworzy stronę Google.
+15064=Root przez KernelSU-Next
+15065=To wydanie Androida ma w podpisanych obrazach moduł jądra KernelSU-Next. WSA-Next pobierze aplikację KernelSU-Next z tego samego wydania na GitHubie (KernelSU-Next/KernelSU-Next) i sprawdzi ją z sumą SHA-256, którą GitHub podaje dla tego pliku. Android będzie wtedy ładował KernelSU-Next przy każdym starcie: aplikacje dostaną su, gdy nadasz im je w aplikacji KernelSU-Next, a moduły będą działać. Android raz uruchomi się ponownie, żeby go przyjąć.\n\nTo KernelSU-Next, nie Windows Hello, decyduje, które aplikacje mają roota; polecenie 0 dalej pyta Windows Hello. Tryb Magiska się wyłączy, bo naraz może działać tylko jeden z nich. Wyłączenie usuwa KernelSU-Next przy następnym starcie Androida; jego moduły i ustawienia zostają w danych Androida.\n\nModuły instaluje się w aplikacji KernelSU-Next. Zygisk pochodzi z modułu (na przykład NeoZygisk), a na nim działają frameworki w stylu LSPosed, takie jak Vector; moduły podmieniające pliki systemowe wymagają wcześniej metamodułu (na przykład meta-overlayfs). WSA-Next nie dołącza żadnych modułów: wybór należy do ciebie.
+15066=Pobierz i włącz
 17087={} jest w Androidzie jako {}, gdy działa WSA.
 17088={} nie jest już w Androidzie.
 17089=Dyski tego komputera są w Androidzie w /sdcard/PC, gdy działa WSA.
@@ -586,6 +590,8 @@
 19423=Bohater
 19424=Przeciągnij go na swojego bohatera. Kółkiem zmienisz szybkość chodu ({}): więcej, gdy po kliknięciu staje za wcześnie, mniej, gdy idzie za daleko.
 19425=Przycisk myszy w środku prowadzi bohatera do kursora: przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce. Kliknij innym przyciskiem, by go zmienić, tym samym, by go wyłączyć.
+19426=Przytrzymaj Ctrl albo Shift, naciskając klawisz, a powstanie kombinacja, np. Ctrl+Q.
+19427=Klawisze góra, lewo, dół i prawo są opcjonalne: naciśnij cztery, by je dodać. Kółko myszy zmienia rozmiar.
 
 # Android's Files app
 11081=Pliki Androida…
@@ -605,5 +611,10 @@
 11088=Działanie w tle
 11089=Root i Windows Hello
 11090=Dla deweloperów
+11091=KernelSU-Next: su i moduły
 17094=Android korzysta z proxy Windows: dopóki Windows używa proxy HTTP (ustawionego ręcznie, skryptem albo wykrytego), połączenia Androida przechodzą przez nie.
 17095=Android znowu łączy się bezpośrednio, bez proxy Windows.
+17096=Pobieranie aplikacji KernelSU-Next {} ({})
+17097=Tryb KernelSU-Next włączony (KernelSU-Next {}). Android przyjmie go przy następnym starcie; gdy to okno jest otwarte, działający Android sam uruchomi się ponownie.
+17098=Tryb KernelSU-Next wyłączony. Android porzuci KernelSU-Next przy następnym starcie; gdy to okno jest otwarte, działający Android sam uruchomi się ponownie.
+17099=Android ma nowe ustawienie KernelSU-Next: ponowne uruchamianie Androida.

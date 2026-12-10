@@ -7,6 +7,7 @@
 #include "biometrics/ElevationProtocol.h"
 #include "biometrics/WindowsHello.h"
 #include "bluetooth/Log.h"
+#include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "host/Guest.h"
 #include "host/Host.h"
@@ -142,36 +143,42 @@ const char* StatusName(Status s) {
     }
 }
 
-// The Magisk APK of Magisk mode, sent before the switch so that Android has it when the switch
-// comes: exactly the bytes whose SHA-256 matches the one recorded when it was downloaded.
-void SendMagiskApk(SOCKET socket) {
-    const auto stored = Core::Magisk::Verified();
+// The APK of Magisk mode or KernelSU-Next mode, sent before the switch so that Android has it when
+// the switch comes: exactly the bytes whose SHA-256 matches the one recorded when it was downloaded.
+void SendApk(SOCKET socket, Op op, const char* what, const std::optional<Core::ApkStore::Stored>& stored) {
     if (!stored) {
-        Bt::Log("elevate: Magisk mode is on, but there is no verified Magisk APK");
+        Bt::Log("elevate: {} mode is on, but there is no verified APK for it", what);
         return;
     }
     std::ifstream in(stored->apk, std::ios::binary);
     const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     Sha256 hash;
-    if (data.empty() || data.size() > kMaxMagiskApk || !hash.ok() || !hash.Update(data.data(), data.size()) || hash.Finish() != stored->sha256) {
-        Bt::Log("elevate: the Magisk APK changed since it was checked; not sent");
+    if (data.empty() || data.size() > kMaxApk || !hash.ok() || !hash.Update(data.data(), data.size()) || hash.Finish() != stored->sha256) {
+        Bt::Log("elevate: the {} APK changed since it was checked; not sent", what);
         return;
     }
-    const FrameHeader frame{kMagic, static_cast<std::uint8_t>(Op::MagiskApk), 0, 0};
+    const FrameHeader frame{kMagic, static_cast<std::uint8_t>(op), 0, 0};
     const auto length = static_cast<std::uint32_t>(data.size());
     if (SendAll(socket, &frame, sizeof frame) && SendAll(socket, &length, sizeof length) && SendAll(socket, data.data(), data.size()))
-        Bt::Log("elevate: Magisk {} sent to Android ({} bytes)", OneLine(ToUtf8(stored->version)), data.size());
+        Bt::Log("elevate: {} {} sent to Android ({} bytes)", what, OneLine(ToUtf8(stored->version)), data.size());
 }
 
 void RunSession(std::uintptr_t handle, Mode mode) {
     const auto socket = static_cast<SOCKET>(handle);
     std::mutex sendLock;
+    // Bits 7 and 6 only when a root mode matters: Android images before Magisk mode take exactly 0
+    // or 1. Both together, so that a daemon that knows only Magisk still answers (and so says that
+    // it has no KernelSU-Next); Magisk and KernelSU-Next are never both on.
+    const bool modes = mode.magisk || mode.kernelSu || mode.cleanupOnly || Host::MagiskOffPending() || Host::KernelSuOffPending();
     {
-        // Bit 7 only when Magisk matters: Android images before Magisk mode take exactly 0 or 1.
-        const bool magiskMatters = mode.magisk || mode.cleanupOnly || Host::MagiskOffPending();
-        std::uint8_t status = mode.su && !mode.magisk ? kConfigSu : 0;
-        if (magiskMatters) status |= kConfigKnowsMagisk | (mode.magisk ? kConfigMagisk : 0);
-        if (mode.magisk) SendMagiskApk(socket);
+        std::uint8_t status = mode.su && !mode.magisk && !mode.kernelSu ? kConfigSu : 0;
+        if (modes) {
+            status |= kConfigKnowsMagisk | kConfigKnowsKernelSu;
+            if (mode.magisk) status |= kConfigMagisk;
+            else if (mode.kernelSu) status |= kConfigKernelSu;
+        }
+        if (mode.magisk) SendApk(socket, Op::MagiskApk, "Magisk", Core::Magisk::Verified());
+        else if (mode.kernelSu) SendApk(socket, Op::KernelSuApk, "KernelSU-Next", Core::KernelSu::Verified());
         const FrameHeader config{kMagic, static_cast<std::uint8_t>(Op::Config), status, 0};
         SendAll(socket, &config, sizeof config);
     }
@@ -200,13 +207,25 @@ void RunSession(std::uintptr_t handle, Mode mode) {
         if (!payload.empty() && !RecvExact(socket, payload.data(), payload.size())) break;
 
         if (static_cast<Op>(frame.op) == Op::Config) {
-            const bool on = (frame.status & kConfigMagisk) != 0;
-            Bt::Log("elevate: Magisk mode is {} in Android (from its next start)", on ? "on" : "off");
-            Host::ConfirmMagisk(on);
+            if (frame.status & kConfigKnowsMagisk) {
+                const bool on = (frame.status & kConfigMagisk) != 0;
+                Bt::Log("elevate: Magisk mode is {} in Android (from its next start)", on ? "on" : "off");
+                Host::ConfirmMagisk(on);
+            }
+            if (frame.status & kConfigKnowsKernelSu) {
+                const bool on = (frame.status & kConfigKernelSu) != 0;
+                Bt::Log("elevate: KernelSU-Next mode is {} in Android (from its next start)", on ? "on" : "off");
+                Host::ConfirmKernelSu(on);
+            } else if (modes) {
+                // Android without KernelSU-Next's module: nothing of it can be on there.
+                if (mode.kernelSu) Bt::Log("elevate: this Android image has no KernelSU-Next module");
+                Host::ConfirmKernelSu(false);
+            }
             continue;
         }
-        if (static_cast<Op>(frame.op) == Op::MagiskApk) {
-            Bt::Log("elevate: Android {} the Magisk APK", frame.status == kMagiskStored ? "stored" : "could not store");
+        if (static_cast<Op>(frame.op) == Op::MagiskApk || static_cast<Op>(frame.op) == Op::KernelSuApk) {
+            Bt::Log("elevate: Android {} the {} APK", frame.status == kApkStored ? "stored" : "could not store",
+                    static_cast<Op>(frame.op) == Op::MagiskApk ? "Magisk" : "KernelSU-Next");
             continue;
         }
         if (static_cast<Op>(frame.op) == Op::Request) {
@@ -215,7 +234,7 @@ void RunSession(std::uintptr_t handle, Mode mode) {
                 Bt::Log("elevate: malformed request, dropping the connection");
                 break;
             }
-            if (mode.cleanupOnly) {  // root for apps is off: the bridge runs only to turn Magisk off
+            if (mode.cleanupOnly) {  // root for apps is off: the bridge runs only to turn a mode off
                 answer(Status::Denied, request->id);
                 continue;
             }
@@ -255,8 +274,9 @@ void RunBridge(std::stop_token stop, Mode mode) {
         Bt::Log("elevate: administrator rights are required (Host Compute Service)");
         return;
     }
-    Bt::Log("elevation bridge ready (vsock port 0x{:08X}, su for root apps {}, Magisk mode {})", kBridgePort, mode.su ? "on" : "off",
-            mode.magisk ? "on" : mode.cleanupOnly ? "turning off" : "off");
+    const char* modeName = mode.magisk ? "Magisk" : mode.kernelSu ? "KernelSU-Next" : mode.cleanupOnly ? "turning off" : "none";
+    Bt::Log("elevation bridge ready (vsock port 0x{:08X}, su for root apps {}, root mode {})", kBridgePort,
+            mode.su && !mode.magisk && !mode.kernelSu ? "on" : "off", modeName);
     Guest::Serve(kBridgePort, "Android elevation daemon", [mode](std::uintptr_t socket, std::stop_token) { RunSession(socket, mode); }, stop);
     Bt::Log("elevation bridge stopped");
 }

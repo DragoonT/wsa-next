@@ -13,12 +13,21 @@ package) is GPL-2.0 and is built from these sources:
   2. `0002` ACK's cgroup v1 rule: a holder of `CAP_SYS_NICE` may move other users' tasks between
      groups, which system_server needs for the top-app, foreground and background cpusets;
   3. `0003` ACK's `xt_IDLETIMER`, which sends netd the uevents Android's network activity
-     tracking is built on (upstream's refuses netd's rules).
+     tracking is built on (upstream's refuses netd's rules);
+  4. `0004` ksmbd looks up its shares from the root of the process that started it, so that a
+     server started inside Android's mount namespace finds Android's storage (#90);
+  5. `0005` exports for the optional KernelSU-Next module (`kernelsu/` below), each one only to a
+     module named `kernelsu` (`EXPORT_SYMBOL_FOR_MODULES`). Nothing else changes: without the
+     module the kernel behaves as before.
 * **`config-6.18-x86_64`**, **`config-6.18-arm64`**: the complete configurations of the released
   kernels. Each is Microsoft's WSA 2407 kernel configuration (built into that kernel, read with
   `scripts/extract-ikconfig`) merged with `wsa-next-6.18.fragment`, then `make olddefconfig`.
 * `port-ack.py` and `fix-ack-618.py` made patches 1 and 3 from the ACK files: the first copies
   them into the tree, the second adapts them to 6.18.
+* **`kernelsu/`**: the KernelSU-Next release whose module goes with the kernel, and our two
+  patches to it (see `kernelsu/README.md`).
+* **`build-kernel.sh`** builds the kernel and the module as one pair: the module is linked against
+  that very kernel build (modversions), so the two always come from one run.
 
 Built with clang 21.1.8 (`LLVM=1`, no LTO):
 
@@ -27,14 +36,26 @@ git clone --single-branch -b linux-msft-wsl-6.18.y https://github.com/microsoft/
 cd WSL2-Linux-Kernel
 git checkout -b wsa-next 4ee82e228f384c4335f6b2048af72d6956f74c21
 git am <wsa-next>/android/tools/kernel/patches/*.patch
+cd ..
 
-# x64: out/arch/x86/boot/bzImage
+git clone https://github.com/KernelSU-Next/KernelSU-Next.git
+cd KernelSU-Next
+git checkout -b wsa-next v3.4.2
+git am <wsa-next>/android/tools/kernel/kernelsu/*.patch
+cd ..
+
+# x64: out/wsa-next/kernel (bzImage) and out/wsa-next/kernelsu.ko
+<wsa-next>/android/tools/kernel/build-kernel.sh x64 WSL2-Linux-Kernel KernelSU-Next out
+
+# ARM64: out-arm64/wsa-next/kernel (Image) and out-arm64/wsa-next/kernelsu.ko
+<wsa-next>/android/tools/kernel/build-kernel.sh arm64 WSL2-Linux-Kernel KernelSU-Next out-arm64
+```
+
+Without the module, the kernel alone is the same as before:
+
+```
 mkdir -p out && cp <wsa-next>/android/tools/kernel/config-6.18-x86_64 out/.config
 make LLVM=1 O=out olddefconfig && make LLVM=1 O=out -j"$(nproc)" bzImage
-
-# ARM64: out-arm64/arch/arm64/boot/Image
-mkdir -p out-arm64 && cp <wsa-next>/android/tools/kernel/config-6.18-arm64 out-arm64/.config
-make ARCH=arm64 LLVM=1 O=out-arm64 olddefconfig && make ARCH=arm64 LLVM=1 O=out-arm64 -j"$(nproc)" Image
 ```
 
 The released kernels are exactly these builds. The `sha256` of the `kernel` component in the
