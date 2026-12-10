@@ -143,6 +143,9 @@
 13116=Phần Windows (WSA 2407)
 13117=WSAPatch
 13120=Các thành phần sẽ xuất hiện sau khi đọc xong bản phát hành.
+13121=được phép đến {}
+13122=Google không cho phép
+13123=Google cho phép
 
 # Status line
 14000=Đang đọc bản phát hành…
@@ -176,6 +179,9 @@
 14030=Đang khởi động Android - trang Google sẽ mở khi nó cung cấp ID.
 14031=Dịch vụ nền của WSA-Next không chạy.
 14035=Mở Cửa hàng Play để kiểm tra lại với Google.
+14036=Google cho phép ID của thiết bị này đến {}. Hãy mở Cửa hàng Play.
+14037=Hiện Google không cho phép ID của thiết bị này.
+14038=Google chỉ cho phép ID của thiết bị này đến {}. Hãy đăng ký để Cửa hàng Play tiếp tục hoạt động.
 14032=Windows Installer đang cập nhật WSA-Next lên {}. WSA-Next sẽ mở lại khi hoàn tất.
 14033={0} đã được cài đặt, mới hơn {1} từ nguồn này. Không có gì để cập nhật.
 14034=không có: bản đã cài mới hơn
@@ -563,6 +569,7 @@
 11080=Làm mới kiểm tra Google Play
 15061=Chọn một thư mục cho Android (thư mục sẽ xuất hiện trong /sdcard/PC)
 15062=Windows không tìm thấy thư mục {}.
+15063=Android vừa liên hệ với Google, và hiện Google không cho phép ID của thiết bị này. Cho đến khi được cho phép, Cửa hàng Play sẽ không hoạt động.\n\nNếu bạn đã đăng ký ID vài phút trước, có thể Google vẫn đang xử lý: hãy làm mới lại sau ít phút. Nếu không, hãy đăng ký ngay: WSA-Next sẽ sao chép ID và mở trang của Google.
 17087={} có trong Android tại {} khi WSA đang chạy.
 17088={} không còn trong Android.
 17089=Các ổ đĩa của PC này có trong Android tại /sdcard/PC khi WSA đang chạy.

@@ -8,8 +8,10 @@ namespace WN::Keymap {
 namespace {
 
 // The look finger is put back at its start when it gets this far from it (a fraction of the
-// game's height, along either axis).
-constexpr double kLookReach = 0.25;
+// game's height, along either axis), or this close to the edge of the game (a fraction of its
+// width or height), where its position would be cut and the motion lost.
+constexpr double kLookReach = 0.35;
+constexpr double kLookEdgeMargin = 0.01;
 
 bool Mouse(unsigned key) noexcept {
     return key == VK_LBUTTON || key == VK_RBUTTON || key == VK_MBUTTON || key == VK_XBUTTON1 || key == VK_XBUTTON2;
@@ -215,24 +217,36 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             } else if (!f.down || f.relift) {
                 m_lookAtX = m_lookAtY = 0;  // it comes down at its start; the motion meanwhile waits
             } else if (m_lookEdge) {
-                // At the edge since the last frame: lift it there, then down at the start again.
+                // At the edge since the last frame: lifted there and down at the start again, both
+                // in this frame (below), so the camera misses no frame; it moves on in the next.
                 f.relift = true;
                 m_lookAtX = m_lookAtY = 0;
                 m_lookEdge = false;
             } else if (m_lookX != 0 || m_lookY != 0) {
                 // The waiting motion, as far as the finger can go: it stops on the edge of its reach
-                // (a square around its start) and the rest waits for the next drag. A fast turn
-                // used to throw the motion away there, so the camera stood still (#137).
+                // (a square around its start, cut by the edges of the game) and the rest waits for
+                // the next drag. A fast turn used to throw the motion away there, so the camera
+                // stood still (#137).
                 const double reach = kLookReach * height;
-                const auto room = [reach](double at, double step) {
-                    return step > 0 ? (reach - at) / step : step < 0 ? (-reach - at) / step : 1.0;
+                const double right = std::min(reach, (1.0 - kLookEdgeMargin - c.at.x) * width);
+                const double left = -std::min(reach, (c.at.x - kLookEdgeMargin) * width);
+                const double bottom = std::min(reach, (1.0 - kLookEdgeMargin - c.at.y) * height);
+                const double top = -std::min(reach, (c.at.y - kLookEdgeMargin) * height);
+                const auto room = [](double at, double step, double low, double high) {
+                    return step > 0 ? (high - at) / step : step < 0 ? (low - at) / step : 1.0;
                 };
-                const double part = std::clamp(std::min(room(m_lookAtX, m_lookX), room(m_lookAtY, m_lookY)), 0.0, 1.0);
+                const double part = std::clamp(std::min(room(m_lookAtX, m_lookX, left, right), room(m_lookAtY, m_lookY, top, bottom)), 0.0, 1.0);
                 m_lookAtX += m_lookX * part;
                 m_lookAtY += m_lookY * part;
                 m_lookX -= m_lookX * part;
                 m_lookY -= m_lookY * part;
                 m_lookEdge = part < 1.0;
+                // At most one drag's worth waits. More piled up during a long fast turn, and the
+                // camera kept turning after the mouse had stopped (#143).
+                if (const double most = std::max(std::abs(m_lookX), std::abs(m_lookY)); most > reach) {
+                    m_lookX *= reach / most;
+                    m_lookY *= reach / most;
+                }
             }
             f.target = {c.at.x + m_lookAtX / width, c.at.y + m_lookAtY / height};
         }
@@ -265,7 +279,17 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             contact.y = Scale(content.top + std::clamp(p.y, 0.0, 1.0) * height, display.cy);
             f.sent = p;
         };
-        if (f.down && ((!f.want && !f.latched) || f.relift)) {  // lift, where it is
+        if (s == kLook && f.down && f.relift && f.want) {
+            // Lifted where it is and down at its start in one frame: Android sees the touch end
+            // and a new one begin at once (touch.cpp writes them in order). The move follows in
+            // the next frame, as after every touch that begins.
+            place(f.sent);
+            frame.push_back(contact);
+            contact.flags = Touch::kDown;
+            place(f.anchor);
+            f.relift = false;
+            frame.push_back(contact);
+        } else if (f.down && ((!f.want && !f.latched) || f.relift)) {  // lift, where it is
             place(f.sent);
             f.down = f.relift = false;
             frame.push_back(contact);

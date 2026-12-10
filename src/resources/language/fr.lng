@@ -143,6 +143,9 @@
 13116=Partie Windows (WSA 2407)
 13117=WSAPatch
 13120=Les composants apparaissent une fois la version lue.
+13121=autorisé jusqu’au {}
+13122=non autorisé par Google
+13123=autorisé par Google
 
 # Status line
 14000=Lecture de la version…
@@ -176,6 +179,9 @@
 14030=Démarrage d'Android - la page de Google s'ouvre dès qu'il transmet l'ID.
 14031=Le service d'arrière-plan de WSA-Next ne fonctionne pas.
 14035=Ouvrez le Play Store pour relancer la vérification auprès de Google.
+14036=Google autorise l’ID de cet appareil jusqu’au {}. Ouvrez le Play Store.
+14037=Google n’autorise pas l’ID de cet appareil pour le moment.
+14038=Google n’autorise l’ID de cet appareil que jusqu’au {}. Enregistrez-le pour que le Play Store continue de fonctionner.
 14032=Windows Installer met à jour WSA-Next vers {}. WSA-Next se rouvrira une fois terminé.
 14033={0} est installée, plus récente que {1} de cette source. Rien à mettre à jour.
 14034=rien : la version installée est plus récente
@@ -563,6 +569,7 @@
 11080=Actualiser la vérification Google Play
 15061=Choisissez un dossier pour Android (il apparaît dans /sdcard/PC)
 15062=Windows ne trouve pas le dossier {}.
+15063=Android vient de se signaler à Google, et Google n’autorise pas l’ID de cet appareil pour le moment. Le Play Store ne fonctionnera pas d’ici là.\n\nSi vous avez enregistré l’ID il y a quelques minutes, Google le traite peut-être encore : actualisez de nouveau un peu plus tard. Sinon, enregistrez-le maintenant : WSA-Next copie l’ID et ouvre la page de Google.
 17087={} est dans Android sous {} tant que WSA fonctionne.
 17088={} n'est plus dans Android.
 17089=Les lecteurs de ce PC sont dans Android sous /sdcard/PC tant que WSA fonctionne.

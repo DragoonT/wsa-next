@@ -143,6 +143,9 @@
 13116=Windows 部分（WSA 2407）
 13117=WSAPatch
 13120=读取发行版后将显示组件。
+13121=允许至 {}
+13122=Google 不允许
+13123=Google 允许
 
 # Status line
 14000=正在读取发行版…
@@ -176,6 +179,9 @@
 14030=正在启动 Android - 它提供 ID 后将打开 Google 页面。
 14031=WSA-Next 后台服务未运行。
 14035=打开 Play 商店以重新向 Google 发起检查。
+14036=Google 允许此设备的 ID 使用至 {}。请打开 Play 商店。
+14037=Google 目前不允许此设备的 ID。
+14038=Google 仅允许此设备的 ID 使用至 {}。请注册该 ID，以便 Play 商店继续可用。
 14032=Windows Installer 正在将 WSA-Next 更新到 {}。完成后 WSA-Next 将重新打开。
 14033=已安装 {0}，比此来源的 {1} 更新。无需更新。
 14034=无：已安装的版本更新
@@ -563,6 +569,7 @@
 11080=刷新 Google Play 检查
 15061=为 Android 选择文件夹（显示在 /sdcard/PC 中）
 15062=Windows 找不到文件夹 {}。
+15063=Android 刚刚向 Google 签到，但 Google 目前不允许此设备的 ID。在此之前 Play 商店无法使用。\n\n如果你几分钟前刚注册了该 ID，Google 可能仍在处理：请稍后再刷新一次。否则请立即注册：WSA-Next 会复制 ID 并打开 Google 的页面。
 17087=WSA 运行期间，{} 位于 Android 的 {}。
 17088={} 已不在 Android 中。
 17089=WSA 运行期间，此电脑的驱动器位于 Android 的 /sdcard/PC。

@@ -68,8 +68,16 @@ void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop)
 // The package manager's message ("Success").
 Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop);
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop);
-// Stops Google Play Store and Play services and clears only their local compliance verdicts.
-Result<std::wstring> RefreshGooglePlay(std::stop_token stop);
+// Google's answer for this device's ID at the check-in a refresh starts.
+struct GoogleAnswer {
+    std::wstring id;          // the device ID that checked in; empty from an Android release that does not tell
+    bool allowed = false;     // Google lets the ID in now
+    std::uint64_t until = 0;  // allowed: until when, ms since 1970 (0 unknown); short without a registration
+};
+// Has Play services check in with Google at once, then stops Google Play Store and Play services
+// and clears only their local compliance verdicts. Remembers Google's answer for the Google Play
+// row of the window and of `status` (kGooglePlayAnswerSetting).
+Result<GoogleAnswer> RefreshGooglePlay(std::stop_token stop);
 
 // WSA's developer mode applied to a running Android at once, as WSA's own switch does it
 // (Developer options and adb; adbd listens on vsock 5555). False when Android does not run or is

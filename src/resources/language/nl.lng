@@ -143,6 +143,9 @@
 13116=Windows-deel (WSA 2407)
 13117=WSAPatch
 13120=De onderdelen verschijnen zodra de release is gelezen.
+13121=toegelaten tot {}
+13122=niet toegelaten door Google
+13123=toegelaten door Google
 
 # Status line
 14000=Release lezen…
@@ -176,6 +179,9 @@
 14030=Android start - de pagina van Google opent zodra het de ID doorgeeft.
 14031=De achtergrondservice van WSA-Next draait niet.
 14035=Open de Play Store om de controle bij Google opnieuw uit te voeren.
+14036=Google laat de apparaat-ID toe tot {}. Open de Play Store.
+14037=Google laat de apparaat-ID nu niet toe.
+14038=Google laat de apparaat-ID maar tot {} toe. Registreer hem, zodat de Play Store blijft werken.
 14032=Windows Installer werkt WSA-Next bij naar {}. Daarna wordt WSA-Next opnieuw geopend.
 14033={0} is geïnstalleerd, nieuwer dan {1} van deze bron. Niets bij te werken.
 14034=niets: de geïnstalleerde release is nieuwer
@@ -563,6 +569,7 @@
 11080=Google Play-controle vernieuwen
 15061=Kies een map voor Android (die verschijnt in /sdcard/PC)
 15062=Windows kan de map {} niet vinden.
+15063=Android heeft zich net bij Google gemeld, en Google laat de apparaat-ID nu niet toe. Tot die tijd werkt de Play Store niet.\n\nAls je de ID een paar minuten geleden hebt geregistreerd, verwerkt Google die misschien nog: vernieuw straks opnieuw. Registreer hem anders nu: WSA-Next kopieert de ID en opent de pagina van Google.
 17087={} staat in Android op {} zolang WSA draait.
 17088={} staat niet meer in Android.
 17089=De stations van deze pc staan in Android op /sdcard/PC zolang WSA draait.

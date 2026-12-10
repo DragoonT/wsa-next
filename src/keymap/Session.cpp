@@ -352,13 +352,15 @@ using CompositorClockWait = DWORD(WINAPI*)(UINT count, const HANDLE* handles, DW
 
 // Frames to Android: at once when nothing is down (a tap is not delayed), then on the compositor's
 // clock while fingers are down (the mouse moves a thousand times a second; Android takes one
-// frame per display frame).
+// frame per display frame). After a frame that changed nothing, the next change goes out at once
+// too: a turn of the camera starts without waiting for the display's next frame (#143).
 void RunFrames(Session& s) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);  // the display in physical pixels
     // Windows 11; Windows 10 waits for DWM's next frame.
     const HMODULE dcomp = LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     const auto waitClock = dcomp ? reinterpret_cast<CompositorClockWait>(GetProcAddress(dcomp, "DCompositionWaitForCompositorClock")) : nullptr;
     const HANDLE stopped = s.stopped.get();
+    bool quiet = false;  // the last frame changed nothing
     for (;;) {
         bool busy = false;
         {
@@ -367,7 +369,8 @@ void RunFrames(Session& s) {
         }
         if (busy) {
             if (waitClock) {
-                if (waitClock(1, &stopped, INFINITE) == WAIT_OBJECT_0) break;
+                const HANDLE handles[] = {stopped, s.input.get()};
+                if (waitClock(quiet ? 2 : 1, handles, INFINITE) == WAIT_OBJECT_0) break;
             } else {
                 DwmFlush();
                 if (WaitForSingleObject(stopped, 0) == WAIT_OBJECT_0) break;
@@ -389,6 +392,7 @@ void RunFrames(Session& s) {
             }
             link = s.link.get();
         }
+        quiet = frame.empty();
         if (link && !frame.empty()) link->Send(frame);
     }
     if (dcomp) FreeLibrary(dcomp);

@@ -63,8 +63,23 @@ opens the page as soon as the ID arrives.
 
 If Google accepts the ID but the certification screen persists, choose **Android › Google Play › Refresh
 Google Play check** or run `WSA-Next.exe refresh-google-play`. Then open Play Store so it checks
-with Google again. This refresh clears the two cached verdict files and keeps the device ID
-and your sign-in.
+with Google again. This refresh clears the two cached verdict files and has Play services check
+in with Google at once. On their own they check in only every 6.5 days, and a registration
+reaches the device only at a check-in, so without it Play Store could keep refusing a registered
+ID for days (#136). The device ID and your sign-in stay as they are. If Games, Books or Kids in
+Play Store still say "Authentication is required", remove the Google account in Android's
+settings and sign in again, so it gets fresh sign-in tokens after the check-in.
+
+The refresh also shows Google's own answer from that check-in, so you don't have to guess
+(#148). Play services keep it as `uncertified_status` with an expiry time. Google lets a new ID
+nobody registered in for about a day, and a registered one for about 75 days. The **Google
+Play** row then says **allowed by Google until** that time. It stays a to-do while less than a
+week is left, which is the normal state of a new installation before registration. When Google
+does not let the ID in at all, the row says **not allowed by Google** and WSA-Next offers to
+register it right away. A registration made a few minutes earlier may still be in progress at
+Google, so refresh again a bit later before registering a second time. `WSA-Next.exe status`
+shows the same answer, and `refresh-google-play` ends with exit code 1 when Google does not
+allow the ID.
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "basis"}} }%%
@@ -314,7 +329,8 @@ WSA-Next.exe settings                open Android's own settings (networks, the 
 WSA-Next.exe files                   open Android's own file manager (Downloads, shared storage, /sdcard/PC)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard
                                      and Google's page in the browser (starts Android when needed)
-WSA-Next.exe refresh-google-play     clear Google Play's cached verdict after Google accepted the device ID
+WSA-Next.exe refresh-google-play     check in with Google at once, show until when Google allows the
+                                     device ID, clear Google Play's cached verdict (exit code 1: not allowed)
 WSA-Next.exe modem                   the PC's modem as Android sees it (SIM, network, stored messages)
 WSA-Next.exe lng-export|lng-check    language files (see Languages)
 ```
@@ -1138,6 +1154,7 @@ where possible.
 | `frameworks/base` 0014 input: WSA's mouse events come from Microsoft's touch screen, with `frameworks/native` 0006 | WSA turns the Windows mouse into injected touches, hover and wheel events, and since Android 13 every injected event carries the device id of no device. Apps that take input only from a real device ignored every click: WhatsApp Business at registration. All pointer events of WSA's input bridge (`com.microsoft.windows.userapp`) now carry the id of Microsoft's unused `virtual_touchscreen`, so they stay one device as before, and the dispatcher keeps it for them only. Other injectors, keys and other sources are unchanged. |
 | `frameworks/base` 0015 WM: check a transition again after a pause timeout | Closing an app's window in Windows removes its task, and the CLOSE transition does not count the closing activity as ready while it pauses. A busy app (Microsoft Edge, translated from ARM, among others) did not answer the pause, and after the 500 ms pause timeout nothing asked for a layout, so the transition waited for its 5 s sync timeout and held the transitions queued behind it. A layout is now requested when a pause completes for an activity in a sync. WsaSystemUI also removes the Windows window as soon as the task is being removed, instead of after Android destroyed its activities (up to 10 s more for an app that does not answer). |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
+| `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 
 ## Device configuration notes
 

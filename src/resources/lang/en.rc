@@ -192,6 +192,9 @@ BEGIN
     IDS_COMPNAME_WINDOWS             "Windows part (WSA 2407)"
     IDS_COMPNAME_WSAPATCH            "WSAPatch"
     IDS_COMPONENTS_EMPTY             "The components appear when the release has been read."
+    IDS_SYS_GOOGLE_ALLOWED           "allowed until {}"
+    IDS_SYS_GOOGLE_REFUSED           "not allowed by Google"
+    IDS_SYS_GOOGLE_ALLOWED_NOW       "allowed by Google"
 
     // Status line
     IDS_STATUS_READING               "Reading the release…"
@@ -225,6 +228,9 @@ BEGIN
     IDS_STATUS_REGISTER_WAIT         "Starting Android - Google's page opens once it hands over the ID."
     IDS_STATUS_REGISTER_NOHOST       "WSA-Next's background service is not running."
     IDS_STATUS_GOOGLE_PLAY_REFRESHED "Open Play Store to check with Google again."
+    IDS_STATUS_GOOGLE_ALLOWED        "Google allows this device ID until {}. Open Play Store."
+    IDS_STATUS_GOOGLE_REFUSED        "Google does not allow this device ID now."
+    IDS_STATUS_GOOGLE_SHORT          "Google allows this device ID only until {}. Register it so Play Store keeps working."
     IDS_STATUS_APP_SETUP             "Windows Installer is updating WSA-Next to {}. WSA-Next opens again when it is done."
     IDS_STATUS_NEWER                 "{0} is installed, newer than {1} from this source. Nothing to update."
     IDS_SUMMARY_NEWER                "nothing: the installed release is newer"
@@ -290,6 +296,7 @@ BEGIN
     IDS_APPS_FOLDER_BAD              "Choose another name: one folder name of up to 80 characters, without \\ / : * ? < > | or quotation marks, and not the Startup folder."
     IDS_WINDOWS_FOLDER_PICK          "Choose a folder for Android (it shows in /sdcard/PC)"
     IDS_ERR_WINDOWS_FOLDER           "{} is not a folder Windows can find."
+    IDS_GOOGLE_REFUSED_TEXT          "Android just checked in with Google, and Google does not allow this device ID now. Play Store will not work until it does.\n\nIf you registered the ID a few minutes ago, Google may still be processing it: refresh again a little later. Otherwise register it now: WSA-Next copies the ID and opens Google's page."
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"

@@ -143,6 +143,9 @@
 13116=Část pro Windows (WSA 2407)
 13117=WSAPatch
 13120=Součásti se zobrazí po načtení verze.
+13121=povoleno do {}
+13122=Google nepovoluje
+13123=Google povoluje
 
 # Status line
 14000=Načítání verze…
@@ -176,6 +179,9 @@
 14030=Spouštím Android - stránka Googlu se otevře, jakmile předá ID.
 14031=Služba WSA-Next na pozadí neběží.
 14035=Otevřete Obchod Play a spusťte nové ověření u Googlu.
+14036=Google povoluje ID tohoto zařízení do {}. Otevřete Obchod Play.
+14037=Google teď ID tohoto zařízení nepovoluje.
+14038=Google povoluje ID tohoto zařízení jen do {}. Zaregistrujte ho, aby Obchod Play fungoval dál.
 14032=Instalační služba systému Windows aktualizuje WSA-Next na verzi {}. Po dokončení se WSA-Next znovu otevře.
 14033=Nainstalováno je {0}, novější než {1} z tohoto zdroje. Není co aktualizovat.
 14034=nic: nainstalované vydání je novější
@@ -563,6 +569,7 @@
 11080=Obnovit ověření Google Play
 15061=Vyberte složku pro Android (objeví se v /sdcard/PC)
 15062=Windows nenašel složku {}.
+15063=Android se právě ohlásil u Googlu a Google teď ID tohoto zařízení nepovoluje. Do té doby Obchod Play nebude fungovat.\n\nPokud jste ID zaregistrovali před několika minutami, Google ho možná ještě zpracovává: obnovte znovu o něco později. Jinak ho zaregistrujte hned: WSA-Next zkopíruje ID a otevře stránku Googlu.
 17087={} je v Androidu jako {}, dokud běží WSA.
 17088={} už v Androidu není.
 17089=Disky tohoto počítače jsou v Androidu v /sdcard/PC, dokud běží WSA.

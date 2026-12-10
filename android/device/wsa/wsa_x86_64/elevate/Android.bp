@@ -49,5 +49,8 @@ cc_binary {
     name: "wsa-elevate-exec",
     defaults: ["wsa_elevate_defaults"],
     srcs: ["exec.cpp"],
-    shared_libs: ["libbase"],  // WaitForProperty: an installation waits for the end of the boot
+    shared_libs: [
+        "libbase",    // WaitForProperty: an installation waits for the end of the boot
+        "libsqlite",  // Google's answer at a check-in, in Play services' gservices.db
+    ],
 }

@@ -106,6 +106,8 @@ struct DoneMessage {
     bool magisk = false;                       // the Magisk download of Magisk mode instead
     std::wstring magiskVersion;
     bool refreshGooglePlay = false;
+    std::optional<bool> googleAllowed;         // refreshGooglePlay: Google's answer; none from an older release
+    std::uint64_t googleUntil = 0;             // allowed: until when, ms since 1970 (0 unknown)
     bool backup = false, restore = false;      // Android's data copied out or back (core/Backup.h) instead
     std::filesystem::path backupFolder;         // backup: the new backup's folder; restore: the one restored
 };

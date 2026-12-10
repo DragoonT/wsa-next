@@ -53,11 +53,13 @@
 #include <algorithm>
 #include <chrono>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <android-base/properties.h>
+#include <sqlite3.h>
 
 #include "protocol.h"
 
@@ -73,10 +75,12 @@ int ParseInt(const char* text) {
 
 constexpr char kGmsPrefs[] = "/data/data/com.google.android.gms/shared_prefs";
 constexpr char kCheckin[] = "/data/data/com.google.android.gms/shared_prefs/Checkin.xml";
+constexpr char kGservices[] = "/data/data/com.google.android.gms/databases/gservices.db";
 
-// <string name="android_id">1234567890123456789</string> in Play services' check-in preferences;
-// empty while they have not checked in (no file, no entry, or 0).
-std::string ReadGsfId() {
+// The digits of one entry in Play services' check-in preferences, either form:
+// <string name="android_id">1234567890123456789</string> or <long name="..." value="123" />.
+// Empty without the file or the entry.
+std::string ReadCheckinNumber(std::string_view name) {
   const int fd = open(kCheckin, O_RDONLY | O_CLOEXEC);
   if (fd < 0) return {};
   std::string text;
@@ -84,13 +88,18 @@ std::string ReadGsfId() {
   ssize_t n = 0;
   while (text.size() < 256 * 1024 && (n = TEMP_FAILURE_RETRY(read(fd, buffer, sizeof buffer))) > 0) text.append(buffer, static_cast<size_t>(n));
   close(fd);
-  constexpr std::string_view kKey = "name=\"android_id\"";
-  size_t p = text.find(kKey);
+  const std::string key = "name=\"" + std::string(name) + "\"";
+  size_t p = text.find(key);
   if (p == std::string::npos) return {};
-  p = text.find_first_of("0123456789<", p + kKey.size());  // past '>' or value="
+  p = text.find_first_of("0123456789<", p + key.size());  // past '>' or value="
   if (p == std::string::npos || text[p] == '<') return {};
   const size_t end = text.find_first_not_of("0123456789", p);
-  std::string id = text.substr(p, end == std::string::npos ? std::string::npos : end - p);
+  return text.substr(p, end == std::string::npos ? std::string::npos : end - p);
+}
+
+// The Google Services Framework ID; empty while Play services have not checked in (0 included).
+std::string ReadGsfId() {
+  std::string id = ReadCheckinNumber("android_id");
   if (id.empty() || id.size() > 20 || id == "0") return {};
   return id;
 }
@@ -370,6 +379,98 @@ int RemoveVerdictCache(const char* root, std::initializer_list<const char*> dire
   return error == ENOENT ? 0 : error;
 }
 
+// Play services learn whether Google accepts this device's ID only when they check in, on their
+// own every 6.5 days (gservices "checkin_interval"), and keep the answer until the next one
+// (gservices "uncertified_status"). A registration made in between does not reach the device
+// before that (#136). This starts a check-in at once (Play services' receiver takes the request
+// from root, it ignores an ordinary adb shell; --include-stopped-packages in case the user
+// stopped them) and waits (inotify) until Checkin.xml records a newer successful check-in and,
+// after it, a newer CHECKIN_COMPLETE broadcast, at most kWaitMs. They announce the check-in once
+// they have taken in Google's answer, so ReadGoogleAnswer reads the new one after this.
+// Empty on success, else what went wrong.
+std::string CheckInWithGoogle() {
+  constexpr int kWaitMs = 60000;
+  constexpr std::string_view kSucceeded = "CheckinService_lastCheckinSuccessTime";
+  constexpr std::string_view kAnnounced = "CheckinService_checkinCompleteBroadcastTime";
+  const int watch = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+  if (watch < 0 || inotify_add_watch(watch, kGmsPrefs, IN_CLOSE_WRITE | IN_MOVED_TO) < 0) {  // before the first read
+    const int error = errno;
+    if (watch >= 0) close(watch);
+    return std::string("Could not watch Google Play services' check-in: ") + strerror(error);
+  }
+  const std::string before = ReadCheckinNumber(kSucceeded), announcedBefore = ReadCheckinNumber(kAnnounced);
+  std::string output;
+  if (Run({"/system/bin/cmd", "activity", "broadcast", "--user", "0", "--include-stopped-packages", "-a",
+           "android.server.checkin.CHECKIN_NOW", "-n", "com.google.android.gms/.checkin.CheckinServiceImposeReceiver"},
+          output) != 0) {
+    close(watch);
+    return "Could not ask Google Play services to check in: " + Trimmed(output);
+  }
+  // Milliseconds since 1970 in decimal: a longer number, or a larger one of the same length, is later.
+  auto later = [](const std::string& a, const std::string& b) { return a.size() != b.size() ? a.size() > b.size() : a > b; };
+  auto newer = [&](std::string_view name, const std::string& old) {
+    const std::string now = ReadCheckinNumber(name);
+    return !now.empty() && (old.empty() || later(now, old));
+  };
+  timespec start{};
+  clock_gettime(CLOCK_MONOTONIC, &start);
+  for (;;) {
+    if (newer(kSucceeded, before) && newer(kAnnounced, announcedBefore)) {
+      close(watch);
+      return {};
+    }
+    timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const long elapsed = (now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
+    pollfd changed{watch, POLLIN, 0};
+    if (elapsed >= kWaitMs || TEMP_FAILURE_RETRY(poll(&changed, 1, static_cast<int>(kWaitMs - elapsed))) <= 0) {
+      close(watch);
+      return "Google Play services did not finish their check-in with Google. Is Android online?";
+    }
+    char events[4096];
+    while (read(watch, events, sizeof events) > 0) {
+    }  // any change in the folder: read the file again
+  }
+}
+
+// Google's answer for this device's ID as the last check-in left it in Play services' settings
+// (gservices): "uncertified_status" ("1" while Google lets the ID in) and
+// "uncertified_status_expiration_time_ms" (until when, ms since 1970) - about a day for a new ID
+// nobody registered, about 75 days after a registration (measured 2026-12-09). Both from one
+// read of the database, read only, after Play services were stopped; an entry it lacks is empty.
+// Nothing when the database could not be read.
+struct GoogleAnswer {
+  std::string status, until;
+};
+
+std::optional<GoogleAnswer> ReadGoogleAnswer() {
+  sqlite3* db = nullptr;
+  std::optional<GoogleAnswer> answer;
+  if (sqlite3_open_v2(kGservices, &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK) {
+    sqlite3_stmt* row = nullptr;
+    if (sqlite3_prepare_v2(db,
+                           "SELECT name, value FROM main WHERE name IN "
+                           "('uncertified_status', 'uncertified_status_expiration_time_ms')",
+                           -1, &row, nullptr) == SQLITE_OK) {
+      GoogleAnswer read;
+      int step = SQLITE_ROW;
+      while ((step = sqlite3_step(row)) == SQLITE_ROW) {
+        const unsigned char* name = sqlite3_column_text(row, 0);
+        const unsigned char* value = sqlite3_column_text(row, 1);
+        if (!name || !value) continue;
+        const std::string_view key(reinterpret_cast<const char*>(name));
+        std::string text(reinterpret_cast<const char*>(value));
+        if (text.size() > 20) text.clear();  // not one of Google's numbers
+        (key == "uncertified_status" ? read.status : read.until) = std::move(text);
+      }
+      if (step == SQLITE_DONE) answer = std::move(read);
+    }
+    sqlite3_finalize(row);  // no-op on nullptr
+  }
+  sqlite3_close(db);  // after a failed open too; no-op on nullptr
+  return answer;
+}
+
 int AnswerRefreshGooglePlay(const char* root) {
   if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
     Answer(kInstallFailed, "Android did not finish starting");
@@ -383,6 +484,13 @@ int AnswerRefreshGooglePlay(const char* root) {
   }
   if (ReadGsfId().empty()) {
     Answer(kInstallFailed, "Google Play services have not checked in yet");
+    return 1;
+  }
+  // The check-in first: the verdict is Google's signed answer, fetched again once its cache is
+  // gone. Removed before the check-in, Play services starting up could fetch it from a server
+  // that has not seen the check-in yet, and keep the old answer for days.
+  if (const std::string error = CheckInWithGoogle(); !error.empty()) {
+    Answer(kInstallFailed, error);
     return 1;
   }
   // Either running package can put the old verdict back. Stop both before changing either file.
@@ -401,7 +509,11 @@ int AnswerRefreshGooglePlay(const char* root) {
                              strerror(store ? store : services));
     return 1;
   }
-  Answer(kInstallDone, "");
+  // Google's answer, or none at all when it could not be read.
+  const std::optional<GoogleAnswer> google = ReadGoogleAnswer();
+  Answer(kInstallDone, google ? "android_id=" + ReadGsfId() + "\nuncertified_status=" + google->status +
+                                    "\nuncertified_status_expiration_time_ms=" + google->until + "\n"
+                              : std::string());
   return 0;
 }
 

@@ -338,17 +338,28 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
         else if (done->magisk) OnMagiskDone(done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->refreshGooglePlay) {
+            // Google's answer at the check-in: let in until a time (a short one without a registration),
+            // not let in (#148), or none from an older release.
+            const bool refused = done->ok && done->googleAllowed.has_value() && !*done->googleAllowed;
+            const bool allowed = done->ok && done->googleAllowed.value_or(false) && done->googleUntil != 0;
+            const bool soon = allowed && GooglePlayEndsSoon({GooglePlayState::Allowed, done->googleUntil});
             m_busy = false;
             m_failed = !done->ok && !done->canceled;
-            m_finished = done->ok;
+            m_finished = done->ok && !refused && !soon;
             StartAnimation();
             SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
-            const Level level = done->ok ? Level::Success : done->canceled ? Level::Warning : Level::Error;
-            const std::wstring text = done->ok ? Text::Get(IDS_STATUS_GOOGLE_PLAY_REFRESHED) :
-                done->canceled ? Text::Get(IDS_CANCELED) : done->error;
+            const Level level = refused || soon ? Level::Warning : done->ok ? Level::Success : done->canceled ? Level::Warning : Level::Error;
+            const std::wstring text = refused    ? Text::Get(IDS_STATUS_GOOGLE_REFUSED)
+                                    : allowed    ? Text::Format(soon ? IDS_STATUS_GOOGLE_SHORT : IDS_STATUS_GOOGLE_ALLOWED, LocalTimeText(done->googleUntil, true))
+                                    : done->ok   ? Text::Get(IDS_STATUS_GOOGLE_PLAY_REFRESHED)
+                                    : done->canceled ? Text::Get(IDS_CANCELED)
+                                                 : done->error;
             Log(level, text);
             SetStatus(level, text);
             UpdateControls();
+            UpdateBluetoothRunning();  // the Google Play row shows Google's answer
+            if (refused && Confirm(m_hwnd, Text::Get(IDS_SYS_GOOGLE), Text::Get(IDS_GOOGLE_REFUSED_TEXT), Text::Get(IDS_BTN_REGISTER)))
+                RegisterWithGoogle();
         }
         else if (done->removal) OnUninstallDone(done->ok, done->everything, done->restart, done->leftovers, done->error);
         else OnInstallDone(done->ok, done->canceled, done->restart, done->error);

@@ -18,6 +18,7 @@
 #include "gui/Tooltip.h"
 #include "gui/Widgets.h"
 #include "support/Handle.h"
+#include "support/HostEvents.h"
 #include "support/Text.h"
 #include <ShObjIdl.h>
 #include <shellapi.h>
@@ -218,7 +219,7 @@ private:
     std::uint64_t m_btAdapter = 0;
     bool m_btKnown = false, m_btRunning = false, m_btConnected = false, m_btAutostart = false;
     Core::Release::State m_release = Core::Release::State::Unknown;  // the host's check of the installed release
-    bool m_googleRegistered = false;  // Google Play: an ID was registered from this PC (host/Registration.cpp)
+    GooglePlayStatus m_google;        // the Google Play row (support/HostEvents.h)
     bool m_googleWaiting = false;     // asked to register while Android had not handed over the ID yet
     bool m_deviceBlocked[2]{};        // microphone, camera: said in the log as blocked by Windows
     std::wstring m_appUpdate;         // a newer WSA-Next the source offers, "" = none

@@ -154,6 +154,10 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
             done->ok = result.has_value();
             done->canceled = stop.stop_requested();
             if (!result) done->error = result.error();
+            else if (!result->id.empty()) {
+                done->googleAllowed = result->allowed;
+                done->googleUntil = result->until;
+            }
             PostOwned(hwnd, WM_APP_DONE, std::move(done));
         });
         break;

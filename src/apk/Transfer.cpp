@@ -12,6 +12,8 @@
 #include "resources/resource.h"
 #include "support/Config.h"
 #include "support/Handle.h"
+#include "support/HostEvents.h"
+#include "support/Settings.h"
 #include "support/Text.h"
 #include <algorithm>
 #include <atomic>
@@ -562,7 +564,33 @@ Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token s
 
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop) { return Request(kClearMagic, package, stop); }
 
-Result<std::wstring> RefreshGooglePlay(std::stop_token stop) { return Request(kRefreshGooglePlayMagic, {}, stop); }
+Result<GoogleAnswer> RefreshGooglePlay(std::stop_token stop) {
+    const auto text = Request(kRefreshGooglePlayMagic, {}, stop);
+    if (!text) return std::unexpected(text.error());
+    // "name=value\n" lines (device/wsa/wsa_x86_64/elevate/protocol.h); older releases answer with
+    // an empty text.
+    const auto field = [&](std::wstring_view name) {
+        for (std::size_t at = 0; at < text->size();) {
+            const std::size_t end = std::min(text->find(L'\n', at), text->size());
+            const std::wstring_view line(text->data() + at, end - at);
+            if (line.size() > name.size() && line.starts_with(name) && line[name.size()] == L'=') return std::wstring(line.substr(name.size() + 1));
+            at = end + 1;
+        }
+        return std::wstring();
+    };
+    GoogleAnswer answer{field(L"android_id")};
+    if (answer.id.empty() || answer.id.size() > 20 || answer.id.find_first_not_of(L"0123456789") != std::wstring::npos) return GoogleAnswer{};
+    // No status at all is no answer: what Google means without one was never seen. A refusal is a
+    // status other than 1, or a 1 whose time is up.
+    const std::wstring status = field(L"uncertified_status"), until = field(L"uncertified_status_expiration_time_ms");
+    if (status.empty()) return GoogleAnswer{};
+    answer.until = until.empty() ? 0 : std::wcstoull(until.c_str(), nullptr, 10);
+    answer.allowed = status == L"1" && (answer.until == 0 || answer.until > UnixMsNow());
+    if (!answer.allowed) answer.until = 0;
+    Settings::Write(kGooglePlayAnswerSetting, std::format(L"{} {} {}", GooglePlayIdDigest(answer.id), answer.allowed ? 1 : 0, answer.until));
+    NotifyHostChanged();  // an open window shows it, also when the command line refreshed
+    return answer;
+}
 
 bool ApplyDeveloperMode(bool enabled) {
     WSADATA wsa{};

@@ -143,6 +143,9 @@
 13116=Bagian Windows (WSA 2407)
 13117=WSAPatch
 13120=Komponen muncul setelah rilis dibaca.
+13121=diizinkan sampai {}
+13122=tidak diizinkan Google
+13123=diizinkan Google
 
 # Status line
 14000=Membaca rilis…
@@ -176,6 +179,9 @@
 14030=Menjalankan Android - halaman Google terbuka begitu ID diberikan.
 14031=Layanan latar belakang WSA-Next tidak berjalan.
 14035=Buka Play Store untuk memeriksa ulang dengan Google.
+14036=Google mengizinkan ID perangkat ini sampai {}. Buka Play Store.
+14037=Google saat ini tidak mengizinkan ID perangkat ini.
+14038=Google mengizinkan ID perangkat ini hanya sampai {}. Daftarkan agar Play Store tetap berfungsi.
 14032=Windows Installer sedang memperbarui WSA-Next ke {}. WSA-Next akan terbuka lagi setelah selesai.
 14033={0} terpasang, lebih baru daripada {1} dari sumber ini. Tidak ada yang perlu diperbarui.
 14034=tidak ada: rilis yang terpasang lebih baru
@@ -563,6 +569,7 @@
 11080=Segarkan pemeriksaan Google Play
 15061=Pilih folder untuk Android (muncul di /sdcard/PC)
 15062=Windows tidak menemukan folder {}.
+15063=Android baru saja melapor ke Google, dan Google saat ini tidak mengizinkan ID perangkat ini. Sampai diizinkan, Play Store tidak akan berfungsi.\n\nJika Anda mendaftarkan ID beberapa menit lalu, Google mungkin masih memprosesnya: segarkan lagi sebentar lagi. Jika tidak, daftarkan sekarang: WSA-Next menyalin ID dan membuka halaman Google.
 17087={} ada di Android di {} selama WSA berjalan.
 17088={} tidak lagi ada di Android.
 17089=Drive PC ini ada di Android di /sdcard/PC selama WSA berjalan.

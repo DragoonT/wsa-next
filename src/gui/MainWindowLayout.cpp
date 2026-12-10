@@ -480,7 +480,16 @@ std::vector<MainWindow::SystemRow> MainWindow::SystemRows() const {
     // Google Play: Google lets an uncertified installation sign in once its device ID is registered.
     if (ShowsGooglePlay()) {
         if (m_googleWaiting) row(IDS_SYS_GOOGLE, Text::Get(IDS_SYS_GOOGLE_WAIT), RowMark::Wait);
-        else if (m_googleRegistered) row(IDS_SYS_GOOGLE, Text::Get(IDS_SYS_GOOGLE_DONE), RowMark::Ok);
+        else if (m_google.state == GooglePlayState::Allowed) {  // Google's answer at the last refresh; a short time: register
+            // The hour only when it ends soon (a day for an unregistered ID): the row shares its
+            // line with the Register button.
+            const bool soon = GooglePlayEndsSoon(m_google);
+            row(IDS_SYS_GOOGLE,
+                m_google.until ? Text::Format(IDS_SYS_GOOGLE_ALLOWED, LocalTimeText(m_google.until, true, soon)) : Text::Get(IDS_SYS_GOOGLE_ALLOWED_NOW),
+                soon ? RowMark::Todo : RowMark::Ok);
+        }
+        else if (m_google.state == GooglePlayState::Refused) row(IDS_SYS_GOOGLE, Text::Get(IDS_SYS_GOOGLE_REFUSED), RowMark::Todo);
+        else if (m_google.state == GooglePlayState::Registered) row(IDS_SYS_GOOGLE, Text::Get(IDS_SYS_GOOGLE_DONE), RowMark::Ok);
         else row(IDS_SYS_GOOGLE, Text::Get(IDS_SYS_GOOGLE_TODO), RowMark::Todo);
     }
     return rows;

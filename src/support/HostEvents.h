@@ -5,8 +5,13 @@
 // reads the state again. Inside the host, its notification-area icon listens the same way.
 #pragma once
 #include <Windows.h>
+#include "support/Settings.h"
 #include <atomic>
+#include <cstdint>
+#include <cwchar>
+#include <format>
 #include <string>
+#include <string_view>
 
 namespace WN {
 
@@ -60,5 +65,76 @@ inline constexpr wchar_t kGooglePlayRegisteredSetting[] = L"GooglePlayRegistered
 // A digest of the ID Android handed over last, kept between runs. Android's data reset or a new
 // installation gives a new ID, and the registration of the old one does not cover it (#70).
 inline constexpr wchar_t kGooglePlayIdSetting[] = L"GooglePlayId";
+// Google's own answer at the check-in of the last refresh (Apk::RefreshGooglePlay): the digest of
+// the ID it was for, 1 (Google lets the ID in) or 0 (it does not, #148), and until when (ms since
+// 1970, 0 unknown), with spaces between. Cleared when the ID is registered again.
+inline constexpr wchar_t kGooglePlayAnswerSetting[] = L"GooglePlayAnswer";
+// Google lets a new ID nobody registered in for about a day, a registered one for about 75 days
+// (measured 2026-12-09). Less than this left: register the ID (again).
+inline constexpr std::uint64_t kGooglePlayShortMs = 7ull * 24 * 60 * 60 * 1000;
+
+inline std::uint64_t UnixMsNow() {
+    FILETIME now{};
+    GetSystemTimeAsFileTime(&now);
+    return ((static_cast<std::uint64_t>(now.dwHighDateTime) << 32 | now.dwLowDateTime) - 116444736000000000ull) / 10000;
+}
+
+// `ms` since 1970 in local time: the user's short date and time (or the date alone), or
+// "2027-02-15 14:47" for the command line.
+inline std::wstring LocalTimeText(std::uint64_t ms, bool userFormat, bool withTime = true) {
+    const std::uint64_t ticks = ms * 10000 + 116444736000000000ull;
+    const FILETIME utc{static_cast<DWORD>(ticks), static_cast<DWORD>(ticks >> 32)};
+    SYSTEMTIME u{}, t{};
+    if (!FileTimeToSystemTime(&utc, &u) || !SystemTimeToTzSpecificLocalTime(nullptr, &u, &t)) return {};
+    if (!userFormat) return std::format(L"{:04}-{:02}-{:02} {:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+    wchar_t date[80]{}, time[80]{};
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &t, nullptr, date, 80, nullptr);
+    if (!withTime) return date;
+    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &t, nullptr, time, 80);
+    return std::format(L"{} {}", date, time);
+}
+
+// How the settings above keep an ID: FNV-1a, 64 bits, stable between runs; never the ID itself.
+inline std::wstring GooglePlayIdDigest(std::wstring_view id) {
+    std::uint64_t hash = 0xCBF29CE484222325ull;
+    for (const wchar_t c : id) {
+        hash ^= static_cast<std::uint8_t>(c);
+        hash *= 0x100000001B3ull;
+    }
+    return std::format(L"{:016X}", hash);
+}
+
+// The Google Play row of the window and of `status`: Google's answer at the last refresh when it
+// was for the ID Android handed over last (its time up since: not let in any more), else whether
+// that ID was registered from this PC. Before Android has handed any ID over, either counts for
+// whatever ID it will have.
+enum class GooglePlayState { NotRegistered, Registered, Allowed, Refused };
+
+struct GooglePlayStatus {
+    GooglePlayState state = GooglePlayState::NotRegistered;
+    std::uint64_t until = 0;  // Allowed: until when, ms since 1970; 0 unknown
+    bool operator==(const GooglePlayStatus&) const = default;
+};
+
+inline GooglePlayStatus ReadGooglePlayStatus() {
+    const std::wstring current = Settings::Read(kGooglePlayIdSetting);
+    const std::wstring answer = Settings::Read(kGooglePlayAnswerSetting);  // "<digest> <1|0> <until>"
+    if (const std::size_t space = answer.find(L' ');
+        space != std::wstring::npos && space > 0 && (current.empty() || answer.compare(0, space, current) == 0)) {
+        const bool allowed = answer.compare(space + 1, 1, L"1") == 0;
+        const std::size_t gap = answer.find(L' ', space + 1);
+        const std::uint64_t until = gap == std::wstring::npos ? 0 : std::wcstoull(answer.c_str() + gap + 1, nullptr, 10);
+        if (allowed && (until == 0 || until > UnixMsNow())) return {GooglePlayState::Allowed, until};
+        return {GooglePlayState::Refused, 0};
+    }
+    const std::wstring registered = Settings::Read(kGooglePlayRegisteredSetting);
+    return {!registered.empty() && (current.empty() || current == registered) ? GooglePlayState::Registered
+                                                                              : GooglePlayState::NotRegistered};
+}
+
+// Allowed, but for less than kGooglePlayShortMs: a new ID's day, or a registration running out.
+inline bool GooglePlayEndsSoon(const GooglePlayStatus& status) {
+    return status.state == GooglePlayState::Allowed && status.until != 0 && status.until < UnixMsNow() + kGooglePlayShortMs;
+}
 
 }  // namespace WN

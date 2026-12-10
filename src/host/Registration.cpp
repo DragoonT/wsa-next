@@ -25,16 +25,6 @@ std::atomic<bool> g_requested{false};  // asked for from the window or the comma
 std::wstring g_shown;    // the ID whose notification this host has shown (Android offers it at
                          // every start and every check-in of Play services: several in seconds)
 
-// FNV-1a, 64 bits: stable between runs; the ID itself is not kept.
-std::wstring Digest(const std::wstring& id) {
-    std::uint64_t hash = 0xCBF29CE484222325ull;
-    for (const wchar_t c : id) {
-        hash ^= static_cast<std::uint8_t>(c);
-        hash *= 0x100000001B3ull;
-    }
-    return std::format(L"{:016X}", hash);
-}
-
 bool RecvAll(SOCKET socket, char* data, std::size_t size) {
     for (std::size_t done = 0; done < size;) {
         const int n = recv(socket, data + done, static_cast<int>(size - done), 0);
@@ -78,7 +68,7 @@ void Serve(SOCKET socket) {
             g_pending = id;
             shownBefore = g_shown == id;
         }
-        const std::wstring digest = Digest(id);
+        const std::wstring digest = GooglePlayIdDigest(id);
         const bool newId = Settings::Read(kGooglePlayIdSetting) != digest;
         if (newId) Settings::Write(kGooglePlayIdSetting, digest);  // the window compares it with the registered one
         if (!known) Settings::WriteDword(kGooglePlayIdKnownSetting, 1);
@@ -120,7 +110,8 @@ bool RegisterWithGoogle(void* owner) {
     if (id.empty()) return false;
     const bool copied = CopyToClipboard(static_cast<HWND>(owner), id);
     OpenInBrowser(kPage);  // unelevated, its window to the front (the user's click allows it)
-    Settings::Write(kDoneSetting, Digest(id));
+    Settings::Write(kDoneSetting, GooglePlayIdDigest(id));
+    Settings::Write(kGooglePlayAnswerSetting, L"");  // Google's earlier answer is from before this registration
     Bt::Log("host: Google Play registration page opened{}", copied ? ", device ID copied" : ", the device ID could not be copied");
     NotifyHostChanged();  // the window shows "registered from this PC"
     return true;

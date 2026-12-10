@@ -155,8 +155,13 @@ TouchLink::~TouchLink() {
 }
 
 void TouchLink::Send(std::span<const Touch::Contact> contacts) {
-    if (contacts.empty() || contacts.size() > Touch::kSlots) return;
-    m_state->Push(Message(Touch::kOpContacts, static_cast<std::uint8_t>(contacts.size()), contacts.data(), contacts.size_bytes()));
+    // Android takes at most kSlots contacts a message; a frame with more (a finger lifted and down
+    // again in one frame, Mapper::Frame) goes in order, in more messages.
+    while (!contacts.empty()) {
+        const auto part = contacts.first(std::min<std::size_t>(contacts.size(), Touch::kSlots));
+        m_state->Push(Message(Touch::kOpContacts, static_cast<std::uint8_t>(part.size()), part.data(), part.size_bytes()));
+        contacts = contacts.subspan(part.size());
+    }
 }
 
 void TouchLink::ReleaseAll() { m_state->Push(Message(Touch::kOpRelease, 0, nullptr, 0)); }

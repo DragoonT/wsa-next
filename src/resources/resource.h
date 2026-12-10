@@ -195,6 +195,9 @@
 #define IDS_COMPNAME_WINDOWS             13116
 #define IDS_COMPNAME_WSAPATCH            13117
 #define IDS_COMPONENTS_EMPTY             13120
+#define IDS_SYS_GOOGLE_ALLOWED           13121
+#define IDS_SYS_GOOGLE_REFUSED           13122
+#define IDS_SYS_GOOGLE_ALLOWED_NOW       13123
 
 // Status line
 #define IDS_STATUS_READING               14000
@@ -231,6 +234,9 @@
 #define IDS_STATUS_NEWER                 14033
 #define IDS_SUMMARY_NEWER                14034
 #define IDS_STATUS_GOOGLE_PLAY_REFRESHED 14035
+#define IDS_STATUS_GOOGLE_ALLOWED        14036
+#define IDS_STATUS_GOOGLE_REFUSED        14037
+#define IDS_STATUS_GOOGLE_SHORT          14038
 
 // Dialogs
 #define IDS_CUSTOM_HEADING               15000
@@ -294,6 +300,7 @@
 #define IDS_APPS_FOLDER_BAD              15060
 #define IDS_WINDOWS_FOLDER_PICK          15061
 #define IDS_ERR_WINDOWS_FOLDER           15062
+#define IDS_GOOGLE_REFUSED_TEXT          15063
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001

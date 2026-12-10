@@ -148,8 +148,13 @@ constexpr uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr uint32_t kClearMagic = 0x43415357;      // 'W','S','A','C'
 // All installed packages for user 0, including system apps. The answer keeps pm's package: lines.
 constexpr uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
-// Refreshes the compliance verdict caches for Google Play on the primary user after registration.
+// Refreshes the compliance verdict caches for Google Play on the primary user after registration
+// and has Play services check in with Google at once (the answer waits for the check-in).
 // The header has no package name or files. The guest chooses both packages and both cache paths.
+// kInstallDone carries Google's answer at that check-in, one "name=value\n" line each:
+// android_id, uncertified_status ("1" while Google lets the ID in) and
+// uncertified_status_expiration_time_ms (until when); a value is empty when Play services keep
+// none. An empty text: the answer could not be read, or an image from before it.
 constexpr uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
 
 // WSA's developer mode switched from WSA-Next while Android runs (no restart): the same header

@@ -143,6 +143,9 @@
 13116=Windows bölümü (WSA 2407)
 13117=WSAPatch
 13120=Bileşenler, sürüm okunduktan sonra görünür.
+13121={} tarihine kadar izinli
+13122=Google izin vermiyor
+13123=Google izin veriyor
 
 # Status line
 14000=Sürüm okunuyor…
@@ -176,6 +179,9 @@
 14030=Android başlatılıyor - kimliği verdiğinde Google sayfası açılacak.
 14031=WSA-Next arka plan hizmeti çalışmıyor.
 14035=Google ile yeniden kontrol etmek için Play Store’u açın.
+14036=Google bu cihazın kimliğine {} tarihine kadar izin veriyor. Play Store’u açın.
+14037=Google şu anda bu cihazın kimliğine izin vermiyor.
+14038=Google bu cihazın kimliğine yalnızca {} tarihine kadar izin veriyor. Play Store’un çalışmaya devam etmesi için kaydedin.
 14032=Windows Installer, WSA-Next'i {} sürümüne güncelliyor. İşlem bitince WSA-Next yeniden açılır.
 14033={0} yüklü ve bu kaynaktaki {1} sürümünden daha yeni. Güncellenecek bir şey yok.
 14034=yok: yüklü sürüm daha yeni
@@ -563,6 +569,7 @@
 11080=Google Play kontrolünü yenile
 15061=Android için bir klasör seçin (/sdcard/PC içinde görünür)
 15062=Windows {} klasörünü bulamıyor.
+15063=Android az önce Google’a bağlandı ve Google şu anda bu cihazın kimliğine izin vermiyor. İzin verene kadar Play Store çalışmaz.\n\nKimliği birkaç dakika önce kaydettiyseniz Google onu hâlâ işliyor olabilir: biraz sonra yeniden yenileyin. Aksi halde şimdi kaydedin: WSA-Next kimliği kopyalar ve Google’ın sayfasını açar.
 17087={}, WSA çalıştığı sürece Android'de {} konumunda.
 17088={} artık Android'de değil.
 17089=Bu bilgisayarın sürücüleri, WSA çalıştığı sürece Android'de /sdcard/PC içinde.

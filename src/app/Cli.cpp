@@ -213,6 +213,18 @@ int Status(Console& con, const Args& args) {
     const std::string serial = Host::DeviceSerial(false);
     con.Line(std::format(L"Android serial number     {}", serial.empty() ? std::wstring(L"made at the background host's next start")
                                                                            : std::wstring(serial.begin(), serial.end())));
+    // Google Play installations only: Android has handed a device ID over, or Google answered (#148).
+    if (!Settings::Read(kGooglePlayIdSetting).empty() || !Settings::Read(kGooglePlayAnswerSetting).empty()) {
+        const GooglePlayStatus google = ReadGooglePlayStatus();
+        std::wstring text = google.state == GooglePlayState::Refused      ? L"device ID NOT allowed by Google (last refresh): register it"
+                          : google.state == GooglePlayState::Registered   ? L"registered from this PC"
+                          : google.state == GooglePlayState::NotRegistered ? L"not registered from this PC"
+                          : google.until == 0                             ? L"device ID allowed by Google (last refresh)"
+                                                                          : std::format(L"device ID allowed by Google until {} (last refresh)",
+                                                                                        LocalTimeText(google.until, false));
+        if (GooglePlayEndsSoon(google)) text += L": register it";  // a new ID's day without a registration
+        con.Line(std::format(L"Google Play               {}", text));
+    }
     if (const std::wstring drive = Host::AndroidDriveLetter(); !drive.empty())
         con.Line(std::format(L"Android's storage         {}", drive));
     if (const auto shares = Host::WindowsShares(); !shares.empty()) {
@@ -813,7 +825,8 @@ std::wstring HelpText() {
         L"  register             register this PC with Google Play: the background host copies the device\n"
         L"                       ID and opens Google's page (Android is started first when it has not\n"
         L"                       handed the ID over yet)\n"
-        L"  refresh-google-play  clear the cached verdict after Google accepts the registration\n"
+        L"  refresh-google-play  have Android check in with Google at once, say until when Google allows the\n"
+        L"                       device ID, and clear the cached verdict (exit code 1: not allowed)\n"
         L"  stop                 stop WSA and free its memory, nothing is removed; it starts again\n"
         L"                       with the next Android app (administrator)\n"
         L"  keep-running [on|off]\n"
@@ -1409,7 +1422,19 @@ int Run(int argc, wchar_t** argv) {
             con.Status(Level::Error, result.error());
             return kFailed;
         }
-        con.Status(Level::Success, Text::Get(IDS_STATUS_GOOGLE_PLAY_REFRESHED));
+        // Google's answer at the check-in (#148): none from an older release.
+        if (result->id.empty() || (result->allowed && result->until == 0)) {
+            con.Status(Level::Success, Text::Get(IDS_STATUS_GOOGLE_PLAY_REFRESHED));
+            return kOk;
+        }
+        if (!result->allowed) {
+            con.Status(Level::Warning, Text::Get(IDS_STATUS_GOOGLE_REFUSED));
+            con.Line(L"Register the device ID with Google: WSA-Next.exe register");
+            return kFailed;
+        }
+        const bool soon = GooglePlayEndsSoon({GooglePlayState::Allowed, result->until});
+        con.Status(soon ? Level::Warning : Level::Success,
+                   Text::Format(soon ? IDS_STATUS_GOOGLE_SHORT : IDS_STATUS_GOOGLE_ALLOWED, LocalTimeText(result->until, false)));
         return kOk;
     }
     if (args.command == L"register") {
