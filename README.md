@@ -1643,6 +1643,12 @@ each write appends another one), and Windows refuses to attach a fixed disk writ
 `block_state_zero=off`. Hyper-V reads both subformats alike; WSA's own user data disk is
 dynamic too.
 
+### Optional USB/IP guest tools (x86-64)
+
+The [USB/IP guest tools](android/tools/usbip/README.md) build two modules
+and an Android importer for the tested x64 kernel. The offline tests do not
+start WSA. Building the tools does not install a kernel or change boot policy.
+
 ## Testing a build
 
 ```
@@ -1844,6 +1850,9 @@ carry AOSP's Apache 2.0 header. The zstd decoder in `third_party/zstd` is BSD-li
 (in its `puff.h`). The application icon uses the Android robot, reproduced or modified
 from work created and shared by Google and used according to the terms of the Creative Commons
 3.0 Attribution License.
+
+The Android USB/IP importer and its build and test scripts in
+`android/tools/usbip` are GPL-2.0-only, as marked in their source files.
 
 WSA-Next is not affiliated with Microsoft or Google. Windows Subsystem for Android (its Windows
 package and vendor image) is Microsoft's, the Linux 6.18 kernel is GPL-2.0 (built from
