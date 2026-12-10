@@ -543,7 +543,7 @@
 11075=Android-opslag als station in Windows
 11076=Android-app
 15049=Toetsenbord en muis in games
-15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, veegbewegingen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Sleep de pijlpunt van een veegbeweging om die te richten. Het muiswiel wijzigt het geselecteerde element: de tikduur van een knop of vasthouden zolang de toets is ingedrukt, de duur van een veegbeweging, de grootte van de joystick en de snelheid van de camera. Enter slaat op, Esc annuleert.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).
+15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, veegbewegingen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Sleep de pijlpunt van een veegbeweging om die te richten. Het muiswiel wijzigt het geselecteerde element: de tikduur van een knop of vasthouden zolang de toets is ingedrukt, de duur van een veegbeweging, de grootte van de joystick en de snelheid van de camera. Enter slaat op, Esc annuleert.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nMOBA-games: + MOBA laat de rechtermuisknop je held naar de cursor lopen (ingedrukt volgt hij de cursor, een klik stuurt hem erheen) en toont een figuur die je op je held sleept. + Vaardigheid komt op de knop van een vaardigheid: de toets mikt van de held naar de cursor en gebruikt hem bij loslaten.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).
 15051=Een toetstoewijzing importeren
 15052=Toetstoewijzingen
 15053=Toetstoewijzing vervangen?
@@ -580,6 +580,12 @@
 19417=Druk op de toets of klik met een muisknop. Scroll voor de tikduur ({}).
 19418=Druk op de toets en sleep de pijlpunt voor de richting. Scroll voor de duur ({} ms).
 19419=vasthouden
+19420=MOBA
+19421=Vaardigheid
+19422=Druk op de toets: hij mikt op de cursor en wordt bij loslaten gebruikt. Scrol voor de sleepafstand ({}), sleep de groene stip naar het bereik van de vaardigheid.
+19423=Held
+19424=Sleep hem op je held. Scrol om de loopsnelheid te wijzigen ({}): hoger als een klik te vroeg stopt, lager als hij te ver loopt.
+19425=De muisknop in het midden laat de held naar de cursor lopen: ingedrukt volgt hij de cursor, een klik stuurt hem erheen. Klik met een andere knop om te wisselen, met dezelfde om het uit te zetten.
 
 # Android's Files app
 11081=Android-bestanden…

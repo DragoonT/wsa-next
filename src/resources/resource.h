@@ -599,4 +599,10 @@
 #define IDS_KM_TAP_HELP                  19417
 #define IDS_KM_SWIPE_HELP                19418
 #define IDS_KM_HOLD                      19419
+#define IDS_KM_MOBA                      19420
+#define IDS_KM_SKILL                     19421
+#define IDS_KM_SKILL_HELP                19422
+#define IDS_KM_HERO                      19423
+#define IDS_KM_HERO_HELP                 19424
+#define IDS_KM_WALK_HELP                 19425
 #endif

@@ -543,7 +543,7 @@
 11075=Pamięć Androida jako dysk w Windows
 11076=Aplikacja Androida
 15049=Klawiatura i mysz w grach
-15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
+15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nGry MOBA: + MOBA sprawia, że prawy przycisk myszy prowadzi bohatera do kursora (przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce), i pokazuje postać, którą przeciągasz na swojego bohatera. + Umiejętność kładziesz na przycisku umiejętności: jej klawisz celuje od bohatera w kursor i rzuca ją po puszczeniu.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
 15051=Importuj mapowanie klawiszy
 15052=Mapowania klawiszy
 15053=Zastąpić mapowanie klawiszy?
@@ -580,6 +580,12 @@
 19417=Naciśnij klawisz albo kliknij przyciskiem myszy. Kółkiem ustawisz czas stuknięcia ({}).
 19418=Naciśnij klawisz i przeciągnij grot strzałki. Kółkiem zmienisz czas gestu ({} ms).
 19419=przytrzymanie
+19420=MOBA
+19421=Umiejętność
+19422=Naciśnij jej klawisz: celuje w kursor i rzuca po puszczeniu. Kółkiem zmienisz długość przeciągnięcia ({}), zieloną kropkę przeciągnij na zasięg umiejętności.
+19423=Bohater
+19424=Przeciągnij go na swojego bohatera. Kółkiem zmienisz szybkość chodu ({}): więcej, gdy po kliknięciu staje za wcześnie, mniej, gdy idzie za daleko.
+19425=Przycisk myszy w środku prowadzi bohatera do kursora: przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce. Kliknij innym przyciskiem, by go zmienić, tym samym, by go wyłączyć.
 
 # Android's Files app
 11081=Pliki Androida…

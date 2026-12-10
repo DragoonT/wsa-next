@@ -543,7 +543,7 @@
 11075=Android-Speicher als Laufwerk in Windows
 11076=Android-App
 15049=Tastatur und Maus in Spielen
-15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
+15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
 15051=Tastenbelegung importieren
 15052=Tastenbelegungen
 15053=Tastenbelegung ersetzen?
@@ -580,6 +580,12 @@
 19417=Taste drücken oder mit der Maus klicken. Scrollen für die Tippdauer ({}).
 19418=Taste drücken, Pfeilspitze für Richtung ziehen. Scrollen für die Dauer ({} ms).
 19419=halten
+19420=MOBA
+19421=Fähigkeit
+19422=Taste drücken: zielt auf den Cursor, Loslassen löst aus. Scrollen für den Zugweg ({}), grünen Punkt auf die Reichweite der Fähigkeit ziehen.
+19423=Held
+19424=Auf den eigenen Helden ziehen. Scrollen ändert das Lauftempo ({}): höher, wenn ein Klick zu früh stoppt, niedriger, wenn er zu weit läuft.
+19425=Die Maustaste in der Mitte lässt den Helden zum Cursor laufen: gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin. Klick mit einer anderen Taste ändert sie, mit derselben schaltet sie ab.
 
 # Android's Files app
 11081=Android-Dateien…

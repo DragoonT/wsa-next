@@ -543,7 +543,7 @@
 11075=Bộ nhớ Android làm ổ đĩa trong Windows
 11076=Ứng dụng Android
 15049=Bàn phím và chuột trong trò chơi
-15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).
+15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nGame MOBA: + MOBA cho nút chuột phải đưa tướng của bạn tới con trỏ (giữ để đi theo con trỏ, nhấp để đi tới đó) và hiện một hình người để kéo lên tướng. + Kỹ năng đặt lên nút của một kỹ năng: phím của nó ngắm từ tướng về con trỏ và tung ra khi thả.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).
 15051=Nhập ánh xạ phím
 15052=Ánh xạ phím
 15053=Thay thế ánh xạ phím?
@@ -580,6 +580,12 @@
 19417=Nhấn phím hoặc nhấp nút chuột. Cuộn để chỉnh thời lượng chạm ({}).
 19418=Nhấn phím và kéo đầu mũi tên để chỉnh hướng. Cuộn để đổi thời lượng ({} ms).
 19419=giữ
+19420=MOBA
+19421=Kỹ năng
+19422=Nhấn phím của nó: ngắm về con trỏ và tung ra khi thả. Cuộn để đổi độ kéo ({}), kéo chấm xanh tới tầm của kỹ năng.
+19423=Tướng
+19424=Kéo nó lên tướng của bạn. Cuộn để đổi tốc độ đi ({}): tăng nếu một cú nhấp dừng quá sớm, giảm nếu đi quá xa.
+19425=Nút chuột ở giữa đưa tướng tới con trỏ: giữ để đi theo con trỏ, nhấp để đi tới đó. Nhấp bằng nút khác để đổi, bằng chính nút đó để tắt.
 
 # Android's Files app
 11081=Tệp Android…

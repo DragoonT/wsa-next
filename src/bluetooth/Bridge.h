@@ -10,7 +10,7 @@
 
 namespace WN::Bt {
 
-inline constexpr char kBridgeVersion[] = "0.1.0";
+inline constexpr char kBridgeVersion[] = "0.1.1";
 inline constexpr std::uint32_t kBridgePort = 0x57534254;  // "WSBT": the vsock port the Android HAL listens on
 
 enum class BridgeResult { Stopped, NotElevated, NoAdapter };

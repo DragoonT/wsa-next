@@ -543,7 +543,7 @@
 11075=Armazenamento do Android como unidade no Windows
 11076=Aplicativo Android
 15049=Teclado e mouse em jogos
-15050=Abra um jogo e pressione Ctrl+Shift+K: o editor do mapeamento de teclas abre sobre ele. Adicione botões, deslizes, um joystick e uma câmera, arraste-os sobre os controles do jogo e pressione uma tecla para cada um. Arraste a ponta da seta de um deslize para apontá-lo. A roda do mouse muda o controle selecionado: a duração do toque de um botão ou manter enquanto a tecla estiver pressionada, a duração de um deslize, o tamanho do joystick e a velocidade da câmera. Enter salva, Esc cancela.\n\nNo jogo:\nF12 liga e desliga o mapeamento de teclas.\nA tecla da câmera (no canto dela) liga e desliga a câmera: então o mouse gira a visão.\nSegure Alt para ter o cursor com a câmera ligada.\nO botão esquerdo do mouse toca onde o cursor aponta.\n\nCada jogo tem seu próprio mapeamento de teclas na pasta de mapeamentos. Um mapeamento de outra pessoa entra por este menu (Importar um mapeamento de teclas).
+15050=Abra um jogo e pressione Ctrl+Shift+K: o editor do mapeamento de teclas abre sobre ele. Adicione botões, deslizes, um joystick e uma câmera, arraste-os sobre os controles do jogo e pressione uma tecla para cada um. Arraste a ponta da seta de um deslize para apontá-lo. A roda do mouse muda o controle selecionado: a duração do toque de um botão ou manter enquanto a tecla estiver pressionada, a duração de um deslize, o tamanho do joystick e a velocidade da câmera. Enter salva, Esc cancela.\n\nNo jogo:\nF12 liga e desliga o mapeamento de teclas.\nA tecla da câmera (no canto dela) liga e desliga a câmera: então o mouse gira a visão.\nSegure Alt para ter o cursor com a câmera ligada.\nO botão esquerdo do mouse toca onde o cursor aponta.\n\nJogos MOBA: + MOBA faz o botão direito do mouse levar seu herói até o cursor (segurado, segue o cursor, um clique o envia para lá) e mostra uma figura para arrastar até seu herói. + Habilidade vai no botão de uma habilidade: a tecla mira do herói até o cursor e lança ao soltar.\n\nCada jogo tem seu próprio mapeamento de teclas na pasta de mapeamentos. Um mapeamento de outra pessoa entra por este menu (Importar um mapeamento de teclas).
 15051=Importar um mapeamento de teclas
 15052=Mapeamentos de teclas
 15053=Substituir o mapeamento de teclas?
@@ -580,6 +580,12 @@
 19417=Prima a tecla ou clique com o rato. Use a roda para a duração do toque ({}).
 19418=Prima a tecla e arraste a ponta da seta. Use a roda para mudar a duração ({} ms).
 19419=manter
+19420=MOBA
+19421=Habilidade
+19422=Pressione a tecla: mira no cursor e é lançada ao soltar. Use a roda para o arraste ({}) e arraste o ponto verde até o alcance da habilidade.
+19423=Herói
+19424=Arraste-o até seu herói. A roda muda a velocidade de caminhada ({}): mais se um clique para antes, menos se vai longe demais.
+19425=O botão do mouse no centro leva o herói até o cursor: segurado, segue o cursor, um clique o envia para lá. Clique com outro botão para trocar, com o mesmo para desligar.
 
 # Android's Files app
 11081=Arquivos do Android…

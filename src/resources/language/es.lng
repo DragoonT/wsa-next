@@ -543,7 +543,7 @@
 11075=Almacenamiento de Android como unidad en Windows
 11076=Aplicación de Android
 15049=Teclado y ratón en juegos
-15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).
+15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).
 15051=Importar un mapeo de teclas
 15052=Mapeos de teclas
 15053=¿Reemplazar el mapeo de teclas?
@@ -580,6 +580,12 @@
 19417=Pulsa su tecla o haz clic con el ratón. Usa la rueda para la duración del toque ({}).
 19418=Pulsa su tecla y arrastra la punta de la flecha. Usa la rueda para cambiar la duración ({} ms).
 19419=mantener
+19420=MOBA
+19421=Habilidad
+19422=Pulse su tecla: apunta al cursor y se lanza al soltarla. Use la rueda para el arrastre ({}) y lleve el punto verde al alcance de la habilidad.
+19423=Héroe
+19424=Arrástrelo sobre su héroe. La rueda cambia la velocidad al caminar ({}): más si un clic se queda corto, menos si camina de más.
+19425=El botón del ratón del centro lleva al héroe hacia el cursor: mantenido sigue al cursor, un clic lo envía allí. Haga clic con otro botón para cambiarlo y con el mismo para quitarlo.
 
 # Android's Files app
 11081=Archivos de Android…

@@ -39,6 +39,7 @@ struct Session {
     bool alt = false, altAlone = false, win = false;  // the editor leaves Windows its own keys
     bool pointerDown = false;     // the free cursor's finger is down: its release is ours, wherever it happens
     std::bitset<256> passedDown;  // keys and buttons whose press the game saw: their release is its too
+    std::bitset<8> mouseTaken;    // mouse buttons the key map took over the game: their release is its, wherever it happens
     std::wstring front;           // the package in front, empty when none
 };
 Session* g_session = nullptr;
@@ -184,6 +185,10 @@ bool Through(Session& s, unsigned key, bool down) {
         taken = !MouseKey(key) && EditorTakes(s, key, down);  // clicks go to the overlay itself
     } else {
         const std::lock_guard guard(s.lock);
+        if (s.mapper && s.game) {
+            // Walking and skills aim at the cursor (the hook's thread is per-monitor aware: physical pixels).
+            if (POINT pt{}; GetCursorPos(&pt)) s.mapper->Cursor(InGame(s.game->content, pt));
+        }
         taken = s.mapper && s.mapper->Button(key, down);
     }
     if (key < s.passedDown.size()) {
@@ -213,13 +218,21 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
     if (code != HC_ACTION || !g_session || (m->flags & LLMHF_INJECTED)) return CallNextHookEx(nullptr, code, message, data);
     Session& s = *g_session;
     if (message == WM_MOUSEMOVE) {
-        if (s.pointerDown) {  // the cursor's finger follows it: a drag
-            {
-                const std::lock_guard guard(s.lock);
-                if (s.mapper && s.game) s.mapper->PointerMove(InGame(s.game->content, m->pt));
+        bool changed = false;
+        {
+            const std::lock_guard guard(s.lock);
+            if (s.mapper && s.game) {
+                if (s.pointerDown) {  // the cursor's finger follows it: a drag
+                    s.mapper->PointerMove(InGame(s.game->content, m->pt));
+                    changed = true;
+                }
+                if (s.mapper->FollowsCursor()) {  // the hero walks toward it, or a skill aims at it
+                    s.mapper->Cursor(InGame(s.game->content, m->pt));
+                    changed = true;
+                }
             }
-            SetEvent(s.input.get());
         }
+        if (changed) SetEvent(s.input.get());
         if (!s.holding) return CallNextHookEx(nullptr, code, message, data);
         {
             const std::lock_guard guard(s.lock);
@@ -260,8 +273,11 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
     // A free cursor outside the game (the taskbar, WsaClient's caption, another window) is not
     // the key map's, except the release of a click that began in the game.
     const bool pointerUp = key == VK_LBUTTON && !down && s.pointerDown;
-    if (!s.holding && !editing && !inGame && !pointerUp) return CallNextHookEx(nullptr, code, message, data);
+    // The release of a button the key map took (the walk button let go beside the game) is its too.
+    const bool takenUp = !down && key < s.mouseTaken.size() && s.mouseTaken.test(key);
+    if (!s.holding && !editing && !inGame && !pointerUp && !takenUp) return CallNextHookEx(nullptr, code, message, data);
     bool taken = Through(s, key, down);
+    if (key < s.mouseTaken.size()) s.mouseTaken.set(key, down && taken && !editing);
     if (!taken && key == VK_LBUTTON && !editing && !s.holding) {
         // The free cursor clicks with a finger of the keys' touchscreen where it points
         // (Mapper::Pointer): a click through WsaClient would cancel the fingers of held keys.
@@ -308,6 +324,7 @@ void Hook(Session& s) {
         UnhookWindowsHookEx(s.mouse);
         s.mouse = nullptr;
         s.pointerDown = false;
+        s.mouseTaken.reset();
     }
 }
 
@@ -353,14 +370,36 @@ using CompositorClockWait = DWORD(WINAPI*)(UINT count, const HANDLE* handles, DW
 // Frames to Android: at once when nothing is down (a tap is not delayed), then on the compositor's
 // clock while fingers are down (the mouse moves a thousand times a second; Android takes one
 // frame per display frame). After a frame that changed nothing, the next change goes out at once
-// too: a turn of the camera starts without waiting for the display's next frame (#143).
+// too: a turn of the camera starts without waiting for the display's next frame (#143). After a
+// frame that put a finger down, the next waits a whole display frame: a tick can come a moment
+// after that frame, and the game would see the touch begin and move in one of its frames, so a
+// skill's quick press would begin beside the skill's button.
 void RunFrames(Session& s) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);  // the display in physical pixels
     // Windows 11; Windows 10 waits for DWM's next frame.
     const HMODULE dcomp = LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     const auto waitClock = dcomp ? reinterpret_cast<CompositorClockWait>(GetProcAddress(dcomp, "DCompositionWaitForCompositorClock")) : nullptr;
     const HANDLE stopped = s.stopped.get();
+    bool clockFailed = false;  // logged once
+    // The display's next frame, or (takeInput) the key map's next change; false: stop.
+    const auto tick = [&](bool takeInput) {
+        if (waitClock) {
+            const UINT count = takeInput ? 2 : 1;
+            const HANDLE handles[] = {stopped, s.input.get()};
+            const DWORD waited = waitClock(count, handles, INFINITE);
+            if (waited == WAIT_OBJECT_0) return false;
+            if (waited <= WAIT_OBJECT_0 + count) return true;
+            // The compositor clock can answer at once with an error (0xC01E0006, present
+            // occluded, on a T14 with Intel Arc): frames then went out back to back, a core busy
+            // for as long as a key was held. DWM's next frame paces this one.
+            if (!clockFailed) Bt::Log("keymapper: the compositor clock failed (0x{:X}), frames follow DWM", waited);
+            clockFailed = true;
+        }
+        DwmFlush();
+        return WaitForSingleObject(stopped, 0) != WAIT_OBJECT_0;
+    };
     bool quiet = false;  // the last frame changed nothing
+    bool began = false;  // the last frame put a finger down
     for (;;) {
         bool busy = false;
         {
@@ -368,13 +407,8 @@ void RunFrames(Session& s) {
             busy = s.mapper && s.mapper->Busy();
         }
         if (busy) {
-            if (waitClock) {
-                const HANDLE handles[] = {stopped, s.input.get()};
-                if (waitClock(quiet ? 2 : 1, handles, INFINITE) == WAIT_OBJECT_0) break;
-            } else {
-                DwmFlush();
-                if (WaitForSingleObject(stopped, 0) == WAIT_OBJECT_0) break;
-            }
+            if (began && !tick(false)) break;
+            if (!tick(quiet)) break;
         } else {
             const HANDLE events[] = {s.input.get(), stopped};
             if (WaitForMultipleObjects(2, events, FALSE, INFINITE) != WAIT_OBJECT_0) break;
@@ -389,6 +423,9 @@ void RunFrames(Session& s) {
                 RECT content = s.game->content;
                 OffsetRect(&content, -monitor.left, -monitor.top);
                 frame = s.mapper->Frame(content, {monitor.right - monitor.left, monitor.bottom - monitor.top});
+                began = s.mapper->Began();
+            } else {
+                began = false;
             }
             link = s.link.get();
         }

@@ -115,6 +115,10 @@ if [[ -n $OVERLAY ]]; then
         log "windows: $name from $(basename "$OVERLAY")"
     done < "$OVERLAY/SHA256SUMS.txt"
 fi
+# WSA's device host ends itself on a virtiofs request it cannot read, and takes Android's network
+# with it: the corruption callback returns instead (see the script).
+command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
+log "windows: $(python3 "$(dirname "${BASH_SOURCE[0]}")/patch-wsldevicehost.py" "$STAGE/wsldevicehost.dll")"
 tar --format=pax --sort=name --owner=0 --group=0 --numeric-owner --mtime='2024-07-01 00:00Z' \
     --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime -C "$STAGE" -cf "$WORK/windows.tar" .
 # Metadata and the empty user data disk are part of Microsoft's package.

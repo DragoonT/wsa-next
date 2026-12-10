@@ -543,7 +543,7 @@
 11075=Android depolama alanı Windows'ta sürücü olarak
 11076=Android uygulaması
 15049=Oyunlarda klavye ve fare
-15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
+15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
 15051=Tuş eşleme içe aktar
 15052=Tuş eşlemeleri
 15053=Tuş eşleme değiştirilsin mi?
@@ -580,6 +580,12 @@
 19417=Tuşuna basın veya fare düğmesiyle tıklayın. Dokunma süresi için kaydırın ({}).
 19418=Tuşuna basın, yön için ok ucunu sürükleyin. Süreyi değiştirmek için kaydırın ({} ms).
 19419=basılı tut
+19420=MOBA
+19421=Yetenek
+19422=Tuşuna basın: imlece nişan alır, bırakınca kullanılır. Sürükleme mesafesi için kaydırın ({}), yeşil noktayı yeteneğin menziline sürükleyin.
+19423=Kahraman
+19424=Onu kahramanınızın üzerine sürükleyin. Yürüme hızını değiştirmek için kaydırın ({}): tıklama erken duruyorsa artırın, fazla ileri gidiyorsa azaltın.
+19425=Ortadaki fare düğmesi kahramanı imlece yürütür: basılı tutunca imleci izler, tıklayınca oraya gider. Değiştirmek için başka bir düğmeyle, kapatmak için aynısıyla tıklayın.
 
 # Android's Files app
 11081=Android dosyaları…

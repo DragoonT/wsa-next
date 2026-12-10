@@ -28,7 +28,7 @@ constexpr D2D1_COLOR_F kButtonOff = Ui::Rgb(0x2C2C2C, 0.55f);
 constexpr D2D1_COLOR_F kSave = Ui::Rgb(0x1F8F55);
 
 enum class Mode { Hidden, Play, Edit };
-enum class Action { AddTap, AddSwipe, AddJoystick, AddLook, Hints, Delete, Cancel, Save };
+enum class Action { AddTap, AddSwipe, AddJoystick, AddLook, AddMoba, AddSkill, Hints, Delete, Cancel, Save };
 
 int StepDurationMs(int current, bool up, bool allowZero) noexcept {
     if (up) {
@@ -70,11 +70,13 @@ std::wstring KeyLabel(unsigned key) {
 bool SameControl(const Control& a, const Control& b) noexcept {
     return a.kind == b.kind && a.at.x == b.at.x && a.at.y == b.at.y && a.to.x == b.to.x && a.to.y == b.to.y &&
            a.key == b.key && a.up == b.up && a.left == b.left && a.down == b.down && a.right == b.right &&
-           a.radius == b.radius && a.sensitivity == b.sensitivity && a.durationMs == b.durationMs;
+           a.walk == b.walk && a.radius == b.radius && a.range == b.range && a.sensitivity == b.sensitivity &&
+           a.durationMs == b.durationMs;
 }
 
 bool SameProfile(const Profile& a, const Profile& b) noexcept {
     return a.package == b.package && a.toggle == b.toggle && a.freeCursor == b.freeCursor && a.hints == b.hints &&
+           a.hero.x == b.hero.x && a.hero.y == b.hero.y && a.walkSpeed == b.walkSpeed &&
            std::ranges::equal(a.controls, b.controls, SameControl);
 }
 
@@ -108,6 +110,8 @@ struct Overlay::Impl {
     int assign = -1;  // the joystick key asked for: 0 up, 1 left, 2 down, 3 right; -1 none
     int dragging = -1;
     bool draggingEnd = false;  // true while dragging a Swipe control's arrow endpoint
+    bool heroChosen = false;   // the hero's figure is chosen (selected is -1 then)
+    bool draggingHero = false, draggingRange = false;  // the hero's figure; the chosen skill's range handle
     POINT dragFrom{};
     Point dragOrigin, dragEndOrigin;
     bool dragMoved = false, wasSelected = false;
@@ -242,7 +246,10 @@ struct Overlay::Impl {
             const float radius = JoyRadius(ctl);
             c.Circle(at, radius, Ui::Black(0.28f * alpha));
             Ring(at, radius, edge, stroke);
-            c.Circle(at, fonts.F(6), Ui::White(0.7f * alpha));
+            // The walk button in the middle (MOBA): it walks the hero to the cursor.
+            if (ctl.walk == VK_LBUTTON || ctl.walk == VK_RBUTTON || ctl.walk == VK_MBUTTON) DrawMouse(c, at, ctl.walk, alpha);
+            else if (ctl.walk) KeyDisc(c, at, fonts.F(13), ctl.walk, alpha, false);
+            else c.Circle(at, fonts.F(6), Ui::White(0.7f * alpha));
             const float disc = fonts.F(13);
             const unsigned keys[] = {ctl.up, ctl.left, ctl.down, ctl.right};
             const D2D1_POINT_2F spots[] = {{at.x, at.y - radius}, {at.x - radius, at.y}, {at.x, at.y + radius}, {at.x + radius, at.y}};
@@ -269,7 +276,60 @@ struct Overlay::Impl {
             }
             break;
         }
+        case ControlKind::Skill: {
+            // Its key on the button, the ring its finger drags within, and an arrow: aimed with the mouse.
+            const float reach = static_cast<float>(ctl.radius) * H();
+            Ring(at, reach, Ui::White((mode == Mode::Edit ? 0.5f : 0.25f) * alpha), fonts.F(1.2f));
+            const D2D1_RECT_F rect = TapRect(c, ctl);
+            c.Fill(rect, Ui::Black(0.5f * alpha), r);
+            target->DrawRoundedRectangle(D2D1::RoundedRect(rect, r, r), Brush(edge), stroke);
+            if (ctl.key == VK_LBUTTON || ctl.key == VK_RBUTTON || ctl.key == VK_MBUTTON) {
+                DrawMouse(c, at, ctl.key, alpha);
+            } else {
+                c.Text(ctl.key ? KeyLabel(ctl.key) : L"?", rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
+            }
+            const float k = std::sqrt(0.5f), from = r + fonts.F(3), to = std::max(reach, r + fonts.F(16)), head = fonts.F(7);
+            const D2D1_POINT_2F tip{at.x + to * k, at.y - to * k};
+            c.Line({at.x + from * k, at.y - from * k}, tip, edge, fonts.F(1.6f));
+            c.Line(tip, {tip.x - head * k + head * 0.55f * k, tip.y + head * k + head * 0.55f * k}, edge, fonts.F(1.6f));
+            c.Line(tip, {tip.x - head * k - head * 0.55f * k, tip.y + head * k - head * 0.55f * k}, edge, fonts.F(1.6f));
+            break;
         }
+        }
+    }
+
+    // The hero's figure (the editor of a MOBA key map): walking and skills aim from it.
+    void DrawHero(Canvas& c) {
+        const D2D1_POINT_2F at = Pos(edit->hero);
+        const D2D1_COLOR_F edge = heroChosen ? kGreen : Ui::White(0.9f);
+        const float r = HeroRadius();
+        c.Circle(at, r, Ui::Black(0.45f));
+        Ring(at, r, edge, fonts.F(heroChosen ? 3.0f : 1.5f));
+        c.Circle({at.x, at.y - fonts.F(7)}, fonts.F(5.5f), edge);
+        c.Fill({at.x - fonts.F(9), at.y + fonts.F(1), at.x + fonts.F(9), at.y + fonts.F(13)}, edge, fonts.F(7));
+        const std::wstring label = Text::Get(IDS_KM_HERO);
+        const float half = c.Width(label, Font::Caption) / 2 + fonts.F(6);
+        const D2D1_RECT_F pill{at.x - half, at.y + r + fonts.F(4), at.x + half, at.y + r + fonts.F(20)};
+        c.Fill(pill, Ui::Black(0.6f), fonts.F(8));
+        c.Text(label, pill, Font::Caption, Ui::White(1), Ui::Align::Center);
+    }
+
+    float HeroRadius() const noexcept { return fonts.F(24); }
+
+    // The chosen skill's range around the hero, with a handle that changes it.
+    D2D1_POINT_2F RangeHandle(const Control& skill) const noexcept {
+        const D2D1_POINT_2F hero = Pos(edit->hero);
+        const float range = static_cast<float>(skill.range) * H();
+        return {hero.x + range <= W() - fonts.F(8) ? hero.x + range : hero.x - range, hero.y};
+    }
+
+    void DrawRange(Canvas& c, const Control& skill) {
+        D2D1_COLOR_F green = kGreen;
+        green.a = 0.8f;
+        Ring(Pos(edit->hero), static_cast<float>(skill.range) * H(), green, fonts.F(1.6f));
+        const D2D1_POINT_2F handle = RangeHandle(skill);
+        c.Circle(handle, fonts.F(7), kGreen);
+        Ring(handle, fonts.F(7), Ui::White(1), fonts.F(1.2f));
     }
 
     void LayoutToolbar(Canvas& c) {
@@ -280,24 +340,34 @@ struct Overlay::Impl {
         toolbar.push_back({{}, Action::AddSwipe, L"+  " + Text::Get(IDS_KM_SWIPE)});
         toolbar.push_back({{}, Action::AddJoystick, L"+  " + Text::Get(IDS_KM_JOYSTICK), !has(ControlKind::Joystick)});
         toolbar.push_back({{}, Action::AddLook, L"+  " + Text::Get(IDS_KM_LOOK), !has(ControlKind::Look)});
+        const bool walks = std::ranges::any_of(p.controls, [](const Control& x) { return x.kind == ControlKind::Joystick && x.walk != 0; });
+        toolbar.push_back({{}, Action::AddMoba, L"+  " + Text::Get(IDS_KM_MOBA), !walks});
+        toolbar.push_back({{}, Action::AddSkill, L"+  " + Text::Get(IDS_KM_SKILL)});
         toolbar.push_back({{}, Action::Hints, Text::Get(IDS_KM_HINTS), true, p.hints, true});
         toolbar.push_back({{}, Action::Delete, Text::Get(IDS_KM_DELETE), selected >= 0});
         toolbar.push_back({{}, Action::Cancel, Text::Get(IDS_CANCEL)});
         toolbar.push_back({{}, Action::Save, Text::Get(IDS_KM_SAVE), true, false, false, true});
-        const float pad = fonts.F(14), gap = fonts.F(6), height = fonts.F(34), box = fonts.F(14);
+        const float pad = fonts.F(14), gap = fonts.F(6), height = fonts.F(34), box = fonts.F(14), margin = fonts.F(8);
         float total = 0;
         for (auto& b : toolbar) {
             b.rect.right = c.Width(b.text, Font::Body) + 2 * pad + (b.check ? box + fonts.F(8) : 0);
             total += b.rect.right;
         }
         total += gap * static_cast<float>(toolbar.size() - 1);
-        float x = std::max(fonts.F(8), (W() - total) / 2);
-        const float y = fonts.F(14);
-        for (auto& b : toolbar) {
-            const float width = b.rect.right;
-            b.rect = {x, y, x + width, y + height};
-            x += width + gap;
-        }
+        // One row when it fits the game, otherwise two: what adds controls, then the rest.
+        const std::size_t rowBreak = total <= W() - 2 * margin ? toolbar.size() : 6;
+        const auto layRow = [&](std::size_t first, std::size_t last, float y) {
+            float width = gap * static_cast<float>(last - first - 1);
+            for (std::size_t i = first; i < last; ++i) width += toolbar[i].rect.right;
+            float x = std::max(margin, (W() - width) / 2);
+            for (std::size_t i = first; i < last; ++i) {
+                const float w = toolbar[i].rect.right;
+                toolbar[i].rect = {x, y, x + w, y + height};
+                x += w + gap;
+            }
+        };
+        layRow(0, rowBreak, fonts.F(14));
+        if (rowBreak < toolbar.size()) layRow(rowBreak, toolbar.size(), fonts.F(14) + height + gap);
     }
 
     void DrawToolbar(Canvas& c) {
@@ -323,6 +393,7 @@ struct Overlay::Impl {
     }
 
     std::wstring HelpText() const {
+        if (heroChosen) return Text::Format(IDS_KM_HERO_HELP, std::format(L"{:.2f}", edit->walkSpeed));
         if (selected < 0) return Text::Get(IDS_KM_HELP);
         const Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
         switch (ctl.kind) {
@@ -330,8 +401,11 @@ struct Overlay::Impl {
             return Text::Format(IDS_KM_TAP_HELP, ctl.durationMs > 0 ? std::format(L"{} ms", ctl.durationMs) : Text::Get(IDS_KM_HOLD));
         case ControlKind::Swipe:
             return Text::Format(IDS_KM_SWIPE_HELP, ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs);
-        case ControlKind::Joystick: return assign >= 0 ? Text::Get(IDS_KM_PRESS_UP + static_cast<UINT>(assign)) : Text::Get(IDS_KM_JOYSTICK_HELP);
+        case ControlKind::Joystick:
+            if (assign >= 0) return Text::Get(IDS_KM_PRESS_UP + static_cast<UINT>(assign));
+            return Text::Get(ctl.walk ? IDS_KM_WALK_HELP : IDS_KM_JOYSTICK_HELP);
         case ControlKind::Look: return Text::Format(IDS_KM_LOOK_HELP, KeyLabel(ctl.key), std::format(L"{:.1f}", ctl.sensitivity));
+        case ControlKind::Skill: return Text::Format(IDS_KM_SKILL_HELP, std::format(L"{:.2f}", ctl.radius));
         }
         return {};
     }
@@ -339,6 +413,11 @@ struct Overlay::Impl {
     void DrawEditor(Canvas& c) {
         c.Fill({0, 0, W(), H()}, Ui::Black(0.32f));
         for (std::size_t i = 0; i < edit->controls.size(); ++i) DrawControl(c, edit->controls[i], 1.0f, static_cast<int>(i) == selected);
+        if (edit->Moba()) {
+            if (selected >= 0 && edit->controls[static_cast<std::size_t>(selected)].kind == ControlKind::Skill)
+                DrawRange(c, edit->controls[static_cast<std::size_t>(selected)]);
+            DrawHero(c);
+        }
         LayoutToolbar(c);
         DrawToolbar(c);
         const std::wstring lines[] = {HelpText(), Text::Format(IDS_KM_KEYS, KeyLabel(edit->toggle), kEditorKeys)};
@@ -435,10 +514,20 @@ struct Overlay::Impl {
     struct Hit {
         int index = -1;
         bool endHandle = false;
+        bool hero = false;   // the hero's figure (index -1)
+        bool range = false;  // the chosen skill's range handle (index: the skill)
     };
 
     Hit HitControl(D2D1_POINT_2F p) {
         Canvas canvas(*target.Get(), fonts);  // measures only
+        const auto within = [&p](D2D1_POINT_2F at, float reach) {
+            const float dx = p.x - at.x, dy = p.y - at.y;
+            return dx * dx + dy * dy <= reach * reach;
+        };
+        if (selected >= 0 && edit->controls[static_cast<std::size_t>(selected)].kind == ControlKind::Skill &&
+            within(RangeHandle(edit->controls[static_cast<std::size_t>(selected)]), fonts.F(11)))
+            return {selected, false, false, true};
+        if (edit->Moba() && within(Pos(edit->hero), HeroRadius())) return {-1, false, true, false};
         // Check swipe arrow endpoints first so grabbing the tip always works even on short swipes.
         const float tipReach = fonts.F(13);
         for (int i = static_cast<int>(edit->controls.size()) - 1; i >= 0; --i) {
@@ -452,7 +541,7 @@ struct Overlay::Impl {
             const Control& ctl = edit->controls[static_cast<std::size_t>(i)];
             const D2D1_POINT_2F at = Pos(ctl.at);
             const float dx = p.x - at.x, dy = p.y - at.y;
-            if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe) {
+            if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe || ctl.kind == ControlKind::Skill) {
                 const D2D1_RECT_F r = TapRect(canvas, ctl);
                 if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) return {i, false};
             } else {
@@ -493,6 +582,29 @@ struct Overlay::Impl {
             c.key = kCameraKey;
             c.at = FreeSpot({0.65, 0.45});
             break;
+        case Action::AddMoba: {
+            // The joystick walks the hero to the cursor with the right mouse button; a new joystick
+            // when there is none yet. The hero's figure shows up to be put on the hero.
+            heroChosen = false;
+            assign = -1;
+            const auto joystick = std::ranges::find_if(p.controls, [](const Control& x) { return x.kind == ControlKind::Joystick; });
+            if (joystick != p.controls.end()) {
+                joystick->walk = VK_RBUTTON;
+                selected = static_cast<int>(joystick - p.controls.begin());
+                Render();
+                return;
+            }
+            c.kind = ControlKind::Joystick;
+            c.at = {0.16, 0.7};
+            c.walk = VK_RBUTTON;
+            break;
+        }
+        case Action::AddSkill:
+            c.kind = ControlKind::Skill;
+            c.at = FreeSpot({0.8, 0.72});
+            c.radius = kDefaultSkillRadius;
+            c.range = kDefaultSkillRange;
+            break;
         case Action::Hints:
             p.hints = !p.hints;
             Render();
@@ -510,6 +622,7 @@ struct Overlay::Impl {
         p.controls.push_back(c);
         selected = static_cast<int>(p.controls.size()) - 1;
         assign = -1;
+        heroChosen = false;
         Render();
     }
 
@@ -517,8 +630,12 @@ struct Overlay::Impl {
         // Not the toggle, and only keys a key map file can name (it would not load again).
         if (selected < 0 || KeyMatches(edit->toggle, key) || KeyName(key).empty()) return;
         Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
-        if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe) {
+        if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe || ctl.kind == ControlKind::Skill) {
             ctl.key = key;
+        } else if (ctl.kind == ControlKind::Joystick && MouseKey(key)) {
+            // A mouse button walks the hero to the cursor (MOBA); the same button again stops that.
+            // Not the left one: it is the cursor's.
+            if (key != VK_LBUTTON) ctl.walk = ctl.walk == key ? 0 : key;
         } else if (ctl.kind == ControlKind::Look) {
             // Left and right are the game's (fire, aim); the free-cursor key frees the cursor.
             if (key == VK_LBUTTON || key == VK_RBUTTON || KeyMatches(edit->freeCursor, key)) return;
@@ -537,13 +654,13 @@ struct Overlay::Impl {
         std::optional<Profile> result;
         if (save) {
             std::erase_if(edit->controls, [](const Control& c) {
-                return (c.kind == ControlKind::Tap || c.kind == ControlKind::Swipe) && !c.key;
+                return (c.kind == ControlKind::Tap || c.kind == ControlKind::Swipe || c.kind == ControlKind::Skill) && !c.key;
             });  // never given a key
             result = std::move(*edit);
         }
         edit.reset();
         selected = assign = dragging = -1;
-        draggingEnd = false;
+        draggingEnd = heroChosen = draggingHero = draggingRange = false;
         if (GetCapture() == hwnd) ReleaseCapture();
         mode = Mode::Hidden;
         if (hwnd) ShowWindow(hwnd, SW_HIDE);
@@ -556,7 +673,8 @@ struct Overlay::Impl {
             result = MA_NOACTIVATE;
             return true;
         case WM_SETCURSOR:  // none while the mouse looks around
-            SetCursor(mode == Mode::Play && looking ? nullptr : LoadCursorW(nullptr, dragging >= 0 ? IDC_SIZEALL : IDC_ARROW));
+            SetCursor(mode == Mode::Play && looking ? nullptr
+                                                    : LoadCursorW(nullptr, dragging >= 0 || draggingHero || draggingRange ? IDC_SIZEALL : IDC_ARROW));
             result = TRUE;
             return true;
         case WM_MOUSEWHEEL:
@@ -579,6 +697,21 @@ struct Overlay::Impl {
                 }
             }
             const Hit hit = target ? HitControl(p) : Hit{};
+            if (hit.hero || hit.range) {  // the hero's figure, or the chosen skill's range: dragged
+                if (hit.hero) {
+                    selected = assign = -1;
+                    heroChosen = true;
+                    dragOrigin = edit->hero;
+                }
+                draggingHero = hit.hero;
+                draggingRange = hit.range;
+                dragFrom = pt;
+                dragMoved = false;
+                SetCapture(hwnd);
+                Render();
+                return true;
+            }
+            heroChosen = false;
             wasSelected = hit.index >= 0 && hit.index == selected && !hit.endHandle;
             if (hit.index != selected) assign = -1;
             selected = hit.index;
@@ -596,9 +729,24 @@ struct Overlay::Impl {
             return true;
         }
         case WM_MOUSEMOVE: {
-            if (dragging < 0) return true;
+            if (dragging < 0 && !draggingHero && !draggingRange) return true;
             if (!dragMoved && std::abs(pt.x - dragFrom.x) + std::abs(pt.y - dragFrom.y) < fonts.S(4)) return true;
             dragMoved = true;
+            if (draggingHero) {
+                edit->hero = {std::clamp(dragOrigin.x + (pt.x - dragFrom.x) / static_cast<double>(W()), 0.0, 1.0),
+                              std::clamp(dragOrigin.y + (pt.y - dragFrom.y) / static_cast<double>(H()), 0.0, 1.0)};
+                Render();
+                return true;
+            }
+            if (draggingRange) {  // the range is the handle's distance from the hero
+                if (selected >= 0) {
+                    const D2D1_POINT_2F hero = Pos(edit->hero);
+                    edit->controls[static_cast<std::size_t>(selected)].range =
+                        std::clamp(std::hypot(p.x - hero.x, p.y - hero.y) / static_cast<double>(H()), kMinSkillRange, kMaxSkillRange);
+                }
+                Render();
+                return true;
+            }
             Control& ctl = edit->controls[static_cast<std::size_t>(dragging)];
             const double dx = (pt.x - dragFrom.x) / static_cast<double>(W());
             const double dy = (pt.y - dragFrom.y) / static_cast<double>(H());
@@ -622,6 +770,12 @@ struct Overlay::Impl {
             return true;
         }
         case WM_LBUTTONUP: {
+            if (draggingHero || draggingRange) {
+                draggingHero = draggingRange = false;
+                ReleaseCapture();
+                Render();
+                return true;
+            }
             if (dragging < 0) return true;
             const bool click = !dragMoved;
             const bool wasEnd = draggingEnd;
@@ -700,7 +854,7 @@ void Overlay::Edit(const GameWindow& game, Profile profile) {
     profile.package = game.package;
     m->edit = std::move(profile);
     m->selected = m->assign = m->dragging = -1;
-    m->draggingEnd = false;
+    m->draggingEnd = m->heroChosen = m->draggingHero = m->draggingRange = false;
     m->game = game;
     m->mode = Mode::Edit;
     m->looking = false;
@@ -737,13 +891,16 @@ bool Overlay::EditorKey(unsigned key, bool down) {
 
 bool Overlay::EditorWheel(POINT screen, int delta) {
     if (!m->edit || m->mode != Mode::Edit || !PtInRect(&m->game.content, screen)) return false;
-    if (m->selected >= 0) {
+    const double step = delta > 0 ? 1.08 : 1 / 1.08;
+    if (m->heroChosen) {  // the hero's walking speed: how long a click walks
+        m->edit->walkSpeed = std::clamp(m->edit->walkSpeed * step, kMinWalkSpeed, kMaxWalkSpeed);
+        m->Render();
+    } else if (m->selected >= 0) {
         Control& ctl = m->edit->controls[static_cast<std::size_t>(m->selected)];
-        const double step = delta > 0 ? 1.08 : 1 / 1.08;
         if (ctl.kind == ControlKind::Tap) ctl.durationMs = StepDurationMs(ctl.durationMs, delta > 0, true);
         if (ctl.kind == ControlKind::Swipe)
             ctl.durationMs = StepDurationMs(ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs, delta > 0, false);
-        if (ctl.kind == ControlKind::Joystick) ctl.radius = std::clamp(ctl.radius * step, 0.03, 0.5);
+        if (ctl.kind == ControlKind::Joystick || ctl.kind == ControlKind::Skill) ctl.radius = std::clamp(ctl.radius * step, 0.03, 0.5);
         if (ctl.kind == ControlKind::Look) ctl.sensitivity = std::clamp(ctl.sensitivity * step, 0.1, 20.0);
         m->Render();
     }

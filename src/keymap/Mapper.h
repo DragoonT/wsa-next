@@ -8,6 +8,14 @@
 // then move, like a thumb does, which floating joysticks need. The look's finger is lifted and put
 // back at its start when it reaches the edge of its area, as a thumb does on a phone; the mouse
 // motion it has not made yet waits meanwhile, so a fast turn is never lost (#137).
+//
+// MOBA games (#148): the joystick's walk button pushes it from the hero toward the cursor. Held,
+// the hero follows the cursor; let go, the hero walks on toward the point where it was let go for
+// as long as the profile's walking speed says the way takes, as a click to move does on a PC. The
+// joystick's keys take over at once. A skill's key puts a finger on the skill's button and drags
+// it from there the way the cursor lies from the hero, further the further the cursor is (all the
+// way at the skill's range); the release casts. A press shorter than a frame still aims before it
+// lifts, so a short press casts at the cursor at once.
 #pragma once
 #include <Windows.h>
 #include "keymap/Profile.h"
@@ -34,6 +42,10 @@ public:
     // would lift the joystick's finger.
     void Pointer(bool down, Point at);
     void PointerMove(Point at);
+    // Where the cursor is over the game (0 to 1 across it): walking and skills aim at it.
+    void Cursor(Point at) noexcept { m_cursor = at; }
+    // The hero walks toward the cursor or a skill aims: frames must follow the cursor's moves.
+    bool FollowsCursor() const noexcept;
 
     bool Enabled() const noexcept { return m_enabled; }
     // The mouse drives the look finger now: on, the profile has a look control, its key turned
@@ -45,6 +57,9 @@ public:
     std::vector<Touch::Contact> Frame(const RECT& content, SIZE display);
     // A finger is down, or a change waits for a frame: frames must keep coming.
     bool Busy() const noexcept;
+    // The last frame put a finger down: its move must wait a whole display frame, so the game
+    // sees the touch begin where it should (a skill's button) before it moves.
+    bool Began() const noexcept { return m_began; }
     // Lifts every finger in the next frames (the key map is turned off).
     void Reset();
 
@@ -57,6 +72,8 @@ private:
         bool timed = false;    // lifts automatically after durationMs (short tap or swipe)
         bool swipe = false;    // interpolates from anchor to swipeEnd over durationMs
         bool arrived = false;  // swipe reached swipeEnd; lift on the next frame
+        bool aim = false;      // a skill: the target follows the cursor
+        bool aimed = false;    // the skill's aim went out since it came down: it may lift
         Point anchor, target, sent, swipeEnd;
         std::uint64_t startedAt = 0;
         std::uint64_t durationMs = 0;
@@ -69,6 +86,9 @@ private:
     Finger* FreeTapFinger();
     const Control* LookControl() const noexcept;
     void UpdateJoystick();
+    bool JoystickKeys() const noexcept { return (m_up != m_down) || (m_left != m_right); }
+    // Where a skill's finger goes for the cursor now, in a game `width` x `height` physical pixels.
+    Point Aim(const Control& skill, double width, double height) const noexcept;
 
     Profile m_profile;
     std::array<Finger, Touch::kSlots> m_fingers{};
@@ -82,6 +102,13 @@ private:
     double m_lookX = 0, m_lookY = 0;      // mouse motion the look finger has not made yet, physical pixels
     double m_lookAtX = 0, m_lookAtY = 0;  // the look finger's offset from its start, physical pixels
     bool m_lookEdge = false;              // it reached the edge of its reach: lift it in the next frame
+    Point m_cursor{0.5, 0.5};             // over the game, 0 to 1
+    bool m_walkHeld = false;              // the walk button is down: the hero follows the cursor
+    bool m_walkReleased = false;          // it was let go at m_walkTo: the next frame starts the walk there
+    Point m_walkTo;
+    double m_walkX = 0, m_walkY = 0;      // the walk's direction (a unit vector in physical pixels)
+    std::uint64_t m_walkUntil = 0;        // the walk after a release lasts until then (GetTickCount64); 0: none
+    bool m_began = false;                 // the last frame put a finger down
 };
 
 }  // namespace WN::Keymap

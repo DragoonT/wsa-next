@@ -2,7 +2,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Patches Google's ARM64 translator (vendor/ndk_translation/system/lib64/libndk_translation.so,
 # berberis from the Android 16 emulator image x86_64-36_r07, see fetch_gms.sh step 4) in place.
-# Seven patches, applied in this order:
+# Eight patches, applied in this order:
 #
 # 1. Translated code that opens the host linker gets its own ARM64 linker (#67).
 #
@@ -118,6 +118,22 @@
 #    (device/wsa/wsa_x86_64/ndk_translation/auxv.arm64). Patch 1's cave stays, unused.
 #    Another process's auxv is not this process's file and is left alone.
 #
+# 8. ARM64 code that calls libnativebridge's state queries gets the host's answer (#147).
+#
+#    Anti-fraud SDKs (Shumei's libsmsdk.so in WePlay) find libnativebridge.so in /proc/self/maps,
+#    look its exports up in the file and call them from ARM64 code. On an ARM64 phone the library
+#    is ARM64 and the call works; here it is the host's x86_64 library, the guest pc lands in code
+#    that is not guest code, and berberis_HandleNoExec (0x3555f0) raises SIGSEGV: WePlay closes two
+#    seconds after it starts. HandleNoExec's first 6 bytes (push rbp / mov rbp, rsp / push r15)
+#    become a jump to a cave right after patch 7's (0x133140), which asks dladdr (found with
+#    dlsym(RTLD_DEFAULT, "dladdr"), it is not in the PLT) what the guest pc is. When it is exactly
+#    NativeBridgeError, NativeBridgeAvailable, NativeBridgeInitialized or NativeBridgeGetVersion of
+#    a library named libnativebridge.so, the host function runs, its result goes to x0
+#    (zero-extended) and the guest goes on at lr. These four take no arguments and only read
+#    libnativebridge's own state; the app gets the true answer, nothing is hidden.
+#    NativeBridgeGetError stays out: it calls into the bridge's guest loader. Every other address
+#    gets SIGSEGV as before, and only addresses that got it before reach the cave.
+#
 # Usage: patch-ndk-translation.py <libndk_translation.so>
 #   a translator with some of the patches (the original, or one from an older build) gets the ones
 #   it is missing, a fully patched one is left as it is, anything else is an error
@@ -133,7 +149,8 @@ LINKER_VA_JVM = "40d2fd13d789405c"   # patches 1 to 3 (WSA-Next 0.2.5 - 0.2.7)
 LINKER_VA_JVM_FPSIMD = "88c80ab1b4e1e74f"  # patches 1 to 4 (WSA-Next 0.2.8 - 0.2.9)
 LINKER_VA_JVM_FPSIMD_MAPS = "e242aabd1dcba947"  # patches 1 to 5 (WSA-Next 0.3.0 - 0.3.2)
 LINKER_VA_JVM_FPSIMD_MAPS_SP = "8e2801e2dbe6c6ab"  # patches 1 to 6 (WSA-Next 0.3.3)
-PATCHED = "ed4d39f6b6351ed5"         # all seven
+LINKER_VA_JVM_FPSIMD_MAPS_SP_AUXV = "ed4d39f6b6351ed5"  # patches 1 to 7 (WSA-Next 0.3.4 - 0.3.5)
+PATCHED = "eace4fb10bbd804f"         # all eight
 
 
 def rel32(at, target):
@@ -569,10 +586,38 @@ def patch_auxv(data):
     move_load_start(data, 5, SEGMENT_VADDR, AUXV_CAVE)
 
 
+# --- 8. libnativebridge state queries from ARM64 code (#147) --------------------------------------
+NO_EXEC = 0x3555F0              # berberis_HandleNoExec
+NO_EXEC_BYTES = bytes.fromhex("554889e54157")  # push rbp / mov rbp, rsp / push r15
+NATIVE_BRIDGE_CAVE = 0x133140   # after patch 7's cave, before .text
+# Linked at NATIVE_BRIDGE_CAVE: dlsym@plt 0x45ec20, strcmp@plt 0x45eb00, strrchr@plt 0x45fa30, back
+# to 0x3555f6. Source: WSA-Next-work\berberis-linker\nativebridge-cave.S.
+NATIVE_BRIDGE_CAVE_CODE = bytes.fromhex(
+    "4885ff0f84f000000053415441554883ec204889fb31ff488d35e6000000e8bdba32004885c00f84c1000000488bbb"
+    "100300004889e6ffd085c00f84ad000000488b442418483b83100300000f859b000000488b3c244885ff0f848e0000"
+    "00be2f000000e887c832004885c0747f4889c7488d3593000000e843b9320085c0756c4c8b6424104d85e474624c8d"
+    "2d8d00000041807d000074544c89e7498d7501e81bb9320085c0740f49ffc541807d000075f649ffc5ebdaff931003"
+    "0000410fb64d0083f90175030fb6c083f904750289c0488903488b83f0000000488983100300004883c420415d415c"
+    "5bc34889df4883c420415d415c5b554889e54157e9b2232200646c61646472002f6c69626e61746976656272696467"
+    "652e736f00014e61746976654272696467654572726f7200014e6174697665427269646765417661696c61626c6500"
+    "014e6174697665427269646765496e697469616c697a656400044e617469766542726964676547657456657273696f"
+    "6e0000")
+
+
+def patch_native_bridge(data):
+    expect(data, NO_EXEC, NO_EXEC_BYTES, "berberis_HandleNoExec")
+    if NATIVE_BRIDGE_CAVE < AUXV_CAVE + len(AUXV_CAVE_CODE) or \
+            NATIVE_BRIDGE_CAVE + len(NATIVE_BRIDGE_CAVE_CODE) > SEGMENT_VADDR:
+        sys.exit("the libnativebridge cave does not fit before .text")
+    expect(data, NATIVE_BRIDGE_CAVE, bytes(len(NATIVE_BRIDGE_CAVE_CODE)), "padding before .text")
+    data[NATIVE_BRIDGE_CAVE:NATIVE_BRIDGE_CAVE + len(NATIVE_BRIDGE_CAVE_CODE)] = NATIVE_BRIDGE_CAVE_CODE
+    data[NO_EXEC:NO_EXEC + len(NO_EXEC_BYTES)] = b"\xe9" + rel32(NO_EXEC, NATIVE_BRIDGE_CAVE) + b"\x90"
+
+
 STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, LINKER_VA_JVM, LINKER_VA_JVM_FPSIMD, LINKER_VA_JVM_FPSIMD_MAPS,
-          LINKER_VA_JVM_FPSIMD_MAPS_SP, PATCHED)
+          LINKER_VA_JVM_FPSIMD_MAPS_SP, LINKER_VA_JVM_FPSIMD_MAPS_SP_AUXV, PATCHED)
 PATCHES = (patch_linker, patch_va_list_and_gencode, patch_null_env, patch_signal_fpsimd,
-           patch_maps_linker, patch_guest_sp, patch_auxv)
+           patch_maps_linker, patch_guest_sp, patch_auxv, patch_native_bridge)
 
 
 def main(path):
@@ -594,7 +639,8 @@ def main(path):
     print(f"{path}: ARM64 linker for translated code (#67), zero-argument JNI calls and "
           "CheckMachineIR fallback (#29), JNI_ERR for a null JNIEnv**, "
           "fpsimd_context in ARM64 signal ucontext (#88), one linker in /proc/self/maps (#94), "
-          "guest calls that change sp (#99), ARM64 /proc/self/auxv (D#117)")
+          "guest calls that change sp (#99), ARM64 /proc/self/auxv (D#117), "
+          "libnativebridge state queries from ARM64 code (#147)")
 
 
 if __name__ == "__main__":

@@ -543,7 +543,7 @@
 11075=Penyimpanan Android sebagai drive di Windows
 11076=Aplikasi Android
 15049=Keyboard dan mouse di game
-15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
+15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
 15051=Impor pemetaan tombol
 15052=Pemetaan tombol
 15053=Ganti pemetaan tombol?
@@ -580,6 +580,12 @@
 19417=Tekan tombolnya atau klik dengan tombol mouse. Gulir untuk durasi ketuk ({}).
 19418=Tekan tombolnya, seret ujung panah untuk arah. Gulir untuk mengubah durasi ({} ms).
 19419=tahan
+19420=MOBA
+19421=Skill
+19422=Tekan tombolnya: membidik ke kursor dan dilepaskan saat tombol dilepas. Gulir untuk jarak seret ({}), seret titik hijau ke jangkauan skill.
+19423=Hero
+19424=Seret ke hero Anda. Gulir untuk mengubah kecepatan jalan ({}): naikkan jika klik berhenti terlalu cepat, turunkan jika berjalan terlalu jauh.
+19425=Tombol mouse di tengah menjalankan hero ke kursor: tahan untuk mengikuti kursor, klik untuk berjalan ke sana. Klik dengan tombol lain untuk menggantinya, dengan tombol yang sama untuk mematikannya.
 
 # Android's Files app
 11081=File Android…

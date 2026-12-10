@@ -47,6 +47,7 @@ const wchar_t* KindName(ControlKind kind) {
     case ControlKind::Swipe: return L"swipe";
     case ControlKind::Joystick: return L"joystick";
     case ControlKind::Look: return L"look";
+    case ControlKind::Skill: return L"skill";
     default: return L"tap";
     }
 }
@@ -76,6 +77,12 @@ Result<unsigned> KeyOf(const Json::Value& value, std::wstring_view what) {
 
 bool Profile::Looks() const noexcept {
     return std::ranges::any_of(controls, [](const Control& c) { return c.kind == ControlKind::Look; });
+}
+
+bool Profile::Moba() const noexcept {
+    return std::ranges::any_of(controls, [](const Control& c) {
+        return c.kind == ControlKind::Skill || (c.kind == ControlKind::Joystick && c.walk != 0);
+    });
 }
 
 std::filesystem::path ProfileFolder() { return Bt::LogFolder() / L"keymaps"; }
@@ -131,6 +138,17 @@ Result<Profile> ParseProfile(std::string_view utf8) {
         *target = *key;
     }
     profile.hints = (*json)[L"hints"].Bool().value_or(true);
+    if ((*json)[L"heroX"].kind() != Json::Value::Kind::Null || (*json)[L"heroY"].kind() != Json::Value::Kind::Null) {
+        const auto x = (*json)[L"heroX"].Double(), y = (*json)[L"heroY"].Double();
+        if (!x || !y || *x < 0 || *x > 1 || *y < 0 || *y > 1) return Fail(L"heroX and heroY from 0 to 1");
+        profile.hero = {*x, *y};
+    }
+    if ((*json)[L"walkSpeed"].kind() != Json::Value::Kind::Null) {
+        const auto speed = (*json)[L"walkSpeed"].Double();
+        if (!speed || *speed < kMinWalkSpeed || *speed > kMaxWalkSpeed)
+            return Fail(std::format(L"walkSpeed from {} to {}", kMinWalkSpeed, kMaxWalkSpeed));
+        profile.walkSpeed = *speed;
+    }
     const auto& items = (*json)[L"controls"].Items();
     for (std::size_t i = 0; i < items.size(); ++i) {
         const Json::Value& item = items[i];
@@ -181,6 +199,28 @@ Result<Profile> ParseProfile(std::string_view utf8) {
                 if (*r < 0 || *r > 0.5) return Fail(std::format(L"control {}: radius above 0, at most 0.5", i + 1));
                 control.radius = *r;
             }
+            if (item[L"walk"].kind() != Json::Value::Kind::Null) {
+                auto walk = KeyOf(item[L"walk"], std::format(L"control {}", i + 1));
+                if (!walk) return Fail(walk.error());
+                control.walk = *walk;
+            }
+        } else if (type == L"skill") {
+            control.kind = ControlKind::Skill;
+            auto key = KeyOf(item[L"key"], std::format(L"control {}", i + 1));
+            if (!key) return Fail(key.error());
+            control.key = *key;
+            control.radius = kDefaultSkillRadius;
+            if (item[L"radius"].kind() != Json::Value::Kind::Null) {
+                const auto r = item[L"radius"].Double();
+                if (!r || *r <= 0 || *r > 0.5) return Fail(std::format(L"control {}: radius above 0, at most 0.5", i + 1));
+                control.radius = *r;
+            }
+            if (item[L"range"].kind() != Json::Value::Kind::Null) {
+                const auto r = item[L"range"].Double();
+                if (!r || *r < kMinSkillRange || *r > kMaxSkillRange)
+                    return Fail(std::format(L"control {}: range from {} to {}", i + 1, kMinSkillRange, kMaxSkillRange));
+                control.range = *r;
+            }
         } else if (type == L"look") {
             control.kind = ControlKind::Look;
             control.key = kCameraKey;
@@ -194,7 +234,7 @@ Result<Profile> ParseProfile(std::string_view utf8) {
                 control.sensitivity = *s;
             }
         } else {
-            return Fail(std::format(L"control {}: type is tap, swipe, joystick or look", i + 1));
+            return Fail(std::format(L"control {}: type is tap, swipe, joystick, look or skill", i + 1));
         }
         profile.controls.push_back(control);
     }
@@ -222,6 +262,12 @@ std::string WriteProfile(const Profile& profile) {
         if (c.kind == ControlKind::Joystick) {
             item[L"keys"] = Json::Array{KeyName(c.up), KeyName(c.left), KeyName(c.down), KeyName(c.right)};
             item[L"radius"] = Json::Value::Real(c.radius);
+            if (c.walk) item[L"walk"] = KeyName(c.walk);
+        }
+        if (c.kind == ControlKind::Skill) {
+            item[L"key"] = KeyName(c.key);
+            item[L"radius"] = Json::Value::Real(c.radius);
+            item[L"range"] = Json::Value::Real(c.range);
         }
         if (c.kind == ControlKind::Look) {
             item[L"key"] = KeyName(c.key);
@@ -229,11 +275,17 @@ std::string WriteProfile(const Profile& profile) {
         }
         controls.emplace_back(std::move(item));
     }
-    return Json::Write(Json::Object{{L"package", profile.package},
-                                    {L"toggle", KeyName(profile.toggle)},
-                                    {L"freeCursor", KeyName(profile.freeCursor)},
-                                    {L"hints", profile.hints},
-                                    {L"controls", std::move(controls)}});
+    Json::Object root{{L"package", profile.package},
+                      {L"toggle", KeyName(profile.toggle)},
+                      {L"freeCursor", KeyName(profile.freeCursor)},
+                      {L"hints", profile.hints}};
+    if (profile.Moba()) {
+        root[L"heroX"] = Json::Value::Real(profile.hero.x);
+        root[L"heroY"] = Json::Value::Real(profile.hero.y);
+        root[L"walkSpeed"] = Json::Value::Real(profile.walkSpeed);
+    }
+    root[L"controls"] = std::move(controls);
+    return Json::Write(root);
 }
 
 Result<Profile> LoadProfile(std::wstring_view package) {

@@ -217,7 +217,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
-| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick and camera look controls onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
+| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero and cast on release) onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 
@@ -580,6 +580,20 @@ the option is turned off and when the host stops. Apps that use Android's proxy 
 it (browsers, WebView, Google Play and most apps); a SOCKS-only proxy is not an HTTP proxy and is
 not used. `proxy` alone shows the setting and the proxy Windows uses now.
 
+#### The network no longer drops after a while
+
+Android's network could vanish after minutes or hours and stay gone until WSA was restarted. WSA
+runs its virtio devices in Microsoft's `wsldevicehost.dll`, in one DllHost next to the VM: both
+network cards and the five virtiofs shares (`/data/media/0/Windows`, `/data/tombstones`,
+`/data/anr` and two of WSA's own). When the virtiofs device cannot read the FUSE header of a
+request, Microsoft's code completes the request without a reply and goes on, but first it calls a
+"corruption" callback, and WSA's callback is `DebugBreak`. Nothing debugs the DllHost, so the
+breakpoint ended it, and Android's network went with it. Every crash dump showed the same stack.
+The Windows part of WSA-Next's releases now carries that DLL with the callback returning at once
+(`android/tools/patch-wsldevicehost.py`, one instruction for x64 and two for ARM64, checked by
+SHA-256 before and after). A request the device cannot read is then dropped as Microsoft's code
+intends, and the network and the shares keep running.
+
 ### Keys and mouse in games (keymapper)
 
 **Android › Keys and mouse in games › On** (`keymapper on|off`) maps keys and the mouse to
@@ -602,6 +616,13 @@ flowchart LR
   focus (WSA would cover an Android window that is not in front): tap buttons (hold, or a timed
   short press set with the wheel), swipes with a draggable direction and distance, a WASD
   joystick and a mouse-look area, each given its key by pressing it.
+* **MOBA games** (Honor of Kings, Wild Rift, Mobile Legends and the like). **+ MOBA** lets a
+  mouse button (the right one by default) walk the hero on the joystick: hold it and the hero
+  follows the cursor, click and the hero walks to where you clicked. A figure in the editor goes
+  onto your hero, and the wheel over it sets how far a click walks. **+ Skill** goes on a skill's
+  button: its key aims from the hero towards the cursor, and the skill casts when you let go. A
+  green dot sets the skill's reach. The same button can walk and hit: put a tap on it too, over
+  the attack button. WASD still walks and takes over while it is held.
 * **In play.** `` ` `` toggles the camera look, `LAlt` frees the cursor for a moment. A joystick
   finger touches at its centre first and moves in the next frame, as a thumb does, which floating
   joysticks need. Everything that is not a mapped game reaches Windows untouched.
@@ -988,7 +1009,10 @@ android/                      everything that builds the Android images
                               zero-argument JNI calls and CheckMachineIR failures (#29),
                               JNI_ERR for a null JNIEnv**, full signal context (#88), one
                               linker in /proc/self/maps (#94), calls that change sp (#99),
-                              an ARM64 /proc/self/auxv for Go libraries (D#117)
+                              an ARM64 /proc/self/auxv for Go libraries (D#117),
+                              libnativebridge state queries from ARM64 code (#147)
+    patch-wsldevicehost.py    WSA's device host no longer ends itself on a virtiofs request it
+                              cannot read, which took Android's network down with it
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -1593,6 +1617,15 @@ translated code its own copy, and every host library it needs is present in Andr
   ARM64 bits it claims `HWCAP_CPUID`. Libraries written in Go read that file, then read the
   `MIDR_EL1` register, which the translator does not emulate, and the app closed at start
   (Netfly). The file is now `/system/etc/auxv.arm64`, with the values `getauxval` gives.
+* An eighth patch lets ARM64 code call libnativebridge's state queries (#147). Shumei's
+  anti-fraud SDK in WePlay finds `libnativebridge.so` in `/proc/self/maps`, looks up
+  `NativeBridgeError` in the file and calls it. On a phone that library is ARM64; here it is the
+  host's x86_64 library, the translator raised `SIGSEGV` and WePlay closed two seconds after it
+  started. When translated code jumps exactly to `NativeBridgeError`, `NativeBridgeAvailable`,
+  `NativeBridgeInitialized` or `NativeBridgeGetVersion`, the function now runs on the host and
+  the result goes back as from a normal call. These four take no arguments and only report the
+  bridge's state, so the app gets the true answer. Every other jump into host code fails as
+  before.
 * Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
   platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
   because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy

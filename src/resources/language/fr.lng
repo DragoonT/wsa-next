@@ -543,7 +543,7 @@
 11075=Stockage Android comme lecteur dans Windows
 11076=Application Android
 15049=Clavier et souris dans les jeux
-15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, des glissements, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Faites glisser la pointe de la flèche d’un glissement pour l’orienter. La molette de la souris modifie l’élément sélectionné : la durée de l’appui d’un bouton ou le maintien tant que la touche est enfoncée, la durée d’un glissement, la taille du joystick et la vitesse de la caméra. Entrée enregistre, Échap annule.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
+15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, des glissements, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Faites glisser la pointe de la flèche d’un glissement pour l’orienter. La molette de la souris modifie l’élément sélectionné : la durée de l’appui d’un bouton ou le maintien tant que la touche est enfoncée, la durée d’un glissement, la taille du joystick et la vitesse de la caméra. Entrée enregistre, Échap annule.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nJeux MOBA : + MOBA fait marcher votre héros vers le curseur avec le bouton droit de la souris (maintenu, il suit le curseur, un clic l’y envoie) et affiche une figurine à poser sur votre héros. + Compétence se place sur le bouton d’une compétence : sa touche vise du héros vers le curseur et la lance au relâchement.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
 15051=Importer un mappage des touches
 15052=Mappages des touches
 15053=Remplacer le mappage des touches ?
@@ -580,6 +580,12 @@
 19417=Appuyez sur sa touche ou cliquez avec la souris. Molette pour la durée d’appui ({}).
 19418=Appuyez sur sa touche, faites glisser la pointe de la flèche. Molette pour la durée ({} ms).
 19419=maintenir
+19420=MOBA
+19421=Compétence
+19422=Appuyez sur sa touche : elle vise le curseur et se lance au relâchement. Molette pour le glissement ({}), faites glisser le point vert jusqu’à la portée de la compétence.
+19423=Héros
+19424=Faites-le glisser sur votre héros. La molette change la vitesse de marche ({}) : plus si un clic s’arrête trop tôt, moins s’il va trop loin.
+19425=Le bouton de souris au centre fait marcher le héros vers le curseur : maintenu, il suit le curseur, un clic l’y envoie. Cliquez avec un autre bouton pour le changer, avec le même pour l’enlever.
 
 # Android's Files app
 11081=Fichiers Android…

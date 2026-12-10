@@ -543,7 +543,7 @@
 11075=Memoria di Android come unità in Windows
 11076=App Android
 15049=Tastiera e mouse nei giochi
-15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).
+15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).
 15051=Importa una mappatura dei tasti
 15052=Mappature dei tasti
 15053=Sostituire la mappatura dei tasti?
@@ -580,6 +580,12 @@
 19417=Premi il tasto o fai clic con il mouse. Scorri con la rotella per la durata del tocco ({}).
 19418=Premi il tasto e trascina la punta della freccia. Scorri con la rotella per la durata ({} ms).
 19419=tieni premuto
+19420=MOBA
+19421=Abilità
+19422=Premi il suo tasto: mira al cursore e si lancia al rilascio. Rotellina per il trascinamento ({}), trascina il punto verde fino alla portata dell’abilità.
+19423=Eroe
+19424=Trascinalo sul tuo eroe. La rotellina cambia la velocità di camminata ({}): più alta se un clic si ferma prima, più bassa se va troppo lontano.
+19425=Il tasto del mouse al centro porta l’eroe verso il cursore: tenuto premuto segue il cursore, un clic lo manda lì. Clicca con un altro tasto per cambiarlo, con lo stesso per toglierlo.
 
 # Android's Files app
 11081=File di Android…

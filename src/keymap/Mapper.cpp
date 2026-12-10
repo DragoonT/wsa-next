@@ -12,6 +12,9 @@ namespace {
 // width or height), where its position would be cut and the motion lost.
 constexpr double kLookReach = 0.35;
 constexpr double kLookEdgeMargin = 0.01;
+// The cursor this close to the hero (a fraction of the game's height) gives no direction: the hero
+// stands while the walk button is held there, and a click there walks nowhere.
+constexpr double kWalkDeadZone = 0.02;
 
 bool Mouse(unsigned key) noexcept {
     return key == VK_LBUTTON || key == VK_RBUTTON || key == VK_MBUTTON || key == VK_XBUTTON1 || key == VK_XBUTTON2;
@@ -57,8 +60,26 @@ Mapper::Finger* Mapper::FreeTapFinger() {
 
 void Mapper::UpdateJoystick() {
     Finger& f = m_fingers[kJoystick];
-    f.want = (m_up != m_down) || (m_left != m_right);
+    f.want = JoystickKeys() || m_walkHeld || m_walkReleased || m_walkUntil != 0;
     if (f.want) f.latched = true;
+}
+
+bool Mapper::FollowsCursor() const noexcept {
+    if (!m_enabled) return false;
+    if (m_walkHeld) return true;
+    for (std::size_t s = kFirstTap; s < m_fingers.size(); ++s) {
+        const Finger& f = m_fingers[s];
+        if (f.aim && (f.down || f.want || f.latched)) return true;
+    }
+    return false;
+}
+
+Point Mapper::Aim(const Control& skill, double width, double height) const noexcept {
+    const double dx = (m_cursor.x - m_profile.hero.x) * width, dy = (m_cursor.y - m_profile.hero.y) * height;
+    const double length = std::hypot(dx, dy);
+    if (length < 1.0 || height <= 0 || width <= 0) return skill.at;  // on the hero: the game's own aim
+    const double reach = std::min(1.0, length / (skill.range * height)) * skill.radius * height;
+    return {skill.at.x + dx / length * reach / width, skill.at.y + dy / length * reach / height};
 }
 
 bool Mapper::Button(unsigned key, bool down) {
@@ -91,6 +112,20 @@ bool Mapper::Button(unsigned key, bool down) {
     for (int i = 0; i < static_cast<int>(m_profile.controls.size()); ++i) {
         const Control& c = m_profile.controls[static_cast<std::size_t>(i)];
         if (c.kind == ControlKind::Joystick) {
+            if (c.walk && KeyMatches(c.walk, key)) {
+                if (down) {
+                    m_walkHeld = true;
+                    m_walkReleased = false;
+                    m_walkUntil = 0;  // a new walk replaces the last click's
+                } else if (m_walkHeld) {
+                    m_walkHeld = false;
+                    m_walkReleased = true;
+                    m_walkTo = m_cursor;
+                }
+                UpdateJoystick();
+                taken = true;
+                continue;
+            }
             bool* state = nullptr;
             if (KeyMatches(c.up, key)) state = &m_up;
             else if (KeyMatches(c.left, key)) state = &m_left;
@@ -98,6 +133,10 @@ bool Mapper::Button(unsigned key, bool down) {
             else if (KeyMatches(c.right, key)) state = &m_right;
             if (!state) continue;
             *state = down;
+            if (down) {  // the keys take over from a click's walk
+                m_walkReleased = false;
+                m_walkUntil = 0;
+            }
             UpdateJoystick();
             taken = true;
         } else if (c.kind == ControlKind::Tap && KeyMatches(c.key, key)) {
@@ -163,6 +202,29 @@ bool Mapper::Button(unsigned key, bool down) {
                 f->want = f->latched = true;
             }
             m_controlHeld[idx] = down;
+        } else if (c.kind == ControlKind::Skill && KeyMatches(c.key, key)) {
+            taken = true;
+            const auto idx = static_cast<std::size_t>(i);
+            if (down && !m_controlHeld[idx]) {  // not the key's auto-repeat
+                Finger* f = TapFinger(i);
+                if (!f) {
+                    f = FreeTapFinger();
+                    if (!f) {
+                        m_controlHeld[idx] = true;
+                        continue;
+                    }
+                    f->owner = i;
+                }
+                f->relift = f->down;  // the last cast's finger has not lifted yet: lift it first
+                f->anchor = f->target = c.at;
+                f->timed = f->swipe = f->arrived = false;
+                f->aim = true;
+                f->aimed = false;
+                f->want = f->latched = true;
+            } else if (!down) {
+                if (Finger* f = TapFinger(i)) f->want = false;  // casts once its aim went out
+            }
+            m_controlHeld[idx] = down;
         }
     }
     return taken;
@@ -199,13 +261,43 @@ void Mapper::PointerMove(Point at) {
 std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
     const double width = content.right - content.left, height = content.bottom - content.top;
     std::vector<Touch::Contact> frame;
+    m_began = false;
     if (width <= 0 || height <= 0) return frame;
 
-    // Where the joystick and the look finger should be now.
+    const std::uint64_t now = GetTickCount64();
+    // Where the joystick, the look finger and the skills' fingers should be now.
     for (const Control& c : m_profile.controls) {
         if (c.kind == ControlKind::Joystick) {
             double x = (m_right ? 1.0 : 0.0) - (m_left ? 1.0 : 0.0), y = (m_down ? 1.0 : 0.0) - (m_up ? 1.0 : 0.0);
             if (x != 0 && y != 0) x *= std::sqrt(0.5), y *= std::sqrt(0.5);
+            if (JoystickKeys()) {
+                m_walkReleased = false;  // the keys walk; a walk button let go meanwhile is forgotten
+                m_walkUntil = 0;
+            } else if (c.walk) {
+                const Point& hero = m_profile.hero;
+                if (m_walkReleased) {
+                    // A click, or the end of a held walk: on toward that point, as long as the way takes.
+                    m_walkReleased = false;
+                    const double dx = (m_walkTo.x - hero.x) * width, dy = (m_walkTo.y - hero.y) * height;
+                    const double length = std::hypot(dx, dy);
+                    if (length >= kWalkDeadZone * height) {
+                        m_walkX = dx / length;
+                        m_walkY = dy / length;
+                        const double seconds = length / height / std::max(m_profile.walkSpeed, kMinWalkSpeed);
+                        m_walkUntil = std::max<std::uint64_t>(now + static_cast<std::uint64_t>(seconds * 1000.0), 1);
+                    }
+                }
+                if (m_walkHeld) {
+                    const double dx = (m_cursor.x - hero.x) * width, dy = (m_cursor.y - hero.y) * height;
+                    const double length = std::hypot(dx, dy);
+                    if (length >= kWalkDeadZone * height) x = dx / length, y = dy / length;  // otherwise the hero stands
+                } else if (m_walkUntil != 0 && now >= m_walkUntil) {
+                    m_walkUntil = 0;  // there
+                } else if (m_walkUntil != 0) {
+                    x = m_walkX, y = m_walkY;
+                }
+            }
+            m_fingers[kJoystick].want = JoystickKeys() || m_walkHeld || m_walkUntil != 0;
             m_fingers[kJoystick].target = {c.at.x + x * c.radius * height / width, c.at.y + y * c.radius};
         } else if (c.kind == ControlKind::Look) {
             Finger& f = m_fingers[kLook];
@@ -251,8 +343,12 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             f.target = {c.at.x + m_lookAtX / width, c.at.y + m_lookAtY / height};
         }
     }
+    for (std::size_t s = kFirstTap; s < m_fingers.size(); ++s) {
+        Finger& f = m_fingers[s];
+        if (f.aim && f.owner >= 0 && static_cast<std::size_t>(f.owner) < m_profile.controls.size())
+            f.target = Aim(m_profile.controls[static_cast<std::size_t>(f.owner)], width, height);
+    }
 
-    const std::uint64_t now = GetTickCount64();
     for (std::size_t s = 0; s < m_fingers.size(); ++s) {
         Finger& f = m_fingers[s];
         if (s >= kFirstTap && f.down && !f.relift && f.timed) {
@@ -289,7 +385,7 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             place(f.anchor);
             f.relift = false;
             frame.push_back(contact);
-        } else if (f.down && ((!f.want && !f.latched) || f.relift)) {  // lift, where it is
+        } else if (f.down && ((!f.want && !f.latched && (!f.aim || f.aimed)) || f.relift)) {  // lift, where it is (a skill casts)
             place(f.sent);
             f.down = f.relift = false;
             frame.push_back(contact);
@@ -298,6 +394,7 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             place(f.anchor);
             f.down = true;
             f.latched = false;
+            m_began = true;
             if (f.timed) {
                 f.startedAt = now;
                 f.arrived = false;
@@ -307,13 +404,15 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             contact.flags = Touch::kDown;
             place(f.target);
             f.latched = false;
+            f.aimed = f.aim;
             frame.push_back(contact);
         } else {
             f.latched = false;
+            if (f.down) f.aimed = f.aim;  // a skill aimed where it came down (the cursor on the hero)
         }
         if (s >= kFirstTap && !f.down && !f.want && !f.latched) {  // the tap's slot is free again
             f.owner = -1;
-            f.timed = f.swipe = f.arrived = false;
+            f.timed = f.swipe = f.arrived = f.aim = f.aimed = false;
         }
     }
     return frame;
@@ -325,8 +424,11 @@ bool Mapper::Busy() const noexcept {
 
 void Mapper::Reset() {
     for (Finger& f : m_fingers) f.want = f.latched = f.timed = f.swipe = f.arrived = false;
+    for (Finger& f : m_fingers) f.aimed = true;  // a skill that aims lifts in the next frame too
     std::ranges::fill(m_controlHeld, false);
     m_up = m_left = m_down = m_right = false;
+    m_walkHeld = m_walkReleased = false;
+    m_walkUntil = 0;
     m_free = m_camera = false;
     m_lookX = m_lookY = 0;
     m_lookAtX = m_lookAtY = 0;

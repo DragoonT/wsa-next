@@ -10,8 +10,17 @@
 //       { "type": "tap", "key": "A", "x": 0.20, "y": 0.80, "duration": 50 },
 //       { "type": "swipe", "key": "E", "x": 0.50, "y": 0.70, "toX": 0.50, "toY": 0.35, "duration": 120 } ] }
 //
+// MOBA games (#148) add the hero, where the game keeps the player's character on screen, a mouse
+// button that walks the hero to the cursor, and skills aimed with the mouse:
+//
+//   { ..., "heroX": 0.5, "heroY": 0.5, "walkSpeed": 0.5,
+//     "controls": [
+//       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "keys": ["W", "A", "S", "D"], "walk": "RButton" },
+//       { "type": "skill", "key": "Q", "x": 0.80, "y": 0.85, "radius": 0.1, "range": 0.4 } ] }
+//
 // Positions are fractions of the game's part of the window (0 to 1 across and down), so they
-// follow it when the window is moved or resized; a joystick's radius is a fraction of its height.
+// follow it when the window is moved or resized; a joystick's or a skill's radius and a skill's
+// range are fractions of its height, the walking speed is in game heights a second.
 #pragma once
 #include "support/Common.h"
 #include <filesystem>
@@ -30,6 +39,7 @@ enum class ControlKind {
     Swipe,     // a key or mouse button swipes a finger from `at` to `to` over durationMs
     Joystick,  // four keys move a finger around a centre (diagonals with two keys)
     Look,      // the mouse drags a finger (camera); the cursor is captured meanwhile
+    Skill,     // a key holds a skill's button and drags it from the hero toward the cursor; the release casts
 };
 
 // The look control's key until the player picks another: the key left of 1 on most keyboards.
@@ -38,14 +48,22 @@ constexpr int kDefaultSwipeMs = 120;
 constexpr int kMinTapDurationMs = 10;
 constexpr int kMinSwipeDurationMs = 20;
 constexpr int kMaxDurationMs = 2000;
+constexpr double kDefaultJoystickRadius = 0.09;
+constexpr double kDefaultSkillRadius = 0.1;  // how far a skill's finger drags at most
+constexpr double kDefaultSkillRange = 0.4;   // how far from the hero the cursor drags a skill all the way
+constexpr double kDefaultWalkSpeed = 0.5;    // game heights a second: how long a click walks the hero
+constexpr double kMinWalkSpeed = 0.05, kMaxWalkSpeed = 5.0;
+constexpr double kMinSkillRange = 0.05, kMaxSkillRange = 1.5;
 
 struct Control {
     ControlKind kind = ControlKind::Tap;
-    Point at;                                     // tap/swipe: start point; joystick: centre; look: where a drag starts
+    Point at;                                     // tap/swipe/skill: start point; joystick: centre; look: where a drag starts
     Point to{0.66, 0.5};                          // swipe: end point
-    unsigned key = 0;                             // tap/swipe: virtual key (mouse buttons too: VK_LBUTTON...); look: turns the camera on and off
+    unsigned key = 0;                             // tap/swipe/skill: virtual key (mouse buttons too: VK_LBUTTON...); look: turns the camera on and off
     unsigned up = 'W', left = 'A', down = 'S', right = 'D';  // joystick
-    double radius = 0.09;                         // joystick
+    unsigned walk = 0;                            // joystick: a mouse button that walks the hero to the cursor (0: none)
+    double radius = kDefaultJoystickRadius;       // joystick; skill: how far its finger drags at most
+    double range = kDefaultSkillRange;            // skill: the cursor this far from the hero drags it all the way
     double sensitivity = 1.0;                     // look: 1 = the finger moves as far as the mouse would move the cursor
     int durationMs = 0;                           // tap: 0 = hold while key down, >0 = short press ms; swipe: gesture duration ms
 };
@@ -55,9 +73,12 @@ struct Profile {
     unsigned toggle = 0x7B;      // VK_F12: turns the key map on and off for the game
     unsigned freeCursor = 0xA4;  // VK_LMENU: held, frees the cursor while the mouse looks around
     bool hints = true;           // the controls are drawn over the game
+    Point hero{0.5, 0.5};        // where the game keeps the player's hero: walking and skills aim from it
+    double walkSpeed = kDefaultWalkSpeed;
     std::vector<Control> controls;
 
     bool Looks() const noexcept;  // has a Look control
+    bool Moba() const noexcept;   // walks to the cursor or has a skill: the hero counts
 };
 
 // %LOCALAPPDATA%\WSA-Next\keymaps
