@@ -59,12 +59,15 @@ make LLVM=1 O=out olddefconfig && make LLVM=1 O=out -j"$(nproc)" bzImage
 ```
 
 The released kernels are exactly these builds. The `sha256` of the `kernel` component in the
-manifest matches the image itself:
+manifest matches the image itself, and `kernelsu.ko` is the file at
+`/system_ext/etc/kernelsu/kernelsu.ko`:
 
 | Release | Kernel | SHA-256 |
 |---|---|---|
-| x64, `15.0.20261205.4` | `bzImage` | `5c50846c0ddd1eb6df3e28be35ca84847b6396523017788a65fb15a81a2a5150` |
-| ARM64 preview, `15.0.20261205` | `Image` | `9b277de737b87b646ce72c02beeca1fd049c89ffbd4b8968cef8244985b4f488` |
+| x64, `15.0.20261210.3` | `bzImage` | `26c5f62c6e9d41f2a4772e132304d183422a504dee97cb10389801a0bf1cb181` |
+| x64, `15.0.20261210.3` | `kernelsu.ko` (in `system_ext`) | `241049981a1edb69bfbe04b26cbaf38fcd656e359f402db9552b87f4aa806bd5` |
+| ARM64 preview, `15.0.20261210.3` | `Image` | `1946345e00a9abd680b489a8540ddb18120758ca24643d727bee053d958c8914` |
+| ARM64 preview, `15.0.20261210.3` | `kernelsu.ko` (in `system_ext`) | `cfd0dcd4ca9a8d1ab365c4cedad0067e616e3aa50c10e7b9882c8b02a282262c` |
 
 A build from these sources reproduces the code but not the same bytes: the kernel embeds the
 build host, the user and the time.
