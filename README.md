@@ -161,7 +161,7 @@ ask for root by themselves (file managers, AdAway) look for `su`: also turn on
 **Android › Root and Windows Hello › 'SU' for root apps** (`elevation su on`). Prefer Magisk? **Android › Root and Windows Hello › Magisk: su,
 Zygisk and modules** (`elevation magisk on`) fetches the official Magisk and Android starts it at
 every boot (see [Magisk mode](#magisk-mode)). Prefer KernelSU-Next? **Android › Root and Windows
-Hello › KernelSU-Next: su and modules** (`elevation kernelsu on`, x64 releases) loads its kernel
+Hello › KernelSU-Next: su and modules** (`elevation kernelsu on`; x64, and ARM64 as a preview) loads its kernel
 module from the signed images and fetches its official manager (see
 [KernelSU-Next mode](#kernelsu-next-mode)).
 
@@ -225,7 +225,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
-| Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (x64, from 0.3.7: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
+| Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (from 0.3.7, x64; ARM64 as a preview: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
@@ -308,7 +308,7 @@ WSA-Next.exe elevation [on|off]      root for Android apps, every request confir
 WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
 WSA-Next.exe elevation kernelsu on|off
-                                     root through KernelSU-Next instead (su, modules; x64 releases)
+                                     root through KernelSU-Next instead (su, modules; x64, ARM64 preview)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
 WSA-Next.exe android-drive [on|off]  Android's storage as a drive in Windows (Windows 11 24H2 or later)
 WSA-Next.exe windows-folders [drives on|off | add <folder> | remove <folder>]
@@ -815,8 +815,8 @@ never unmounted for an app, and Android's init is found by its SELinux domain, b
 is not process 1 (see [`android/tools/kernel/kernelsu`](android/tools/kernel/kernelsu/README.md)).
 It sits unloaded in the signed `system_ext` image. The manager is not shipped: WSA-Next fetches
 the official one of the same KernelSU-Next release. Only releases whose manifest names their
-KernelSU-Next release (`"kernelsu": { "tag": "v3.4.2", "version": 33355 }`) offer the mode; for
-now that is x64.
+KernelSU-Next release (`"kernelsu": { "tag": "v3.4.2", "version": 33355 }`) offer the mode: x64
+from 15.0.20261210.3, ARM64 as a preview from 15.0.20261210.4, not yet tried on ARM hardware.
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "basis"}} }%%
@@ -873,6 +873,11 @@ module too. This set was checked on an x64 release (December 2026):
 * If a module keeps Android from starting, turn KernelSU-Next mode off and restart Android: it
   starts without KernelSU-Next and its modules. Delete that module's folder in `/data/adb/modules`
   as root (`0`, or `adb root`) before you turn KernelSU-Next on again.
+* When even that cannot reach Android, because the module or a KernelSU module stops the start
+  before WSA-Next can talk to Android, `wsa-kernelsu` holds KernelSU-Next off by itself: after two
+  starts in a row that loaded the module and did not reach boot-completed, the next one goes on
+  without it (`wsa-kernelsu: ... held` in the kernel log). Turn the mode off and on in WSA-Next to
+  try again.
 
 ### Uninstalling
 

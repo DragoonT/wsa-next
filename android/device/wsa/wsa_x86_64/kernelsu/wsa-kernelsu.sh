@@ -21,6 +21,8 @@
 # domain exists once kernelsu.ko is loaded.
 
 STORE=/data/adb/wsa-kernelsu  # manager.apk from WSA-Next, and the flag "enabled"
+STARTS=$STORE/starts          # starts that loaded kernelsu.ko and have not reached boot-completed
+HELD=$STORE/held              # two such starts in a row: KernelSU-Next is held off
 MODULE=/system_ext/etc/kernelsu/kernelsu.ko
 KSUD=/data/adb/ksud           # where KernelSU-Next and its manager expect ksud
 APP=com.rifsxd.ksunext
@@ -57,9 +59,29 @@ install_ksud() {
     rm -rf $probe
 }
 
+# Android must not be left unable to start. If the module or a KernelSU module stops two starts in
+# a row before boot-completed (a crash of the VM included), the next start goes on without
+# KernelSU-Next: WSA-Next on Windows could not turn the mode off, because Android takes that switch
+# only once it runs. Turning the mode off and on again in WSA-Next makes the flag anew, newer than
+# the hold, and the next start tries again.
+guard() {
+    if [ -f $HELD ]; then
+        [ $STORE/enabled -nt $HELD ] && rm -f $HELD $STARTS ||
+            fail "held: two starts with KernelSU-Next did not complete; turn the mode off and on in WSA-Next to try again"
+    fi
+    starts=$(cat $STARTS 2>/dev/null)
+    starts=$((${starts:-0} + 1))
+    if [ $starts -gt 2 ]; then
+        touch $HELD && rm -f $STARTS && sync
+        fail "two starts with KernelSU-Next did not complete: held off until the mode is turned off and on in WSA-Next"
+    fi
+    echo $starts > $STARTS && sync
+}
+
 post_fs_data() {
     # WSA-Next turns one of the two on at a time; both flags mean an interrupted switch.
     [ -f /data/adb/wsa-magisk/enabled ] && fail "Magisk mode is on as well: KernelSU-Next stays off"
+    guard
     install_ksud
     if ! loaded; then
         insmod $MODULE || fail "cannot load $MODULE"
@@ -81,6 +103,6 @@ boot_completed() {
 case $1 in
     post-fs-data) post_fs_data ;;
     services) loaded && runcon u:r:ksu:s0 $KSUD services ;;
-    boot-completed) loaded && boot_completed ;;
+    boot-completed) rm -f $STARTS; loaded && boot_completed ;;  # this start completed
 esac
 exit 0

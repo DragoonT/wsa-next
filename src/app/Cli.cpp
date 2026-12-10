@@ -851,7 +851,7 @@ std::wstring HelpText() {
         L"                       root through the official Magisk instead (downloaded from topjohnwu's GitHub\n"
         L"                       releases and checked): su for the apps granted in Magisk, Zygisk, modules\n"
         L"  elevation kernelsu on|off\n"
-        L"                       root through KernelSU-Next instead of Magisk (x64 releases that list it): its\n"
+        L"                       root through KernelSU-Next instead of Magisk (releases that list it): its\n"
         L"                       kernel module is in the signed images, its official manager comes from its\n"
         L"                       GitHub release, checked; su for the apps granted in the manager, modules\n"
         L"  share-folders [on|off]\n"
