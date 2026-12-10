@@ -5,6 +5,7 @@
 #include "app/Cli.h"
 #include "apk/Transfer.h"
 #include "gui/Dialogs.h"
+#include "gui/UsbDialog.h"
 #include "bluetooth/Log.h"
 #include "host/Folders.h"
 #include "host/Host.h"
@@ -50,6 +51,10 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         return;
     }
     if (!Can(id)) return;
+    if (UsbInBackground() && (id == CmdInstall || id == CmdUpdateApp || id == CmdUninstall)) {
+        Inform(m_hwnd, Text::Get(IDS_USB_TITLE), Text::Get(IDS_USB_BEFORE_SETUP));
+        return;
+    }
     switch (id) {
     case CmdInstall: StartInstall(); break;
     case CmdUninstall: Uninstall(); break;
@@ -162,6 +167,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         });
         break;
     }
+    case CmdUsbDevices: ShowUsbDialog(m_hwnd); break;
     case CmdAndroidSettings:
     case CmdAndroidFiles:
         if (auto r = id == CmdAndroidFiles ? Install::LaunchAndroidFiles() : Install::LaunchAndroidSettings(); !r) {

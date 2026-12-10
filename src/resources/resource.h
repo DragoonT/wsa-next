@@ -605,4 +605,44 @@
 #define IDS_KM_HERO                      19423
 #define IDS_KM_HERO_HELP                 19424
 #define IDS_KM_WALK_HELP                 19425
+
+// USB devices (gui/UsbDialog)
+#define IDC_USB_LIST                     4203
+#define IDC_USB_SHOW_ALL                 4206
+#define IDS_USB_MENU                     19500
+#define IDS_USB_TITLE                    19501
+#define IDS_USB_CHOOSE                   19502
+#define IDS_USB_DESCRIPTION              19503
+#define IDS_USB_PORT                     19504
+#define IDS_USB_STATE                    19505
+#define IDS_USB_AVAILABLE                19506
+#define IDS_USB_BUSY                     19507
+#define IDS_USB_BLOCKED                  19508
+#define IDS_USB_REFRESH                  19509
+#define IDS_USB_INSTALL                  19510
+#define IDS_USB_CONNECT                  19511
+#define IDS_USB_DISCONNECT               19512
+#define IDS_USB_LOADING                  19513
+#define IDS_USB_MISSING                  19514
+#define IDS_USB_DRIVER                   19515
+#define IDS_USB_INSTALLING               19516
+#define IDS_USB_EMPTY                    19517
+#define IDS_USB_HINT                     19518
+#define IDS_USB_CONFIRM                  19519
+#define IDS_USB_NOTICE                   19520
+#define IDS_USB_CONNECTING               19521
+#define IDS_USB_CONNECTED                19522
+#define IDS_USB_ACTIVE                   19523
+#define IDS_USB_RELEASING                19524
+#define IDS_USB_RETURNED                 19525
+#define IDS_USB_ERROR                    19526
+#define IDS_USB_ABSENT                   19527
+#define IDS_USB_FAILED                   19528
+#define IDS_USB_LOCAL                    19529
+#define IDS_USB_UNTRUSTED                19530
+#define IDS_USB_OTHER_WINDOW             19531
+#define IDS_USB_SHOW_ALL                 19532
+#define IDS_USB_NONE_AVAILABLE           19533
+#define IDS_USB_BEFORE_SETUP             19535
+#define IDS_USB_START_WSA                19534
 #endif

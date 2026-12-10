@@ -128,6 +128,15 @@ const Access::Window* ButtonAccessibility(HWND button) {
     return access ? &access->window : nullptr;
 }
 
+void DrawListSelection(Canvas& c, D2D1_RECT_F box, bool selected, bool focused, bool hot, D2D1_COLOR_F accent) {
+    const auto& f = c.fonts();
+    if (selected) c.Fill(box, focused ? Color::Selected : Color::Hover, f.F(4));
+    else if (hot) c.Fill(box, Color::Hover, f.F(4));
+    if (!selected) return;
+    const float mid = (box.top + box.bottom) / 2;
+    c.Fill({box.left, mid - f.F(8), box.left + f.F(3), mid + f.F(8)}, accent, f.F(1.5f));
+}
+
 void DrawButton(const DRAWITEMSTRUCT& dis, const Fonts& f, const ButtonLook& look) {
     const bool disabled = dis.itemState & ODS_DISABLED;
     const bool pressed = (dis.itemState & ODS_SELECTED) && !disabled;

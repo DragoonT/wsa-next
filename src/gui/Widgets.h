@@ -28,6 +28,9 @@ struct ButtonLook {
     std::optional<D2D1_COLOR_F> iconHotColor;  // icon colour under the mouse, pressed or focused
 };
 
+// Shared selection treatment for the apps panel and device picker.
+void DrawListSelection(Canvas& c, D2D1_RECT_F box, bool selected, bool focused, bool hot, D2D1_COLOR_F accent);
+
 HWND CreateButton(HWND parent, int id, const wchar_t* text);
 void DrawButton(const DRAWITEMSTRUCT& dis, const Fonts& fonts, const ButtonLook& look);
 // Screen readers: what a button says besides its text (a note, pressed or expanded), set by its owner.

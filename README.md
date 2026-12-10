@@ -506,6 +506,18 @@ key is refused by Android, which says so in the dialog. `install-apk` does the s
 command line (elevated it reaches Android without the host), and `apk-info` shows what a file
 holds without installing it.
 
+### USB devices (experimental x64 builds)
+
+In a [USB-enabled build](src/usb/README.md), start Android and choose
+**Android › USB devices** (Ctrl+U). Select one device and confirm. Android
+gets the whole device, including every interface of a composite device.
+Windows cannot use it until you disconnect.
+
+Closing the picker or the main window keeps the device connected. Reopen
+WSA-Next and press Ctrl+U to disconnect. There is no idle timeout. Use
+only on a trusted development PC: local ADB runs as root throughout the
+connection. The default package does not include the USB runtime.
+
 ### Files and drives in both directions
 
 Three ways, all in **Android › Files and drives**. They go over vsock or virtiofs whatever WSA's
@@ -1834,6 +1846,10 @@ up the Android 18 port are at <https://kvc.pl/wsa-next#support>; the **Donate** 
 `WSA-Next.exe` opens the same page.
 
 ## License
+
+The optional [USB export helper](src/usb-export/README.md) is a separate
+GPL-3.0-only executable. Its distribution requires the corresponding source
+and license. It is not part of the MIT-licensed GUI.
 
 WSA-Next's own code - the installer and background host (`src/`), the device configuration,
 HALs, daemons and scripts (`android/`) - is released under the [MIT License](LICENSE.md).

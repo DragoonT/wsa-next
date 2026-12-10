@@ -59,6 +59,7 @@ void MainWindow::BuildMenus() {
     HMENU android = m.AddMenu(Text::Get(IDS_MENU_ANDROID));
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
     item(android, CmdAndroidFiles, IDS_MI_ANDROID_FILES);
+    item(android, CmdUsbDevices, IDS_USB_MENU, L"Ctrl+U");
     m.AddSeparator(android);
 
     HMENU play = m.AddSubmenu(android, L"Google Play");  // a product name, the same in every language
@@ -187,6 +188,7 @@ void MainWindow::BuildAccelerators() {
         {FVIRTKEY | FCONTROL, 'I', CmdInstall}, {FVIRTKEY, VK_F5, CmdCheck},          {FVIRTKEY | FCONTROL, 'R', CmdLaunch},
         {FVIRTKEY | FCONTROL, 'O', CmdInstallApk}, {FVIRTKEY | FCONTROL, 'P', CmdApps},
         {FVIRTKEY | FCONTROL, 'Q', CmdExit},    {FVIRTKEY | FCONTROL, 'E', CmdSourceCustom}, {FVIRTKEY | FCONTROL, 'L', CmdViewLog},
+        {FVIRTKEY | FCONTROL, 'U', CmdUsbDevices},
         {FVIRTKEY, VK_F1, CmdHelpCli},          {FVIRTKEY | FCONTROL, 'B', CmdBtStart},      {FVIRTKEY | FCONTROL | FSHIFT, 'R', CmdStopWsa},
     };
     m_accel.reset(CreateAcceleratorTableW(keys, static_cast<int>(std::size(keys))));

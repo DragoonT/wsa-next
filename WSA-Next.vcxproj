@@ -141,6 +141,7 @@
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
     <ClCompile Include="src\gui\ApkDialog.cpp" />
+    <ClCompile Include="src\gui\UsbDialog.cpp" />
     <ClCompile Include="src\gui\ShareMenu.cpp" />
     <ClCompile Include="src\gui\AppsPanel.cpp" />
     <ClCompile Include="src\gui\Accessibility.cpp" />
@@ -251,6 +252,7 @@
     <ClInclude Include="src\host\Updates.h" />
     <ClInclude Include="src\gui\Dialogs.h" />
     <ClInclude Include="src\gui\ApkDialog.h" />
+    <ClInclude Include="src\gui\UsbDialog.h" />
     <ClInclude Include="src\gui\ShareMenu.h" />
     <ClInclude Include="src\gui\AppsPanel.h" />
     <ClInclude Include="src\gui\Accessibility.h" />
@@ -292,6 +294,18 @@
     <None Include="src\resources\lang\en.rc" />
     <None Include="src\resources\app.manifest" />
     <None Include="src\bluetooth\Opcodes.inc" />
+    <None Include="src\usb\Bridge.cs" />
+    <None Include="src\usb\Commands.cs" />
+    <None Include="src\usb\Device.cs" />
+    <None Include="src\usb\Directory.Build.props" />
+    <None Include="src\usb\Guest.cs" />
+    <None Include="src\usb\Inventory.cs" />
+    <None Include="src\usb\Payload.cs" />
+    <None Include="src\usb\publish.ps1" />
+    <None Include="src\usb\UsbInstall.cs" />
+    <None Include="src\usb\WsaUsb.csproj" />
+    <None Include="src\usb\tests\Program.cs" />
+    <None Include="src\usb\tests\WsaUsb.Tests.csproj" />
     <None Include="src\bluetooth\README.md" />
   </ItemGroup>
   <ItemGroup>

@@ -18,7 +18,7 @@ namespace WN::Ui {
 namespace {
 
 constexpr wchar_t kClass[] = L"WSANext.Dialog";
-constexpr int kExtra = 3, kFieldBase = 100, kBrowseBase = 200, kMonospace = 300;
+constexpr int kFieldBase = 100, kBrowseBase = 200, kMonospace = 300;
 
 // A layered child (WS_EX_LAYERED, fully opaque) gets a surface of its own: DWM shows its GDI
 // pixels as they are instead of adding them to the window's Mica backdrop.
@@ -164,9 +164,10 @@ private:
             m_looks[b] = {kind, 0, false};
             m_buttons.push_back(b);
         };
-        if (!m_spec.extra.empty()) button(kExtra, m_spec.extra, ButtonKind::Standard);
+        if (!m_spec.extra.empty()) button(kDialogExtra, m_spec.extra, ButtonKind::Standard);
         button(IDOK, m_spec.ok.empty() ? Text::Get(IDS_OK) : m_spec.ok, ButtonKind::Accent);
         if (m_spec.cancelButton) button(IDCANCEL, m_spec.cancel.empty() ? Text::Get(IDS_CANCEL) : m_spec.cancel, ButtonKind::Standard);
+        if (m_spec.body) m_spec.body->Build(m_hwnd);
         Layout();
     }
 
@@ -209,6 +210,14 @@ private:
                          SWP_NOZORDER | SWP_NOACTIVATE);
             SendMessageW(m_mono, WM_SETFONT, reinterpret_cast<WPARAM>(m_monoFont.get()), TRUE);
             y = box.bottom + f.F(12);
+        }
+        if (auto* body = m_spec.body) {
+            const float bottom = y + f.F(static_cast<float>(body->height));
+            body->Layout({static_cast<LONG>(pad), static_cast<LONG>(y), static_cast<LONG>(width - pad),
+                          static_cast<LONG>(bottom)}, m_editFont.get());
+            y = bottom + f.F(10);
+            m_noteRect = {pad, y, width - pad, y + f.F(42)};
+            y += f.F(26);
         }
         m_errorRect = {pad, y, width - pad, y + f.F(20)};
         y += f.F(24);
@@ -258,6 +267,8 @@ private:
                     c.Fill(m_monoRect, Color::Control, f.F(4));
                     c.Stroke(m_monoRect, Color::ControlStroke, f.F(4));
                 }
+                if (const auto* body = m_spec.body; body && !body->note.empty())
+                    c.Paragraph(body->note, m_noteRect, Font::Body, body->caution ? Color::Caution : Color::Text2);
                 if (!m_error.empty()) c.Text(m_error, m_errorRect, Font::Caption, Color::Critical);
                 c.Fill(m_footer, Color::Footer);
                 c.Line({m_footer.left, m_footer.top + 0.5f}, {m_footer.right, m_footer.top + 0.5f}, Color::FooterLine);
@@ -335,13 +346,30 @@ private:
             window(200 + static_cast<int>(i), m_browse[i], {});
         }
         window(300, m_mono, m_spec.heading);
+        if (const auto* body = m_spec.body) {
+            int id = 500;
+            for (HWND control : body->controls)
+                if (IsWindowVisible(control)) window(id++, control, {});
+            if (!body->note.empty()) text(4, Access::Role::Text, body->note, m_noteRect);
+        }
         if (!m_error.empty()) text(3, Access::Role::Text, m_error, m_errorRect);
         for (std::size_t i = 0; i < m_buttons.size(); ++i) window(400 + static_cast<int>(i), m_buttons[i], {});
     }
 
     LRESULT Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (LRESULT result = 0; m_access.Handle(message, wParam, lParam, result)) return result;
+        if (m_spec.body && (message == WM_TIMER || message == WM_COMMAND || message == WM_CLOSE ||
+                            message == WM_NOTIFY || message == WM_CTLCOLORSTATIC || message == WM_CTLCOLORBTN ||
+                            message == WM_MEASUREITEM || message == WM_DRAWITEM)) {
+            if (auto result = m_spec.body->Handle(message, wParam, lParam)) return *result;
+        }
         switch (message) {
+        case kDialogRelayout:
+            if (m_spec.body) {
+                Layout();
+                InvalidateRect(m_hwnd, nullptr, FALSE);
+            }
+            return 0;
         case WM_CREATE:
             Build();
             m_access.Attach(m_hwnd, *this);
@@ -390,7 +418,7 @@ private:
             }
             if (id == IDOK) Finish(1);
             else if (id == IDCANCEL) Finish(m_spec.cancelButton ? 0 : 1);
-            else if (id == kExtra) Finish(2);
+            else if (id == kDialogExtra) Finish(2);
             return 0;
         }
         case WM_CLOSE:
@@ -409,7 +437,7 @@ private:
     std::vector<HWND> m_edits, m_browse, m_buttons;
     HWND m_mono = nullptr;
     std::unordered_map<HWND, ButtonLook> m_looks;
-    D2D1_RECT_F m_headingRect{}, m_messageRect{}, m_monoRect{}, m_errorRect{}, m_footer{};
+    D2D1_RECT_F m_headingRect{}, m_messageRect{}, m_monoRect{}, m_errorRect{}, m_noteRect{}, m_footer{};
     std::vector<D2D1_RECT_F> m_fieldRects, m_labelRects;
     std::wstring m_error;
     DialogResult m_result;

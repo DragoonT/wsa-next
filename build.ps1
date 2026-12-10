@@ -18,7 +18,11 @@ param(
     [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
     [ValidateSet('x64', 'ARM64')][string]$Platform = 'x64',
     [switch]$Rebuild,
-    [switch]$Clean
+    [switch]$Clean,
+    # Optional x64 integration: supply the WSA USB host output and trusted ADB files.
+    [string]$UsbHostDirectory,
+    [string]$UsbAdbDirectory,
+    [switch]$UsbTestBuild
 )
 $ErrorActionPreference = 'Stop'
 
@@ -103,9 +107,17 @@ if ((ConvertTo-Json $inputs -Compress) -ne (ConvertTo-Json (Get-Inputs) -Compres
     throw 'Sources changed while compiling - build again.'
 }
 
+if ($UsbHostDirectory) {
+    if ($Platform -ne 'x64' -or !$UsbAdbDirectory) {
+        throw 'USB requires x64, -UsbAdbDirectory.'
+    }
+    & "$PSScriptRoot\src\usb\publish.ps1" -HostDirectory $UsbHostDirectory -AdbDirectory $UsbAdbDirectory -AllowUnsigned:$UsbTestBuild
+}
+
 # --- Result -----------------------------------------------------------------------
 $name = if ($Configuration -eq 'Debug') { 'WSA-Next_debug.exe' } else { 'WSA-Next.exe' }
 $outputs = @(Get-Item -LiteralPath (Join-Path $bin $name)) + @(Get-ChildItem -LiteralPath (Join-Path $bin 'language') -Filter *.lng -ErrorAction SilentlyContinue)
+if ($UsbHostDirectory) { $outputs += @(Get-ChildItem -File -LiteralPath (Join-Path $bin 'USB')) }
 $outputs = @($outputs | ForEach-Object {
     [pscustomobject]@{ path = [IO.Path]::GetRelativePath($bin, $_.FullName); length = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash }
 })

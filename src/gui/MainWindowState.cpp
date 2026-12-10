@@ -208,6 +208,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdRefreshGooglePlay: return !m_busy && ShowsGooglePlay() && m_system && m_system->package;
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;
+    case CmdUsbDevices: return !m_busy && !m_removing;  // inventory has no guest prerequisite
     case CmdAndroidSettings:
     case CmdAndroidFiles: return !m_busy && m_system && m_system->package;
     case CmdKeepRunning: return !m_removing && m_system && m_system->package;  // WSA's own setting
