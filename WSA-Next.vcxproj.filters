@@ -28,6 +28,8 @@
     <ClCompile Include="src\core\System.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\Uninstall.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\Release.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="src\core\ApkStore.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="src\core\KernelSu.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\gui\Dialogs.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\ApkDialog.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\ShareMenu.cpp"><Filter>GUI</Filter></ClCompile>
@@ -74,6 +76,8 @@
     <ClInclude Include="src\core\System.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\Uninstall.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\Release.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="src\core\ApkStore.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="src\core\KernelSu.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\gui\Dialogs.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\ApkDialog.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\ShareMenu.h"><Filter>GUI</Filter></ClInclude>

@@ -49,3 +49,12 @@ CONFIG_SMB_SERVER=y
 # Warnings stay warnings, as in the x64 stock config (Microsoft's ARM64 config turns them into
 # errors, and the WSL tree has an unused netvsc_wq in drivers/net/hyperv/netvsc.c).
 # CONFIG_WERROR is not set
+
+# Import only. One VHCI controller; no in-guest exporter or gadget.
+CONFIG_USBIP_CORE=m
+CONFIG_USBIP_VHCI_HCD=m
+CONFIG_USBIP_VHCI_HC_PORTS=8
+CONFIG_USBIP_VHCI_NR_HCS=1
+# CONFIG_USBIP_HOST is not set
+# CONFIG_USBIP_VUDC is not set
+# CONFIG_USBIP_DEBUG is not set

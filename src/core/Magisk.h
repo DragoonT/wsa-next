@@ -10,21 +10,15 @@
 // zygote (android/device/wsa/wsa_x86_64/magisk). The host checks the file's SHA-256 again every
 // time, so nothing else can slip in.
 #pragma once
+#include "core/ApkStore.h"
 #include "support/Common.h"
-#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <stop_token>
-#include <string>
 
 namespace WN::Core::Magisk {
 
-struct Release {
-    std::wstring version;  // "v31.1"
-    std::wstring url;      // of Magisk-v31.1.apk
-    std::uint64_t size = 0;
-    std::wstring sha256;   // lower-case hex, as GitHub lists it
-};
+using Release = ApkStore::Source;  // version "v31.1", url of Magisk-v31.1.apk, size, sha256
 
 // The newest release on GitHub (api.github.com/repos/topjohnwu/Magisk/releases/latest). When the
 // API refuses (it answers anonymous requests 60 times an hour per address, then HTTP 403; #80) or
@@ -35,10 +29,7 @@ Result<Release> Latest(std::stop_token stop);
 // Downloads and checks it, then keeps it as the APK Magisk mode uses.
 Result<> Download(const Release& release, const ProgressFn& progress, const LogFn& log, std::stop_token stop);
 
-struct Stored {
-    std::filesystem::path apk;
-    std::wstring version, sha256;
-};
+using Stored = ApkStore::Stored;
 // The APK kept for Magisk mode, if its file still has the SHA-256 recorded with it.
 std::optional<Stored> Verified();
 // The folder (%ProgramFiles%\WSA-Next\Magisk); removed with WSA-Next.

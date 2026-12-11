@@ -114,6 +114,7 @@ BEGIN
     IDS_MI_GROUP_BACKGROUND          "Running in the background"
     IDS_MI_GROUP_SECURITY            "Root and Windows Hello"
     IDS_MI_GROUP_DEVELOPER           "Developer tools"
+    IDS_MI_ELEVATION_KERNELSU        "KernelSU-Next: su and modules"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -283,7 +284,7 @@ BEGIN
     IDS_DISCARD_TEXT                 "{0} of Android's data from before the last restore is kept in {1}, in case the restored data did not work.\n\nDelete it once Android works with the restored data."
     IDS_DISCARD_OK                   "Delete"
     IDS_KEYMAPPER_HELP_HEADING       "Keys and mouse in games"
-    IDS_KEYMAPPER_HELP_TEXT          "Open a game and press Ctrl+Shift+K: the key map editor opens over it. Add buttons, swipes, a joystick and a camera, drag them onto the game's own controls and press a key for each. Drag a swipe's arrow tip to aim it. The mouse wheel changes the selected control: a button's tap length, or hold while the key is down; a swipe's duration; the joystick's size; the camera's speed. Enter saves, Esc cancels.\n\nIn the game:\nF12 turns the key map on and off.\nThe camera's key (shown at its corner) turns the camera on and off: then the mouse turns the view.\nHold Alt for the cursor while the camera is on.\nThe left mouse button taps where the cursor points.\n\nMOBA games: + MOBA lets the right mouse button walk your hero to the cursor (hold it to follow the cursor, click to walk there) and shows a figure to drag onto your hero. + Skill goes on a skill's button: its key aims from the hero to the cursor and casts when you let go.\n\nEvery game has its own key map in the key maps folder. A key map from someone else comes in through this menu (Import a key map)."
+    IDS_KEYMAPPER_HELP_TEXT          "Open a game and press Ctrl+Shift+K: the key map editor opens over it. Add buttons, swipes, a joystick and a camera, drag them onto the game's own controls and press a key for each. Drag a swipe's arrow tip to aim it. The mouse wheel changes the selected control: a button's tap length, or hold while the key is down; a swipe's duration; the joystick's size; the camera's speed. Enter saves, Esc cancels.\n\nCombinations: hold Ctrl or Shift while you press a key, so Ctrl+Q can tap one button and Q another.\n\nIn the game:\nF12 turns the key map on and off.\nThe camera's key (shown at its corner) turns the camera on and off: then the mouse turns the view.\nHold Alt for the cursor while the camera is on.\nThe left mouse button taps where the cursor points.\n\nMOBA games: + MOBA lets the right mouse button walk your hero to the cursor (hold it to follow the cursor, click to walk there) and shows a figure to drag onto your hero. + Skill goes on a skill's button: its key aims from the hero to the cursor and casts when you let go. The joystick + MOBA adds has no keys, so your letters stay free for items and spells; choose it and press four keys to add up, left, down and right.\n\nEvery game has its own key map in the key maps folder. A key map from someone else comes in through this menu (Import a key map)."
     IDS_KEYMAP_IMPORT_TITLE          "Import a key map"
     IDS_KEYMAP_FILTER                "Key maps"
     IDS_KEYMAP_REPLACE_HEADING       "Replace the key map?"
@@ -297,6 +298,9 @@ BEGIN
     IDS_WINDOWS_FOLDER_PICK          "Choose a folder for Android (it shows in /sdcard/PC)"
     IDS_ERR_WINDOWS_FOLDER           "{} is not a folder Windows can find."
     IDS_GOOGLE_REFUSED_TEXT          "Android just checked in with Google, and Google does not allow this device ID now. Play Store will not work until it does.\n\nIf you registered the ID a few minutes ago, Google may still be processing it: refresh again a little later. Otherwise register it now: WSA-Next copies the ID and opens Google's page."
+    IDS_KERNELSU_HEADING             "Root through KernelSU-Next"
+    IDS_KERNELSU_TEXT                "This Android release has KernelSU-Next's kernel module in its signed images. WSA-Next downloads the KernelSU-Next app of that same release from GitHub (KernelSU-Next/KernelSU-Next) and checks it against the SHA-256 GitHub lists for the file. Android then loads KernelSU-Next at every start: apps get su once you grant it to them in the KernelSU-Next app, and modules work. Android restarts once to take it.\n\nKernelSU-Next, not Windows Hello, decides which apps have root; the command 0 still asks Windows Hello. Magisk mode goes off, as only one of the two can be on. Turning KernelSU-Next off removes it at Android's next start; its modules and settings stay in Android's data.\n\nModules are installed in the KernelSU-Next app. Zygisk comes from a module (for example NeoZygisk), and LSPosed-style frameworks such as Vector run on it; modules that replace system files need a metamodule (for example meta-overlayfs) installed first. WSA-Next ships no modules: which ones you run is up to you."
+    IDS_KERNELSU_OK                  "Download and turn on"
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -427,6 +431,10 @@ BEGIN
     IDS_LOG_KEEP_RUNNING_OFF         "WSA stops Android again a while after the last app closes."
     IDS_LOG_PROXY_ON                 "Android follows the Windows proxy: while Windows uses an HTTP proxy (set by hand, by a script or detected), Android's connections go through it."
     IDS_LOG_PROXY_OFF                "Android connects directly again, without the Windows proxy."
+    IDS_LOG_KERNELSU_DOWNLOAD        "Downloading the KernelSU-Next app {} ({})"
+    IDS_LOG_KERNELSU_ON              "KernelSU-Next mode is on (KernelSU-Next {}). Android takes it at its next start; while this window is open, a running Android restarts by itself."
+    IDS_LOG_KERNELSU_OFF             "KernelSU-Next mode is off. Android drops KernelSU-Next at its next start; while this window is open, a running Android restarts by itself."
+    IDS_LOG_KERNELSU_RESTART         "Android has the new KernelSU-Next setting: restarting Android."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."
@@ -469,6 +477,7 @@ BEGIN
     IDS_BACKUP_NO_DATA               "There is no Android data to back up yet: start Android once first."
     IDS_BACKUP_NO_SPACE              "The copy needs {0} of free space, which {1} does not have."
     IDS_BACKUP_NOT_ONE               "{} holds no backup of Android's data made by WSA-Next."
+    IDS_KERNELSU_NO_RELEASE          "The KernelSU-Next app {} was not found on GitHub ({})."
 
     // Android (prompts of the bridges)
     IDS_HELLO_PROMPT                 "Android in WSA-Next asks you to verify your identity."
@@ -594,4 +603,6 @@ BEGIN
     IDS_KM_HERO                      "Hero"
     IDS_KM_HERO_HELP                 "Drag it onto your hero. Scroll to change walking speed ({}): up if a click stops short, down if it walks too far."
     IDS_KM_WALK_HELP                 "The mouse button in the middle walks the hero to the cursor: hold to follow it, click to walk there. Click with another button to change it, the same one turns it off."
+    IDS_KM_CHORD_HELP                "Hold Ctrl or Shift as you press the key for a combination, such as Ctrl+Q."
+    IDS_KM_WALK_KEYS_HELP            "Keys for up, left, down and right are optional: press four to add them. Scroll to change its size."
 END

@@ -2,6 +2,7 @@
 // What this Windows offers WSA: version, the Virtual Machine Platform feature, developer mode
 // (needed to register an unpacked package) and the WSA package already registered, if any.
 #pragma once
+#include "core/Manifest.h"
 #include "install/Package.h"
 #include "support/Common.h"
 #include <cstdint>
@@ -22,6 +23,8 @@ struct SystemInfo {
     std::optional<Install::OtherRegistration> otherUser;
     // The registered package's WsaClient.exe carries WSAPatch (WSA-Next's releases ship it so).
     bool clientPatched = false;
+    // The installed release's KernelSU-Next (core/KernelSu.h): KernelSU-Next mode is offered only then.
+    std::optional<KernelSuRelease> kernelsu;
 
     [[nodiscard]] bool Supported() const;      // Windows 11
     [[nodiscard]] bool NeedsPatch() const;     // build >= Config::kPatchFromBuild and the client not patched

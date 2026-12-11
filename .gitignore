@@ -16,6 +16,8 @@ __pycache__/
 *.jar
 *.vhdx
 *.img
+# Kernel modules come from android/tools/kernel/build-kernel.sh, never from the repository
+*.ko
 *.pk8
 *.pem
 *.p12

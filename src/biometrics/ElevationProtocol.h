@@ -16,11 +16,15 @@
 //   daemon -> bridge  Cancel    u32 id: the app gave up waiting; the dialog closes
 //   bridge -> daemon  Config    status bit 0: "su for root apps" (the daemon links /dev/wsa/bin/su
 //                               -> 0 while the bridge stays connected); bit 1: Magisk mode, read
-//                               only with bit 7 set (older bridges send 0 or 1)
-//   daemon -> bridge  Config    reply to one with bit 7: bit 1 = Magisk mode is on in Android now
-//   bridge -> daemon  MagiskApk payloadLen 0, then u32 length and the APK (at most kMaxMagiskApk);
-//                               the daemon keeps it in /data/adb/wsa-magisk for wsa-magisk
-//   daemon -> bridge  MagiskApk status 1 stored, 2 failed
+//                               only with bit 7 set (older bridges send 0 or 1); bit 2:
+//                               KernelSU-Next mode, read only with bit 6 set
+//   daemon -> bridge  Config    reply to one with bit 7 or 6: bit 7 and bit 1 = Magisk mode is on in
+//                               Android now; bit 6 (only when the image has KernelSU-Next's module)
+//                               and bit 2 = KernelSU-Next mode is on. Older daemons know bit 7 only.
+//   bridge -> daemon  MagiskApk payloadLen 0, then u32 length and the APK (at most kMaxApk); the
+//                               daemon keeps it in /data/adb/wsa-magisk for wsa-magisk
+//   bridge -> daemon  KernelSuApk  the same with KernelSU-Next's manager: /data/adb/wsa-kernelsu
+//   daemon -> bridge  MagiskApk, KernelSuApk  status 1 stored, 2 failed
 #pragma once
 #include <cstdint>
 
@@ -36,11 +40,13 @@ enum class Op : std::uint8_t {
     Cancel = 3,
     Config = 4,
     MagiskApk = 5,
+    KernelSuApk = 6,
 };
 
-inline constexpr std::uint8_t kConfigSu = 0x01, kConfigMagisk = 0x02, kConfigKnowsMagisk = 0x80;
-inline constexpr std::uint8_t kMagiskStored = 1;
-inline constexpr std::uint32_t kMaxMagiskApk = 64u << 20;
+inline constexpr std::uint8_t kConfigSu = 0x01, kConfigMagisk = 0x02, kConfigKernelSu = 0x04;
+inline constexpr std::uint8_t kConfigKnowsKernelSu = 0x40, kConfigKnowsMagisk = 0x80;
+inline constexpr std::uint8_t kApkStored = 1;
+inline constexpr std::uint32_t kMaxApk = 64u << 20;
 
 enum class Status : std::uint8_t {
     Granted = 1,       // Windows Hello verified the user

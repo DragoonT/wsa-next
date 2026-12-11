@@ -48,6 +48,7 @@ enum Command : UINT {
     CmdUpdateApp,    // Help > Update WSA-Next, and the button left of "Support" while a newer one is out
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
     CmdElevationMagisk,  // Android > Magisk: root for apps through the official Magisk (core/Magisk.h)
+    CmdElevationKernelSu,  // Android > KernelSU-Next: root for apps through KernelSU-Next (core/KernelSu.h)
     CmdShareFolders,     // Android > Share Windows folders: WSA's "Share user folders" (/sdcard/Windows)
     CmdInstallApk,       // File > Install Android app: an .apk, .apks, .apkm or .xapk file (also dropped on the window)
     CmdOpenSharedFolder, // Android > Open the shared folder (while Windows folders are shared)
@@ -104,7 +105,8 @@ struct DoneMessage {
     std::optional<Guest::VmStop> stop;         // stopping WSA (Install::Stop) instead
     bool setup = false;                        // WSA-Next's own update (Core::Update) instead
     bool magisk = false;                       // the Magisk download of Magisk mode instead
-    std::wstring magiskVersion;
+    bool kernelSu = false;                     // the manager download of KernelSU-Next mode instead
+    std::wstring magiskVersion;                // magisk, kernelSu: the version downloaded
     bool refreshGooglePlay = false;
     std::optional<bool> googleAllowed;         // refreshGooglePlay: Google's answer; none from an older release
     std::uint64_t googleUntil = 0;             // allowed: until when, ms since 1970 (0 unknown)

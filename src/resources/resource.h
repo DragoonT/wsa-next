@@ -117,6 +117,7 @@
 #define IDS_MI_GROUP_BACKGROUND          11088
 #define IDS_MI_GROUP_SECURITY            11089
 #define IDS_MI_GROUP_DEVELOPER           11090
+#define IDS_MI_ELEVATION_KERNELSU        11091
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -301,6 +302,9 @@
 #define IDS_WINDOWS_FOLDER_PICK          15061
 #define IDS_ERR_WINDOWS_FOLDER           15062
 #define IDS_GOOGLE_REFUSED_TEXT          15063
+#define IDS_KERNELSU_HEADING             15064
+#define IDS_KERNELSU_TEXT                15065
+#define IDS_KERNELSU_OK                  15066
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -433,6 +437,10 @@
 #define IDS_LOG_KEEP_RUNNING_OFF         17093
 #define IDS_LOG_PROXY_ON                 17094
 #define IDS_LOG_PROXY_OFF                17095
+#define IDS_LOG_KERNELSU_DOWNLOAD        17096
+#define IDS_LOG_KERNELSU_ON              17097
+#define IDS_LOG_KERNELSU_OFF             17098
+#define IDS_LOG_KERNELSU_RESTART         17099
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -475,6 +483,7 @@
 #define IDS_BACKUP_NO_DATA               18047
 #define IDS_BACKUP_NO_SPACE              18048
 #define IDS_BACKUP_NOT_ONE               18049
+#define IDS_KERNELSU_NO_RELEASE          18050
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001
@@ -605,4 +614,6 @@
 #define IDS_KM_HERO                      19423
 #define IDS_KM_HERO_HELP                 19424
 #define IDS_KM_WALK_HELP                 19425
+#define IDS_KM_CHORD_HELP                19426
+#define IDS_KM_WALK_KEYS_HELP            19427
 #endif

@@ -22,6 +22,12 @@ itself. WSA-Next replaces the Android **system**, **system_ext**, **product** im
 and the **Linux 6.18.64.1 LTS kernel** (built from Microsoft's `linux-msft-wsl-6.18.y`
 baseline with Android 15 ACK ports), while keeping Microsoft's Windows host and vendor partition.
 
+> [!IMPORTANT]
+> **New in 0.3.7: KernelSU-Next.** Root from the kernel, next to `0` and Magisk: `su` for the
+> apps you grant it in the official KernelSU-Next app, App Profiles, and modules (metamodules,
+> Zygisk, LSPosed-style frameworks). Its kernel module is built with our kernel and sits unloaded
+> in the signed images until you turn the mode on. See [KernelSU-Next mode](#kernelsu-next-mode).
+
 **Download:** `WSA-Next.msi` (installer) or `WSA-Next.zip` (portable) from the [latest release](https://github.com/wesmar/wsa-next/releases/latest).
 
 ## Quick start
@@ -154,7 +160,10 @@ fingerprint reader (or type the PIN) and the command runs; cancel and it does no
 ask for root by themselves (file managers, AdAway) look for `su`: also turn on
 **Android › Root and Windows Hello › 'SU' for root apps** (`elevation su on`). Prefer Magisk? **Android › Root and Windows Hello › Magisk: su,
 Zygisk and modules** (`elevation magisk on`) fetches the official Magisk and Android starts it at
-every boot (see [Magisk mode](#magisk-mode)).
+every boot (see [Magisk mode](#magisk-mode)). Prefer KernelSU-Next? **Android › Root and Windows
+Hello › KernelSU-Next: su and modules** (`elevation kernelsu on`; x64, and ARM64 as a preview) loads its kernel
+module from the signed images and fetches its official manager (see
+[KernelSU-Next mode](#kernelsu-next-mode)).
 
 Why `0` and not the usual `su`? Apps that refuse to run on rooted devices search for a file
 named `su`; WSA-Next has none, so there is nothing to hide (see
@@ -216,8 +225,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
-| Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk, the images stay signed and unchanged |
-| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero and cast on release) onto the screen, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
+| Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (from 0.3.7, x64; ARM64 as a preview: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
+| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 
@@ -298,6 +307,8 @@ WSA-Next.exe hello remember [off|5|30|lock] [--yes]
 WSA-Next.exe elevation [on|off]      root for Android apps, every request confirmed with Windows Hello
 WSA-Next.exe elevation su on|off     also offer root apps su (a link to 0)
 WSA-Next.exe elevation magisk on|off root through the official Magisk instead (su, Zygisk, modules)
+WSA-Next.exe elevation kernelsu on|off
+                                     root through KernelSU-Next instead (su, modules; x64, ARM64 preview)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
 WSA-Next.exe android-drive [on|off]  Android's storage as a drive in Windows (Windows 11 24H2 or later)
 WSA-Next.exe windows-folders [drives on|off | add <folder> | remove <folder>]
@@ -616,13 +627,19 @@ flowchart LR
   focus (WSA would cover an Android window that is not in front): tap buttons (hold, or a timed
   short press set with the wheel), swipes with a draggable direction and distance, a WASD
   joystick and a mouse-look area, each given its key by pressing it.
+* **Combinations.** A button, a swipe or a skill can take `Ctrl+key` or `Shift+key`: hold the
+  modifier while pressing the key in the editor. `Ctrl+Q` and `Q` then do different things; while
+  `Ctrl` is held, `Q` is only the combination's. A key with no combination for what is held stays
+  the plain one's, so `Shift` held for running stops nothing.
 * **MOBA games** (Honor of Kings, Wild Rift, Mobile Legends and the like). **+ MOBA** lets a
   mouse button (the right one by default) walk the hero on the joystick: hold it and the hero
   follows the cursor, click and the hero walks to where you clicked. A figure in the editor goes
   onto your hero, and the wheel over it sets how far a click walks. **+ Skill** goes on a skill's
   button: its key aims from the hero towards the cursor, and the skill casts when you let go. A
   green dot sets the skill's reach. The same button can walk and hit: put a tap on it too, over
-  the attack button. WASD still walks and takes over while it is held.
+  the attack button. The joystick **+ MOBA** adds has no keys, so letters stay free for items and
+  spells; choose it and press four keys if the game walks with WASD too, and they take over while
+  held.
 * **In play.** `` ` `` toggles the camera look, `LAlt` frees the cursor for a moment. A joystick
   finger touches at its centre first and moves in the next frame, as a thumb does, which floating
   joysticks need. Everything that is not a mapped game reaches Windows untouched.
@@ -783,6 +800,85 @@ unavailable while Magisk is on, because Magisk brings its own `su`.
 The price is the one Magisk always has: Magisk, not Windows Hello, decides which apps get root,
 and root checks of other apps find Magisk.
 
+### KernelSU-Next mode
+
+The third choice: **Android › Root and Windows Hello › KernelSU-Next: su and modules**
+(`elevation kernelsu on`, with root for apps on). KernelSU-Next gives root from the kernel: `su`
+for the apps you grant it in the KernelSU-Next app, App Profiles that limit what a granted app may
+do, and modules. One of Magisk and KernelSU-Next at a time: turning one on turns the other off.
+`0` keeps working and still asks Windows Hello.
+
+The kernel part, `kernelsu.ko`, is built together with the release's kernel from
+[KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) `v3.4.2` with three small
+patches for WSA: no indirect calls to functions without ENDBR64 under IBT, WSA's host mounts are
+never unmounted for an app, and Android's init is found by its SELinux domain, because in WSA it
+is not process 1 (see [`android/tools/kernel/kernelsu`](android/tools/kernel/kernelsu/README.md)).
+It sits unloaded in the signed `system_ext` image. The manager is not shipped: WSA-Next fetches
+the official one of the same KernelSU-Next release. Only releases whose manifest names their
+KernelSU-Next release (`"kernelsu": { "tag": "v3.4.2", "version": 33355 }`) offer the mode: x64
+from 15.0.20261210.3, ARM64 as a preview from 15.0.20261210.4, not yet tried on ARM hardware.
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis"}} }%%
+flowchart LR
+    classDef win fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f0f9ff
+    classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
+    classDef ksu fill:#2e1065,stroke:#a78bfa,stroke-width:2px,color:#ffffff
+
+    GH(["GitHub · KernelSU-Next v3.4.2<br/>the official manager APK"]):::win -->|"SHA-256 checked"| HOST(["WSA-Next background host<br/>checks it again"]):::win
+    HOST -->|"vsock WSEV · KernelSuApk · switch"| EL(["wsa-elevated<br/>/data/adb/wsa-kernelsu"]):::droid
+    EL -->|"next start · post-fs-data"| KS(["wsa-kernelsu<br/>ksud from the manager APK"]):::droid
+    IMG(["signed system_ext<br/>kernelsu.ko, unloaded"]):::droid --> KS
+    KS -->|"loads it before zygote"| KO(["kernelsu.ko in the 6.18 kernel<br/>marks init and zygote"]):::ksu
+    KO --> MGR(["KernelSU-Next app<br/>Working · Superuser · Modules"]):::ksu
+    KO -->|"su for the apps you grant"| APP(["your apps<br/>Termux, root apps, modules"]):::ksu
+```
+
+| step | where | what happens |
+|---|---|---|
+| download | Windows | WSA-Next asks GitHub's API for the release the installed images name, downloads `KernelSU_Next_<tag>_<version>-release.apk` from it (that file only) and checks it against the SHA-256 GitHub lists. The APK is kept in `%ProgramFiles%\WSA-Next\KernelSU-Next`, where only administrators write |
+| hand over | Windows → Android | the elevated background host checks the SHA-256 again and sends the APK over the elevation bridge (op `KernelSuApk`), then the switch (`Config` bit 2, with bit 6). The daemon stores both in `/data/adb/wsa-kernelsu` and reports the state back; an image without the module says so |
+| boot | Android | `wsa-kernelsu` (system_ext, debug builds only) runs from init at `post-fs-data`, before zygote: it unpacks `ksud` from the manager APK, loads `/system_ext/etc/kernelsu/kernelsu.ko` and runs `ksud post-fs-data`; later `services` and `boot-completed`, and installs the manager when it is missing |
+| restart | Windows | once Android has confirmed the switch, the WSA-Next window restarts Android |
+
+Turning it off works like Magisk mode: Android drops the module at its next start, and the
+manager, its modules and settings stay in Android's data. If an uninstall that kept Android's data
+took the APK away, the background host fetches it again. **'SU' for root apps** is unavailable
+while KernelSU-Next is on, because KernelSU-Next brings its own `su`.
+
+The kernel module admits only a manager signed with KernelSU-Next's own key, and it keeps WSA's
+host mounts (Windows folders and drives in Android) in every app. As with Magisk, KernelSU-Next,
+not Windows Hello, decides which apps get root.
+
+#### Modules
+
+Modules are installed in the KernelSU-Next app (**Module** tab, or a ZIP). WSA-Next ships none and
+installs none: which modules you run is up to you. KernelSU-Next itself mounts nothing; a module
+that replaces system files needs a *metamodule* first, and Zygisk is not built in but comes from a
+module too. This set was checked on an x64 release (December 2026):
+
+| module | what it is | on WSA-Next |
+|---|---|---|
+| meta-overlayfs 1.3.1 | KernelSU's reference metamodule: mounts modules' `system/` files with OverlayFS from a loop image | mounted at every start |
+| NeoZygisk 2.4 | Zygisk: loads modules' code into zygote and the apps it starts | works; its installer warns that KernelSU-Next's version is newer than it knows |
+| Vector 2.2 | Xposed-compatible framework on Zygisk, the continuation of LSPosed | "Active", hooks system_server; its manager opens from its notification |
+
+* Install the metamodule, restart Android, then the other modules; KernelSU-Next refuses further
+  installs until that restart.
+* Apps start normally with Zygisk, the ARM ones that run through the translator included (Edge, a
+  Unity game), and Windows folders and drives stay mounted in them.
+* Magisk and KernelSU-Next keep modules in the same place (`/data/adb/modules`). Switching modes
+  keeps them, and the other root runs those it can (NeoZygisk and Vector run under Magisk too).
+  Remove modules in the manager first if that is not what you want.
+* If a module keeps Android from starting, turn KernelSU-Next mode off and restart Android: it
+  starts without KernelSU-Next and its modules. Delete that module's folder in `/data/adb/modules`
+  as root (`0`, or `adb root`) before you turn KernelSU-Next on again.
+* When even that cannot reach Android, because the module or a KernelSU module stops the start
+  before WSA-Next can talk to Android, `wsa-kernelsu` holds KernelSU-Next off by itself: after two
+  starts in a row that loaded the module and did not reach boot-completed, the next one goes on
+  without it (`wsa-kernelsu: ... held` in the kernel log). Turn the mode off and on in WSA-Next to
+  try again.
+
 ### Uninstalling
 
 **File › Uninstall…** (or `uninstall`) offers two ways:
@@ -889,12 +985,14 @@ flowchart LR
         SYS(["system · system_ext · product<br/>Android 15 · WSA-Next"]):::droid
         HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · RIL · wsa-mms · wsa-elevated<br/>wsa-smbd · wsa-folders · wsa-touch · wsa-wifi · wsa-proxy"]):::droid
         VEN(["vendor · Android 13 HALs<br/>Microsoft WSA 2407"]):::ms
+        KSU(["kernelsu.ko · optional<br/>KernelSU-Next, loaded only in its mode"]):::hw
     end
     HW -->|"WinRT · mbnapi · Windows Hello"| EXE
     EXE -->|"vsock bridges"| HALS
     CLIENT -->|"app windows · notifications · clipboard"| VEN
     HALS --- SYS
     VEN --- SYS
+    HALS -.->|"wsa-kernelsu, before zygote"| KSU
 ```
 
 The background host connects to Android over Hyper-V sockets (vsock in the guest); each HAL or
@@ -913,7 +1011,7 @@ flowchart LR
     API --- HOST
     HOST -->|"WSBT · HCI in H4 framing"| BT(["Bluetooth HAL<br/>IBluetoothHci"]):::droid
     HOST -->|"WSFP · verify"| FP(["Fingerprint HAL<br/>sensor = Windows Hello"]):::droid
-    HOST -->|"WSEV · confirm every request"| EL(["wsa-elevated<br/>root for apps: 0"]):::droid
+    HOST -->|"WSEV · confirm every request"| EL(["wsa-elevated<br/>root for apps: 0 · Magisk and KernelSU-Next hand-over"]):::droid
     HOST -->|"WSRL · AT commands"| RIL(["Cuttlefish RIL<br/>SIM · network · SMS"]):::droid
     HOST -->|"WSMM · one exchange per connection"| MMS(["wsa-mms<br/>MMS tunnel"]):::droid
     HOST -->|"WSRG · device ID"| REG(["wsa-elevated<br/>Google Play registration"]):::droid
@@ -989,6 +1087,7 @@ android/                      everything that builds the Android images
     fingerprint/              fingerprint HAL whose sensor is Windows Hello
     elevate/                  root for apps: 0, wsa-elevated, wsa-elevate-exec
     magisk/                   Magisk mode: wsa-magisk starts the official Magisk before zygote
+    kernelsu/                 KernelSU-Next mode: wsa-kernelsu loads kernelsu.ko and starts ksud
     telephony/                the RIL's init script and features, the wsa-mms daemon (MMS)
     registration/             Google Play variant: offers "Register this PC with Google Play"
                               (shown by WSA-Next on Windows)
@@ -1021,6 +1120,9 @@ android/                      everything that builds the Android images
     appcompat-test.ps1        start every installed app and report how it runs
     extract_images.sh         unpack WSA and AOSP GSI images into file trees
     make_stock_initrd.sh      build an initrd that only contains Microsoft's wsainit
+    kernel/                   the 6.18 kernel: base commit, patches, configurations, and
+                              build-kernel.sh, which builds it with KernelSU-Next's module
+                              (kernelsu/: the KernelSU-Next release and our patches to it)
     package-release.sh        compress release components with zstd and generate manifest.json
     dexmodel.py / dexcompat.py  DEX reader and Android 13 -> 15 API compatibility scanner
     split_ms_classes.py       split host-integration classes into reusable / to-port sets
@@ -1643,12 +1745,6 @@ each write appends another one), and Windows refuses to attach a fixed disk writ
 `block_state_zero=off`. Hyper-V reads both subformats alike; WSA's own user data disk is
 dynamic too.
 
-### Optional USB/IP guest tools (x86-64)
-
-The [USB/IP guest tools](android/tools/usbip/README.md) build two modules
-and an Android importer for the tested x64 kernel. The offline tests do not
-start WSA. Building the tools does not install a kernel or change boot policy.
-
 ## Testing a build
 
 ```
@@ -1850,9 +1946,6 @@ carry AOSP's Apache 2.0 header. The zstd decoder in `third_party/zstd` is BSD-li
 (in its `puff.h`). The application icon uses the Android robot, reproduced or modified
 from work created and shared by Google and used according to the terms of the Creative Commons
 3.0 Attribution License.
-
-The Android USB/IP importer and its build and test scripts in
-`android/tools/usbip` are GPL-2.0-only, as marked in their source files.
 
 WSA-Next is not affiliated with Microsoft or Google. Windows Subsystem for Android (its Windows
 package and vendor image) is Microsoft's, the Linux 6.18 kernel is GPL-2.0 (built from

@@ -5,11 +5,11 @@
 #
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
-#                           [--overlay <dir>] [--arch x64|arm64] [--vendor-audio <file>]
+#                           [--overlay <dir>] [--arch x64|arm64] [--vendor-audio <file>] [--kernelsu "<tag> <version>"]
 #   --images    folder with system.vhdx, system_ext.vhdx and product.vhdx (tools/build.sh output)
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
-#   --kernel    optional replacement kernel bzImage (defaults to <wsa>/Tools/kernel)
+#   --kernel    kernel from the same build as system_ext (defaults to <wsa>/Tools/kernel)
 #   --out       output folder (manifest.json and the .zst files)
 #   --base-url  prefix for the component URLs in the manifest (default: relative to the manifest)
 #   --overlay   folder of files that replace files of the same name in the Windows package, such as
@@ -19,12 +19,16 @@
 #               arm64, so that WSA-Next for one family refuses a release built for the other
 #   --vendor-audio  arm64: AOSP's android.hardware.audio.service built 64-bit, put into Microsoft's
 #               vendor image in place of its 32-bit one (see the vendor section below)
+#   --kernelsu  the KernelSU-Next release of kernelsu.ko in the images (kernel/build-kernel.sh writes
+#               it to kernelsu.txt, e.g. "v3.4.2 33355"); written to the manifest as "kernelsu", so
+#               that WSA-Next offers KernelSU-Next mode and fetches that release's manager. Without
+#               it the mode is not offered for the release.
 #
 # Unchanged components keep their file: a .zst whose source has not changed since the last run
 # (same size and SHA-256 recorded in <out>/.sources) is not compressed again.
 set -euo pipefail
 
-IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO=
+IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO= KERNELSU=
 while [[ $# -gt 0 ]]; do
     case $1 in
         --images) IMAGES=$2; shift 2 ;;
@@ -40,13 +44,22 @@ while [[ $# -gt 0 ]]; do
         --overlay) OVERLAY=$2; shift 2 ;;
         --arch) ARCH=$2; shift 2 ;;
         --vendor-audio) VENDOR_AUDIO=$2; shift 2 ;;
+        --kernelsu) KERNELSU=$2; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
+if [[ -n $KERNELSU && ! $KERNELSU =~ ^v[0-9][0-9.]*\ [0-9]+$ ]]; then
+    echo "--kernelsu must be \"<tag> <version>\", e.g. \"v3.4.2 33355\"" >&2; exit 2
+fi
 for v in IMAGES WSA INITRD OUT VERSION; do
     [[ -n ${!v} ]] || { echo "--${v,,} is required" >&2; exit 2; }
 done
 [[ $ARCH == x64 || $ARCH == arm64 ]] || { echo "--arch must be x64 or arm64" >&2; exit 2; }
+# A new USB-capable kernel must not silently fall back to an unrelated system_ext.
+if [[ -n $KERNEL && ! -f $IMAGES/system_ext.vhdx.pair ]] &&
+   grep -Fq '  vhci-hcd.ko' "$(dirname "$KERNEL")/SHA256SUMS" 2>/dev/null; then
+    echo "missing system_ext.vhdx.pair for USB kernel" >&2; exit 2
+fi
 for tool in zstd tar sha256sum; do
     command -v $tool >/dev/null || { echo "$tool is required" >&2; exit 1; }
 done
@@ -67,6 +80,10 @@ component() {
     local size sum stamp
     size=$(stat -c %s "$src")
     sum=$(sha256sum "$src" | cut -d' ' -f1)
+    if [[ -f $IMAGES/system_ext.vhdx.pair && ( $id == kernel || $id == system_ext ) ]]; then
+        grep -Fxq "$sum  ${target##*/}" "$IMAGES/system_ext.vhdx.pair" ||
+            { echo "$target does not match the system_ext kernel pair" >&2; exit 1; }
+    fi
     stamp="$id $size $sum"
     if grep -qxF "$stamp" "$SOURCES" && [[ -f $OUT/$zst ]]; then
         log "$id: unchanged"
@@ -250,8 +267,9 @@ component windows archive . "$WORK/windows.tar"
 
 {
     # "arch" only for arm64: x64 manifests stay as they were (absent means x64).
-    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s\n  "minWindowsBuild": 22000,\n  "components": [\n' \
-        "$VERSION" "$ANDROID" "$VARIANT" "$([[ $ARCH != x64 ]] && printf '\n  "arch": "%s",' "$ARCH")"
+    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s%s\n  "minWindowsBuild": 22000,\n  "components": [\n' \
+        "$VERSION" "$ANDROID" "$VARIANT" "$([[ $ARCH != x64 ]] && printf '\n  "arch": "%s",' "$ARCH")" \
+        "$([[ -n $KERNELSU ]] && printf '\n  "kernelsu": { "tag": "%s", "version": %s },' "${KERNELSU% *}" "${KERNELSU#* }")"
     for i in "${!COMPONENTS[@]}"; do
         printf '%s' "${COMPONENTS[$i]}"
         [[ $i -lt $((${#COMPONENTS[@]} - 1)) ]] && printf ','

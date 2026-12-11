@@ -336,7 +336,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (done->stop) OnStopDone(*done->stop);
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
-        else if (done->magisk) OnMagiskDone(done->ok, done->canceled, done->error, done->magiskVersion);
+        else if (done->magisk || done->kernelSu) OnRootModeDone(done->kernelSu, done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->refreshGooglePlay) {
             // Google's answer at the check-in: let in until a time (a short one without a registration),
             // not let in (#148), or none from an older release.

@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "keymap/Mapper.h"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <utility>
 
@@ -82,7 +83,7 @@ Point Mapper::Aim(const Control& skill, double width, double height) const noexc
     return {skill.at.x + dx / length * reach / width, skill.at.y + dy / length * reach / height};
 }
 
-bool Mapper::Button(unsigned key, bool down) {
+bool Mapper::Button(unsigned key, bool down, unsigned mods) {
     if (KeyMatches(m_profile.toggle, key)) {
         if (down && !m_toggleHeld) {  // not the key's auto-repeat
             m_enabled = !m_enabled;
@@ -108,10 +109,27 @@ bool Mapper::Button(unsigned key, bool down) {
     // need clicks. Without a camera, a button given to a control is that control's.
     if (Mouse(key) && look && !Looking()) return false;
 
+    // The bindings a press goes to: those of the key with the most of the held modifiers (Ctrl+Q
+    // over Q while Ctrl is down; Q alone when there is no Ctrl+Q). -1: none.
+    int chord = -1;
+    if (down) {
+        for (const Control& c : m_profile.controls) {
+            if (Keyed(c) && KeyMatches(c.key, key) && (c.mods & ~mods) == 0) chord = std::max(chord, std::popcount(c.mods));
+        }
+    }
+    // A keyed control this key event is for: the press of its combination, the release of its press.
+    const auto mine = [&](const Control& c, std::size_t idx) {
+        if (!KeyMatches(c.key, key)) return false;
+        return down ? (c.mods & ~mods) == 0 && std::popcount(c.mods) == chord : static_cast<bool>(m_controlHeld[idx]);
+    };
+
     bool taken = false;
     for (int i = 0; i < static_cast<int>(m_profile.controls.size()); ++i) {
         const Control& c = m_profile.controls[static_cast<std::size_t>(i)];
+        const auto idx = static_cast<std::size_t>(i);
+        if (Keyed(c) && !down && KeyMatches(c.key, key)) taken = true;  // its press was the key map's (or reached nobody)
         if (c.kind == ControlKind::Joystick) {
+            if (down && chord > 0) continue;  // a combination took the key (or the button)
             if (c.walk && KeyMatches(c.walk, key)) {
                 if (down) {
                     m_walkHeld = true;
@@ -139,9 +157,8 @@ bool Mapper::Button(unsigned key, bool down) {
             }
             UpdateJoystick();
             taken = true;
-        } else if (c.kind == ControlKind::Tap && KeyMatches(c.key, key)) {
+        } else if (c.kind == ControlKind::Tap && mine(c, idx)) {
             taken = true;
-            const auto idx = static_cast<std::size_t>(i);
             if (c.durationMs > 0) {
                 if (down && !m_controlHeld[idx]) {
                     Finger* f = TapFinger(i);
@@ -164,6 +181,7 @@ bool Mapper::Button(unsigned key, bool down) {
                 }
                 m_controlHeld[idx] = down;
             } else {
+                m_controlHeld[idx] = down;
                 Finger* f = TapFinger(i);
                 if (down) {
                     if (!f) {
@@ -178,9 +196,8 @@ bool Mapper::Button(unsigned key, bool down) {
                     f->want = false;
                 }
             }
-        } else if (c.kind == ControlKind::Swipe && KeyMatches(c.key, key)) {
+        } else if (c.kind == ControlKind::Swipe && mine(c, idx)) {
             taken = true;
-            const auto idx = static_cast<std::size_t>(i);
             if (down && !m_controlHeld[idx]) {
                 Finger* f = TapFinger(i);
                 if (!f) {
@@ -202,9 +219,8 @@ bool Mapper::Button(unsigned key, bool down) {
                 f->want = f->latched = true;
             }
             m_controlHeld[idx] = down;
-        } else if (c.kind == ControlKind::Skill && KeyMatches(c.key, key)) {
+        } else if (c.kind == ControlKind::Skill && mine(c, idx)) {
             taken = true;
-            const auto idx = static_cast<std::size_t>(i);
             if (down && !m_controlHeld[idx]) {  // not the key's auto-repeat
                 Finger* f = TapFinger(i);
                 if (!f) {

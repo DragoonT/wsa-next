@@ -10,6 +10,7 @@
 #include "host/Host.h"
 #include "host/LastWindow.h"
 #include "core/Backup.h"
+#include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Uninstall.h"
 #include "core/Update.h"
@@ -65,6 +66,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdElevation: ToggleElevation(); break;
     case CmdElevationSu: ToggleElevationSu(); break;
     case CmdElevationMagisk: ToggleMagisk(); break;
+    case CmdElevationKernelSu: ToggleKernelSu(); break;
     case CmdShareFolders: ToggleShareFolders(); break;
     case CmdInstallApk: PickApk(); break;
     case CmdBackup: BackupData(); break;
@@ -493,7 +495,9 @@ void MainWindow::ToggleElevation() {
         return;
     }
     Log(Level::Success, Text::Get(enable ? IDS_LOG_ELEVATION_ON : IDS_LOG_ELEVATION_OFF));
-    m_magiskRestart = Host::MagiskEnabled();  // Magisk mode follows root: Android restarts with or without it
+    // Magisk and KernelSU-Next mode follow root: Android restarts with or without them.
+    if (Host::KernelSuEnabled()) m_rootModeRestart = RootModeRestart::KernelSu;
+    else if (Host::MagiskEnabled()) m_rootModeRestart = RootModeRestart::Magisk;
     InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
@@ -522,7 +526,7 @@ void MainWindow::ToggleMagisk() {
         }
         Log(Level::Success, Text::Get(IDS_LOG_MAGISK_OFF));
         SetStatus(Level::Info, Text::Get(IDS_LOG_MAGISK_OFF));
-        m_magiskRestart = true;
+        m_rootModeRestart = RootModeRestart::Magisk;
         UpdateBluetoothRunning();  // Android may have confirmed already
         return;
     }
@@ -560,13 +564,65 @@ void MainWindow::ToggleMagisk() {
     });
 }
 
-void MainWindow::OnMagiskDone(bool ok, bool canceled, const std::wstring& error, const std::wstring& version) {
+// KernelSU-Next mode: the kernel module of the installed release's images and the official manager
+// of that release from KernelSU-Next's GitHub releases (downloaded now, checked against the SHA-256
+// GitHub lists) - su for the apps granted in the manager, App Profiles, modules. One of Magisk and
+// KernelSU-Next at a time. Android takes it at its next start and restarts on its own, as with Magisk.
+void MainWindow::ToggleKernelSu() {
+    if (Host::KernelSuEnabled()) {
+        if (auto r = Host::SetKernelSuEnabled(false); !r) {
+            Log(Level::Error, r.error());
+            SetStatus(Level::Error, r.error());
+            return;
+        }
+        Log(Level::Success, Text::Get(IDS_LOG_KERNELSU_OFF));
+        SetStatus(Level::Info, Text::Get(IDS_LOG_KERNELSU_OFF));
+        m_rootModeRestart = RootModeRestart::KernelSu;
+        UpdateBluetoothRunning();  // Android may have confirmed already
+        return;
+    }
+    if (!m_system || !m_system->kernelsu) return;
+    if (!Confirm(m_hwnd, Text::Get(IDS_KERNELSU_HEADING), Text::Get(IDS_KERNELSU_TEXT), Text::Get(IDS_KERNELSU_OK), true)) return;
+    m_removing = false;
+    BeginWork();
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd, release = *m_system->kernelsu](std::stop_token stop) {
+        auto done = std::make_unique<DoneMessage>();
+        done->kernelSu = true;
+        auto manager = Core::KernelSu::Find(release, stop);
+        if (manager) {
+            done->magiskVersion = manager->version;
+            const std::wstring phase = Text::Format(IDS_LOG_KERNELSU_DOWNLOAD, manager->version, FormatBytes(manager->size));
+            const auto stored = Core::KernelSu::Verified();
+            if (!stored || stored->sha256 != manager->sha256)  // otherwise Download keeps the checked copy
+                PostOwned(hwnd, WM_APP_LOG, std::make_unique<LogMessage>(LogMessage{Level::Info, phase}));
+            const auto progress = [hwnd, &phase](std::uint64_t got, std::uint64_t total) {
+                auto p = std::make_unique<Core::Progress>();
+                p->phase = phase;
+                p->done = got;
+                p->total = total;
+                p->permille = total ? static_cast<int>(got * 1000 / total) : -1;
+                PostOwned(hwnd, WM_APP_PROGRESS, std::move(p));
+            };
+            const auto log = [hwnd](std::wstring text) { PostOwned(hwnd, WM_APP_LOG, std::make_unique<LogMessage>(LogMessage{Level::Info, std::move(text)})); };
+            auto r = Core::KernelSu::Download(*manager, progress, log, stop);
+            done->ok = r.has_value();
+            if (!r) done->error = r.error();
+        } else {
+            done->error = manager.error();
+        }
+        done->canceled = stop.stop_requested();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnRootModeDone(bool kernelSu, bool ok, bool canceled, const std::wstring& error, const std::wstring& version) {
     m_busy = false;
     m_failed = !ok && !canceled;
     m_finished = ok;
     StartAnimation();
     SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
-    if (!ok) {  // Magisk mode stays off
+    if (!ok) {  // the mode stays off
         const Level level = canceled ? Level::Warning : Level::Error;
         const std::wstring text = canceled ? Text::Get(IDS_CANCELED) : error;
         Log(level, text);
@@ -574,15 +630,15 @@ void MainWindow::OnMagiskDone(bool ok, bool canceled, const std::wstring& error,
         UpdateControls();
         return;
     }
-    if (auto r = Host::SetMagiskEnabled(true); !r) {
+    if (auto r = kernelSu ? Host::SetKernelSuEnabled(true) : Host::SetMagiskEnabled(true); !r) {
         Log(Level::Error, r.error());
         SetStatus(Level::Error, r.error());
         return;
     }
-    const std::wstring text = Text::Format(IDS_LOG_MAGISK_ON, version);
+    const std::wstring text = Text::Format(kernelSu ? IDS_LOG_KERNELSU_ON : IDS_LOG_MAGISK_ON, version);
     Log(Level::Success, text);
     SetStatus(Level::Success, text);
-    m_magiskRestart = true;
+    m_rootModeRestart = kernelSu ? RootModeRestart::KernelSu : RootModeRestart::Magisk;
     UpdateControls();
 }
 

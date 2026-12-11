@@ -480,6 +480,7 @@
 18047=Belum ada data Android untuk dicadangkan: jalankan Android sekali terlebih dahulu.
 18048=Salinan memerlukan ruang kosong {0}, yang tidak dimiliki {1}.
 18049={} tidak berisi cadangan data Android yang dibuat oleh WSA-Next.
+18050=Aplikasi KernelSU-Next {} tidak ditemukan di GitHub ({}).
 11049=Memori untuk Android
 11050=Bawaan WSA
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Penyimpanan Android sebagai drive di Windows
 11076=Aplikasi Android
 15049=Keyboard dan mouse di game
-15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
+15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nKombinasi: tahan Ctrl atau Shift sambil menekan tombol keyboard, sehingga Ctrl+Q dapat mengetuk satu tombol dan Q tombol lain.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas. Joystick yang ditambahkan + MOBA tidak punya tombol keyboard, jadi huruf tetap bebas untuk item dan spell; pilih joystick itu lalu tekan empat tombol keyboard untuk menambahkan atas, kiri, bawah, dan kanan.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
 15051=Impor pemetaan tombol
 15052=Pemetaan tombol
 15053=Ganti pemetaan tombol?
@@ -570,6 +571,9 @@
 15061=Pilih folder untuk Android (muncul di /sdcard/PC)
 15062=Windows tidak menemukan folder {}.
 15063=Android baru saja melapor ke Google, dan Google saat ini tidak mengizinkan ID perangkat ini. Sampai diizinkan, Play Store tidak akan berfungsi.\n\nJika Anda mendaftarkan ID beberapa menit lalu, Google mungkin masih memprosesnya: segarkan lagi sebentar lagi. Jika tidak, daftarkan sekarang: WSA-Next menyalin ID dan membuka halaman Google.
+15064=Root melalui KernelSU-Next
+15065=Rilis Android ini membawa modul kernel KernelSU-Next di image bertanda tangannya. WSA-Next mengunduh aplikasi KernelSU-Next dari rilis yang sama di GitHub (KernelSU-Next/KernelSU-Next) dan memeriksanya dengan SHA-256 yang dicantumkan GitHub untuk file tersebut. Android lalu memuat KernelSU-Next setiap kali dimulai: aplikasi mendapat su setelah Anda mengizinkannya di aplikasi KernelSU-Next, dan modul berfungsi. Android dimulai ulang sekali untuk menerapkannya.\n\nKernelSU-Next, bukan Windows Hello, yang menentukan aplikasi mana yang punya root; perintah 0 tetap bertanya ke Windows Hello. Mode Magisk dimatikan, karena hanya salah satu dari keduanya yang bisa aktif. Menonaktifkannya melepas KernelSU-Next pada mulai Android berikutnya; modul dan pengaturannya tetap ada di data Android.\n\nModul dipasang di aplikasi KernelSU-Next. Zygisk berasal dari sebuah modul (misalnya NeoZygisk), dan framework bergaya LSPosed seperti Vector berjalan di atasnya; modul yang mengganti berkas sistem memerlukan metamodul (misalnya meta-overlayfs) terlebih dahulu. WSA-Next tidak menyertakan modul apa pun: pilihannya ada di tangan pengguna.
+15066=Unduh dan aktifkan
 17087={} ada di Android di {} selama WSA berjalan.
 17088={} tidak lagi ada di Android.
 17089=Drive PC ini ada di Android di /sdcard/PC selama WSA berjalan.
@@ -586,6 +590,8 @@
 19423=Hero
 19424=Seret ke hero Anda. Gulir untuk mengubah kecepatan jalan ({}): naikkan jika klik berhenti terlalu cepat, turunkan jika berjalan terlalu jauh.
 19425=Tombol mouse di tengah menjalankan hero ke kursor: tahan untuk mengikuti kursor, klik untuk berjalan ke sana. Klik dengan tombol lain untuk menggantinya, dengan tombol yang sama untuk mematikannya.
+19426=Tahan Ctrl atau Shift saat menekan tombol untuk kombinasi, misalnya Ctrl+Q.
+19427=Tombol atas, kiri, bawah, dan kanan bersifat opsional: tekan empat untuk menambahkannya. Gulir untuk mengubah ukurannya.
 
 # Android's Files app
 11081=File Android…
@@ -605,5 +611,10 @@
 11088=Berjalan di latar belakang
 11089=Root dan Windows Hello
 11090=Alat pengembang
+11091=KernelSU-Next: su dan modul
 17094=Android memakai proxy Windows: selama Windows memakai proxy HTTP (diatur manual, lewat skrip, atau terdeteksi otomatis), koneksi Android melewatinya.
 17095=Android kembali terhubung langsung, tanpa proxy Windows.
+17096=Mengunduh aplikasi KernelSU-Next {} ({})
+17097=Mode KernelSU-Next aktif (KernelSU-Next {}). Android menerapkannya pada mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang sendiri.
+17098=Mode KernelSU-Next nonaktif. Android melepas KernelSU-Next pada mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang sendiri.
+17099=Android sudah menerima pengaturan KernelSU-Next yang baru: memulai ulang Android.

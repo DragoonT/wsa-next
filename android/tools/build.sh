@@ -10,6 +10,9 @@
 # Environment:
 #   WSA_PRODUCT     lunch product (default wsa_x86_64; wsa_x86_64_gapps needs vendor/gapps)
 #   BUILD_NUMBER    build number in the fingerprint (default: the build's date and time, UTC)
+#   KERNELSU_KO     kernelsu.ko built with the release's kernel (tools/kernel/build-kernel.sh), for
+#                   KernelSU-Next mode; required, since a module from another kernel build would
+#                   not load. Keep it in wsa-next/ beside kernel, SHA256SUMS and both USB modules.
 set -euo pipefail
 
 # A new fingerprint for every build. Android treats an installation over a different fingerprint
@@ -31,6 +34,25 @@ log() { printf '[build] %s\n' "$*" >&2; }
 # Device tree (public) and integration layer (private) into the AOSP tree.
 mkdir -p "$AOSP/device/wsa"
 rsync -a --delete "$REPO/device/wsa/" "$AOSP/device/wsa/"
+# KernelSU-Next mode's kernel module, never kept in git (device/wsa/wsa_x86_64/kernelsu/Android.bp).
+[[ -f ${KERNELSU_KO:-} ]] || { log "KERNELSU_KO: kernelsu.ko of the release's kernel build is required"; exit 2; }
+cp "$KERNELSU_KO" "$AOSP/device/wsa/wsa_x86_64/kernelsu/kernelsu.ko"
+log "kernelsu.ko: $(strings "$KERNELSU_KO" | sed -n 's/^vermagic=//p')"
+# Older, standalone kernelsu.ko inputs still build without USB. Never take just one USB
+# module or combine a module from one build with a different kernel from the same release.
+PAIR=$(dirname "$(realpath "$KERNELSU_KO")")
+USB_PAIR=
+if [[ -e $PAIR/usbip-core.ko || -e $PAIR/vhci-hcd.ko ]] ||
+   grep -Eq '  (usbip-core|vhci-hcd)\.ko$' "$PAIR/SHA256SUMS" 2>/dev/null; then
+    [[ $KERNELSU_KO -ef $PAIR/kernelsu.ko ]] || { log "wrong KernelSU module for USB pair"; exit 2; }
+    (cd "$PAIR" && sha256sum kernel kernelsu.ko usbip-core.ko vhci-hcd.ko | cmp - SHA256SUMS) ||
+        { log "incomplete or mixed kernel and USB/IP modules"; exit 2; }
+    # Soong checks prebuilt sources even when their package is not selected.
+    usb_dir=$AOSP/device/wsa/wsa_x86_64/usbip-modules
+    cp "$PAIR"/{usbip-core,vhci-hcd}.ko "$usb_dir/"
+    cp "$usb_dir/Android.bp.in" "$usb_dir/Android.bp"
+    USB_PAIR=$PAIR
+fi
 if [[ -n $VENDOR_WSA ]]; then
     mkdir -p "$AOSP/vendor/wsa"
     rsync -a --delete "$VENDOR_WSA/" "$AOSP/vendor/wsa/"
@@ -151,6 +173,22 @@ for img in system system_ext product; do
     # starts in the "zero" state and each write appends another one), and with
     # block_state_zero=off Windows refuses to attach it. Hyper-V reads both subformats alike;
     # WSA's own user data disk is dynamic too.
+    if [[ $img == system_ext && -n $USB_PAIR ]]; then
+        for ko in usbip-core vhci-hcd; do
+            cmp "$USB_PAIR/$ko.ko" "$OUT/system_ext/etc/usbip/$ko.ko"
+        done
+    fi
     qemu-img convert -f raw -O vhdx -o subformat=dynamic "$OUT/$img.img" "$OUT/$img.vhdx"
+    if [[ $img == system_ext ]]; then
+        if [[ -n $USB_PAIR ]]; then
+            # package-release.sh checks both sides before producing the catalog inputs.
+            {
+                (cd "$OUT" && sha256sum system_ext.vhdx)
+                head -1 "$USB_PAIR/SHA256SUMS"
+            } > "$OUT/system_ext.vhdx.pair"
+        else
+            rm -f "$OUT/system_ext.vhdx.pair"
+        fi
+    fi
     log "$img.vhdx $(du -h --apparent-size "$OUT/$img.vhdx" | cut -f1) (from $(du -h --apparent-size "$OUT/$img.img" | cut -f1) raw)"
 done

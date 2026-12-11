@@ -19,6 +19,8 @@
 #include "biometrics/ElevationBridge.h"
 #include "biometrics/HelloBridge.h"
 #include "core/Install.h"
+#include "core/KernelSu.h"
+#include "core/Magisk.h"
 #include "core/Release.h"
 #include "install/Package.h"
 #include "install/Privacy.h"
@@ -67,6 +69,9 @@ constexpr wchar_t kMagiskSetting[] = L"ElevationMagisk";
 constexpr wchar_t kMagiskOffPendingSetting[] = L"MagiskOffPending";
 constexpr wchar_t kMagiskInAndroidSetting[] = L"MagiskInAndroid";  // as Android last confirmed
 constexpr std::uint32_t kMagiskUnconfirmed = 2;                     // changed since: Android has not said yet
+constexpr wchar_t kKernelSuSetting[] = L"ElevationKernelSu";
+constexpr wchar_t kKernelSuOffPendingSetting[] = L"KernelSuOffPending";
+constexpr wchar_t kKernelSuInAndroidSetting[] = L"KernelSuInAndroid";  // as Android last confirmed
 constexpr wchar_t kTraySetting[] = L"Tray";
 constexpr wchar_t kStopWithLastWindowSetting[] = L"StopWithLastWindow";
 constexpr wchar_t kKeymapperSetting[] = L"Keymapper";
@@ -92,6 +97,33 @@ std::jthread StartBridge(Bridge bridge) {
         bridge(stop);
         if (SUCCEEDED(com)) CoUninitialize();
     });
+}
+
+// The APK of a root mode that is on, fetched again when it is not here or is of another release
+// than the installed images want (the host loop starts this once).
+void RefetchRootApks(std::stop_token stop) {
+    const auto quiet = [](std::uint64_t, std::uint64_t) {};
+    const auto log = [](std::wstring text) { Bt::Log("root mode: {}", ToUtf8(text)); };
+    auto report = [](const char* what, const std::wstring& version, const Result<>& r) {
+        if (r) Bt::Log("root mode: {} {} fetched again and checked; Android gets it at its next connection", what, ToUtf8(version));
+        else Bt::Log("root mode: {} could not be fetched again: {}", what, ToUtf8(r.error()));
+    };
+    if (MagiskEnabled() && !Core::Magisk::Verified()) {
+        Bt::Log("root mode: Magisk mode is on, but its APK is not here");
+        const auto release = Core::Magisk::Latest(stop);
+        report("Magisk", release ? release->version : std::wstring(L"?"),
+               release ? Core::Magisk::Download(*release, quiet, log, stop) : Result<>(Fail(release.error())));
+    }
+    if (KernelSuEnabled() && !stop.stop_requested()) {
+        const auto wanted = Core::KernelSu::Installed();
+        const auto stored = Core::KernelSu::Verified();
+        if (wanted && (!stored || stored->version != wanted->tag)) {
+            Bt::Log("root mode: KernelSU-Next mode is on, but the manager of {} is not here", ToUtf8(wanted->tag));
+            const auto manager = Core::KernelSu::Find(*wanted, stop);
+            report("the KernelSU-Next manager", wanted->tag,
+                   manager ? Core::KernelSu::Download(*manager, quiet, log, stop) : Result<>(Fail(manager.error())));
+        }
+    }
 }
 
 // BSTR owner for the Task Scheduler interfaces.
@@ -143,6 +175,14 @@ Result<ComPtr<ITaskFolder>> RootFolder() {
     return root;
 }
 
+// Session 0 holds services and ssh logons, not a user's desktop. Its Local\ namespace is its own, so
+// the host's mutex there does not see the user's host, and a second host would take Android's
+// connections from the first, and the first from it, without end.
+bool InSessionZero() {
+    DWORD session = 0;
+    return ProcessIdToSessionId(GetCurrentProcessId(), &session) && session == 0;
+}
+
 // WSA-Next Setup registers .apk, .apks and .xapk as registry values, which Explorer does not
 // watch, and its own actions run in session 0, out of Explorer's reach. Setup starts this host in
 // the user's session right after it: once for every WSA-Next.exe it installs, the host tells
@@ -160,6 +200,10 @@ void NotifyFileTypes(const std::filesystem::path& exe) {
 }  // namespace
 
 int RunBackground() {
+    if (InSessionZero()) {
+        Bt::Log("host: not started in session 0 (a service or an ssh logon): the host runs in the user's session");
+        return 0;
+    }
     const KernelHandle mutex(CreateMutexW(nullptr, TRUE, kMutex));
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 0;  // another instance serves this session
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, kStopEvent));
@@ -257,14 +301,27 @@ int RunBackground() {
             bridge = {};
         }
     };
-    // The elevation bridge and what it tells Android: "su for root apps", Magisk mode, or - with
-    // root off but a Magisk mode Android has not dropped yet - only that Magisk is off.
+    // The elevation bridge and what it tells Android: "su for root apps", Magisk mode or KernelSU-Next
+    // mode, or - with root off but a mode Android has not dropped yet - only that it is off.
+    // KernelSU-Next mode only for images that have its module: an older daemon would read the
+    // manager APK as frames and drop the connection.
     auto bridgeMode = [] {
         const bool root = ElevationEnabled();
-        return Bio::Elevation::Mode{root && ElevationSuEnabled(), root && MagiskEnabled(), !root && MagiskOffPending()};
+        const bool kernelSu = root && KernelSuEnabled() && Core::KernelSu::Installed().has_value();
+        return Bio::Elevation::Mode{root && ElevationSuEnabled(), root && MagiskEnabled(), kernelSu,
+                                    !root && (MagiskOffPending() || KernelSuOffPending())};
     };
     Bio::Elevation::Mode mode = bridgeMode();
+    // A mode that is on whose APK is not here any more (an uninstall that kept Android's data takes
+    // the folder): fetched again in the background, once per start of this host. Android keeps its
+    // own copy meanwhile; the bridge hands it the new one at the next connection.
+    std::jthread refetch;
+    bool refetched = false;
     for (;;) {
+        if (!refetched && ElevationEnabled() && (MagiskEnabled() || KernelSuEnabled())) {
+            refetched = true;
+            refetch = std::jthread([](std::stop_token stop) { RefetchRootApks(stop); });
+        }
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
         follow(lastWindow, StopWithLastWindowEnabled(), [](std::stop_token stop) { RunLastWindowWatch(stop); });
         follow(keymapper, KeymapperEnabled(), [](std::stop_token stop) { Keymap::RunKeymapper(stop); });
@@ -355,12 +412,33 @@ std::wstring Executable() {
 
 Result<> Start() {
     if (Running()) return {};
+    if (InSessionZero()) {
+        // From session 0 the host starts as WSA-Next Setup starts it: through the logon task, in the
+        // user's session (a task whose host already runs ignores the request). A user who is not
+        // logged on gets the host at the next logon.
+        auto root = RootFolder();
+        if (!root) return Fail(root.error());
+        ComPtr<IRegisteredTask> task;
+        if (FAILED((*root)->GetTask(Bstr(kAutostartTask), task.GetAddressOf()))) return {};
+        VARIANT empty;
+        VariantInit(&empty);
+        ComPtr<IRunningTask> running;
+        (void)task->Run(empty, running.GetAddressOf());
+        return {};
+    }
     const std::wstring exe = Executable();
     std::wstring command = std::format(L"\"{}\" host --background", exe);
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &si, &pi))
-        return Fail(ErrorText(Text::Get(IDS_CTX_BT_START), GetLastError()));
+    // The host outlives whatever starts it. The installer or the window may run in a job object
+    // (a terminal's, a launcher's) that ends its processes with it, so the host leaves that job
+    // where the job allows it, and stays in it only where the job refuses.
+    constexpr DWORD kFlags = CREATE_NO_WINDOW | DETACHED_PROCESS;
+    BOOL started = CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, kFlags | CREATE_BREAKAWAY_FROM_JOB, nullptr,
+                                  nullptr, &si, &pi);
+    if (!started && GetLastError() == ERROR_ACCESS_DENIED)
+        started = CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, kFlags, nullptr, nullptr, &si, &pi);
+    if (!started) return Fail(ErrorText(Text::Get(IDS_CTX_BT_START), GetLastError()));
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return {};
@@ -404,12 +482,66 @@ Result<bool> SetDeveloperMode(bool enabled) {
     return live;
 }
 
+namespace {
+
+// Magisk mode and KernelSU-Next mode keep the same three values each: the setting, an "off"
+// Android has not confirmed yet, and the state Android last confirmed.
+struct RootMode {
+    const wchar_t* setting;
+    const wchar_t* offPending;
+    const wchar_t* inAndroid;  // 0 off, 1 on, kMagiskUnconfirmed
+};
+constexpr RootMode kMagiskMode{kMagiskSetting, kMagiskOffPendingSetting, kMagiskInAndroidSetting};
+constexpr RootMode kKernelSuMode{kKernelSuSetting, kKernelSuOffPendingSetting, kKernelSuInAndroidSetting};
+
+bool ModeEnabled(const RootMode& mode) { return Settings::ReadDword(mode.setting, 0) != 0; }
+
+void SetMode(const RootMode& mode, bool enabled) {
+    if (!enabled && ModeEnabled(mode)) Settings::WriteDword(mode.offPending, 1);
+    if (enabled) Settings::WriteDword(mode.offPending, 0);
+    Settings::WriteDword(mode.inAndroid, kMagiskUnconfirmed);
+    Settings::WriteDword(mode.setting, enabled ? 1 : 0);
+}
+
+// Root as a whole on or off: a mode that is on follows it in Android, which has to confirm.
+void FollowRoot(const RootMode& mode, bool root) {
+    if (!ModeEnabled(mode)) return;
+    if (!root) Settings::WriteDword(mode.offPending, 1);
+    Settings::WriteDword(mode.inAndroid, kMagiskUnconfirmed);
+}
+
+void Confirm(const RootMode& mode, bool onInAndroid) {
+    Settings::WriteDword(mode.inAndroid, onInAndroid ? 1 : 0);
+    if (!onInAndroid && Settings::ReadDword(mode.offPending, 0) != 0) {
+        Settings::WriteDword(mode.offPending, 0);
+        Signal(kReloadEvent);  // a bridge that ran only to say so stops
+    }
+    NotifyHostChanged();  // the window restarts Android once Android has what it needs
+}
+
+std::optional<bool> InAndroid(const RootMode& mode) {
+    const std::uint32_t state = Settings::ReadDword(mode.inAndroid, 0);
+    if (state == kMagiskUnconfirmed) return std::nullopt;
+    return state != 0;
+}
+
+Result<> ApplyRootModes() {
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return Start();
+}
+
+}  // namespace
+
 bool ElevationEnabled() { return Settings::ReadDword(kElevationSetting, 0) != 0; }
 
 Result<> SetElevationEnabled(bool enabled) {
-    // Root off also turns Magisk mode off in Android: the bridge stays until Android confirms.
-    if (!enabled && MagiskEnabled()) Settings::WriteDword(kMagiskOffPendingSetting, 1);
-    if (MagiskEnabled()) Settings::WriteDword(kMagiskInAndroidSetting, kMagiskUnconfirmed);
+    // Root off also turns Magisk or KernelSU-Next mode off in Android: the bridge stays until
+    // Android confirms.
+    FollowRoot(kMagiskMode, enabled);
+    FollowRoot(kKernelSuMode, enabled);
     Settings::WriteDword(kElevationSetting, enabled ? 1 : 0);
     if (Running()) {
         Signal(kReloadEvent);
@@ -426,36 +558,29 @@ Result<> SetElevationSuEnabled(bool enabled) {
     return {};
 }
 
-bool MagiskEnabled() { return Settings::ReadDword(kMagiskSetting, 0) != 0; }
+bool MagiskEnabled() { return ModeEnabled(kMagiskMode); }
 
 Result<> SetMagiskEnabled(bool enabled) {
-    if (!enabled && MagiskEnabled()) Settings::WriteDword(kMagiskOffPendingSetting, 1);
-    if (enabled) Settings::WriteDword(kMagiskOffPendingSetting, 0);
-    Settings::WriteDword(kMagiskInAndroidSetting, kMagiskUnconfirmed);
-    Settings::WriteDword(kMagiskSetting, enabled ? 1 : 0);
-    if (Running()) {
-        Signal(kReloadEvent);
-        return {};
-    }
-    return Start();
+    if (enabled && ModeEnabled(kKernelSuMode)) SetMode(kKernelSuMode, false);  // one of the two at a time
+    SetMode(kMagiskMode, enabled);
+    return ApplyRootModes();
 }
 
 bool MagiskOffPending() { return Settings::ReadDword(kMagiskOffPendingSetting, 0) != 0; }
+void ConfirmMagisk(bool onInAndroid) { Confirm(kMagiskMode, onInAndroid); }
+std::optional<bool> MagiskInAndroid() { return InAndroid(kMagiskMode); }
 
-void ConfirmMagisk(bool onInAndroid) {
-    Settings::WriteDword(kMagiskInAndroidSetting, onInAndroid ? 1 : 0);
-    if (!onInAndroid && MagiskOffPending()) {
-        Settings::WriteDword(kMagiskOffPendingSetting, 0);
-        Signal(kReloadEvent);  // a bridge that ran only to say so stops
-    }
-    NotifyHostChanged();  // the window restarts Android once Android has what it needs
+bool KernelSuEnabled() { return ModeEnabled(kKernelSuMode); }
+
+Result<> SetKernelSuEnabled(bool enabled) {
+    if (enabled && ModeEnabled(kMagiskMode)) SetMode(kMagiskMode, false);  // one of the two at a time
+    SetMode(kKernelSuMode, enabled);
+    return ApplyRootModes();
 }
 
-std::optional<bool> MagiskInAndroid() {
-    const std::uint32_t state = Settings::ReadDword(kMagiskInAndroidSetting, 0);
-    if (state == kMagiskUnconfirmed) return std::nullopt;
-    return state != 0;
-}
+bool KernelSuOffPending() { return Settings::ReadDword(kKernelSuOffPendingSetting, 0) != 0; }
+void ConfirmKernelSu(bool onInAndroid) { Confirm(kKernelSuMode, onInAndroid); }
+std::optional<bool> KernelSuInAndroid() { return InAndroid(kKernelSuMode); }
 
 std::uint32_t HelloRememberMinutes() { return Settings::ReadDword(kHelloRememberSetting, 0); }
 

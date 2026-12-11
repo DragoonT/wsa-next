@@ -480,6 +480,7 @@
 18047=Zatím nejsou žádná data Androidu k zálohování: nejprve jednou spusťte Android.
 18048=Kopie potřebuje {0} volného místa, které {1} nemá.
 18049={} neobsahuje zálohu dat Androidu vytvořenou WSA-Next.
+18050=Na GitHubu nebyla nalezena aplikace KernelSU-Next {} ({}).
 11049=Paměť pro Android
 11050=Výchozí WSA
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Úložiště Androidu jako disk ve Windows
 11076=Aplikace pro Android
 15049=Klávesnice a myš ve hrách
-15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nHry MOBA: + MOBA nechá pravé tlačítko myši vést vašeho hrdinu ke kurzoru (podržené jde za kurzorem, kliknutí ho tam pošle) a ukáže postavu, kterou přetáhnete na svého hrdinu. + Schopnost patří na tlačítko schopnosti: její klávesa míří od hrdiny ke kurzoru a sešle ji po puštění.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).
+15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nKombinace: podržte Ctrl nebo Shift a stiskněte klávesu. Ctrl+Q tak může klepat na jedno tlačítko a Q na jiné.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nHry MOBA: + MOBA nechá pravé tlačítko myši vést vašeho hrdinu ke kurzoru (podržené jde za kurzorem, kliknutí ho tam pošle) a ukáže postavu, kterou přetáhnete na svého hrdinu. + Schopnost patří na tlačítko schopnosti: její klávesa míří od hrdiny ke kurzoru a sešle ji po puštění. Joystick přidaný tlačítkem + MOBA nemá klávesy, takže písmena zůstanou volná pro předměty a kouzla; vyberte ho a stiskněte čtyři klávesy, abyste přidali nahoru, doleva, dolů a doprava.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).
 15051=Importovat mapování kláves
 15052=Mapování kláves
 15053=Nahradit mapování kláves?
@@ -570,6 +571,9 @@
 15061=Vyberte složku pro Android (objeví se v /sdcard/PC)
 15062=Windows nenašel složku {}.
 15063=Android se právě ohlásil u Googlu a Google teď ID tohoto zařízení nepovoluje. Do té doby Obchod Play nebude fungovat.\n\nPokud jste ID zaregistrovali před několika minutami, Google ho možná ještě zpracovává: obnovte znovu o něco později. Jinak ho zaregistrujte hned: WSA-Next zkopíruje ID a otevře stránku Googlu.
+15064=Root přes KernelSU-Next
+15065=Toto vydání Androidu má ve svých podepsaných obrazech jaderný modul KernelSU-Next. WSA-Next stáhne aplikaci KernelSU-Next ze stejného vydání na GitHubu (KernelSU-Next/KernelSU-Next) a ověří ji podle SHA-256, které GitHub pro soubor uvádí. Android pak bude KernelSU-Next načítat při každém startu: aplikace dostanou su, jakmile jim ho povolíte v aplikaci KernelSU-Next, a moduly budou fungovat. Android se jednou restartuje, aby ho převzal.\n\nO tom, které aplikace mají root, rozhoduje KernelSU-Next, ne Windows Hello; příkaz 0 se dál ptá Windows Hello. Režim Magisk se vypne, protože zapnutý může být jen jeden z nich. Vypnutí odstraní KernelSU-Next při příštím startu Androidu; jeho moduly a nastavení zůstanou v datech Androidu.\n\nModuly se instalují v aplikaci KernelSU-Next. Zygisk pochází z modulu (například NeoZygisk) a frameworky ve stylu LSPosed, jako je Vector, běží na něm; moduly, které nahrazují systémové soubory, potřebují nejdřív metamodul (například meta-overlayfs). WSA-Next žádné moduly nedodává: výběr je na uživateli.
+15066=Stáhnout a zapnout
 17087={} je v Androidu jako {}, dokud běží WSA.
 17088={} už v Androidu není.
 17089=Disky tohoto počítače jsou v Androidu v /sdcard/PC, dokud běží WSA.
@@ -586,6 +590,8 @@
 19423=Hrdina
 19424=Přetáhněte ho na svého hrdinu. Kolečkem změníte rychlost chůze ({}): víc, když se po kliknutí zastaví dřív, míň, když dojde moc daleko.
 19425=Tlačítko myši uprostřed vede hrdinu ke kurzoru: podržené jde za kurzorem, kliknutí ho tam pošle. Kliknutím jiným tlačítkem ho změníte, stejným ho vypnete.
+19426=Pro kombinaci, např. Ctrl+Q, podržte při stisku klávesy Ctrl nebo Shift.
+19427=Klávesy pro nahoru, doleva, dolů a doprava jsou volitelné: stiskněte čtyři a přidáte je. Kolečkem změníte velikost.
 
 # Android's Files app
 11081=Soubory Androidu…
@@ -605,5 +611,10 @@
 11088=Běh na pozadí
 11089=Root a Windows Hello
 11090=Pro vývojáře
+11091=KernelSU-Next: su a moduly
 17094=Android používá proxy Windows: dokud Windows používá HTTP proxy (nastavenou ručně, skriptem nebo zjištěnou automaticky), spojení Androidu vedou přes ni.
 17095=Android se opět připojuje přímo, bez proxy Windows.
+17096=Stahování aplikace KernelSU-Next {} ({})
+17097=Režim KernelSU-Next je zapnutý (KernelSU-Next {}). Android ho převezme při příštím startu; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17098=Režim KernelSU-Next je vypnutý. Android KernelSU-Next při příštím startu vynechá; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17099=Android má nové nastavení KernelSU-Next: Android se restartuje.
