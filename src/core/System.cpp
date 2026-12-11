@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "core/System.h"
+#include "core/Release.h"
 #include "support/Config.h"
 #include "support/Handle.h"
 #include "support/Text.h"
@@ -138,6 +139,8 @@ SystemInfo Inspect() {
     if (!info.package) info.otherUser = Install::FindWsaOfOtherUser();
     if (info.build >= Config::kPatchFromBuild && info.package && !info.package->location.empty())
         info.clientPatched = WsaClientPatched(info.package->location);
+    if (info.package)
+        if (const auto release = Release::Installed(info.package->location)) info.kernelsu = release->kernelsu;
     return info;
 }
 

@@ -1,108 +1,76 @@
-# Local USB devices for WSA-Next (experimental x64 build)
+# USB interfaces in Android
 
-## Connect one device
+Start WSA, open **Android › USB devices** (Ctrl+U) and confirm one interface.
+Use **Show unavailable devices** to see the rest of the USB inventory. The list is
+local; browsing it neither claims devices nor starts Android. An Android app must
+still obtain Android USB permission. **Disconnect** returns the interface to Windows.
+Closing the picker does not disconnect it. There is no persistent assignment or
+automatic reconnect after removal, host exit or VM shutdown.
 
-1. Start WSA and open **Android → USB devices…** (Ctrl+U). You can inspect
-   the Windows inventory while Android is stopped, but cannot connect.
-2. If prompted, choose **Download and install**. The installer checks the
-   upstream usbipd-win 5.3.0 x64 MSI and extracts the verified command-line
-   tool and drivers. It does not install the network service, add a firewall
-   rule or replace an incompatible installation.
-3. Use local-only debugging on a trusted development PC. Close competing
-   ADB sessions, refresh, select one device and confirm. Windows temporarily
-   loses every interface on that device. Grant USB access only to the
-   intended Android app.
-4. Once connected, you can close both windows. To return the device to
-   Windows, reopen WSA-Next, press Ctrl+U and choose **Disconnect**.
-   Disconnect before updating or uninstalling.
+## Scope
 
-**ADB stays root for the entire connection.** The reverse tunnel depends
-on the running adbd process. Closing a window does not restore privileges.
-There is no idle timeout. Stopping WSA, unplugging the device or losing
-the transport ends the session. Reconnecting requires another selection.
+* FIDO HID: usage page 0xF1D0, usage 1, unnumbered 64-byte reports. HIDClass adds
+  the zero report ID on Windows only. No OTP keyboard or CCID interface is exported.
+* Serial: USB CDC-ACM with the Windows inbox usbser driver. Bulk data, line coding
+  and DTR/RTS are mapped to the COM handle. Only the initial modem state is reported.
+  Vendor-specific serial protocols, isochronous transfers and whole-device capture
+  are out of scope.
 
-**Show unavailable devices** reveals busy or protected entries. Ordinary
-keyboards, mice, network adapters, Bluetooth adapters, disks, hubs and
-pre-shared devices are blocked. A composite security key may expose both
-FIDO HID and an OTP keyboard. An available row means the device passes
-the selection policy; Android driver and app support are separate checks.
-PINs, touches and account verification stay with the app and user.
+The host synthesizes one full-speed USB configuration for the selected function,
+retaining VID:PID but not the hardware serial number. This is not a bit-for-bit
+copy of the physical device. Software expecting a composite layout or proprietary
+control requests may not recognize it. If the interface cannot be opened exclusively,
+the connection fails without replacing a driver or changing Windows services.
 
-## Process and trust boundaries
+## Ownership and trust
 
-- The menu and dialog are compiled into WSA-Next.exe. The optional NativeAOT
-  DLL runs in that process; it is kept loaded for the process lifetime. The
-  dialog calls WsaUsbRun on a worker thread. No separate connection-manager
-  CLI, PowerShell script, Python or .NET runtime is needed by users.
-  The main window owns the dialog. Browsing does not start the exporter.
-- Windows device identity comes from Configuration Manager; labels include
-  product, manufacturer and detected functions where available. Names are not
-  trusted. The selected PnP identity, bus and VID:PID are checked again before
-  elevation and by the exporter before import. Identical clones lacking
-  distinct Windows instance IDs cannot be distinguished cryptographically.
-- WSA-Next builds a separate, elevated GPL helper, `WsaUsbHost.exe`, from
-  [the host project](../usb-export/) and a pinned set of unmodified upstream
-  sources. It serves the selected device on an ephemeral IPv4 loopback port.
-  A user-scoped pipe supplies the session proof for DEVLIST and IMPORT.
-  The stock usbipd service is never a fallback. Do not start it for WSA.
-- This version uses private, background ADB Platform Tools for the guest
-  transport, including session-long localhost adb root. It checks port 58526,
-  starts a private ADB server on port 15379, verifies build and SELinux state,
-  loads the two checked modules, creates an abstract reverse mapping and
-  passes the socket to VHCI. Success requires VHCI state 006 and a current
-  Android USB Host record for the selection. Cleanup targets only this
-  session. Use only on a trusted development machine. Killing the process,
-  losing the VM or restarting adbd can interrupt cleanup. If that happens,
-  verify shell UID 2000, restart WSA if needed, and verify Windows recovered
-  the device. Do not force-load modules or turn off SELinux.
+The approved background host starts the bridge only for a publisher-signed executable
+and an installed release that passes the existing signed-catalog check. A local
+unsigned build can test the picker and protocol, not attach through this bridge.
+The GUI uses a local, remote-rejecting named pipe scoped to the elevated user's
+session; both ends check elevation, user and session. This is not isolation from
+other administrators. The host matches the selected path, class and IDs against a
+fresh enumeration. Device paths can contain serial numbers; do not log them.
 
-## Build and test
+For each selection the host connects once to the WSA VM via AF_HYPERV (WSUB,
+0x57535542). The guest acknowledges the 16-byte WSU1 preface before handing the
+same stream to VHCI. Acknowledgement alone never marks a device connected: the host
+waits for SET_CONFIGURATION(1). This shows kernel configuration, not that an app
+has received permission. The host handles USB/IP SUBMIT and UNLINK, caps transfer
+size at 64 KiB and outstanding device I/O at 32, and cancels pending operations
+on stream loss. There is no network listener, ADB session, installer payload,
+third-party driver or separate exporter process.
 
-1. The Windows build and offline tests do not need a running guest. For
-   USB packaging, first build the companion Android tools described in
-   `android/tools/usbip/README.md`. Place `attach` and the verified
-   `modules/usbip-core.ko` and `modules/vhci-hcd.ko` under that directory.
-   The controller accepts only Android 15 x64 build `202612100949` with
-   the matching `6.18.64.1+ #9` kernel.
-2. Build the standalone host from the WSA-Next root. Supply a local Git
-   repository containing the pinned commit. No changes to that repository
-   or to an installed copy of usbipd-win are required.
+## Offline checks
 
-   ```powershell
-   git clone --branch v5.3.0 --depth 1 https://github.com/dorssel/usbipd-win.git C:\build\usbipd-win
-   .\src\usb-export\build.ps1 -SourceRepo C:\build\usbipd-win -OutputDirectory C:\build\wsa-host
-   ```
+From a VS x64 Developer PowerShell at the repository root, run the usual build
+and `bin\WSA-Next.exe lng-check`. For the standalone tests (assertions enabled):
 
-3. Build from the WSA-Next root. Use the normal Visual Studio C++ and
-   Windows SDK dependencies, .NET 9 with NativeAOT, and a trusted x64 ADB
-   build containing adb.exe, AdbWinApi.dll and AdbWinUsbApi.dll. Supply
-   only components you can distribute. The exporter must be signed **before**
-   binding the payload to the DLL. The DLL embeds digests for the helper,
-   modules, importer and ADB tools rather than accepting arbitrary PATH entries.
+```powershell
+foreach ($test in 'InventoryTest','HostTest','ExporterTest') {
+    cl /nologo /std:c++latest /EHsc /W4 /WX /utf-8 /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE /Isrc "/Fo$test.obj" "/Fe$test.exe" "src\usb\tests\$test.cpp" advapi32.lib ws2_32.lib
+    if ($LASTEXITCODE) { throw "$test build failed" }
+    & ".\$test.exe"
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
+```
 
-   ```powershell
-   .\build.ps1 -UsbHostDirectory C:\build\wsa-host -UsbAdbDirectory C:\build\adb
-   # Sign bin\WSA-Next.exe and bin\USB\WsaUsb.dll with the same publisher as WsaUsbHost.exe.
-   .\build_msi.ps1 -WithUsb -SignScript C:\build\sign.ps1
-   ```
+These tests use fake PnP nodes, a stub VM, private byte streams and AF_UNIX.
+They do not exercise Hyper-V, signed-host startup, physical devices or Android apps.
 
-   For local unsigned testing only, add -UsbTestBuild to build.ps1 and use
-   -AllowUnsigned instead of -SignScript on build_msi.ps1. An existing C++
-   build can use src/usb/publish.ps1 directly. Without these opt-in arguments
-   no USB payload is packaged. Ship corresponding sources, notices and
-   licenses for the separate GPL components and any redistributed dependencies.
+## Release acceptance on a signed pair
 
-4. Tests: `dotnet run --project src/usb/tests/WsaUsb.Tests.csproj -c Release`.
-   Append `-- --inspect` to inspect the Windows list or
-   `-- --msi C:\path\usbipd-win_5.3.0_x64.msi` for offline package validation.
-   These do not attach devices or install drivers. Test fresh driver install,
-   interrupted install, removal, physical unplug and unexpected VM shutdown
-   on a disposable Windows image before distribution.
+1. Verify the unsigned host and a mismatched guest cannot attach. With the signed
+   pair, check Enforcing and examine AVC denials. Leave Android debugging disabled.
+2. First use a disposable CDC-ACM loopback adapter. Check VID:PID, Android permission
+   denial then grant, and a byte-for-byte round trip at two baud rates. Close and
+   reopen the picker during I/O; disconnect and reopen the COM port in Windows.
+3. With a dedicated FIDO test key and a disposable relying party, verify the HID
+   report descriptor, CTAPHID_INIT and a user-present assertion. Verify that no
+   keyboard or smart-card function has appeared in Android. Never record credentials.
+4. Repeat with an outstanding read: physically unplug, then in a separate run stop
+   the VM. Confirm Windows regains the handle, there is no silent reattach and a
+   subsequent explicit connection works. Check that no network port was created.
 
-## Rollback
-
-Disconnect first. If this feature installed the driver, use
-`WSA-Next.exe usb-uninstall-local` from an elevated Windows session before
-removing the optional payload; it checks ownership and refuses a stock
-installation. Do not uninstall the whole WSA environment to remove USB.
-For a source rollback revert the UI patch, then the guest patch.
+Rollback: disconnect before restoring the previous signed host and matching Android
+release. No USB filter, driver binding, firewall rule or device share needs removal.

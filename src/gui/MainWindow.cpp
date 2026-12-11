@@ -4,7 +4,6 @@
 #include "gui/MainWindowDetail.h"
 #include "host/Host.h"
 #include "gui/Dialogs.h"
-#include "gui/UsbDialog.h"
 #include "support/Config.h"
 #include "support/HostEvents.h"
 #include "support/Settings.h"
@@ -30,12 +29,8 @@ Result<bool> MainWindow::Create(int showCommand) {
     // a Direct2D failure.
     if (HWND existing = FindWindowW(kClassName, nullptr)) {
         if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
-        else if (!IsWindowVisible(existing))
-            SetWindowPos(existing, nullptr, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+        else if (!IsWindowVisible(existing)) ShowWindow(existing, SW_SHOW);
         SetForegroundWindow(existing);
-        // The single-instance handoff must not silently open a pre-USB build.
-        if (HasUsbHelper() && !GetPropW(existing, L"WSANext.AndroidUsbDialog"))
-            Inform(nullptr, Text::Get(IDS_USB_TITLE), Text::Get(IDS_USB_OTHER_WINDOW));
         return false;
     }
     WNDCLASSEXW wc{sizeof wc};
@@ -57,7 +52,6 @@ Result<bool> MainWindow::Create(int showCommand) {
     m_hwnd = CreateWindowExW(0, kClassName, Config::kAppTitle, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 640,
                              720, nullptr, nullptr, m_instance, this);
     if (!m_hwnd) return Fail(ErrorText(L"CreateWindowExW", GetLastError()));
-    if (HasUsbHelper()) SetPropW(m_hwnd, L"WSANext.AndroidUsbDialog", m_hwnd);
     RestorePlacement(showCommand);
     Log(Level::Info, Text::Format(IDS_LOG_STARTED, Config::kAppTitle, Config::kAppVersion));
     Refresh();  // Windows and the release are read after the window is visible
@@ -296,10 +290,6 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         EndLaunchWatch();  // Android answered the Launch
         return 0;
     case WM_TIMER:
-        if (wParam == kUsbBackgroundTimer) {
-            CheckUsbBackground(m_hwnd);
-            return 0;
-        }
         if (wParam == kLaunchTimer) {
             OnLaunchSilent();
             return 0;
@@ -346,7 +336,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (done->stop) OnStopDone(*done->stop);
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
-        else if (done->magisk) OnMagiskDone(done->ok, done->canceled, done->error, done->magiskVersion);
+        else if (done->magisk || done->kernelSu) OnRootModeDone(done->kernelSu, done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->refreshGooglePlay) {
             // Google's answer at the check-in: let in until a time (a short one without a registration),
             // not let in (#148), or none from an older release.
@@ -382,11 +372,6 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return yes ? 1 : 0;
     }
     case WM_CLOSE:
-        if (UsbInBackground()) {
-            // The existing single-instance activation path restores this window.
-            ShowWindow(m_hwnd, SW_HIDE);
-            return 0;
-        }
         if (m_removing) return 0;  // a removal takes seconds and cannot stop half-way
         if (m_busy && !Confirm(m_hwnd, Text::Get(IDS_CLOSE_HEADING), Text::Get(IDS_CLOSE_MESSAGE), Text::Get(IDS_CLOSE_OK))) return 0;
         m_closing = true;
@@ -395,7 +380,6 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         DestroyWindow(m_hwnd);
         return 0;
     case WM_DESTROY:
-        RemovePropW(m_hwnd, L"WSANext.AndroidUsbDialog");
         KillTimer(m_hwnd, kAnimationTimer);
         EndLaunchWatch();
         m_access.Detach();

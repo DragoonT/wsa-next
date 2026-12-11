@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "core/Uninstall.h"
+#include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Release.h"
 #include "host/Guest.h"
@@ -246,10 +247,12 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
     //    except what WSA-Next Setup installed: Windows Installer removes that.
     phase(IDS_PHASE_REMOVE_FILES);
     const bool setupOwnsProgram = Install::SetupProduct().has_value();
-    // The Magisk APK of Magisk mode (core/Magisk.h) in the host's folder: downloaded, not installed.
-    if (!other && fs::exists(Core::Magisk::Folder(), ec)) {
-        if (auto r = Install::DeleteWithRetry(Core::Magisk::Folder()); !r) {
-            outcome.leftovers.push_back(Core::Magisk::Folder().wstring());
+    // The APKs of Magisk mode and KernelSU-Next mode (core/Magisk.h, core/KernelSu.h) in the host's
+    // folder: downloaded, not installed. With the settings kept, the host fetches them again.
+    for (const fs::path& apks : {Core::Magisk::Folder(), Core::KernelSu::Folder()}) {
+        if (other || !fs::exists(apks, ec)) continue;
+        if (auto r = Install::DeleteWithRetry(apks); !r) {
+            outcome.leftovers.push_back(apks.wstring());
             warn(r.error());
         }
     }

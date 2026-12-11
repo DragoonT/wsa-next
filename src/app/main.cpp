@@ -6,7 +6,6 @@
 #include "host/Folders.h"
 #include "host/Host.h"
 #include "gui/ApkDialog.h"
-#include "gui/UsbDialog.h"
 #include "gui/ShareMenu.h"
 #include "gui/MainWindow.h"
 #include "support/Common.h"
@@ -69,11 +68,6 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
 
     int argc = 0;
     const std::unique_ptr<wchar_t*, ArgvDeleter> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
-    // The optional USB module's elevated maintenance actions. No device arguments.
-    if (argv && argc == 2) {
-        if (_wcsicmp(argv.get()[1], L"usb-install-elevated") == 0) return WN::Ui::UsbMaintenance(false);
-        if (_wcsicmp(argv.get()[1], L"usb-uninstall-local") == 0) return WN::Ui::UsbMaintenance(true);
-    }
     // The background host (Windows Hello and Bluetooth for Android; started by the window or at
     // logon): no console, no window. "bluetooth --background" is its name of the first test builds.
     if (argv && argc == 3 && _wcsicmp(argv.get()[2], L"--background") == 0 &&

@@ -184,9 +184,14 @@ bool MainWindow::Can(UINT command) const {
     case CmdAndroidProxy: return !m_removing && Signature::OfficialFeatures();  // and takes Android's connections to the proxy
     case CmdHelloRememberOff: case CmdHelloRemember5: case CmdHelloRemember30: case CmdHelloRememberLock:
         return !m_removing && Signature::OfficialFeatures();
-    // Magisk brings its own su: the link to 0 stays off while Magisk mode is on.
-    case CmdElevationSu: return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled() && !Host::MagiskEnabled();
+    // Magisk and KernelSU-Next bring their own su: the link to 0 stays off while one of them is on.
+    case CmdElevationSu:
+        return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled() && !Host::MagiskEnabled() && !Host::KernelSuEnabled();
     case CmdElevationMagisk: return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled();
+    // Only with an installed release that has KernelSU-Next's module (its manifest names it); off works always.
+    case CmdElevationKernelSu:
+        return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled() &&
+               (Host::KernelSuEnabled() || (m_system && m_system->kernelsu));
     case CmdShareFolders: return !m_busy && m_system && m_system->package;  // WSA's own option: any build
     case CmdInstallApk: return !m_busy && m_system && m_system->package;
     case CmdBackup:
@@ -302,13 +307,17 @@ void MainWindow::UpdateBluetoothRunning() {
         waiting = false;
         SetStatus(Level::Info, Text::Get(IDS_STATUS_REGISTER));
     }
-    // Magisk mode changed here: Android takes it at its next start, so once Android confirms it has
-    // the new state (the elevation bridge, Host::ConfirmMagisk), it restarts and opens again.
-    const std::optional<bool> magiskInAndroid = Host::MagiskInAndroid();
-    if (m_magiskRestart && !m_busy && magiskInAndroid && *magiskInAndroid == (Host::ElevationEnabled() && Host::MagiskEnabled())) {
-        m_magiskRestart = false;
+    // Magisk or KernelSU-Next mode changed here: Android takes it at its next start, so once Android
+    // confirms it has the new state of both (the elevation bridge, Host::ConfirmMagisk and
+    // ConfirmKernelSu), it restarts and opens again. A release without KernelSU-Next never has it on.
+    const bool root = Host::ElevationEnabled();
+    const auto settled = [](std::optional<bool> inAndroid, bool wanted) { return inAndroid && *inAndroid == wanted; };
+    const bool kernelSuSettled = !(m_system && m_system->kernelsu) ? Host::KernelSuInAndroid() != true
+                                                                   : settled(Host::KernelSuInAndroid(), root && Host::KernelSuEnabled());
+    if (m_rootModeRestart != RootModeRestart::None && !m_busy && settled(Host::MagiskInAndroid(), root && Host::MagiskEnabled()) && kernelSuSettled) {
         m_relaunchAfterStop = true;
-        Log(Level::Info, Text::Get(IDS_LOG_MAGISK_RESTART));
+        Log(Level::Info, Text::Get(m_rootModeRestart == RootModeRestart::KernelSu ? IDS_LOG_KERNELSU_RESTART : IDS_LOG_MAGISK_RESTART));
+        m_rootModeRestart = RootModeRestart::None;
         StopWsa();
     }
     if (running == m_btRunning && connected == m_btConnected && release == m_release && google == m_google &&

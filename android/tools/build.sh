@@ -10,6 +10,9 @@
 # Environment:
 #   WSA_PRODUCT     lunch product (default wsa_x86_64; wsa_x86_64_gapps needs vendor/gapps)
 #   BUILD_NUMBER    build number in the fingerprint (default: the build's date and time, UTC)
+#   KERNELSU_KO     kernelsu.ko built with the release's kernel (tools/kernel/build-kernel.sh), for
+#                   KernelSU-Next mode; required, since a module from another kernel build would
+#                   not load
 set -euo pipefail
 
 # A new fingerprint for every build. Android treats an installation over a different fingerprint
@@ -31,6 +34,10 @@ log() { printf '[build] %s\n' "$*" >&2; }
 # Device tree (public) and integration layer (private) into the AOSP tree.
 mkdir -p "$AOSP/device/wsa"
 rsync -a --delete "$REPO/device/wsa/" "$AOSP/device/wsa/"
+# KernelSU-Next mode's kernel module, never kept in git (device/wsa/wsa_x86_64/kernelsu/Android.bp).
+[[ -f ${KERNELSU_KO:-} ]] || { log "KERNELSU_KO: kernelsu.ko of the release's kernel build is required"; exit 2; }
+cp "$KERNELSU_KO" "$AOSP/device/wsa/wsa_x86_64/kernelsu/kernelsu.ko"
+log "kernelsu.ko: $(strings "$KERNELSU_KO" | sed -n 's/^vermagic=//p')"
 if [[ -n $VENDOR_WSA ]]; then
     mkdir -p "$AOSP/vendor/wsa"
     rsync -a --delete "$VENDOR_WSA/" "$AOSP/vendor/wsa/"

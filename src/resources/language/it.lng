@@ -480,6 +480,7 @@
 18047=Non ci sono ancora dati Android da salvare: avvia prima Android una volta.
 18048=La copia richiede {0} di spazio libero, che {1} non ha.
 18049={} non contiene alcun backup dei dati Android creato da WSA-Next.
+18050=App KernelSU-Next {} non trovata su GitHub ({}).
 11049=Memoria per Android
 11050=Predefinita di WSA
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Memoria di Android come unità in Windows
 11076=App Android
 15049=Tastiera e mouse nei giochi
-15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).
+15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nCombinazioni: tieni premuto Ctrl o Shift mentre premi un tasto, così Ctrl+Q può toccare un pulsante e Q un altro.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio. Il joystick aggiunto da + MOBA non ha tasti, così le lettere restano libere per oggetti e incantesimi; selezionalo e premi quattro tasti per aggiungere su, sinistra, giù e destra.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).
 15051=Importa una mappatura dei tasti
 15052=Mappature dei tasti
 15053=Sostituire la mappatura dei tasti?
@@ -570,6 +571,9 @@
 15061=Scegli una cartella per Android (compare in /sdcard/PC)
 15062=Windows non trova la cartella {}.
 15063=Android ha appena contattato Google, e Google ora non consente l’ID di questo dispositivo. Finché non lo consente, il Play Store non funzionerà.\n\nSe hai registrato l’ID pochi minuti fa, Google potrebbe ancora elaborarlo: aggiorna di nuovo tra poco. Altrimenti registralo ora: WSA-Next copia l’ID e apre la pagina di Google.
+15064=Root tramite KernelSU-Next
+15065=Questa release di Android ha il modulo kernel di KernelSU-Next nelle sue immagini firmate. WSA-Next scarica l'app KernelSU-Next della stessa release da GitHub (KernelSU-Next/KernelSU-Next) e la verifica con lo SHA-256 che GitHub indica per il file. Android caricherà poi KernelSU-Next a ogni avvio: le app ottengono su quando glielo concedi nell'app KernelSU-Next, e i moduli funzionano. Android si riavvia una volta per adottarlo.\n\nÈ KernelSU-Next, non Windows Hello, a decidere quali app hanno il root; il comando 0 chiede ancora a Windows Hello. La modalità Magisk si disattiva, perché solo uno dei due può essere attivo. Disattivarlo rimuove KernelSU-Next al prossimo avvio di Android; i suoi moduli e le sue impostazioni restano nei dati di Android.\n\nI moduli si installano nell'app KernelSU-Next. Zygisk arriva da un modulo (per esempio NeoZygisk), e i framework in stile LSPosed come Vector funzionano sopra di esso; i moduli che sostituiscono file di sistema richiedono prima un metamodulo (per esempio meta-overlayfs). WSA-Next non include alcun modulo: la scelta spetta all'utente.
+15066=Scarica e attiva
 17087={} è in Android in {} mentre WSA è in esecuzione.
 17088={} non è più in Android.
 17089=Le unità di questo PC sono in Android in /sdcard/PC mentre WSA è in esecuzione.
@@ -586,6 +590,8 @@
 19423=Eroe
 19424=Trascinalo sul tuo eroe. La rotellina cambia la velocità di camminata ({}): più alta se un clic si ferma prima, più bassa se va troppo lontano.
 19425=Il tasto del mouse al centro porta l’eroe verso il cursore: tenuto premuto segue il cursore, un clic lo manda lì. Clicca con un altro tasto per cambiarlo, con lo stesso per toglierlo.
+19426=Tieni premuto Ctrl o Shift mentre premi il tasto per una combinazione, come Ctrl+Q.
+19427=I tasti per su, sinistra, giù e destra sono facoltativi: premine quattro per aggiungerli. Usa la rotella per cambiarne la dimensione.
 
 # Android's Files app
 11081=File di Android…
@@ -605,5 +611,31 @@
 11088=Esecuzione in background
 11089=Root e Windows Hello
 11090=Strumenti per sviluppatori
+11091=KernelSU-Next: su e moduli
 17094=Android usa il proxy di Windows: finché Windows utilizza un proxy HTTP (impostato manualmente, da script o rilevato), le connessioni di Android passano da lì.
 17095=Android si connette di nuovo direttamente, senza il proxy di Windows.
+17096=Download dell'app KernelSU-Next {} ({})
+17097=Modalità KernelSU-Next attiva (KernelSU-Next {}). Android la adotta al prossimo avvio; finché questa finestra è aperta, un Android in esecuzione si riavvia da solo.
+17098=Modalità KernelSU-Next disattivata. Android lascia KernelSU-Next al prossimo avvio; finché questa finestra è aperta, un Android in esecuzione si riavvia da solo.
+17099=Android ha la nuova impostazione di KernelSU-Next: riavvio di Android.
+
+# USB
+19500=Dispositivi USB
+19501=Dispositivo
+19502=Posizione
+19503=Tipo
+19504=Chiave di sicurezza
+19505=Porta seriale
+19506=Non disponibile
+19507=Aggiorna
+19508=Connetti
+19509=Disconnetti
+19510=Mostra dispositivi non disponibili
+19511=Seleziona una chiave di sicurezza o un adattatore USB-seriale da usare in Android.
+19512=Nessun dispositivo USB corrispondente. Collega un dispositivo e aggiorna l’elenco.
+19513=Avvia WSA prima di connettere un dispositivo.
+19514=Il bridge USB non è pronto. Verifica l’host in background di WSA-Next e la versione installata di Android.
+19515=Connettere questo dispositivo ad Android?
+19516=Durante la connessione Windows non potrà usare l’interfaccia selezionata. La connessione rimarrà attiva alla chiusura della finestra.
+19517=Connesso ad Android. Riapri «Dispositivi USB» per disconnettere il dispositivo.
+19518=Operazione USB non riuscita. Controlla il dispositivo e aggiorna l’elenco.

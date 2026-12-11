@@ -67,9 +67,23 @@ std::wstring KeyLabel(unsigned key) {
     return KeyName(key);
 }
 
+// A tap's, a swipe's or a skill's key with its modifiers, as the keyboard names them ("Strg+Q").
+std::wstring Label(const Control& ctl) {
+    if (!ctl.key) return L"?";
+    std::wstring label;
+    if (ctl.mods & kCtrl) label += KeyLabel(VK_CONTROL) + L"+";
+    if (ctl.mods & kShift) label += KeyLabel(VK_SHIFT) + L"+";
+    return label + KeyLabel(ctl.key);
+}
+
+// Drawn as a small mouse: a button with no modifiers.
+bool MouseIcon(const Control& ctl) noexcept {
+    return !ctl.mods && (ctl.key == VK_LBUTTON || ctl.key == VK_RBUTTON || ctl.key == VK_MBUTTON);
+}
+
 bool SameControl(const Control& a, const Control& b) noexcept {
     return a.kind == b.kind && a.at.x == b.at.x && a.at.y == b.at.y && a.to.x == b.to.x && a.to.y == b.to.y &&
-           a.key == b.key && a.up == b.up && a.left == b.left && a.down == b.down && a.right == b.right &&
+           a.key == b.key && a.mods == b.mods && a.up == b.up && a.left == b.left && a.down == b.down && a.right == b.right &&
            a.walk == b.walk && a.radius == b.radius && a.range == b.range && a.sensitivity == b.sensitivity &&
            a.durationMs == b.durationMs;
 }
@@ -163,8 +177,7 @@ struct Overlay::Impl {
         const D2D1_POINT_2F at = Pos(ctl.at);
         const float r = TapRadius();
         float half = r;
-        if (ctl.key && !MouseKey(ctl.key) && ctl.key != VK_XBUTTON1 && ctl.key != VK_XBUTTON2)
-            half = std::max(r, c.Width(KeyLabel(ctl.key), Font::Strong) / 2 + fonts.F(10));
+        if (ctl.key && (!MouseKey(ctl.key) || ctl.mods)) half = std::max(r, c.Width(Label(ctl), Font::Strong) / 2 + fonts.F(10));
         return {at.x - half, at.y - r, at.x + half, at.y + r};
     }
 
@@ -189,6 +202,12 @@ struct Overlay::Impl {
         c.Text(label, {at.x - half, at.y - radius, at.x + half, at.y + radius}, Font::Label, Ui::White(alpha), Ui::Align::Center);
     }
 
+    // A tap's, a swipe's or a skill's key on its button.
+    void DrawKey(Canvas& c, const Control& ctl, const D2D1_RECT_F& rect, float alpha) {
+        if (MouseIcon(ctl)) DrawMouse(c, Pos(ctl.at), ctl.key, alpha);
+        else c.Text(Label(ctl), rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
+    }
+
     void DrawDurationTag(Canvas& c, D2D1_POINT_2F at, float r, int ms, float alpha) {
         const std::wstring tag = std::format(L"{} ms", ms);
         const float half = c.Width(tag, Font::Caption) / 2 + fonts.F(6);
@@ -207,11 +226,7 @@ struct Overlay::Impl {
             const D2D1_RECT_F rect = TapRect(c, ctl);
             c.Fill(rect, Ui::Black(0.5f * alpha), r);
             target->DrawRoundedRectangle(D2D1::RoundedRect(rect, r, r), Brush(edge), stroke);
-            if (ctl.key == VK_LBUTTON || ctl.key == VK_RBUTTON || ctl.key == VK_MBUTTON) {
-                DrawMouse(c, at, ctl.key, alpha);
-            } else {
-                c.Text(ctl.key ? KeyLabel(ctl.key) : L"?", rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
-            }
+            DrawKey(c, ctl, rect, alpha);
             if (ctl.durationMs > 0) DrawDurationTag(c, at, r, ctl.durationMs, alpha);
             break;
         }
@@ -234,11 +249,7 @@ struct Overlay::Impl {
             const D2D1_RECT_F rect = TapRect(c, ctl);
             c.Fill(rect, Ui::Black(0.55f * alpha), r);
             target->DrawRoundedRectangle(D2D1::RoundedRect(rect, r, r), Brush(edge), stroke);
-            if (ctl.key == VK_LBUTTON || ctl.key == VK_RBUTTON || ctl.key == VK_MBUTTON) {
-                DrawMouse(c, at, ctl.key, alpha);
-            } else {
-                c.Text(ctl.key ? KeyLabel(ctl.key) : L"?", rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
-            }
+            DrawKey(c, ctl, rect, alpha);
             if (mode == Mode::Edit) DrawDurationTag(c, at, r, ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs, alpha);
             break;
         }
@@ -250,6 +261,9 @@ struct Overlay::Impl {
             if (ctl.walk == VK_LBUTTON || ctl.walk == VK_RBUTTON || ctl.walk == VK_MBUTTON) DrawMouse(c, at, ctl.walk, alpha);
             else if (ctl.walk) KeyDisc(c, at, fonts.F(13), ctl.walk, alpha, false);
             else c.Circle(at, fonts.F(6), Ui::White(0.7f * alpha));
+            // Its keys; a MOBA joystick may have none (the mouse walks): they show up in the editor
+            // while it is chosen, where pressing keys adds them.
+            if (!HasKeys(ctl) && !(mode == Mode::Edit && chosen)) break;
             const float disc = fonts.F(13);
             const unsigned keys[] = {ctl.up, ctl.left, ctl.down, ctl.right};
             const D2D1_POINT_2F spots[] = {{at.x, at.y - radius}, {at.x - radius, at.y}, {at.x, at.y + radius}, {at.x + radius, at.y}};
@@ -283,11 +297,7 @@ struct Overlay::Impl {
             const D2D1_RECT_F rect = TapRect(c, ctl);
             c.Fill(rect, Ui::Black(0.5f * alpha), r);
             target->DrawRoundedRectangle(D2D1::RoundedRect(rect, r, r), Brush(edge), stroke);
-            if (ctl.key == VK_LBUTTON || ctl.key == VK_RBUTTON || ctl.key == VK_MBUTTON) {
-                DrawMouse(c, at, ctl.key, alpha);
-            } else {
-                c.Text(ctl.key ? KeyLabel(ctl.key) : L"?", rect, Font::Strong, Ui::White(alpha), Ui::Align::Center);
-            }
+            DrawKey(c, ctl, rect, alpha);
             const float k = std::sqrt(0.5f), from = r + fonts.F(3), to = std::max(reach, r + fonts.F(16)), head = fonts.F(7);
             const D2D1_POINT_2F tip{at.x + to * k, at.y - to * k};
             c.Line({at.x + from * k, at.y - from * k}, tip, edge, fonts.F(1.6f));
@@ -410,6 +420,16 @@ struct Overlay::Impl {
         return {};
     }
 
+    // A second line of help for the chosen control, under the first; empty when there is none.
+    std::wstring MoreHelp() const {
+        if (heroChosen || selected < 0) return {};
+        const Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
+        if (Keyed(ctl)) return Text::Get(IDS_KM_CHORD_HELP);
+        if (ctl.kind == ControlKind::Joystick && ctl.walk && assign < 0)
+            return Text::Get(HasKeys(ctl) ? IDS_KM_JOYSTICK_HELP : IDS_KM_WALK_KEYS_HELP);
+        return {};
+    }
+
     void DrawEditor(Canvas& c) {
         c.Fill({0, 0, W(), H()}, Ui::Black(0.32f));
         for (std::size_t i = 0; i < edit->controls.size(); ++i) DrawControl(c, edit->controls[i], 1.0f, static_cast<int>(i) == selected);
@@ -420,17 +440,22 @@ struct Overlay::Impl {
         }
         LayoutToolbar(c);
         DrawToolbar(c);
-        const std::wstring lines[] = {HelpText(), Text::Format(IDS_KM_KEYS, KeyLabel(edit->toggle), kEditorKeys)};
+        // What the chosen control does, maybe a second line about it, then the editor's keys.
+        std::vector<std::wstring> lines{HelpText()};
+        if (std::wstring more = MoreHelp(); !more.empty()) lines.push_back(std::move(more));
+        lines.push_back(Text::Format(IDS_KM_KEYS, KeyLabel(edit->toggle), kEditorKeys));
         const float lineHeight = fonts.F(22);
         float width = 0;
         for (const auto& line : lines) width = std::max(width, c.Width(line, Font::Body));
         width = std::min(width + fonts.F(32), W() - fonts.F(16));
-        const D2D1_RECT_F pill{(W() - width) / 2, H() - fonts.F(16) - 2 * lineHeight - fonts.F(12), (W() + width) / 2, H() - fonts.F(16)};
+        const float count = static_cast<float>(lines.size());
+        const D2D1_RECT_F pill{(W() - width) / 2, H() - fonts.F(16) - count * lineHeight - fonts.F(12), (W() + width) / 2, H() - fonts.F(16)};
         c.Fill(pill, kButton, fonts.F(8));
-        c.Text(lines[0], {pill.left + fonts.F(12), pill.top + fonts.F(6), pill.right - fonts.F(12), pill.top + fonts.F(6) + lineHeight},
-               Font::Body, Ui::White(1), Ui::Align::Center);
-        c.Text(lines[1], {pill.left + fonts.F(12), pill.top + fonts.F(6) + lineHeight, pill.right - fonts.F(12), pill.bottom - fonts.F(6)},
-               Font::Caption, Ui::White(0.75f), Ui::Align::Center);
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            const float top = pill.top + fonts.F(6) + static_cast<float>(i) * lineHeight;
+            c.Text(lines[i], {pill.left + fonts.F(12), top, pill.right - fonts.F(12), top + lineHeight}, i == 0 ? Font::Body : Font::Caption,
+                   Ui::White(i == 0 ? 1.0f : 0.75f), Ui::Align::Center);
+        }
     }
 
     void DrawPlay(Canvas& c) {
@@ -552,9 +577,13 @@ struct Overlay::Impl {
         return {};
     }
 
+    // Where a new control goes: not on another one, nor under the hero's figure, which is drawn
+    // over it and takes its clicks.
     Point FreeSpot(Point from) const {
+        const auto overlaps = [](const Point& a, const Point& b) { return std::abs(a.x - b.x) < 0.04 && std::abs(a.y - b.y) < 0.06; };
         const auto taken = [&](const Point& p) {
-            return std::ranges::any_of(edit->controls, [&](const Control& c) { return std::abs(c.at.x - p.x) < 0.04 && std::abs(c.at.y - p.y) < 0.06; });
+            return (edit->Moba() && overlaps(edit->hero, p)) ||
+                   std::ranges::any_of(edit->controls, [&](const Control& c) { return overlaps(c.at, p); });
         };
         for (int i = 0; i < 12 && taken(from); ++i) from.x = std::fmod(from.x + 0.06, 0.94) + 0.03;
         return from;
@@ -583,8 +612,10 @@ struct Overlay::Impl {
             c.at = FreeSpot({0.65, 0.45});
             break;
         case Action::AddMoba: {
-            // The joystick walks the hero to the cursor with the right mouse button; a new joystick
-            // when there is none yet. The hero's figure shows up to be put on the hero.
+            // The right mouse button walks the hero to the cursor. A new joystick for it has no
+            // keys (#155): MOBA games use letters for items and spells, and the player adds keys
+            // only when the game walks with them too. A joystick there already keeps its keys and
+            // gets the button. The hero's figure shows up to be put on the hero.
             heroChosen = false;
             assign = -1;
             const auto joystick = std::ranges::find_if(p.controls, [](const Control& x) { return x.kind == ControlKind::Joystick; });
@@ -596,6 +627,7 @@ struct Overlay::Impl {
             }
             c.kind = ControlKind::Joystick;
             c.at = {0.16, 0.7};
+            c.up = c.left = c.down = c.right = 0;
             c.walk = VK_RBUTTON;
             break;
         }
@@ -626,12 +658,15 @@ struct Overlay::Impl {
         Render();
     }
 
-    void Bind(unsigned key) {
+    // A key or a mouse button for the chosen control; `mods` the Ctrl and Shift held with a key,
+    // which a tap, a swipe or a skill takes as a combination (Ctrl+Q).
+    void Bind(unsigned key, unsigned mods = 0) {
         // Not the toggle, and only keys a key map file can name (it would not load again).
         if (selected < 0 || KeyMatches(edit->toggle, key) || KeyName(key).empty()) return;
         Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
-        if (ctl.kind == ControlKind::Tap || ctl.kind == ControlKind::Swipe || ctl.kind == ControlKind::Skill) {
+        if (Keyed(ctl)) {
             ctl.key = key;
+            ctl.mods = MouseKey(key) || ModifierKey(key) ? 0 : mods & (kCtrl | kShift);
         } else if (ctl.kind == ControlKind::Joystick && MouseKey(key)) {
             // A mouse button walks the hero to the cursor (MOBA); the same button again stops that.
             // Not the left one: it is the cursor's.
@@ -654,8 +689,8 @@ struct Overlay::Impl {
         std::optional<Profile> result;
         if (save) {
             std::erase_if(edit->controls, [](const Control& c) {
-                return (c.kind == ControlKind::Tap || c.kind == ControlKind::Swipe || c.kind == ControlKind::Skill) && !c.key;
-            });  // never given a key
+                return (Keyed(c) && !c.key) || (c.kind == ControlKind::Joystick && !HasKeys(c) && !c.walk);
+            });  // never given a key (a joystick with no keys whose walk button was turned off)
             result = std::move(*edit);
         }
         edit.reset();
@@ -875,7 +910,7 @@ std::wstring Overlay::EditedPackage() const { return m->edit ? m->edit->package 
 
 void Overlay::Finish(bool save) { m->Finish(save); }
 
-bool Overlay::EditorKey(unsigned key, bool down) {
+bool Overlay::EditorKey(unsigned key, bool down, unsigned mods) {
     if (!m->edit) return false;
     if (!down) return true;
     switch (key) {
@@ -884,7 +919,7 @@ bool Overlay::EditorKey(unsigned key, bool down) {
     case VK_DELETE:
         if (m->selected >= 0) m->Do(Action::Delete);
         break;
-    default: m->Bind(key); break;
+    default: m->Bind(key, mods); break;
     }
     return true;
 }

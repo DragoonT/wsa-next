@@ -35,7 +35,8 @@ struct Session {
     HHOOK keyboard = nullptr, mouse = nullptr;
     bool holding = false;  // the cursor is held for the look finger
     POINT hold{};
-    bool ctrl = false, shift = false;
+    std::bitset<256> held;  // keys down now, as the hook saw them (Ctrl and Shift make combinations)
+    bool modAlone = false;  // the editor: Ctrl or Shift is held and no other key came meanwhile
     bool alt = false, altAlone = false, win = false;  // the editor leaves Windows its own keys
     bool pointerDown = false;     // the free cursor's finger is down: its release is ours, wherever it happens
     std::bitset<256> passedDown;  // keys and buttons whose press the game saw: their release is its too
@@ -53,6 +54,24 @@ Point InGame(const RECT& content, POINT pt) {
     const double width = content.right - content.left, height = content.bottom - content.top;
     if (width <= 0 || height <= 0) return {};
     return {std::clamp((pt.x - content.left + 0.5) / width, 0.0, 1.0), std::clamp((pt.y - content.top + 0.5) / height, 0.0, 1.0)};
+}
+
+// The release of a Ctrl or Shift is lost while Windows shows its secure desktop (Ctrl+Alt+Del,
+// Win+L), where no hook sees keys, and Q would stay Ctrl+Q. Windows' own state tells for one the
+// game saw too; a modifier the key map took never reached it, so there only the hook knows.
+void ForgetReleasedModifiers(Session& s) {
+    for (const unsigned key : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT}) {
+        if (s.held.test(key) && s.passedDown.test(key) && !(GetAsyncKeyState(static_cast<int>(key)) & 0x8000)) {
+            s.held.reset(key);
+            s.passedDown.reset(key);
+        }
+    }
+}
+
+// Ctrl and Shift held now (kCtrl, kShift), either side.
+unsigned Mods(const Session& s) noexcept {
+    return (s.held[VK_LCONTROL] || s.held[VK_RCONTROL] || s.held[VK_CONTROL] ? kCtrl : 0u) |
+           (s.held[VK_LSHIFT] || s.held[VK_RSHIFT] || s.held[VK_SHIFT] ? kShift : 0u);
 }
 
 // The editor is open for the app in front.
@@ -113,6 +132,7 @@ void ToggleEditor(Session& s) {
         game = s.game;
         if (s.mapper) s.mapper->Reset();  // its fingers are lifted while the key map is edited
         s.pointerDown = false;
+        s.modAlone = false;
     }
     if (!game) return;
     auto profile = LoadProfile(game->package);
@@ -151,12 +171,14 @@ void EditorDone(Session& s, std::optional<Profile> saved) {
 // A key for the editor, which binds it to the chosen control, except Windows' own: the Windows key
 // and whatever is pressed with it (Win+D, Win+Tab), Alt+Tab, Alt+Esc and Alt+F4. Switching away
 // keeps the editor open for when the game comes back. Alt itself reaches Windows and binds on its
-// release, when no other key came while it was held. True when Windows must not see the key.
-bool EditorTakes(Session& s, unsigned key, bool down) {
+// release, when no other key came while it was held. Ctrl and Shift do the same, as a key pressed
+// while they are held binds the combination (Ctrl+Q, #155). True when Windows must not see the key.
+bool EditorTakes(Session& s, unsigned key, bool down, bool repeat) {
     if (key == VK_LMENU || key == VK_RMENU || key == VK_MENU) {
         if (down) {
             if (!s.alt) s.altAlone = true;
             s.alt = true;
+            s.modAlone = false;  // AltGr is LCtrl with RAlt: it binds RAlt, not the Ctrl
         } else {
             const bool bind = s.alt && s.altAlone;
             s.alt = s.altAlone = false;
@@ -170,26 +192,43 @@ bool EditorTakes(Session& s, unsigned key, bool down) {
         return false;
     }
     if (s.win || (s.alt && (key == VK_TAB || key == VK_ESCAPE || key == VK_F4))) return false;
-    return s.overlay->EditorKey(key, down);
+    if (ModifierKey(key)) {
+        if (down && !repeat) {  // alone when no other Ctrl or Shift is down (two together bind nothing)
+            constexpr unsigned kModifiers[] = {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT};
+            s.modAlone = std::ranges::none_of(kModifiers, [&](unsigned other) { return other != key && s.held.test(other); });
+        } else if (!down) {
+            const bool bind = s.modAlone;
+            s.modAlone = false;
+            if (bind) s.overlay->EditorKey(key, true, 0);
+        }
+        return true;
+    }
+    if (down) s.modAlone = false;
+    return s.overlay->EditorKey(key, down, Mods(s));
 }
 
 // A key or button through the editor or the mapper; true when the game must not see it.
 bool Through(Session& s, unsigned key, bool down) {
-    if (key == VK_LCONTROL || key == VK_RCONTROL || key == VK_CONTROL) s.ctrl = down;
-    if (key == VK_LSHIFT || key == VK_RSHIFT || key == VK_SHIFT) s.shift = down;
+    ForgetReleasedModifiers(s);
+    const bool repeat = down && key < s.held.size() && s.held.test(key);  // the keyboard's auto-repeat
+    if (key < s.held.size()) s.held.set(key, down);
     bool taken = false;
-    if (down && key == 'K' && s.ctrl && s.shift && !s.front.empty()) {
+    if (down && key == 'K' && Mods(s) == (kCtrl | kShift) && !s.front.empty()) {
         ToggleEditor(s);
         taken = true;
     } else if (EditingFront(s)) {
-        taken = !MouseKey(key) && EditorTakes(s, key, down);  // clicks go to the overlay itself
+        if (!MouseKey(key)) {
+            taken = EditorTakes(s, key, down, repeat);
+        } else if (down) {
+            s.modAlone = s.altAlone = false;  // a click binds its button: the modifier held meanwhile is not bound after it
+        }  // clicks go to the overlay itself
     } else {
         const std::lock_guard guard(s.lock);
         if (s.mapper && s.game) {
             // Walking and skills aim at the cursor (the hook's thread is per-monitor aware: physical pixels).
             if (POINT pt{}; GetCursorPos(&pt)) s.mapper->Cursor(InGame(s.game->content, pt));
         }
-        taken = s.mapper && s.mapper->Button(key, down);
+        taken = s.mapper && s.mapper->Button(key, down, Mods(s));
     }
     if (key < s.passedDown.size()) {
         if (down && !taken) s.passedDown.set(key);
@@ -315,7 +354,8 @@ void Hook(Session& s) {
         UnhookWindowsHookEx(s.keyboard);
         s.keyboard = nullptr;
         s.passedDown.reset();
-        s.ctrl = s.shift = s.alt = s.altAlone = s.win = false;
+        s.held.reset();
+        s.modAlone = s.alt = s.altAlone = s.win = false;
     }
     if (mouse && !s.mouse) {
         s.mouse = SetWindowsHookExW(WH_MOUSE_LL, OnMouse, GetModuleHandleW(nullptr), 0);

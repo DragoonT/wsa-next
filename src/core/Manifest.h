@@ -28,6 +28,11 @@
 //              "minimum": "0.1.0" }
 //
 // `minimum` (optional): the oldest WSA-Next.exe that may install this release.
+//
+// Optional: the KernelSU-Next release whose kernelsu.ko the images carry (core/KernelSu.h). Only a
+// release that lists it offers KernelSU-Next mode, and its manager APK must be of that release.
+//
+//     "kernelsu": { "tag": "v3.4.2", "version": 33355 }
 #pragma once
 #include "support/Common.h"
 #include <cstdint>
@@ -62,6 +67,12 @@ struct AppRelease {
     std::wstring minimum;  // the oldest WSA-Next.exe that may install this release; empty = any
 };
 
+// The KernelSU-Next release of the images' kernelsu.ko.
+struct KernelSuRelease {
+    std::wstring tag;           // "v3.4.2"
+    std::uint32_t version = 0;  // 33355
+};
+
 struct Manifest {
     std::wstring source;  // URL it was loaded from
     std::wstring name, version, android, variant;
@@ -69,6 +80,7 @@ struct Manifest {
     std::uint32_t minWindowsBuild = 0;
     std::vector<Component> components;
     std::optional<AppRelease> app;  // absent, or not usable as listed
+    std::optional<KernelSuRelease> kernelsu;  // absent: no KernelSU-Next mode with this release
     std::string raw;        // the manifest as loaded
     std::string catalog;    // manifest.cat next to it, when there is one
     bool official = false;  // the catalog is signed by WSA-Next's publisher and lists the manifest

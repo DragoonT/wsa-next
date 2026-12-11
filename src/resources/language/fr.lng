@@ -480,6 +480,7 @@
 18047=Il n'y a pas encore de données Android à sauvegarder : démarrez d'abord Android une fois.
 18048=La copie nécessite {0} d'espace libre, dont {1} ne dispose pas.
 18049={} ne contient aucune sauvegarde des données Android faite par WSA-Next.
+18050=App KernelSU-Next {} introuvable sur GitHub ({}).
 11049=Mémoire pour Android
 11050=Par défaut de WSA
 11051={} Go
@@ -543,7 +544,7 @@
 11075=Stockage Android comme lecteur dans Windows
 11076=Application Android
 15049=Clavier et souris dans les jeux
-15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, des glissements, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Faites glisser la pointe de la flèche d’un glissement pour l’orienter. La molette de la souris modifie l’élément sélectionné : la durée de l’appui d’un bouton ou le maintien tant que la touche est enfoncée, la durée d’un glissement, la taille du joystick et la vitesse de la caméra. Entrée enregistre, Échap annule.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nJeux MOBA : + MOBA fait marcher votre héros vers le curseur avec le bouton droit de la souris (maintenu, il suit le curseur, un clic l’y envoie) et affiche une figurine à poser sur votre héros. + Compétence se place sur le bouton d’une compétence : sa touche vise du héros vers le curseur et la lance au relâchement.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
+15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, des glissements, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Faites glisser la pointe de la flèche d’un glissement pour l’orienter. La molette de la souris modifie l’élément sélectionné : la durée de l’appui d’un bouton ou le maintien tant que la touche est enfoncée, la durée d’un glissement, la taille du joystick et la vitesse de la caméra. Entrée enregistre, Échap annule.\n\nCombinaisons : maintenez Ctrl ou Shift en appuyant sur une touche ; ainsi Ctrl+Q peut toucher un bouton et Q un autre.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nJeux MOBA : + MOBA fait marcher votre héros vers le curseur avec le bouton droit de la souris (maintenu, il suit le curseur, un clic l’y envoie) et affiche une figurine à poser sur votre héros. + Compétence se place sur le bouton d’une compétence : sa touche vise du héros vers le curseur et la lance au relâchement. Le joystick ajouté par + MOBA n’a pas de touches, vos lettres restent donc libres pour les objets et les sorts ; sélectionnez-le et appuyez sur quatre touches pour ajouter haut, gauche, bas et droite.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
 15051=Importer un mappage des touches
 15052=Mappages des touches
 15053=Remplacer le mappage des touches ?
@@ -570,6 +571,9 @@
 15061=Choisissez un dossier pour Android (il apparaît dans /sdcard/PC)
 15062=Windows ne trouve pas le dossier {}.
 15063=Android vient de se signaler à Google, et Google n’autorise pas l’ID de cet appareil pour le moment. Le Play Store ne fonctionnera pas d’ici là.\n\nSi vous avez enregistré l’ID il y a quelques minutes, Google le traite peut-être encore : actualisez de nouveau un peu plus tard. Sinon, enregistrez-le maintenant : WSA-Next copie l’ID et ouvre la page de Google.
+15064=Root via KernelSU-Next
+15065=Cette version d'Android contient le module noyau de KernelSU-Next dans ses images signées. WSA-Next télécharge l'app KernelSU-Next de cette même version depuis GitHub (KernelSU-Next/KernelSU-Next) et la vérifie avec le SHA-256 que GitHub indique pour le fichier. Android charge alors KernelSU-Next à chaque démarrage : les apps obtiennent su dès que vous le leur accordez dans l'app KernelSU-Next, et les modules fonctionnent. Android redémarre une fois pour le prendre.\n\nC'est KernelSU-Next, et non Windows Hello, qui décide quelles apps ont le root ; la commande 0 demande toujours Windows Hello. Le mode Magisk se désactive, car un seul des deux peut être activé. Le désactiver retire KernelSU-Next au prochain démarrage d'Android ; ses modules et réglages restent dans les données d'Android.\n\nLes modules s'installent dans l'application KernelSU-Next. Zygisk vient d'un module (par exemple NeoZygisk), et les frameworks de type LSPosed comme Vector fonctionnent par-dessus ; les modules qui remplacent des fichiers système ont d'abord besoin d'un métamodule (par exemple meta-overlayfs). WSA-Next ne fournit aucun module : le choix revient à l'utilisateur.
+15066=Télécharger et activer
 17087={} est dans Android sous {} tant que WSA fonctionne.
 17088={} n'est plus dans Android.
 17089=Les lecteurs de ce PC sont dans Android sous /sdcard/PC tant que WSA fonctionne.
@@ -586,6 +590,8 @@
 19423=Héros
 19424=Faites-le glisser sur votre héros. La molette change la vitesse de marche ({}) : plus si un clic s’arrête trop tôt, moins s’il va trop loin.
 19425=Le bouton de souris au centre fait marcher le héros vers le curseur : maintenu, il suit le curseur, un clic l’y envoie. Cliquez avec un autre bouton pour le changer, avec le même pour l’enlever.
+19426=Maintenez Ctrl ou Shift en appuyant sur la touche pour une combinaison, comme Ctrl+Q.
+19427=Les touches haut, gauche, bas et droite sont facultatives : appuyez sur quatre pour les ajouter. La molette change sa taille.
 
 # Android's Files app
 11081=Fichiers Android…
@@ -605,5 +611,31 @@
 11088=Fonctionnement en arrière-plan
 11089=Root et Windows Hello
 11090=Outils de développement
+11091=KernelSU-Next : su et modules
 17094=Android utilise le proxy de Windows : tant que Windows utilise un proxy HTTP (configuré manuellement, par script ou détecté), les connexions d'Android passent par lui.
 17095=Android se connecte de nouveau directement, sans le proxy de Windows.
+17096=Téléchargement de l'app KernelSU-Next {} ({})
+17097=Mode KernelSU-Next activé (KernelSU-Next {}). Android le prend au prochain démarrage ; tant que cette fenêtre est ouverte, un Android en cours redémarre tout seul.
+17098=Mode KernelSU-Next désactivé. Android abandonne KernelSU-Next au prochain démarrage ; tant que cette fenêtre est ouverte, un Android en cours redémarre tout seul.
+17099=Android a le nouveau réglage KernelSU-Next : redémarrage d'Android.
+
+# USB
+19500=Périphériques USB
+19501=Périphérique
+19502=Emplacement
+19503=Type
+19504=Clé de sécurité
+19505=Port série
+19506=Indisponible
+19507=Actualiser
+19508=Connecter
+19509=Déconnecter
+19510=Afficher les périphériques indisponibles
+19511=Sélectionnez une clé de sécurité ou un adaptateur USB-série à utiliser dans Android.
+19512=Aucun périphérique USB correspondant. Branchez un périphérique et actualisez la liste.
+19513=Démarrez WSA avant de connecter un périphérique.
+19514=Le pont USB n’est pas prêt. Vérifiez l’hôte WSA-Next en arrière-plan et la version d’Android installée.
+19515=Connecter ce périphérique à Android ?
+19516=Windows ne pourra pas utiliser l’interface sélectionnée pendant la connexion. Fermer cette fenêtre maintient la connexion.
+19517=Connecté à Android. Rouvrez « Périphériques USB » pour déconnecter le périphérique.
+19518=Échec de l’opération USB. Vérifiez le périphérique et actualisez la liste.

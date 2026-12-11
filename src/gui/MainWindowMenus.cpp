@@ -59,7 +59,7 @@ void MainWindow::BuildMenus() {
     HMENU android = m.AddMenu(Text::Get(IDS_MENU_ANDROID));
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
     item(android, CmdAndroidFiles, IDS_MI_ANDROID_FILES);
-    item(android, CmdUsbDevices, IDS_USB_MENU, L"Ctrl+U");
+    m.AddItem(android, CmdUsbDevices, Text::Get(IDS_USB_TITLE) + L"…", L"Ctrl+U");
     m.AddSeparator(android);
 
     HMENU play = m.AddSubmenu(android, L"Google Play");  // a product name, the same in every language
@@ -110,6 +110,7 @@ void MainWindow::BuildMenus() {
     item(root, CmdElevation, IDS_MI_ELEVATION);
     item(root, CmdElevationSu, IDS_MI_ELEVATION_SU);
     item(root, CmdElevationMagisk, IDS_MI_ELEVATION_MAGISK);
+    item(root, CmdElevationKernelSu, IDS_MI_ELEVATION_KERNELSU);
     m.AddSeparator(root);
     HMENU remember = m.AddSubmenu(root, Text::Get(IDS_MI_HELLO_REMEMBER));
     item(remember, CmdHelloRememberOff, IDS_MI_HELLO_REMEMBER_OFF, L"", true);
@@ -242,8 +243,9 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdApps: checked = m_apps.IsOpen(); break;
             case CmdBtAutostart: checked = m_btAutostart; break;
             case CmdElevation: checked = Host::ElevationEnabled(); break;
-            case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled(); break;
+            case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled() && !Host::KernelSuEnabled(); break;
             case CmdElevationMagisk: checked = Host::MagiskEnabled(); break;
+            case CmdElevationKernelSu: checked = Host::KernelSuEnabled(); break;
             case CmdShareFolders: checked = Install::UserFolderSharing(); break;
             case CmdDeveloperMode: checked = Install::DeveloperMode(); break;
             case CmdGles31: checked = Install::Gles31(); break;

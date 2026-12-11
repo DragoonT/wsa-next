@@ -480,6 +480,7 @@
 18047=Es gibt noch keine Android-Daten zum Sichern: Starten Sie Android zuerst einmal.
 18048=Die Kopie braucht {0} freien Speicher, den {1} nicht hat.
 18049={} enthält keine von WSA-Next erstellte Sicherung der Android-Daten.
+18050=Keine KernelSU-Next-App {} auf GitHub gefunden ({}).
 11049=Speicher für Android
 11050=Standard von WSA
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Android-Speicher als Laufwerk in Windows
 11076=Android-App
 15049=Tastatur und Maus in Spielen
-15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
+15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nKombinationen: Halten Sie Ctrl oder Shift gedrückt, während Sie eine Taste drücken. So tippt Ctrl+Q auf eine Schaltfläche und Q auf eine andere.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus. Der Joystick von + MOBA hat keine Tasten, damit Ihre Buchstaben für Gegenstände und Zauber frei bleiben; wählen Sie ihn aus und drücken Sie vier Tasten, um oben, links, unten und rechts hinzuzufügen.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
 15051=Tastenbelegung importieren
 15052=Tastenbelegungen
 15053=Tastenbelegung ersetzen?
@@ -570,6 +571,9 @@
 15061=Wählen Sie einen Ordner für Android (er erscheint in /sdcard/PC)
 15062=Windows findet den Ordner {} nicht.
 15063=Android hat sich gerade bei Google gemeldet, und Google lässt die Geräte-ID derzeit nicht zu. Bis dahin funktioniert der Play Store nicht.\n\nWenn Sie die ID vor wenigen Minuten registriert haben, verarbeitet Google sie vielleicht noch: Aktualisieren Sie etwas später erneut. Andernfalls registrieren Sie sie jetzt: WSA-Next kopiert die ID und öffnet die Seite von Google.
+15064=Root über KernelSU-Next
+15065=Dieses Android-Release hat das Kernelmodul von KernelSU-Next in seinen signierten Images. WSA-Next lädt die KernelSU-Next-App desselben Releases von GitHub (KernelSU-Next/KernelSU-Next) herunter und prüft sie gegen die SHA-256, die GitHub für die Datei angibt. Android lädt KernelSU-Next dann bei jedem Start: Apps bekommen su, sobald Sie es ihnen in der KernelSU-Next-App freigeben, und Module funktionieren. Android startet einmal neu, um es zu übernehmen.\n\nKernelSU-Next, nicht Windows Hello, entscheidet, welche Apps Root haben; der Befehl 0 fragt weiterhin Windows Hello. Der Magisk-Modus geht aus, denn nur einer der beiden kann an sein. Ausschalten entfernt KernelSU-Next beim nächsten Start von Android; seine Module und Einstellungen bleiben in den Daten von Android.\n\nModule werden in der KernelSU-Next-App installiert. Zygisk kommt aus einem Modul (zum Beispiel NeoZygisk), und Frameworks im Stil von LSPosed wie Vector laufen darauf; Module, die Systemdateien ersetzen, brauchen vorher ein Metamodul (zum Beispiel meta-overlayfs). WSA-Next liefert keine Module mit: Welche Sie verwenden, entscheiden Sie.
+15066=Herunterladen und einschalten
 17087={} ist in Android unter {}, solange WSA läuft.
 17088={} ist nicht mehr in Android.
 17089=Die Laufwerke dieses PCs sind in Android unter /sdcard/PC, solange WSA läuft.
@@ -586,6 +590,8 @@
 19423=Held
 19424=Auf den eigenen Helden ziehen. Scrollen ändert das Lauftempo ({}): höher, wenn ein Klick zu früh stoppt, niedriger, wenn er zu weit läuft.
 19425=Die Maustaste in der Mitte lässt den Helden zum Cursor laufen: gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin. Klick mit einer anderen Taste ändert sie, mit derselben schaltet sie ab.
+19426=Halten Sie beim Drücken der Taste Ctrl oder Shift für eine Kombination, etwa Ctrl+Q.
+19427=Tasten für oben, links, unten und rechts sind optional: vier Tasten drücken, um sie hinzuzufügen. Das Mausrad ändert die Größe.
 
 # Android's Files app
 11081=Android-Dateien…
@@ -605,5 +611,31 @@
 11088=Ausführung im Hintergrund
 11089=Root und Windows Hello
 11090=Entwicklertools
+11091=KernelSU-Next: su und Module
 17094=Android nutzt den Windows-Proxy: Solange Windows einen HTTP-Proxy verwendet (manuell, per Skript oder automatisch erkannt), laufen die Verbindungen von Android darüber.
 17095=Android verbindet sich wieder direkt, ohne den Windows-Proxy.
+17096=KernelSU-Next-App {} wird heruntergeladen ({})
+17097=KernelSU-Next-Modus ist an (KernelSU-Next {}). Android übernimmt ihn beim nächsten Start; solange dieses Fenster offen ist, startet ein laufendes Android von selbst neu.
+17098=KernelSU-Next-Modus ist aus. Android lässt KernelSU-Next beim nächsten Start weg; solange dieses Fenster offen ist, startet ein laufendes Android von selbst neu.
+17099=Android hat die neue KernelSU-Next-Einstellung: Android wird neu gestartet.
+
+# USB
+19500=USB-Geräte
+19501=Gerät
+19502=Ort
+19503=Typ
+19504=Sicherheitsschlüssel
+19505=Serieller Port
+19506=Nicht verfügbar
+19507=Aktualisieren
+19508=Verbinden
+19509=Trennen
+19510=Nicht verfügbare Geräte anzeigen
+19511=Wählen Sie einen Sicherheitsschlüssel oder einen USB-Seriell-Adapter für Android aus.
+19512=Keine passenden USB-Geräte. Schließen Sie ein Gerät an und aktualisieren Sie die Liste.
+19513=Starten Sie WSA, bevor Sie ein Gerät verbinden.
+19514=Die USB-Brücke ist nicht bereit. Prüfen Sie den WSA-Next-Hintergrundhost und die installierte Android-Version.
+19515=Dieses Gerät mit Android verbinden?
+19516=Während der Verbindung kann Windows die gewählte Schnittstelle nicht nutzen. Die Verbindung bleibt beim Schließen des Fensters bestehen.
+19517=Mit Android verbunden. Öffnen Sie „USB-Geräte“ erneut, um die Verbindung zu trennen.
+19518=USB-Vorgang fehlgeschlagen. Prüfen Sie das Gerät und aktualisieren Sie die Liste.

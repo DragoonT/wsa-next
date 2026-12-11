@@ -28,7 +28,6 @@ struct DialogBody {
     int height = 0;  // DIP
 };
 
-inline constexpr UINT kDialogRelayout = WM_APP + 70;
 inline constexpr int kDialogExtra = 3;
 
 struct DialogSpec {

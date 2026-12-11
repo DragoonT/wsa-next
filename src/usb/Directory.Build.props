@@ -1,6 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <BaseOutputPath>$(MSBuildThisFileDirectory)..\..\bin\usb-build\$(MSBuildProjectName)\</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\obj\usb-build\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
-  </PropertyGroup>
-</Project>

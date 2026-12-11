@@ -217,7 +217,7 @@ private:
                           static_cast<LONG>(bottom)}, m_editFont.get());
             y = bottom + f.F(10);
             m_noteRect = {pad, y, width - pad, y + f.F(42)};
-            y += f.F(26);
+            y += f.F(42);
         }
         m_errorRect = {pad, y, width - pad, y + f.F(20)};
         y += f.F(24);
@@ -358,18 +358,12 @@ private:
 
     LRESULT Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (LRESULT result = 0; m_access.Handle(message, wParam, lParam, result)) return result;
-        if (m_spec.body && (message == WM_TIMER || message == WM_COMMAND || message == WM_CLOSE ||
+        if (m_spec.body && (message == WM_TIMER || message == WM_COMMAND ||
                             message == WM_NOTIFY || message == WM_CTLCOLORSTATIC || message == WM_CTLCOLORBTN ||
                             message == WM_MEASUREITEM || message == WM_DRAWITEM)) {
             if (auto result = m_spec.body->Handle(message, wParam, lParam)) return *result;
         }
         switch (message) {
-        case kDialogRelayout:
-            if (m_spec.body) {
-                Layout();
-                InvalidateRect(m_hwnd, nullptr, FALSE);
-            }
-            return 0;
         case WM_CREATE:
             Build();
             m_access.Attach(m_hwnd, *this);

@@ -480,6 +480,7 @@
 18047=Henüz yedeklenecek Android verisi yok: önce Android’i bir kez başlatın.
 18048=Kopya {0} boş alan gerektiriyor, {1} üzerinde bu kadar yer yok.
 18049={} içinde WSA-Next ile yapılmış bir Android verisi yedeği yok.
+18050=GitHub'da KernelSU-Next uygulaması {} bulunamadı ({}).
 11049=Android için bellek
 11050=WSA varsayılanı
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Android depolama alanı Windows'ta sürücü olarak
 11076=Android uygulaması
 15049=Oyunlarda klavye ve fare
-15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
+15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nKombinasyonlar: bir tuşa basarken Ctrl veya Shift'i basılı tutun; böylece Ctrl+Q bir düğmeye, Q başka birine dokunabilir.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır. + MOBA'nın eklediği joystick'in tuşu yoktur, böylece harfler eşyalar ve büyüler için boş kalır; onu seçin ve yukarı, sol, aşağı ve sağ eklemek için dört tuşa basın.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
 15051=Tuş eşleme içe aktar
 15052=Tuş eşlemeleri
 15053=Tuş eşleme değiştirilsin mi?
@@ -570,6 +571,9 @@
 15061=Android için bir klasör seçin (/sdcard/PC içinde görünür)
 15062=Windows {} klasörünü bulamıyor.
 15063=Android az önce Google’a bağlandı ve Google şu anda bu cihazın kimliğine izin vermiyor. İzin verene kadar Play Store çalışmaz.\n\nKimliği birkaç dakika önce kaydettiyseniz Google onu hâlâ işliyor olabilir: biraz sonra yeniden yenileyin. Aksi halde şimdi kaydedin: WSA-Next kimliği kopyalar ve Google’ın sayfasını açar.
+15064=KernelSU-Next ile root
+15065=Bu Android sürümünün imzalı imajlarında KernelSU-Next'in çekirdek modülü var. WSA-Next, aynı sürümün KernelSU-Next uygulamasını GitHub'dan (KernelSU-Next/KernelSU-Next) indirir ve GitHub'ın dosya için verdiği SHA-256 ile doğrular. Android bundan sonra her açılışta KernelSU-Next'i yükler: uygulamalar, KernelSU-Next uygulamasında izin verdiğinizde su alır ve modüller çalışır. Android bunu almak için bir kez yeniden başlar.\n\nHangi uygulamaların root'a sahip olacağına Windows Hello değil KernelSU-Next karar verir; 0 komutu yine Windows Hello'ya sorar. Magisk modu kapanır, çünkü ikisinden yalnızca biri açık olabilir. Kapatmak KernelSU-Next'i Android'in bir sonraki açılışında kaldırır; modülleri ve ayarları Android'in verilerinde kalır.\n\nModüller KernelSU-Next uygulamasında yüklenir. Zygisk bir modülden gelir (örneğin NeoZygisk) ve Vector gibi LSPosed tarzı çatılar onun üzerinde çalışır; sistem dosyalarını değiştiren modüller için önce bir metamodül (örneğin meta-overlayfs) gerekir. WSA-Next hiçbir modül içermez: seçim kullanıcıya aittir.
+15066=İndir ve aç
 17087={}, WSA çalıştığı sürece Android'de {} konumunda.
 17088={} artık Android'de değil.
 17089=Bu bilgisayarın sürücüleri, WSA çalıştığı sürece Android'de /sdcard/PC içinde.
@@ -586,6 +590,8 @@
 19423=Kahraman
 19424=Onu kahramanınızın üzerine sürükleyin. Yürüme hızını değiştirmek için kaydırın ({}): tıklama erken duruyorsa artırın, fazla ileri gidiyorsa azaltın.
 19425=Ortadaki fare düğmesi kahramanı imlece yürütür: basılı tutunca imleci izler, tıklayınca oraya gider. Değiştirmek için başka bir düğmeyle, kapatmak için aynısıyla tıklayın.
+19426=Ctrl+Q gibi bir kombinasyon için tuşa basarken Ctrl veya Shift'i basılı tutun.
+19427=Yukarı, sol, aşağı ve sağ tuşları isteğe bağlıdır: eklemek için dördüne basın. Boyutu değiştirmek için kaydırın.
 
 # Android's Files app
 11081=Android dosyaları…
@@ -605,5 +611,31 @@
 11088=Arka planda çalışma
 11089=Root ve Windows Hello
 11090=Geliştirici araçları
+11091=KernelSU-Next: su ve modüller
 17094=Android, Windows proxy'sini kullanır: Windows bir HTTP proxy'si kullandığı sürece (elle, betikle ya da otomatik algılanarak), Android'in bağlantıları onun üzerinden geçer.
 17095=Android, Windows proxy'si olmadan yeniden doğrudan bağlanır.
+17096=KernelSU-Next uygulaması {} indiriliyor ({})
+17097=KernelSU-Next modu açık (KernelSU-Next {}). Android bunu bir sonraki açılışta alır; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
+17098=KernelSU-Next modu kapalı. Android, KernelSU-Next'i bir sonraki açılışta bırakır; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
+17099=Android yeni KernelSU-Next ayarını aldı: Android yeniden başlatılıyor.
+
+# USB
+19500=USB cihazları
+19501=Cihaz
+19502=Konum
+19503=Tür
+19504=Güvenlik anahtarı
+19505=Seri port
+19506=Kullanılamıyor
+19507=Yenile
+19508=Bağla
+19509=Bağlantıyı kes
+19510=Kullanılamayan cihazları göster
+19511=Android’de kullanmak üzere bir güvenlik anahtarı veya USB seri port adaptörü seçin.
+19512=Eşleşen USB cihazı yok. Bir cihaz takıp listeyi yenileyin.
+19513=Cihaz bağlamadan önce WSA’yı başlatın.
+19514=USB köprüsü hazır değil. WSA-Next arka plan işlemini ve yüklü Android sürümünü kontrol edin.
+19515=Bu cihaz Android’e bağlansın mı?
+19516=Bağlantı sırasında Windows seçilen arabirimi kullanamaz. Bu pencereyi kapatmak bağlantıyı kesmez.
+19517=Android’e bağlandı. Bağlantıyı kesmek için USB cihazlarını yeniden açın.
+19518=USB işlemi başarısız oldu. Cihazı kontrol edip listeyi yenileyin.

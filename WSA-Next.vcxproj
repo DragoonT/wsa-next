@@ -95,6 +95,9 @@
     <ClCompile Include="src\host\Registration.cpp" />
     <ClCompile Include="src\host\Identity.cpp" />
     <ClCompile Include="src\host\Folders.cpp" />
+    <ClCompile Include="src\usb\UsbBridge.cpp" />
+    <ClCompile Include="src\usb\Exporter.cpp" />
+    <ClCompile Include="src\usb\Inventory.cpp" />
     <ClCompile Include="src\host\Share.cpp" />
     <ClCompile Include="src\host\Tray.cpp" />
     <ClCompile Include="src\host\LastWindow.cpp" />
@@ -138,10 +141,12 @@
     <ClCompile Include="src\core\Uninstall.cpp" />
     <ClCompile Include="src\core\Update.cpp" />
     <ClCompile Include="src\core\Magisk.cpp" />
+    <ClCompile Include="src\core\ApkStore.cpp" />
+    <ClCompile Include="src\core\KernelSu.cpp" />
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
-    <ClCompile Include="src\gui\ApkDialog.cpp" />
     <ClCompile Include="src\gui\UsbDialog.cpp" />
+    <ClCompile Include="src\gui\ApkDialog.cpp" />
     <ClCompile Include="src\gui\ShareMenu.cpp" />
     <ClCompile Include="src\gui\AppsPanel.cpp" />
     <ClCompile Include="src\gui\Accessibility.cpp" />
@@ -200,6 +205,9 @@
     <ClInclude Include="src\host\Registration.h" />
     <ClInclude Include="src\host\Identity.h" />
     <ClInclude Include="src\host\Folders.h" />
+    <ClInclude Include="src\usb\UsbBridge.h" />
+    <ClInclude Include="src\usb\Device.h" />
+    <ClInclude Include="src\usb\Exporter.h" />
     <ClInclude Include="src\host\Share.h" />
     <ClInclude Include="src\host\Tray.h" />
     <ClInclude Include="src\host\LastWindow.h" />
@@ -251,8 +259,8 @@
     <ClInclude Include="src\core\Update.h" />
     <ClInclude Include="src\host\Updates.h" />
     <ClInclude Include="src\gui\Dialogs.h" />
-    <ClInclude Include="src\gui\ApkDialog.h" />
     <ClInclude Include="src\gui\UsbDialog.h" />
+    <ClInclude Include="src\gui\ApkDialog.h" />
     <ClInclude Include="src\gui\ShareMenu.h" />
     <ClInclude Include="src\gui\AppsPanel.h" />
     <ClInclude Include="src\gui\Accessibility.h" />
@@ -281,6 +289,8 @@
     <ClInclude Include="src\support\Settings.h" />
     <ClInclude Include="src\support\Signature.h" />
     <ClInclude Include="src\core\Release.h" />
+    <ClInclude Include="src\core\ApkStore.h" />
+    <ClInclude Include="src\core\KernelSu.h" />
     <ClInclude Include="src\support\Sha256.h" />
     <ClInclude Include="src\support\Text.h" />
     <ClInclude Include="src\support\Wmi.h" />
@@ -294,18 +304,6 @@
     <None Include="src\resources\lang\en.rc" />
     <None Include="src\resources\app.manifest" />
     <None Include="src\bluetooth\Opcodes.inc" />
-    <None Include="src\usb\Bridge.cs" />
-    <None Include="src\usb\Commands.cs" />
-    <None Include="src\usb\Device.cs" />
-    <None Include="src\usb\Directory.Build.props" />
-    <None Include="src\usb\Guest.cs" />
-    <None Include="src\usb\Inventory.cs" />
-    <None Include="src\usb\Payload.cs" />
-    <None Include="src\usb\publish.ps1" />
-    <None Include="src\usb\UsbInstall.cs" />
-    <None Include="src\usb\WsaUsb.csproj" />
-    <None Include="src\usb\tests\Program.cs" />
-    <None Include="src\usb\tests\WsaUsb.Tests.csproj" />
     <None Include="src\bluetooth\README.md" />
   </ItemGroup>
   <ItemGroup>

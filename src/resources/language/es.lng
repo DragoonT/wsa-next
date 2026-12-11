@@ -480,6 +480,7 @@
 18047=Aún no hay datos de Android que copiar: inicia Android una vez primero.
 18048=La copia necesita {0} de espacio libre, que {1} no tiene.
 18049={} no contiene ninguna copia de los datos de Android hecha por WSA-Next.
+18050=No se encontró la app KernelSU-Next {} en GitHub ({}).
 11049=Memoria para Android
 11050=Predeterminada de WSA
 11051={} GB
@@ -543,7 +544,7 @@
 11075=Almacenamiento de Android como unidad en Windows
 11076=Aplicación de Android
 15049=Teclado y ratón en juegos
-15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).
+15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nCombinaciones: mantenga Ctrl o Shift mientras pulsa una tecla; así Ctrl+Q puede tocar un botón y Q otro.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla. El joystick que añade + MOBA no tiene teclas, así las letras quedan libres para objetos y hechizos; selecciónelo y pulse cuatro teclas para añadir arriba, izquierda, abajo y derecha.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).
 15051=Importar un mapeo de teclas
 15052=Mapeos de teclas
 15053=¿Reemplazar el mapeo de teclas?
@@ -570,6 +571,9 @@
 15061=Elija una carpeta para Android (aparece en /sdcard/PC)
 15062=Windows no encuentra la carpeta {}.
 15063=Android acaba de comunicarse con Google, y Google no permite ahora el ID de este dispositivo. Play Store no funcionará hasta que lo permita.\n\nSi registraste el ID hace unos minutos, puede que Google aún lo esté procesando: vuelve a actualizar un poco más tarde. Si no, regístralo ahora: WSA-Next copia el ID y abre la página de Google.
+15064=Root mediante KernelSU-Next
+15065=Esta versión de Android lleva el módulo de kernel de KernelSU-Next en sus imágenes firmadas. WSA-Next descarga la app KernelSU-Next de esa misma versión desde GitHub (KernelSU-Next/KernelSU-Next) y la comprueba con el SHA-256 que GitHub indica para el archivo. Android cargará entonces KernelSU-Next en cada arranque: las apps obtienen su cuando se lo concede en la app KernelSU-Next, y los módulos funcionan. Android se reinicia una vez para adoptarlo.\n\nEs KernelSU-Next, no Windows Hello, quien decide qué apps tienen root; el comando 0 sigue preguntando a Windows Hello. El modo Magisk se desactiva, porque solo uno de los dos puede estar activado. Al desactivarlo, Android deja KernelSU-Next en el siguiente arranque; sus módulos y ajustes se quedan en los datos de Android.\n\nLos módulos se instalan en la app KernelSU-Next. Zygisk viene de un módulo (por ejemplo NeoZygisk), y los frameworks al estilo de LSPosed, como Vector, funcionan sobre él; los módulos que reemplazan archivos del sistema necesitan antes un metamódulo (por ejemplo meta-overlayfs). WSA-Next no incluye ningún módulo: la elección queda en manos del usuario.
+15066=Descargar y activar
 17087={} está en Android en {} mientras WSA se ejecuta.
 17088={} ya no está en Android.
 17089=Las unidades de este PC están en Android en /sdcard/PC mientras WSA se ejecuta.
@@ -586,6 +590,8 @@
 19423=Héroe
 19424=Arrástrelo sobre su héroe. La rueda cambia la velocidad al caminar ({}): más si un clic se queda corto, menos si camina de más.
 19425=El botón del ratón del centro lleva al héroe hacia el cursor: mantenido sigue al cursor, un clic lo envía allí. Haga clic con otro botón para cambiarlo y con el mismo para quitarlo.
+19426=Mantenga Ctrl o Shift al pulsar la tecla para una combinación, como Ctrl+Q.
+19427=Las teclas de arriba, izquierda, abajo y derecha son opcionales: pulse cuatro para añadirlas. Use la rueda para cambiar su tamaño.
 
 # Android's Files app
 11081=Archivos de Android…
@@ -605,5 +611,31 @@
 11088=Ejecución en segundo plano
 11089=Root y Windows Hello
 11090=Herramientas de desarrollador
+11091=KernelSU-Next: su y módulos
 17094=Android usa el proxy de Windows: mientras Windows utilice un proxy HTTP (configurado manualmente, por script o detectado), las conexiones de Android pasan por él.
 17095=Android vuelve a conectarse directamente, sin el proxy de Windows.
+17096=Descargando la app KernelSU-Next {} ({})
+17097=Modo KernelSU-Next activado (KernelSU-Next {}). Android lo adopta en el siguiente arranque; mientras esta ventana esté abierta, un Android en marcha se reinicia solo.
+17098=Modo KernelSU-Next desactivado. Android deja KernelSU-Next en el siguiente arranque; mientras esta ventana esté abierta, un Android en marcha se reinicia solo.
+17099=Android tiene el nuevo ajuste de KernelSU-Next: reiniciando Android.
+
+# USB
+19500=Dispositivos USB
+19501=Dispositivo
+19502=Ubicación
+19503=Tipo
+19504=Llave de seguridad
+19505=Puerto serie
+19506=No disponible
+19507=Actualizar
+19508=Conectar
+19509=Desconectar
+19510=Mostrar dispositivos no disponibles
+19511=Selecciona una llave de seguridad o un adaptador de USB a serie para usarlo en Android.
+19512=No hay dispositivos USB que coincidan. Conecta uno y actualiza la lista.
+19513=Inicia WSA antes de conectar un dispositivo.
+19514=El puente USB no está listo. Comprueba el host en segundo plano de WSA-Next y la versión instalada de Android.
+19515=¿Conectar este dispositivo a Android?
+19516=Windows no podrá usar la interfaz seleccionada mientras esté conectada. La conexión se mantendrá al cerrar la ventana.
+19517=Conectado a Android. Vuelve a abrir «Dispositivos USB» para desconectar.
+19518=Error en la operación USB. Comprueba el dispositivo y actualiza la lista.

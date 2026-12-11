@@ -1,4 +1,4 @@
-# WSA-Next © 2026 Marek Wesołowski - wesmar
+﻿# WSA-Next © 2026 Marek Wesołowski - wesmar
 #Requires -Version 7.0
 <#
 .SYNOPSIS
@@ -29,10 +29,6 @@
 .PARAMETER SignScript
     Signs WSA-Next.msi with the publisher's certificate (a private script, not in this repository).
 
-.PARAMETER WithUsb
-    Include the opt-in x64 USB components staged by src\usb\publish.ps1. The same files go
-    into the MSI and portable zip. This does not install usbipd or its drivers.
-
 .PARAMETER AllowUnsigned
     Test builds: accept an unsigned bin\WSA-Next.exe. Official packages carry a signed executable.
 
@@ -43,7 +39,6 @@
 param(
     [string]$SignScript,
     [switch]$AllowUnsigned,
-    [switch]$WithUsb,
     # x64 by default. ARM64 (a test build for Windows on ARM, only when asked for): packages
     # bin\arm64\WSA-Next.exe (.\build.ps1 -Platform ARM64) as bin\arm64\WSA-Next-arm64.msi / .zip.
     [ValidateSet('x64', 'ARM64')][string]$Platform = 'x64'
@@ -79,21 +74,6 @@ if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine) { throw "$exePath is
 $exeSignature = Get-AuthenticodeSignature -LiteralPath $exePath
 if ($exeSignature.Status -ne 'Valid' -and -not $AllowUnsigned) {
     throw "$exePath is not signed ($($exeSignature.Status)). Sign it first, or pass -AllowUnsigned for a test build."
-}
-$usbFiles = @()
-if ($WithUsb) {
-    if ($arm64) { throw 'USB currently requires Windows x64.' }
-    $usbFiles = foreach ($name in 'WsaUsb.dll', 'WsaUsbHost.exe', 'WsaUsbHost-COPYING.md', 'attach', 'usbip-core.ko', 'vhci-hcd.ko',
-                                 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll') {
-        $file = Get-Item -LiteralPath (Join-Path $bin "USB\$name")
-        if (!$AllowUnsigned -and $name -in 'WsaUsb.dll', 'WsaUsbHost.exe') {
-            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
-            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Thumbprint -ne $exeSignature.SignerCertificate.Thumbprint) {
-                throw "The USB module and exporter must be signed by the WSA-Next publisher: $name"
-            }
-        }
-        $file
-    }
 }
 $fileVersion = [version](Get-Item -LiteralPath $exePath).VersionInfo.FileVersion
 $productVersion = '{0}.{1}.{2}' -f $fileVersion.Major, $fileVersion.Minor, $fileVersion.Build  # MSI compares three fields
@@ -197,10 +177,6 @@ try {
     foreach ($lng in $lngFiles) {
         $id = ($lng.BaseName -replace '[^A-Za-z0-9]', '_')
         $files.Add([pscustomobject]@{ Key = "Lng_$id"; Component = "CompLng_$id"; Directory = 'LANGDIR'; Name = $lng.Name; Source = $lng.FullName; Version = $null })
-    }
-    foreach ($usb in $usbFiles) {
-        $id = $usb.Name -replace '[^A-Za-z0-9]', '_'
-        $files.Add([pscustomobject]@{ Key = "Usb_$id"; Component = "CompUsb_$id"; Directory = 'USBDIR'; Name = $usb.Name; Source = $usb.FullName; Version = $null })
     }
     $cabFiles = Join-Path $stage 'cab'
     New-Item -ItemType Directory -Path $cabFiles -Force | Out-Null
@@ -336,7 +312,6 @@ try {
     Insert $db 'Directory' $dirColumns @('ProgramFiles64Folder', 'TARGETDIR', '.')
     Insert $db 'Directory' $dirColumns @('INSTALLDIR', 'ProgramFiles64Folder', 'WSA-Next')
     Insert $db 'Directory' $dirColumns @('LANGDIR', 'INSTALLDIR', 'language')
-    if ($WithUsb) { Insert $db 'Directory' $dirColumns @('USBDIR', 'INSTALLDIR', 'USB') }
     Insert $db 'Directory' $dirColumns @('ProgramMenuFolder', 'TARGETDIR', '.')
     Insert $db 'Directory' $dirColumns @('DesktopFolder', 'TARGETDIR', '.')
 
@@ -705,10 +680,6 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $zipStage 'language') -Force | Out-Null
     Copy-Item -LiteralPath $exePath, $licensePath -Destination $zipStage
     foreach ($lng in $lngFiles) { Copy-Item -LiteralPath $lng.FullName -Destination (Join-Path $zipStage 'language') }
-    if ($WithUsb) {
-        $usbDir = New-Item -ItemType Directory -Path (Join-Path $zipStage 'USB')
-        foreach ($usb in $usbFiles) { Copy-Item -LiteralPath $usb.FullName -Destination $usbDir.FullName }
-    }
     Compress-Archive -Path (Join-Path $zipStage '*') -DestinationPath $zipPath -CompressionLevel Optimal
 
     foreach ($out in $msiPath, $zipPath) {

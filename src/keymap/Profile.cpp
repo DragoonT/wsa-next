@@ -73,11 +73,25 @@ Result<unsigned> KeyOf(const Json::Value& value, std::wstring_view what) {
     return key;
 }
 
+// A tap's, a swipe's or a skill's key, maybe with Ctrl and Shift ("Ctrl+Q").
+Result<Chord> ChordOf(const Json::Value& value, std::wstring_view what) {
+    const auto name = value.String();
+    const Chord chord = name ? ChordFromName(*name) : Chord{};
+    if (!chord.key) return Fail(std::format(L"{}: unknown key \"{}\"", what, name.value_or(L"")));
+    return chord;
+}
+
 }  // namespace
 
 bool Profile::Looks() const noexcept {
     return std::ranges::any_of(controls, [](const Control& c) { return c.kind == ControlKind::Look; });
 }
+
+bool Keyed(const Control& control) noexcept {
+    return control.kind == ControlKind::Tap || control.kind == ControlKind::Swipe || control.kind == ControlKind::Skill;
+}
+
+bool HasKeys(const Control& joystick) noexcept { return joystick.up || joystick.left || joystick.down || joystick.right; }
 
 bool Profile::Moba() const noexcept {
     return std::ranges::any_of(controls, [](const Control& c) {
@@ -115,7 +129,38 @@ std::wstring KeyName(unsigned key) {
     return {};
 }
 
+bool ModifierKey(unsigned key) noexcept {
+    return key == VK_CONTROL || key == VK_LCONTROL || key == VK_RCONTROL || key == VK_SHIFT || key == VK_LSHIFT || key == VK_RSHIFT;
+}
+
+Chord ChordFromName(std::wstring_view name) {
+    Chord chord;
+    for (;;) {
+        const auto plus = name.find(L'+');
+        if (plus == std::wstring_view::npos) break;
+        const std::wstring_view part = name.substr(0, plus);
+        const auto is = [&part](const wchar_t* word) { return _wcsnicmp(word, part.data(), part.size()) == 0 && word[part.size()] == L'\0'; };
+        const unsigned mod = is(L"Ctrl") ? kCtrl : is(L"Shift") ? kShift : 0;
+        if (!mod || (chord.mods & mod)) return {};
+        chord.mods |= mod;
+        name.remove_prefix(plus + 1);
+    }
+    chord.key = KeyFromName(name);
+    // A combination is Ctrl or Shift with another key: "Ctrl+Shift" alone is two modifiers.
+    if (chord.mods && ModifierKey(chord.key)) return {};
+    return chord;
+}
+
+std::wstring ChordName(unsigned key, unsigned mods) {
+    std::wstring name = KeyName(key);
+    if (name.empty()) return name;
+    if (mods & kShift) name.insert(0, L"Shift+");
+    if (mods & kCtrl) name.insert(0, L"Ctrl+");
+    return name;
+}
+
 bool KeyMatches(unsigned profileKey, unsigned hookKey) noexcept {
+    if (!profileKey) return false;  // a joystick's key that is not there
     if (profileKey == hookKey) return true;
     switch (profileKey) {
     case VK_SHIFT: return hookKey == VK_LSHIFT || hookKey == VK_RSHIFT;
@@ -158,9 +203,10 @@ Result<Profile> ParseProfile(std::string_view utf8) {
         if (!at) return Fail(at.error());
         control.at = *at;
         if (type == L"tap") {
-            auto key = KeyOf(item[L"key"], std::format(L"control {}", i + 1));
+            auto key = ChordOf(item[L"key"], std::format(L"control {}", i + 1));
             if (!key) return Fail(key.error());
-            control.key = *key;
+            control.key = key->key;
+            control.mods = key->mods;
             if (item[L"duration"].kind() != Json::Value::Kind::Null) {
                 const auto d = item[L"duration"].Double();
                 if (!d || *d < 0 || (*d > 0 && *d < kMinTapDurationMs) || *d > kMaxDurationMs)
@@ -169,9 +215,10 @@ Result<Profile> ParseProfile(std::string_view utf8) {
             }
         } else if (type == L"swipe") {
             control.kind = ControlKind::Swipe;
-            auto key = KeyOf(item[L"key"], std::format(L"control {}", i + 1));
+            auto key = ChordOf(item[L"key"], std::format(L"control {}", i + 1));
             if (!key) return Fail(key.error());
-            control.key = *key;
+            control.key = key->key;
+            control.mods = key->mods;
             const auto tx = item[L"toX"].Double(), ty = item[L"toY"].Double();
             if (!tx || !ty || *tx < 0 || *tx > 1 || *ty < 0 || *ty > 1)
                 return Fail(std::format(L"control {}: toX and toY from 0 to 1", i + 1));
@@ -185,11 +232,15 @@ Result<Profile> ParseProfile(std::string_view utf8) {
             }
         } else if (type == L"joystick") {
             control.kind = ControlKind::Joystick;
-            const auto& keys = item[L"keys"].Items();
-            if (!keys.empty()) {
-                if (keys.size() != 4) return Fail(std::format(L"control {}: a joystick has four keys (up, left, down, right)", i + 1));
+            // No "keys": W, A, S, D. An empty list: none (a MOBA joystick the mouse walks); "" one not there.
+            if (item[L"keys"].kind() != Json::Value::Kind::Null) {
+                const auto& keys = item[L"keys"].Items();
+                if (!item[L"keys"].IsArray() || (!keys.empty() && keys.size() != 4))
+                    return Fail(std::format(L"control {}: a joystick has four keys (up, left, down, right) or none", i + 1));
                 unsigned* const targets[] = {&control.up, &control.left, &control.down, &control.right};
                 for (std::size_t k = 0; k < 4; ++k) {
+                    *targets[k] = 0;
+                    if (keys.empty() || keys[k].String().value_or(L"x").empty()) continue;
                     auto key = KeyOf(keys[k], std::format(L"control {}", i + 1));
                     if (!key) return Fail(key.error());
                     *targets[k] = *key;
@@ -206,9 +257,10 @@ Result<Profile> ParseProfile(std::string_view utf8) {
             }
         } else if (type == L"skill") {
             control.kind = ControlKind::Skill;
-            auto key = KeyOf(item[L"key"], std::format(L"control {}", i + 1));
+            auto key = ChordOf(item[L"key"], std::format(L"control {}", i + 1));
             if (!key) return Fail(key.error());
-            control.key = *key;
+            control.key = key->key;
+            control.mods = key->mods;
             control.radius = kDefaultSkillRadius;
             if (item[L"radius"].kind() != Json::Value::Kind::Null) {
                 const auto r = item[L"radius"].Double();
@@ -250,22 +302,22 @@ std::string WriteProfile(const Profile& profile) {
     for (const Control& c : profile.controls) {
         Json::Object item{{L"type", KindName(c.kind)}, {L"x", Json::Value::Real(c.at.x)}, {L"y", Json::Value::Real(c.at.y)}};
         if (c.kind == ControlKind::Tap) {
-            item[L"key"] = KeyName(c.key);
+            item[L"key"] = ChordName(c.key, c.mods);
             if (c.durationMs > 0) item[L"duration"] = static_cast<std::uint64_t>(c.durationMs);
         }
         if (c.kind == ControlKind::Swipe) {
-            item[L"key"] = KeyName(c.key);
+            item[L"key"] = ChordName(c.key, c.mods);
             item[L"toX"] = Json::Value::Real(c.to.x);
             item[L"toY"] = Json::Value::Real(c.to.y);
             item[L"duration"] = static_cast<std::uint64_t>(c.durationMs > 0 ? c.durationMs : kDefaultSwipeMs);
         }
         if (c.kind == ControlKind::Joystick) {
-            item[L"keys"] = Json::Array{KeyName(c.up), KeyName(c.left), KeyName(c.down), KeyName(c.right)};
+            item[L"keys"] = HasKeys(c) ? Json::Array{KeyName(c.up), KeyName(c.left), KeyName(c.down), KeyName(c.right)} : Json::Array{};
             item[L"radius"] = Json::Value::Real(c.radius);
             if (c.walk) item[L"walk"] = KeyName(c.walk);
         }
         if (c.kind == ControlKind::Skill) {
-            item[L"key"] = KeyName(c.key);
+            item[L"key"] = ChordName(c.key, c.mods);
             item[L"radius"] = Json::Value::Real(c.radius);
             item[L"range"] = Json::Value::Real(c.range);
         }
