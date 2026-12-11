@@ -90,7 +90,7 @@ bool SameControl(const Control& a, const Control& b) noexcept {
 
 bool SameProfile(const Profile& a, const Profile& b) noexcept {
     return a.package == b.package && a.toggle == b.toggle && a.freeCursor == b.freeCursor && a.hints == b.hints &&
-           a.hero.x == b.hero.x && a.hero.y == b.hero.y && a.walkSpeed == b.walkSpeed &&
+           a.hero.x == b.hero.x && a.hero.y == b.hero.y && a.walkSpeed == b.walkSpeed && a.perspective == b.perspective &&
            std::ranges::equal(a.controls, b.controls, SameControl);
 }
 
@@ -126,6 +126,8 @@ struct Overlay::Impl {
     bool draggingEnd = false;  // true while dragging a Swipe control's arrow endpoint
     bool heroChosen = false;   // the hero's figure is chosen (selected is -1 then)
     bool draggingHero = false, draggingRange = false;  // the hero's figure; the chosen skill's range handle
+    bool draggingSlant = false;                        // the handle of the camera's slant (Profile::perspective)
+    int aiming = -1;                                   // in play: the skill whose key is held, its range shown
     POINT dragFrom{};
     Point dragOrigin, dragEndOrigin;
     bool dragMoved = false, wasSelected = false;
@@ -170,6 +172,10 @@ struct Overlay::Impl {
 
     void Ring(D2D1_POINT_2F at, float radius, D2D1_COLOR_F c, float width) {
         target->DrawEllipse(D2D1::Ellipse(at, radius, radius), Brush(c), width);
+    }
+
+    void Oval(D2D1_POINT_2F at, D2D1_SIZE_F radii, D2D1_COLOR_F c, float width) {
+        target->DrawEllipse(D2D1::Ellipse(at, radii.width, radii.height), Brush(c), width);
     }
 
     // A tap's shape: a disc, or a pill when its key's name is long ("Space").
@@ -326,20 +332,35 @@ struct Overlay::Impl {
 
     float HeroRadius() const noexcept { return fonts.F(24); }
 
-    // The chosen skill's range around the hero, with a handle that changes it.
+    // A skill's range around the hero: an oval, as the camera's slant squashes the ground (#166).
+    D2D1_SIZE_F RangeRadii(const Profile& p, const Control& skill) const noexcept {
+        const float across = static_cast<float>(skill.range) * H();
+        return {across, across * static_cast<float>(p.perspective)};
+    }
+
+    // The chosen skill's range has two handles: the green one at its side sets how far the skill
+    // reaches, the white one at its top (its bottom near the top edge) the slant of every skill.
     D2D1_POINT_2F RangeHandle(const Control& skill) const noexcept {
         const D2D1_POINT_2F hero = Pos(edit->hero);
-        const float range = static_cast<float>(skill.range) * H();
-        return {hero.x + range <= W() - fonts.F(8) ? hero.x + range : hero.x - range, hero.y};
+        const float across = RangeRadii(*edit, skill).width;
+        return {hero.x + across <= W() - fonts.F(8) ? hero.x + across : hero.x - across, hero.y};
+    }
+
+    D2D1_POINT_2F SlantHandle(const Control& skill) const noexcept {
+        const D2D1_POINT_2F hero = Pos(edit->hero);
+        const float depth = RangeRadii(*edit, skill).height;
+        return {hero.x, hero.y - depth >= fonts.F(8) ? hero.y - depth : hero.y + depth};
     }
 
     void DrawRange(Canvas& c, const Control& skill) {
         D2D1_COLOR_F green = kGreen;
         green.a = 0.8f;
-        Ring(Pos(edit->hero), static_cast<float>(skill.range) * H(), green, fonts.F(1.6f));
-        const D2D1_POINT_2F handle = RangeHandle(skill);
+        Oval(Pos(edit->hero), RangeRadii(*edit, skill), green, fonts.F(1.6f));
+        const D2D1_POINT_2F handle = RangeHandle(skill), slant = SlantHandle(skill);
         c.Circle(handle, fonts.F(7), kGreen);
         Ring(handle, fonts.F(7), Ui::White(1), fonts.F(1.2f));
+        c.Circle(slant, fonts.F(7), Ui::White(1));
+        Ring(slant, fonts.F(7), kGreen, fonts.F(1.6f));
     }
 
     void LayoutToolbar(Canvas& c) {
@@ -420,14 +441,16 @@ struct Overlay::Impl {
         return {};
     }
 
-    // A second line of help for the chosen control, under the first; empty when there is none.
-    std::wstring MoreHelp() const {
+    // More lines of help for the chosen control, under the first.
+    std::vector<std::wstring> MoreHelp() const {
         if (heroChosen || selected < 0) return {};
         const Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
-        if (Keyed(ctl)) return Text::Get(IDS_KM_CHORD_HELP);
-        if (ctl.kind == ControlKind::Joystick && ctl.walk && assign < 0)
-            return Text::Get(HasKeys(ctl) ? IDS_KM_JOYSTICK_HELP : IDS_KM_WALK_KEYS_HELP);
-        return {};
+        std::vector<std::wstring> more;
+        if (ctl.kind == ControlKind::Skill) more.push_back(Text::Format(IDS_KM_SLANT_HELP, std::format(L"{:.2f}", edit->perspective)));
+        if (Keyed(ctl)) more.push_back(Text::Get(IDS_KM_CHORD_HELP));
+        else if (ctl.kind == ControlKind::Joystick && ctl.walk && assign < 0)
+            more.push_back(Text::Get(HasKeys(ctl) ? IDS_KM_JOYSTICK_HELP : IDS_KM_WALK_KEYS_HELP));
+        return more;
     }
 
     void DrawEditor(Canvas& c) {
@@ -442,7 +465,7 @@ struct Overlay::Impl {
         DrawToolbar(c);
         // What the chosen control does, maybe a second line about it, then the editor's keys.
         std::vector<std::wstring> lines{HelpText()};
-        if (std::wstring more = MoreHelp(); !more.empty()) lines.push_back(std::move(more));
+        for (std::wstring& more : MoreHelp()) lines.push_back(std::move(more));
         lines.push_back(Text::Format(IDS_KM_KEYS, KeyLabel(edit->toggle), kEditorKeys));
         const float lineHeight = fonts.F(22);
         float width = 0;
@@ -467,6 +490,13 @@ struct Overlay::Impl {
         c.Fill({0, 0, W(), H()}, Ui::Black(2.0f / 255));
         if (play.hints) {
             for (const Control& ctl : play.controls) DrawControl(c, ctl, 0.6f, false);
+            // The held skill's range, to compare with the circle the game draws around the hero.
+            if (aiming >= 0 && static_cast<std::size_t>(aiming) < play.controls.size() &&
+                play.controls[static_cast<std::size_t>(aiming)].kind == ControlKind::Skill) {
+                D2D1_COLOR_F green = kGreen;
+                green.a = 0.6f;
+                Oval(Pos(play.hero), RangeRadii(play, play.controls[static_cast<std::size_t>(aiming)]), green, fonts.F(1.6f));
+            }
         }
     }
 
@@ -541,6 +571,7 @@ struct Overlay::Impl {
         bool endHandle = false;
         bool hero = false;   // the hero's figure (index -1)
         bool range = false;  // the chosen skill's range handle (index: the skill)
+        bool slant = false;  // the chosen skill's slant handle (index: the skill)
     };
 
     Hit HitControl(D2D1_POINT_2F p) {
@@ -549,9 +580,11 @@ struct Overlay::Impl {
             const float dx = p.x - at.x, dy = p.y - at.y;
             return dx * dx + dy * dy <= reach * reach;
         };
-        if (selected >= 0 && edit->controls[static_cast<std::size_t>(selected)].kind == ControlKind::Skill &&
-            within(RangeHandle(edit->controls[static_cast<std::size_t>(selected)]), fonts.F(11)))
-            return {selected, false, false, true};
+        if (selected >= 0 && edit->controls[static_cast<std::size_t>(selected)].kind == ControlKind::Skill) {
+            const Control& skill = edit->controls[static_cast<std::size_t>(selected)];
+            if (within(RangeHandle(skill), fonts.F(11))) return {selected, false, false, true, false};
+            if (within(SlantHandle(skill), fonts.F(11))) return {selected, false, false, false, true};
+        }
         if (edit->Moba() && within(Pos(edit->hero), HeroRadius())) return {-1, false, true, false};
         // Check swipe arrow endpoints first so grabbing the tip always works even on short swipes.
         const float tipReach = fonts.F(13);
@@ -695,7 +728,7 @@ struct Overlay::Impl {
         }
         edit.reset();
         selected = assign = dragging = -1;
-        draggingEnd = heroChosen = draggingHero = draggingRange = false;
+        draggingEnd = heroChosen = draggingHero = draggingRange = draggingSlant = false;
         if (GetCapture() == hwnd) ReleaseCapture();
         mode = Mode::Hidden;
         if (hwnd) ShowWindow(hwnd, SW_HIDE);
@@ -709,7 +742,7 @@ struct Overlay::Impl {
             return true;
         case WM_SETCURSOR:  // none while the mouse looks around
             SetCursor(mode == Mode::Play && looking ? nullptr
-                                                    : LoadCursorW(nullptr, dragging >= 0 || draggingHero || draggingRange ? IDC_SIZEALL : IDC_ARROW));
+                                                    : LoadCursorW(nullptr, dragging >= 0 || draggingHero || draggingRange || draggingSlant ? IDC_SIZEALL : IDC_ARROW));
             result = TRUE;
             return true;
         case WM_MOUSEWHEEL:
@@ -732,7 +765,7 @@ struct Overlay::Impl {
                 }
             }
             const Hit hit = target ? HitControl(p) : Hit{};
-            if (hit.hero || hit.range) {  // the hero's figure, or the chosen skill's range: dragged
+            if (hit.hero || hit.range || hit.slant) {  // the hero's figure, or the chosen skill's range: dragged
                 if (hit.hero) {
                     selected = assign = -1;
                     heroChosen = true;
@@ -740,6 +773,7 @@ struct Overlay::Impl {
                 }
                 draggingHero = hit.hero;
                 draggingRange = hit.range;
+                draggingSlant = hit.slant;
                 dragFrom = pt;
                 dragMoved = false;
                 SetCapture(hwnd);
@@ -764,7 +798,7 @@ struct Overlay::Impl {
             return true;
         }
         case WM_MOUSEMOVE: {
-            if (dragging < 0 && !draggingHero && !draggingRange) return true;
+            if (dragging < 0 && !draggingHero && !draggingRange && !draggingSlant) return true;
             if (!dragMoved && std::abs(pt.x - dragFrom.x) + std::abs(pt.y - dragFrom.y) < fonts.S(4)) return true;
             dragMoved = true;
             if (draggingHero) {
@@ -773,11 +807,20 @@ struct Overlay::Impl {
                 Render();
                 return true;
             }
-            if (draggingRange) {  // the range is the handle's distance from the hero
+            if (draggingRange) {  // the range is the handle's distance from the hero on the ground
                 if (selected >= 0) {
                     const D2D1_POINT_2F hero = Pos(edit->hero);
+                    const double ground = std::hypot(p.x - hero.x, (p.y - hero.y) / edit->perspective);
                     edit->controls[static_cast<std::size_t>(selected)].range =
-                        std::clamp(std::hypot(p.x - hero.x, p.y - hero.y) / static_cast<double>(H()), kMinSkillRange, kMaxSkillRange);
+                        std::clamp(ground / static_cast<double>(H()), kMinSkillRange, kMaxSkillRange);
+                }
+                Render();
+                return true;
+            }
+            if (draggingSlant) {  // the slant is how far up the handle is, against the range across
+                if (selected >= 0) {
+                    const double across = edit->controls[static_cast<std::size_t>(selected)].range * static_cast<double>(H());
+                    edit->perspective = std::clamp(std::abs(p.y - Pos(edit->hero).y) / across, kMinPerspective, kMaxPerspective);
                 }
                 Render();
                 return true;
@@ -805,8 +848,8 @@ struct Overlay::Impl {
             return true;
         }
         case WM_LBUTTONUP: {
-            if (draggingHero || draggingRange) {
-                draggingHero = draggingRange = false;
+            if (draggingHero || draggingRange || draggingSlant) {
+                draggingHero = draggingRange = draggingSlant = false;
                 ReleaseCapture();
                 Render();
                 return true;
@@ -863,8 +906,9 @@ Overlay::Overlay(std::function<void(std::optional<Profile>)> done) : m(std::make
 
 Overlay::~Overlay() = default;
 
-void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold) {
-    if (m->mode == Mode::Play && m->game == game && m->enabled == enabled && m->looking == looking &&
+void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold, int aiming) {
+    if (!profile.hints || !profile.Moba()) aiming = -1;  // nothing would show it
+    if (m->mode == Mode::Play && m->game == game && m->enabled == enabled && m->looking == looking && m->aiming == aiming &&
         (!looking || (m->hold.x == hold.x && m->hold.y == hold.y)) && SameProfile(m->play, profile))
         return;  // nothing that shows changed
     const bool cursorChanged = m->looking != looking;
@@ -874,6 +918,7 @@ void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled,
     m->enabled = enabled;
     m->looking = looking;
     m->hold = hold;
+    m->aiming = aiming;
     m->Render();
     // The cursor rests on the overlay and the hook keeps it still: no WM_SETCURSOR would come.
     if (cursorChanged && enabled) SetCursor(looking ? nullptr : LoadCursorW(nullptr, IDC_ARROW));
@@ -889,7 +934,7 @@ void Overlay::Edit(const GameWindow& game, Profile profile) {
     profile.package = game.package;
     m->edit = std::move(profile);
     m->selected = m->assign = m->dragging = -1;
-    m->draggingEnd = m->heroChosen = m->draggingHero = m->draggingRange = false;
+    m->draggingEnd = m->heroChosen = m->draggingHero = m->draggingRange = m->draggingSlant = false;
     m->game = game;
     m->mode = Mode::Edit;
     m->looking = false;

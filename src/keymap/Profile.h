@@ -17,7 +17,7 @@
 // button that walks the hero to the cursor, and skills aimed with the mouse. Their joystick has no
 // keys unless the player gives it some ("keys": [] or none of them; "" for one that is not there):
 //
-//   { ..., "heroX": 0.5, "heroY": 0.5, "walkSpeed": 0.5,
+//   { ..., "heroX": 0.5, "heroY": 0.5, "walkSpeed": 0.5, "perspective": 0.6,
 //     "controls": [
 //       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "keys": [], "walk": "RButton" },
 //       { "type": "skill", "key": "Q", "x": 0.80, "y": 0.85, "radius": 0.1, "range": 0.4 },
@@ -26,6 +26,10 @@
 // Positions are fractions of the game's part of the window (0 to 1 across and down), so they
 // follow it when the window is moved or resized; a joystick's or a skill's radius and a skill's
 // range are fractions of its height, the walking speed is in game heights a second.
+//
+// A MOBA's camera looks at the ground at a slant, so a circle on the ground is an oval on screen:
+// "perspective" is its height over its width (1: seen from straight above). Skills and walking aim
+// on the ground through it, so a skill lands under the cursor and not off to the side (#166).
 #pragma once
 #include "support/Common.h"
 #include <filesystem>
@@ -59,6 +63,10 @@ constexpr double kDefaultSkillRange = 0.4;   // how far from the hero the cursor
 constexpr double kDefaultWalkSpeed = 0.5;    // game heights a second: how long a click walks the hero
 constexpr double kMinWalkSpeed = 0.05, kMaxWalkSpeed = 5.0;
 constexpr double kMinSkillRange = 0.05, kMaxSkillRange = 1.5;
+// Honor of Kings measured from #166's screenshots (a cursor at 49 degrees cast at 33); mobile MOBAs
+// tilt their cameras alike. Profiles from before #166 get it too: they aimed as if seen from above.
+constexpr double kDefaultPerspective = 0.6;
+constexpr double kMinPerspective = 0.3, kMaxPerspective = 1.0;
 // The modifiers a tap's, a swipe's or a skill's key is pressed with (Control::mods).
 constexpr unsigned kCtrl = 1, kShift = 2;
 
@@ -83,6 +91,7 @@ struct Profile {
     bool hints = true;           // the controls are drawn over the game
     Point hero{0.5, 0.5};        // where the game keeps the player's hero: walking and skills aim from it
     double walkSpeed = kDefaultWalkSpeed;
+    double perspective = kDefaultPerspective;  // a ground circle's height over its width on screen
     std::vector<Control> controls;
 
     bool Looks() const noexcept;  // has a Look control

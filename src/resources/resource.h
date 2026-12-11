@@ -616,4 +616,5 @@
 #define IDS_KM_WALK_HELP                 19425
 #define IDS_KM_CHORD_HELP                19426
 #define IDS_KM_WALK_KEYS_HELP            19427
+#define IDS_KM_SLANT_HELP                19428
 #endif

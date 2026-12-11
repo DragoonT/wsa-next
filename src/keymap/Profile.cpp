@@ -194,6 +194,12 @@ Result<Profile> ParseProfile(std::string_view utf8) {
             return Fail(std::format(L"walkSpeed from {} to {}", kMinWalkSpeed, kMaxWalkSpeed));
         profile.walkSpeed = *speed;
     }
+    if ((*json)[L"perspective"].kind() != Json::Value::Kind::Null) {
+        const auto ratio = (*json)[L"perspective"].Double();
+        if (!ratio || *ratio < kMinPerspective || *ratio > kMaxPerspective)
+            return Fail(std::format(L"perspective from {} to {}", kMinPerspective, kMaxPerspective));
+        profile.perspective = *ratio;
+    }
     const auto& items = (*json)[L"controls"].Items();
     for (std::size_t i = 0; i < items.size(); ++i) {
         const Json::Value& item = items[i];
@@ -335,6 +341,7 @@ std::string WriteProfile(const Profile& profile) {
         root[L"heroX"] = Json::Value::Real(profile.hero.x);
         root[L"heroY"] = Json::Value::Real(profile.hero.y);
         root[L"walkSpeed"] = Json::Value::Real(profile.walkSpeed);
+        root[L"perspective"] = Json::Value::Real(profile.perspective);
     }
     root[L"controls"] = std::move(controls);
     return Json::Write(root);

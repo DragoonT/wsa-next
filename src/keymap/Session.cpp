@@ -82,12 +82,14 @@ void ShowOverlay(Session& s) {
     std::optional<GameWindow> game;
     std::optional<Profile> profile;
     bool enabled = false;
+    int aiming = -1;
     {
         const std::lock_guard guard(s.lock);
         game = s.game;
         if (s.mapper) {
             profile = s.mapper->profile();
             enabled = s.mapper->Enabled();
+            aiming = s.mapper->AimingSkill();
         }
     }
     if (s.overlay->Editing()) {
@@ -95,7 +97,7 @@ void ShowOverlay(Session& s) {
         else s.overlay->Hide();
         return;
     }
-    if (game && profile) s.overlay->Play(*game, *profile, enabled, s.holding, s.hold);
+    if (game && profile) s.overlay->Play(*game, *profile, enabled, s.holding, s.hold, aiming);
     else s.overlay->Hide();
 }
 

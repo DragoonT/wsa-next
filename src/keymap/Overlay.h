@@ -27,7 +27,8 @@ public:
     Overlay& operator=(const Overlay&) = delete;
 
     // In play over `game`. `looking`: the cursor is held at `hold` (screen) for the look finger.
-    void Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold);
+    // `aiming`: the skill whose key is held (its control's index, -1: none), its range drawn.
+    void Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold, int aiming);
     void Hide();
 
     // The editor for `profile` over `game`; Follow moves it with the game (or shows it again).

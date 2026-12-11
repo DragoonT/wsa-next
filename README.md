@@ -226,7 +226,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (from 0.3.7, x64; ARM64 as a preview: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
-| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
+| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 
@@ -635,8 +635,12 @@ flowchart LR
   mouse button (the right one by default) walk the hero on the joystick: hold it and the hero
   follows the cursor, click and the hero walks to where you clicked. A figure in the editor goes
   onto your hero, and the wheel over it sets how far a click walks. **+ Skill** goes on a skill's
-  button: its key aims from the hero towards the cursor, and the skill casts when you let go. A
-  green dot sets the skill's reach. The same button can walk and hit: put a tap on it too, over
+  button: its key aims from the hero towards the cursor, and the skill casts when you let go.
+  Around the hero the skill's range is an oval, because the game's camera looks at the ground at a
+  slant and squashes its depth: the green dot sets the skill's reach, the white one the slant for
+  every skill. Fit the oval once to the circle the game draws around the hero while you hold a
+  skill (with hints on the oval shows in play too), and skills and walking aim on the ground,
+  landing under the cursor (#166). The same button can walk and hit: put a tap on it too, over
   the attack button. The joystick **+ MOBA** adds has no keys, so letters stay free for items and
   spells; choose it and press four keys if the game walks with WASD too, and they take over while
   held.
@@ -877,7 +881,8 @@ module too. This set was checked on an x64 release (December 2026):
   before WSA-Next can talk to Android, `wsa-kernelsu` holds KernelSU-Next off by itself: after two
   starts in a row that loaded the module and did not reach boot-completed, the next one goes on
   without it (`wsa-kernelsu: ... held` in the kernel log). Turn the mode off and on in WSA-Next to
-  try again.
+  try again. A start that Android shuts down on purpose does not count: WSA-Next restarts Android
+  when you change a setting, even in the middle of a start.
 
 ### Uninstalling
 
@@ -1233,6 +1238,7 @@ where possible.
 | `system/core` 0002 tombstoned: named temporary files | `/data/tombstones` is a virtiofs share without `O_TMPFILE`; Android 15 tombstoned aborted on every crash, so no crash report reached Windows. |
 | `system/core` 0003 tombstoned: named temporary file on any `O_TMPFILE` failure | WSA's virtiofs shares answer `O_TMPFILE` with `EIO`, not `EOPNOTSUPP`, so 0002 did not take effect and tombstoned still aborted on every native crash. |
 | `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
+| `external/icu` 0001 32-bit ARM: abort without `std::__libcpp_verbose_abort` | Used only for the 32-bit ARM ICU that replaces Houdini's (#164): a failed libc++ check in `libicuuc` called `std::__libcpp_verbose_abort`, which Houdini's Android 13 libc++ does not export, so the guest linker could not load `libicuuc`. On 32-bit ARM those checks now abort without a message; no other architecture changes. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
 | `frameworks/native` 0002 SurfaceFlinger: no present fences without a sync framework | WSA declares `ro.surface_flinger.running_without_sync_framework=true`: its composer returns no present fences. Android 15 decides whether present fences are reliable from a composer capability only, so every frame logged `trackPendingFrame: Invalid present fence` (about 60 lines a second) and apps were told display present times exist. Without a sync framework they are now treated as unreliable, as older SurfaceFlinger versions (`DispSync`) did. |
 | `frameworks/base` 0001 StorageManager: no project quota on virtiofs | Quota ioctls fail on the Windows folder share. |
@@ -1280,6 +1286,8 @@ where possible.
 | `frameworks/base` 0014 input: WSA's mouse events come from Microsoft's touch screen, with `frameworks/native` 0006 | WSA turns the Windows mouse into injected touches, hover and wheel events, and since Android 13 every injected event carries the device id of no device. Apps that take input only from a real device ignored every click: WhatsApp Business at registration. All pointer events of WSA's input bridge (`com.microsoft.windows.userapp`) now carry the id of Microsoft's unused `virtual_touchscreen`, so they stay one device as before, and the dispatcher keeps it for them only. Other injectors, keys and other sources are unchanged. |
 | `frameworks/base` 0015 WM: check a transition again after a pause timeout | Closing an app's window in Windows removes its task, and the CLOSE transition does not count the closing activity as ready while it pauses. A busy app (Microsoft Edge, translated from ARM, among others) did not answer the pause, and after the 500 ms pause timeout nothing asked for a layout, so the transition waited for its 5 s sync timeout and held the transitions queued behind it. A layout is now requested when a pause completes for an activity in a sync. WsaSystemUI also removes the Windows window as soon as the task is being removed, instead of after Android destroyed its activities (up to 10 s more for an app that does not answer). |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
+| `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
+| `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
 | `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 
 ## Device configuration notes
@@ -1669,7 +1677,9 @@ ARM64 translator (berberis) as shipped in the official **Android 16** emulator i
 (`x86_64-36_r07`). The Android 15 images carry `ndk_translation` 0.2.3, which hands
 translated code the runtime's own `JNIEnv`; apps that replace JNI functions in it
 (Edge replaces `FindClass`) then crash the Java runtime. The Android 16 build gives
-translated code its own copy, and every host library it needs is present in Android 15.
+translated code its own copy, and every host library it needs is present in Android 15. The API
+of each library the translator proxies to the host matches ours except for functions new in
+Android 16 (API 36), which apps call only after checking the Android version.
 
 * 64-bit ARM: `ro.dalvik.vm.native.bridge=libndk_translation.so` (product property,
   overriding the vendor's Houdini setting), guest libraries in `/system/lib64/arm64`,
@@ -1679,6 +1689,19 @@ translated code its own copy, and every host library it needs is present in Andr
   platform's neverallow leaves `init` out).
 * 32-bit ARM: Google ships no 32-bit translator for x86, so `/system/lib/libndk_translation.so`
   points to the vendor's 32-bit Houdini and the ARM entries of `binfmt_misc` stay Houdini's.
+* ICU: the guest libraries of both translators carry the ICU of their own Android, 76 in the
+  Android 16 translator and 72 in WSA's Houdini, while the ICU data of this Android is 75
+  (`icudt75l.dat`). ICU had no data in ARM apps, and apps that load ICU themselves look for the
+  `_75` functions and fail: WCDB's full-text search, and with it TikTok's direct messages (#164).
+  The ICU libraries (`libicuuc`, `libicui18n`, `libicu`, `libandroidicu`) of our own arm64 and
+  32-bit ARM builds of this tree replace them: `vendor/ndk_translation_icu` in
+  `/system/lib64/arm64`, and `vendor/houdini_icu`, which `houdini/houdini_icu.rc` bind-mounts over
+  Houdini's in `/vendor/lib/arm` before zygote starts (`sepolicy/` lets `init` mount over those
+  `same_process_hal_file` files). Both are private build inputs, made with
+  `lunch aosp_arm64-bp1a-userdebug` and `m libicuuc libicui18n libicu libandroidicu`; the 32-bit
+  ones need the `external/icu` patch, and every symbol they import is checked against Houdini's
+  own guest libraries. The other guest libraries use ICU through `libicu` and `libandroidicu`,
+  whose functions carry no version.
 * `libberberis_exec_region.so` is built from AOSP; the guest files are copied as they are
   (`BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES`).
 * `tools/build.sh` patches the translator itself with `tools/patch-ndk-translation.py` (#67).

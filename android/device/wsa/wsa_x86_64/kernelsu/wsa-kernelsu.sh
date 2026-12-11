@@ -21,7 +21,7 @@
 # domain exists once kernelsu.ko is loaded.
 
 STORE=/data/adb/wsa-kernelsu  # manager.apk from WSA-Next, and the flag "enabled"
-STARTS=$STORE/starts          # starts that loaded kernelsu.ko and have not reached boot-completed
+STARTS=$STORE/starts          # starts with kernelsu.ko that neither completed nor shut down
 HELD=$STORE/held              # two such starts in a row: KernelSU-Next is held off
 MODULE=/system_ext/etc/kernelsu/kernelsu.ko
 KSUD=/data/adb/ksud           # where KernelSU-Next and its manager expect ksud
@@ -62,8 +62,10 @@ install_ksud() {
 # Android must not be left unable to start. If the module or a KernelSU module stops two starts in
 # a row before boot-completed (a crash of the VM included), the next start goes on without
 # KernelSU-Next: WSA-Next on Windows could not turn the mode off, because Android takes that switch
-# only once it runs. Turning the mode off and on again in WSA-Next makes the flag anew, newer than
-# the hold, and the next start tries again.
+# only once it runs. A start Android shut down on purpose does not count (wsa-kernelsu.rc, on
+# shutdown): WSA-Next restarts Android when a setting changes, also in the middle of a start.
+# Turning the mode off and on again in WSA-Next makes the flag anew, newer than the hold, and the
+# next start tries again.
 guard() {
     if [ -f $HELD ]; then
         [ $STORE/enabled -nt $HELD ] && rm -f $HELD $STARTS ||

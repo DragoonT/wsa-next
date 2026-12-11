@@ -53,6 +53,8 @@ public:
     void Cursor(Point at) noexcept { m_cursor = at; }
     // The hero walks toward the cursor or a skill aims: frames must follow the cursor's moves.
     bool FollowsCursor() const noexcept;
+    // The skill whose key is held (its control's index), -1 when none: the overlay shows its range.
+    int AimingSkill() const noexcept;
 
     bool Enabled() const noexcept { return m_enabled; }
     // The mouse drives the look finger now: on, the profile has a look control, its key turned
@@ -94,6 +96,12 @@ private:
     const Control* LookControl() const noexcept;
     void UpdateJoystick();
     bool JoystickKeys() const noexcept { return (m_up != m_down) || (m_left != m_right); }
+    // A point's offset from the hero on the ground, in pixels, the depth stretched back by the
+    // profile's perspective; `length` is its distance.
+    struct Ground {
+        double x = 0, y = 0, length = 0;
+    };
+    Ground ToGround(Point at, double width, double height) const noexcept;
     // Where a skill's finger goes for the cursor now, in a game `width` x `height` physical pixels.
     Point Aim(const Control& skill, double width, double height) const noexcept;
 

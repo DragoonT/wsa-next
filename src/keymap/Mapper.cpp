@@ -75,12 +75,27 @@ bool Mapper::FollowsCursor() const noexcept {
     return false;
 }
 
+int Mapper::AimingSkill() const noexcept {
+    if (!m_enabled) return -1;
+    for (std::size_t i = 0; i < m_profile.controls.size(); ++i) {
+        if (m_profile.controls[i].kind == ControlKind::Skill && m_controlHeld[i]) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+Mapper::Ground Mapper::ToGround(Point at, double width, double height) const noexcept {
+    // The camera squashes the ground's depth on screen; stretched back, the offset is the direction
+    // and the distance on the ground, which is what the game's sticks steer (#166).
+    const double perspective = std::clamp(m_profile.perspective, kMinPerspective, kMaxPerspective);
+    const double dx = (at.x - m_profile.hero.x) * width, dy = (at.y - m_profile.hero.y) * height / perspective;
+    return {dx, dy, std::hypot(dx, dy)};
+}
+
 Point Mapper::Aim(const Control& skill, double width, double height) const noexcept {
-    const double dx = (m_cursor.x - m_profile.hero.x) * width, dy = (m_cursor.y - m_profile.hero.y) * height;
-    const double length = std::hypot(dx, dy);
-    if (length < 1.0 || height <= 0 || width <= 0) return skill.at;  // on the hero: the game's own aim
-    const double reach = std::min(1.0, length / (skill.range * height)) * skill.radius * height;
-    return {skill.at.x + dx / length * reach / width, skill.at.y + dy / length * reach / height};
+    const Ground g = ToGround(m_cursor, width, height);
+    if (g.length < 1.0 || height <= 0 || width <= 0) return skill.at;  // on the hero: the game's own aim
+    const double reach = std::min(1.0, g.length / (skill.range * height)) * skill.radius * height;
+    return {skill.at.x + g.x / g.length * reach / width, skill.at.y + g.y / g.length * reach / height};
 }
 
 bool Mapper::Button(unsigned key, bool down, unsigned mods) {
@@ -290,23 +305,20 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
                 m_walkReleased = false;  // the keys walk; a walk button let go meanwhile is forgotten
                 m_walkUntil = 0;
             } else if (c.walk) {
-                const Point& hero = m_profile.hero;
                 if (m_walkReleased) {
                     // A click, or the end of a held walk: on toward that point, as long as the way takes.
                     m_walkReleased = false;
-                    const double dx = (m_walkTo.x - hero.x) * width, dy = (m_walkTo.y - hero.y) * height;
-                    const double length = std::hypot(dx, dy);
-                    if (length >= kWalkDeadZone * height) {
-                        m_walkX = dx / length;
-                        m_walkY = dy / length;
-                        const double seconds = length / height / std::max(m_profile.walkSpeed, kMinWalkSpeed);
+                    const Ground g = ToGround(m_walkTo, width, height);
+                    if (g.length >= kWalkDeadZone * height) {
+                        m_walkX = g.x / g.length;
+                        m_walkY = g.y / g.length;
+                        const double seconds = g.length / height / std::max(m_profile.walkSpeed, kMinWalkSpeed);
                         m_walkUntil = std::max<std::uint64_t>(now + static_cast<std::uint64_t>(seconds * 1000.0), 1);
                     }
                 }
                 if (m_walkHeld) {
-                    const double dx = (m_cursor.x - hero.x) * width, dy = (m_cursor.y - hero.y) * height;
-                    const double length = std::hypot(dx, dy);
-                    if (length >= kWalkDeadZone * height) x = dx / length, y = dy / length;  // otherwise the hero stands
+                    const Ground g = ToGround(m_cursor, width, height);
+                    if (g.length >= kWalkDeadZone * height) x = g.x / g.length, y = g.y / g.length;  // otherwise the hero stands
                 } else if (m_walkUntil != 0 && now >= m_walkUntil) {
                     m_walkUntil = 0;  // there
                 } else if (m_walkUntil != 0) {
