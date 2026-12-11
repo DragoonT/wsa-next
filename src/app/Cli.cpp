@@ -36,6 +36,9 @@
 #include "support/Settings.h"
 #include "support/Text.h"
 #include "telephony/AtModem.h"
+#include "nfc/Bridge.h"
+#include "usb/Device.h"
+#include "usb/DriverBinding.h"
 #include "telephony/Modem.h"
 #include <Windows.h>
 #include <dxgi1_6.h>
@@ -71,9 +74,9 @@ bool IsHelp(std::wstring_view arg) {
 struct Args {
     std::wstring command;
     std::vector<std::wstring> positional;
-    std::wstring source, dir;
+    std::wstring source, dir, usbOp, usbId;
     bool yes = false, filesOnly = false, keepDownloads = false, noProgress = false, all = false, listVms = false,
-         helloCheck = false, helloTest = false, fromSetup = false, older = false;
+         helloCheck = false, helloTest = false, fromSetup = false, older = false, nfcList = false;
 };
 
 std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
@@ -95,6 +98,16 @@ std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
         if (name == L"--all") { args.all = true; continue; }
         if (name == L"--from-setup") { args.fromSetup = true; continue; }
         if (name == L"--list-vms") { args.listVms = true; continue; }
+        if (name == L"--list-readers") { args.nfcList = true; continue; }
+        if (args.command == L"usb" && (name == L"--list" || name == L"--status" || name == L"--detach" ||
+            name == L"--attach" || name == L"--switch-driver" || name == L"--restore-driver")) {
+            if (!args.usbOp.empty()) return std::wstring(L"USB takes one operation");
+            args.usbOp = name;
+            if (name == L"--attach" || name == L"--switch-driver" || name == L"--restore-driver") {
+                if (auto e = value(args.usbId)) return e;
+            }
+            continue;
+        }
         if (name == L"--check") { args.helloCheck = true; continue; }
         if (name == L"--test") { args.helloTest = true; continue; }
         if (name == L"--version") { args.command = L"version"; continue; }
@@ -626,6 +639,110 @@ DeliverInfo Describe(const std::string& hex) {
     return info;
 }
 
+int NfcCommand(Console& con, const Args& args) {
+    if (args.nfcList && args.positional.empty()) {
+        const auto readers = Nfc::ListReaders();
+        if (!readers) { con.Status(Level::Error, readers.error()); return 1; }
+        if (readers->empty()) con.Line(L"No PC/SC readers.");
+        for (const auto& reader : *readers) {
+            const auto* kind = reader.kind == Nfc::ReaderKind::Contactless ? L"contactless"
+                             : reader.kind == Nfc::ReaderKind::Excluded ? L"excluded" : L"explicit selection only";
+            con.Line(std::format(L"{} ({})", reader.name, kind));
+        }
+        return kOk;
+    }
+    if (!args.nfcList) {
+        const auto action = args.positional.empty() ? std::wstring() : Lower(args.positional.front());
+        if (args.positional.size() == 2 && action == L"reader") {
+            const auto& name = args.positional[1];
+            if (Lower(name) == L"auto") {
+                Host::SetNfcReader({});
+            } else {
+                const auto readers = Nfc::ListReaders();
+                if (!readers) { con.Status(Level::Error, readers.error()); return 1; }
+                const auto found = std::ranges::find(*readers, name, &Nfc::Reader::name);
+                if (found == readers->end() || found->kind == Nfc::ReaderKind::Excluded) {
+                    con.Status(Level::Error, L"Reader not found or excluded. Use nfc --list-readers.");
+                    return 1;
+                }
+                Host::SetNfcReader(found->name);
+            }
+        } else if (args.positional.size() == 1 && (action == L"on" || action == L"off")) {
+            if (auto result = Host::SetNfcEnabled(action == L"on"); !result) {
+                con.Status(Level::Error, result.error());
+                return 1;
+            }
+        } else if (!args.positional.empty()) {
+            con.Err(L"Usage: nfc [on|off|--list-readers|reader auto|\"reader name\"]\n");
+            return kUsage;
+        }
+        const auto reader = Host::NfcReader();
+        con.Line(std::format(L"NFC for Android: {} ({})", Host::NfcEnabled() ? L"on" : L"off",
+                             reader.empty() ? L"automatic contactless reader" : reader));
+        return kOk;
+    }
+    con.Err(L"Usage: nfc --list-readers\n");
+    return kUsage;
+}
+
+int UsbCommand(Console& con, const Args& args) {
+    const auto& op = args.usbOp;
+    if (!args.positional.empty() || (args.all && op != L"--list") || op.empty()) {
+        con.Err(L"Usage: usb --list [--all] | --status | --attach <id> | --detach | --switch-driver <id> | --restore-driver <id>\n");
+        return kUsage;
+    }
+    if (op == L"--list") {
+        for (const auto& device : Usb::Enumerate()) {
+            if (device.kind == Usb::Kind::Blocked && !args.all && !Usb::HasDriverBackup(device)) continue;
+            con.Line(std::format(L"{}  {:04X}:{:04X}  {}  {}", Usb::PublicId(device), device.vid, device.pid,
+                                 Text::Get(Usb::Label(device.kind)), device.name));
+        }
+        return kOk;
+    }
+    if (op == L"--status") {
+        const auto status = Usb::Query();
+        const auto* label = L"offline";
+        switch (status.state) {
+        case Usb::State::Offline: break;
+        case Usb::State::Idle: label = L"idle"; break;
+        case Usb::State::Connecting: label = L"connecting"; break;
+        case Usb::State::Connected: label = L"connected"; break;
+        case Usb::State::Failed: label = L"failed"; break;
+        }
+        con.Line(std::format(L"USB: {}", label));
+        return status.state == Usb::State::Offline ? 1 : kOk;
+    }
+    if (!IsElevated()) {
+        con.Status(Level::Error, L"USB attachment and driver changes require an elevated WSA-Next.");
+        return 1;
+    }
+    if (op == L"--detach") {
+        if (Usb::Disconnect()) return kOk;
+        con.Status(Level::Error, Text::Get(IDS_USB_FAILED));
+        return 1;
+    }
+    const auto devices = Usb::Enumerate();
+    const auto id = Lower(args.usbId);
+    const auto selected = std::ranges::find_if(devices, [&](const Usb::Device& d) { return Lower(Usb::PublicId(d)) == id; });
+    if (selected == devices.end() || std::ranges::find_if(std::ranges::subrange(std::next(selected), devices.end()),
+            [&](const Usb::Device& d) { return Lower(Usb::PublicId(d)) == id; }) != devices.end()) {
+        con.Status(Level::Error, L"USB device ID not found or ambiguous. Use usb --list --all.");
+        return 1;
+    }
+    if (op == L"--attach") {
+        if (Usb::CanAttach(selected->kind) && Usb::Connect(*selected)) {
+            con.Line(L"USB attach requested. Use usb --status to check it.");
+            return kOk;
+        }
+        con.Status(Level::Error, Text::Get(IDS_USB_FAILED));
+        return 1;
+    }
+    auto result = op == L"--restore-driver" ? Usb::RestoreDriver(*selected) : Usb::SwitchDriver(*selected);
+    if (result) return kOk;
+    con.Status(Level::Error, result.error());
+    return 1;
+}
+
 int ModemCheck(Console& con) {
     const auto modem = Tel::Modem::Open();
     if (!modem) {
@@ -835,6 +952,10 @@ std::wstring HelpText() {
         L"                       Platform are turned off again if WSA-Next turned them on (administrator)\n"
         L"                       Installed with WSA-Next Setup (WSA-Next.msi): Windows Installer removes it\n"
         L"  bluetooth            give Android the PC's Bluetooth adapter until Ctrl+C (administrator)\n"
+        L"  nfc [on|off|--list-readers]  give Android the PC's NFC reader (off by default)\n"
+        L"  nfc reader <auto|name>      select a PC/SC reader by its full name\n"
+        L"  usb --list [--all] | --status | --attach <id> | --detach\n"
+        L"  usb --switch-driver <id> | --restore-driver <id>  change a compatible USB driver explicitly\n"
         L"  bluetooth --list-vms what the Host Compute Service reports (diagnostics)\n"
         L"  hello                bridge Windows Hello (fingerprint/PIN) to Android until Ctrl+C (administrator)\n"
         L"  hello --check        check whether Windows Hello is configured for this Windows account\n"
@@ -1027,6 +1148,8 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"install") return Install(con, args);
     if (args.command == L"uninstall") return Uninstall(con, args);
     if (args.command == L"bluetooth") return Bluetooth(con, args);
+    if (args.command == L"nfc") return NfcCommand(con, args);
+    if (args.command == L"usb") return UsbCommand(con, args);
 #ifdef _DEBUG
     if (args.command == L"touch") return TouchTest(con, args);
 #endif

@@ -5,6 +5,7 @@
 #include "app/Cli.h"
 #include "apk/Transfer.h"
 #include "gui/Dialogs.h"
+#include "gui/UsbDialog.h"
 #include "bluetooth/Log.h"
 #include "host/Folders.h"
 #include "host/Host.h"
@@ -63,6 +64,11 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         break;
     case CmdBtAutostart: BluetoothAutostart(); break;
     case CmdBtLog: BluetoothLog(); break;
+    case CmdNfc:
+        if (!Host::NfcEnabled() && !Confirm(m_hwnd, Text::Get(IDS_NFC_HEADING), Text::Get(IDS_NFC_TEXT), Text::Get(IDS_NFC_OK), true))
+            break;
+        if (auto result = Host::SetNfcEnabled(!Host::NfcEnabled()); !result) Log(Level::Warning, result.error());
+        break;
     case CmdElevation: ToggleElevation(); break;
     case CmdElevationSu: ToggleElevationSu(); break;
     case CmdElevationMagisk: ToggleMagisk(); break;
@@ -164,6 +170,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         });
         break;
     }
+    case CmdUsbDevices: ShowUsbDialog(m_hwnd); break;
     case CmdAndroidSettings:
     case CmdAndroidFiles:
         if (auto r = id == CmdAndroidFiles ? Install::LaunchAndroidFiles() : Install::LaunchAndroidSettings(); !r) {

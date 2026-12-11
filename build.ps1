@@ -38,6 +38,9 @@ if ($Clean) {
 function Get-Inputs {
     $paths = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'third_party') -Recurse -File | Select-Object -ExpandProperty FullName)
     $paths += $project, "$project.filters", $PSCommandPath
+    # The NFC controller supplies both the Windows bridge and Android's idle HAL.
+    $nfc = Join-Path $PSScriptRoot 'android/device/wsa/wsa_x86_64/nfc'
+    $paths += (Join-Path $nfc 'NciController.cpp'), (Join-Path $nfc 'NciController.h')
     @($paths | Sort-Object | ForEach-Object {
         [pscustomobject]@{ path = [IO.Path]::GetRelativePath($PSScriptRoot, $_); sha256 = (Get-FileHash -LiteralPath $_).Hash }
     })

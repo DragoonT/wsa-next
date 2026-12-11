@@ -61,6 +61,15 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.bluetooth-service.wsa
 
+# PC/SC reader/writer NFC over "WSNF". The Android 15 release already ships NfcNciApex inside
+# com.android.nfcservices; don't add its platform twin to that image. No HCE or secure elements.
+PRODUCT_PACKAGES += \
+    android.hardware.nfc-service.wsa \
+    $(if $(filter com.android.nfcservices,$(RELEASE_PACKAGE_NFC_STACK)),,NfcNci)
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.nfc.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.nfc.xml \
+    device/wsa/wsa_x86_64/nfc/libnfc-nci.conf:$(TARGET_COPY_OUT_PRODUCT)/etc/libnfc-nci.conf
+
 # Fingerprint (WSA 2407 had none): an AIDL IFingerprint HAL backed by Windows Hello on the host
 # over vsock port "WSFP" (device/wsa/wsa_x86_64/fingerprint).
 PRODUCT_PACKAGES += \
@@ -129,6 +138,16 @@ PRODUCT_PACKAGES_DEBUG += \
 PRODUCT_PACKAGES_DEBUG += \
     wsa-kernelsu \
     wsa-kernelsu-module
+
+# The importer and its init actions are installed only with the release's paired modules.
+ifneq ($(wildcard device/wsa/wsa_x86_64/usbip-modules/usbip-core.ko),)
+PRODUCT_PACKAGES += \
+    wsa-usbip-core \
+    wsa-vhci-hcd \
+    wsa-usb
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.usb.host.xml
+endif
 
 # The keymapper's touchscreen: WSA-Next on Windows turns keys and the mouse into fingers for
 # games and sends them over vsock (only from the Windows host); wsa-touch plays them through a

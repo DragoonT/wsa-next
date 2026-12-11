@@ -140,6 +140,45 @@ the same time and Android asks for the same code), and apps that talk over RFCOM
 serial port terminals, OBD-II adapters and the companion apps of headphones, reach them. Audio
 and hands-free stay with Windows.
 
+**NFC for Android** (optional, off by default, from 0.3.9, Discussion #115): menu **Android ›
+Hardware › NFC reader for Android**, then turn on NFC in Android's settings if it is off there.
+Android then uses the PC's contactless card reader (a PC/SC reader, such as a USB one) as its own
+NFC reader: apps read and write NFC tags (NTAG, Ultralight and other Type 2 tags with NDEF) and
+talk to contactless cards over ISO-DEP (Type 4 NDEF too). Android can't act as a card, so there
+is no tap-to-pay and no card emulation (HCE).
+
+Every Android app with NFC access can read what you put on the reader, so only leave the cards
+you want to use in Android there. WSA-Next picks a reader whose name says it is contactless and
+never shares a modem's SIM or Windows Hello's virtual smart cards. `WSA-Next.exe nfc
+--list-readers` shows the readers Windows has, `nfc reader "full reader name"` picks one by hand
+(a contact reader too, for testing) and `nfc reader auto` goes back. A card stays in a contact
+reader's slot, so PIN commands (VERIFY, CHANGE REFERENCE DATA, RESET RETRY COUNTER and the like)
+never reach it: an app's wrong tries can't block your card, the app gets "security status not
+satisfied" instead. Type 2 tags need a reader with PC/SC's storage card commands; MIFARE
+Classic, ISO 15693 and FeliCa are not supported. Under the hood it is NCI 2.0 between Android's
+AIDL NFC HAL and the background host, over Hyper-V socket `0x57534E46` (`WSNF`).
+
+**USB devices in Android** (optional, from 0.3.9, #157 and #158): menu **Android › USB devices**
+(Ctrl+U), pick a device and press **Connect**. Android sees a USB device, and its apps ask for
+USB permission as on a phone. What can go across:
+
+* USB serial adapters that have a COM port in Windows (CH340/CH341, FTDI, CP210x, PL2303, CDC-ACM):
+  Windows keeps its own driver, and Android sees a standard CDC-ACM serial device with the same
+  VID:PID. Android's Settings don't list USB devices, only apps see them: in Serial USB
+  Terminal, for one, open **USB Devices**, pick the **CDC** driver in the device's menu, then
+  **Connect** and allow USB access.
+* FIDO security keys, only their FIDO part (no keyboard/OTP or smart card part).
+* Devices on Windows' WinUSB driver, with their real descriptors: control, bulk and interrupt
+  transfers (no isochronous ones, so no webcams or USB audio).
+
+Keyboards, mice, hubs, storage and network adapters are never shared. One device at a time;
+**Disconnect** gives it back to Windows, and nothing connects again by itself after unplugging or
+a restart. For a vendor-specific device the window can switch Windows to its own WinUSB driver,
+if Windows offers it for that device, and put the original driver back later (**Switch to
+WinUSB**, **Restore original driver**). WSA-Next never installs a driver package itself. Details
+and tests: [src/usb/README.md](src/usb/README.md). Under the hood it is USB/IP straight over
+Hyper-V socket `0x57535542` (`WSUB`) into the kernel's VHCI driver, with no network port at all.
+
 **4. Root for Android apps** (optional, off by default): menu **Android › Root and Windows Hello › Root for apps**, or
 
 ```
@@ -199,7 +238,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 
 | Area | State |
 |---|---|
-| Boot, SELinux enforcing, Linux 6.18.64.1 LTS kernel (`linux-msft-wsl-6.18.y` + ACK ports) | works |
+| Boot, SELinux enforcing, Linux 6.18.64.1 LTS kernel (`linux-msft-wsl-6.18.y` + ACK ports) | works; from Android 15.0.20261211.2 with kernel stack offset randomization, hardened slab freelists and unprivileged BPF off by default (PR #84) |
 | Android apps as Windows windows (open, move, resize, close) | works: Windows animates opening, closing and minimizing as for its own windows, and an app that starts through a launcher trampoline (the Play Store) opens as one window, where it was last |
 | Launching apps from Windows (`wsa://package`), Start menu shortcuts after install | works |
 | APK install with Windows package verification | works |
@@ -224,6 +263,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
 | Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
+| NFC | the PC's contactless card reader as Android's NFC reader (from 0.3.9, **Android › Hardware › NFC reader for Android**, off by default): NFC tags and contactless cards, no tap-to-pay (WSA 2407 has no NFC) |
+| USB devices | one device at a time through **Android › USB devices** (Ctrl+U, from 0.3.9): USB serial adapters, FIDO security keys and WinUSB devices; tested with a CH341A serial adapter (WSA 2407 has no USB) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (from 0.3.7, x64; ARM64 as a preview: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
@@ -301,6 +342,10 @@ WSA-Next.exe uninstall [--all] --yes remove WSA-Next (keeping the Android data, 
 WSA-Next.exe stop                    stop WSA and free its memory; nothing is removed
 WSA-Next.exe verify [folder]         check that the installed Android is an official release, unchanged
 WSA-Next.exe bluetooth               give Android the PC's Bluetooth adapter until Ctrl+C
+WSA-Next.exe nfc [on|off|--list-readers]  give Android the PC's NFC reader (off by default)
+WSA-Next.exe nfc reader <auto|name>      select a PC/SC reader by its full name
+WSA-Next.exe usb --list [--all] | --status | --attach <id> | --detach
+WSA-Next.exe usb --switch-driver <id> | --restore-driver <id>
 WSA-Next.exe hello [--check|--test]  Windows Hello for Android (the bridge, or a check of this PC)
 WSA-Next.exe hello remember [off|5|30|lock] [--yes]
                                      remember a Windows Hello confirmation for Android apps
@@ -1001,7 +1046,7 @@ flowchart LR
 ```
 
 The background host connects to Android over Hyper-V sockets (vsock in the guest); each HAL or
-daemon listens on its own port, and the host connects as soon as WSA's VM is up. Twelve bridges,
+daemon listens on its own port, and the host connects as soon as WSA's VM is up. Fourteen bridges,
 plus the adb relay for developer mode:
 
 ```mermaid
@@ -1011,7 +1056,7 @@ flowchart LR
     classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
     classDef hw fill:#2e1065,stroke:#a78bfa,stroke-width:1.5px,color:#ede9fe
 
-    API(["Windows APIs<br/>WinRT Bluetooth LE and RFCOMM · UserConsentVerifier<br/>mbnapi · ConnectivityManager · SMS router<br/>WlanApi · Plan9 file server · WinHTTP proxy"]):::hw
+    API(["Windows APIs<br/>WinRT Bluetooth LE and RFCOMM · UserConsentVerifier<br/>mbnapi · ConnectivityManager · SMS router<br/>WlanApi · Plan9 file server · WinHTTP proxy<br/>PC/SC smart cards · WinUSB · COM ports · HID"]):::hw
     HOST(["WSA-Next background host<br/>started at logon · checks the release first"]):::win
     API --- HOST
     HOST -->|"WSBT · HCI in H4 framing"| BT(["Bluetooth HAL<br/>IBluetoothHci"]):::droid
@@ -1026,6 +1071,8 @@ flowchart LR
     HOST -->|"WSKM · touch frames"| TCH(["wsa-touch · /dev/uinput<br/>keymapper's touch screen"]):::droid
     HOST -->|"WSWF · connection and scans"| WIFI(["wsa-wifi<br/>Windows Wi-Fi, read-only"]):::droid
     HOST -->|"WSPX · WSPD"| PRX(["wsa-proxy<br/>Android follows the Windows proxy"]):::droid
+    HOST -->|"WSNF · NCI 2.0"| NFC(["NFC HAL<br/>reader = the PC's contactless reader"]):::droid
+    HOST -->|"WSUB · USB/IP"| USB(["wsa-usb · kernel VHCI<br/>one USB device from Windows"]):::droid
     HOST -->|"vsock 5555 · adb from 127.0.0.1:58526"| ADB(["adbd<br/>while developer mode is on"]):::droid
 ```
 
@@ -1090,6 +1137,9 @@ android/                      everything that builds the Android images
                               translator's proxy for libwebviewchromium_plat_support (#62)
     bluetooth/                Bluetooth HAL on vsock (the PC's adapter through WSA-Next.exe)
     fingerprint/              fingerprint HAL whose sensor is Windows Hello
+    nfc/                      NFC HAL on vsock (NCI 2.0; the PC's PC/SC reader through WSA-Next.exe)
+    usb/                      wsa-usb: hands the host's USB/IP stream to the kernel's VHCI driver
+    usbip-modules/            usbip-core.ko and vhci-hcd.ko of the release's kernel build
     elevate/                  root for apps: 0, wsa-elevated, wsa-elevate-exec
     magisk/                   Magisk mode: wsa-magisk starts the official Magisk before zygote
     kernelsu/                 KernelSU-Next mode: wsa-kernelsu loads kernelsu.ko and starts ksud
@@ -1127,6 +1177,7 @@ android/                      everything that builds the Android images
     make_stock_initrd.sh      build an initrd that only contains Microsoft's wsainit
     kernel/                   the 6.18 kernel: base commit, patches, configurations, and
                               build-kernel.sh, which builds it with KernelSU-Next's module
+                              and the two USB/IP import modules
                               (kernelsu/: the KernelSU-Next release and our patches to it)
     package-release.sh        compress release components with zstd and generate manifest.json
     dexmodel.py / dexcompat.py  DEX reader and Android 13 -> 15 API compatibility scanner
@@ -1501,6 +1552,20 @@ flowchart LR
   sets `no_bluetooth` / `no_config_bluetooth` from that property instead: without the bridge
   Android offers no Bluetooth (rather than a stack that cannot start), and Bluetooth turns
   off cleanly when the bridge stops.
+* NFC: `nfc/` builds `android.hardware.nfc-service.wsa`, an AIDL `INfc` HAL in `system_ext`
+  (SELinux domain `hal_nfc_wsa`) that listens on vsock port `0x57534E46` and passes NCI 2.0
+  packets to the bridge in `WSA-Next.exe`. The bridge plays the NFC controller on top of a PC/SC
+  reader (`NciController`, shared by both sides). Android 15's own NFC service in the
+  `com.android.nfcservices` APEX runs on it unchanged; `android.hardware.nfc.xml` and
+  `libnfc-nci.conf` come with the HAL. Without the bridge the HAL reports no tag.
+* USB: `usb/` builds `wsa-usb`, which listens on vsock port `0x57535542`, takes one 16-byte
+  request from the host (CID 2 only) and hands the same stream to the kernel's `vhci_hcd`
+  through its `attach` file. From then on it is plain USB/IP between the kernel and the host.
+  init loads `usbip-core.ko` and `vhci-hcd.ko` from `/system_ext/etc/usbip` in Android's
+  `modprobe` domain at post-fs; `wsa-usb` itself (domain `wsa_usb`) can't load modules and
+  touches no USB device. The modules come from the release's own kernel build, checked against
+  its `SHA256SUMS` by `tools/build.sh` (see `tools/kernel/README.md`), and the image then
+  declares `android.hardware.usb.host`.
 * VPN apps (`VpnService`, e.g. v2rayNG): WSA 2407's SystemApp also set `no_config_vpn` at every
   boot. On Android 13 that only locked Settings' VPN page; Android 15's consent dialog closes
   without asking while it is set, so no VPN app could start. The integration layer clears it at
@@ -1939,6 +2004,19 @@ read, and fixes go out with the next release.
   fits, pick "Something else, or not sure".
 * **Questions and ideas:** [Discussions](https://github.com/wesmar/wsa-next/discussions).
 * **Windows on ARM:** [Discussions #24](https://github.com/wesmar/wsa-next/discussions/24).
+
+## Thanks
+
+Code from these people is in WSA-Next:
+
+* **sdy623**: USB devices in Android, the USB/IP import over a Hyper-V socket in Android and the
+  device picker and USB exporter in `WSA-Next.exe` (#157, #158).
+* **zoutao**: fixes for Google's ARM64 translator, zero-argument JNI calls, CheckMachineIR
+  failures and Chromium's WebView support library (#29, #62).
+* **maartix1**: kernel stack offset randomization on by default (#84).
+
+And thanks to everyone who reports bugs with logs, tests previews on their own hardware and asks
+for the things WSA never had, like NFC (#115).
 
 ## Support
 

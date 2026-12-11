@@ -59,6 +59,7 @@ void MainWindow::BuildMenus() {
     HMENU android = m.AddMenu(Text::Get(IDS_MENU_ANDROID));
     item(android, CmdAndroidSettings, IDS_MI_ANDROID_SETTINGS);
     item(android, CmdAndroidFiles, IDS_MI_ANDROID_FILES);
+    m.AddItem(android, CmdUsbDevices, Text::Get(IDS_USB_TITLE) + L"…", L"Ctrl+U");
     m.AddSeparator(android);
 
     HMENU play = m.AddSubmenu(android, L"Google Play");  // a product name, the same in every language
@@ -104,6 +105,10 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(background);
     item(background, CmdTray, IDS_MI_TRAY);
     m.AddSeparator(android);
+
+    HMENU hardware = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_HARDWARE));
+    item(hardware, CmdBtToggle, IDS_SYS_BLUETOOTH);
+    item(hardware, CmdNfc, IDS_MI_NFC);
 
     HMENU root = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_SECURITY));
     item(root, CmdElevation, IDS_MI_ELEVATION);
@@ -188,6 +193,7 @@ void MainWindow::BuildAccelerators() {
         {FVIRTKEY | FCONTROL, 'I', CmdInstall}, {FVIRTKEY, VK_F5, CmdCheck},          {FVIRTKEY | FCONTROL, 'R', CmdLaunch},
         {FVIRTKEY | FCONTROL, 'O', CmdInstallApk}, {FVIRTKEY | FCONTROL, 'P', CmdApps},
         {FVIRTKEY | FCONTROL, 'Q', CmdExit},    {FVIRTKEY | FCONTROL, 'E', CmdSourceCustom}, {FVIRTKEY | FCONTROL, 'L', CmdViewLog},
+        {FVIRTKEY | FCONTROL, 'U', CmdUsbDevices},
         {FVIRTKEY, VK_F1, CmdHelpCli},          {FVIRTKEY | FCONTROL, 'B', CmdBtStart},      {FVIRTKEY | FCONTROL | FSHIFT, 'R', CmdStopWsa},
     };
     m_accel.reset(CreateAcceleratorTableW(keys, static_cast<int>(std::size(keys))));
@@ -240,6 +246,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdViewLog: checked = m_logVisible; break;
             case CmdApps: checked = m_apps.IsOpen(); break;
             case CmdBtAutostart: checked = m_btAutostart; break;
+            case CmdBtToggle: checked = m_btRunning; break;
+            case CmdNfc: checked = Host::NfcEnabled(); break;
             case CmdElevation: checked = Host::ElevationEnabled(); break;
             case CmdElevationSu: checked = Host::ElevationSuEnabled() && !Host::MagiskEnabled() && !Host::KernelSuEnabled(); break;
             case CmdElevationMagisk: checked = Host::MagiskEnabled(); break;

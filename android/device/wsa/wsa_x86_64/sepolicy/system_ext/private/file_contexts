@@ -1,4 +1,5 @@
 /system_ext/bin/hw/android\.hardware\.bluetooth-service\.wsa    u:object_r:hal_bluetooth_wsa_exec:s0
+/system_ext/bin/hw/android\.hardware\.nfc-service\.wsa    u:object_r:hal_nfc_wsa_exec:s0
 /system_ext/bin/hw/android\.hardware\.biometrics\.fingerprint-service\.wsa    u:object_r:hal_fingerprint_wsa_exec:s0
 /system_ext/bin/wsa-elevated    u:object_r:wsa_elevated_exec:s0
 /system_ext/bin/wsa-elevate-exec    u:object_r:wsa_elevate_exec:s0
@@ -18,3 +19,5 @@
 /dev/socket/wsa_smbd    u:object_r:wsa_smbd_socket:s0
 /system_ext/bin/wsa-folders    u:object_r:wsa_folders_exec:s0
 /system_ext/bin/wsa-proxy      u:object_r:wsa_proxy_exec:s0
+/system_ext/bin/wsa-usb    u:object_r:wsa_usb_exec:s0
+/(system_ext|system/system_ext)/etc/usbip/.*\.ko    u:object_r:wsa_usb_module_file:s0

@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_binary {
+    name: "wsa-usb",
+    system_ext_specific: true,
+    init_rc: ["wsa-usb.rc"],
+    srcs: ["usb.cpp", "session.cpp"],
+    shared_libs: ["liblog"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}
+
+cc_test_host {
+    name: "wsa-usb-session-test",
+    srcs: ["session_test.cpp", "session.cpp"],
+    gtest: false,
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}

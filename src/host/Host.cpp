@@ -4,6 +4,7 @@
 #include <shellapi.h>
 #include <ShlObj.h>
 #include "host/Host.h"
+#include "usb/UsbBridge.h"
 #include "host/AdbRelay.h"
 #include "host/Folders.h"
 #include "keymap/Session.h"
@@ -34,6 +35,7 @@
 #include "support/Signature.h"
 #include "support/Text.h"
 #include "telephony/ModemBridge.h"
+#include "nfc/Bridge.h"
 #include "proxy/ProxyBridge.h"
 #include "wifi/WifiBridge.h"
 #include <objbase.h>
@@ -63,6 +65,8 @@ constexpr wchar_t kMutex[] = L"Local\\WSA-Next.Host";
 constexpr wchar_t kStopEvent[] = L"Local\\WSA-Next.Host.Stop";
 constexpr wchar_t kReloadEvent[] = L"Local\\WSA-Next.Host.Reload";
 constexpr wchar_t kBluetoothSetting[] = L"Bluetooth";
+constexpr wchar_t kNfcSetting[] = L"Nfc";
+constexpr wchar_t kNfcReaderSetting[] = L"NfcReader";
 constexpr wchar_t kElevationSetting[] = L"Elevation";
 constexpr wchar_t kElevationSuSetting[] = L"ElevationSu";
 constexpr wchar_t kMagiskSetting[] = L"ElevationMagisk";
@@ -265,6 +269,9 @@ int RunBackground() {
 #endif
     }
 
+    // Debug can exercise USB without signing the host, but the installed guest is still verified.
+    std::jthread usb;
+    if (verdict == State::Official && Signature::OfficialFeatures()) usb = StartBridge(Usb::Run);
     std::jthread hello = StartBridge([](std::stop_token stop) { (void)Bio::RunBridge(stop); });
     // Google Play registration of a new installation: offered in a Windows notification
     // (host/Registration.h); a click on Android's own notification does not come back to Android.
@@ -288,7 +295,8 @@ int RunBackground() {
     std::atomic<bool> adbEnded{false};
     bool appsShown = false;  // Android apps were put back in the Start menu since this host started
     std::wstring appsPlace;  // where appsPlacing keeps them: kAppsHidden, a Start menu folder, or empty
-    std::jthread bluetooth, elevation, adb, lastWindow, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
+    std::jthread bluetooth, nfc, elevation, adb, lastWindow, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
+    std::wstring nfcReader;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
     // A bridge that follows its setting: started when turned on, stopped (and joined) when off.
@@ -323,6 +331,14 @@ int RunBackground() {
             refetch = std::jthread([](std::stop_token stop) { RefetchRootApks(stop); });
         }
         follow(bluetooth, BluetoothEnabled(), [](std::stop_token stop) { (void)Bt::RunBridge(stop); });
+        const auto reader = NfcReader();
+        if (reader != nfcReader) {
+            nfc.request_stop();
+            if (nfc.joinable()) nfc.join();
+            nfc = {};
+            nfcReader = reader;
+        }
+        follow(nfc, NfcEnabled(), [reader](std::stop_token stop) { Nfc::RunBridge(stop, reader); });
         follow(lastWindow, StopWithLastWindowEnabled(), [](std::stop_token stop) { RunLastWindowWatch(stop); });
         follow(keymapper, KeymapperEnabled(), [](std::stop_token stop) { Keymap::RunKeymapper(stop); });
         follow(androidDrive, AndroidDriveEnabled() && AndroidDriveSupported(), [](std::stop_token stop) { RunAndroidDrive(stop); });
@@ -384,6 +400,7 @@ int RunBackground() {
         if (wait != WAIT_OBJECT_0 + 1) break;
     }
     Bt::Log("host: stopping");
+    usb = {};
     tray.reset();
     keymapper = {};
     windowsFolders = {};
@@ -472,6 +489,23 @@ Result<> SetBluetoothEnabled(bool enabled) {
         return {};
     }
     return Start();
+}
+
+bool NfcEnabled() { return Settings::ReadDword(kNfcSetting, 0) != 0; }
+
+std::wstring NfcReader() { return Settings::Read(kNfcReaderSetting); }
+
+Result<> SetNfcEnabled(bool enabled) {
+    if (enabled && !Signature::OfficialFeatures()) return Fail(Text::Get(IDS_SYS_BT_UNOFFICIAL));
+    Settings::WriteDword(kNfcSetting, enabled ? 1 : 0);
+    if (Running()) Reload();
+    else if (enabled) return Start();
+    return {};
+}
+
+void SetNfcReader(const std::wstring& reader) {
+    Settings::Write(kNfcReaderSetting, reader);
+    Reload();
 }
 
 Result<bool> SetDeveloperMode(bool enabled) {

@@ -588,11 +588,8 @@ void AppsPanel::PaintRow(Canvas& c, std::size_t index) {
     const bool hot = m_hot.what != Hit::None && m_hot.row == index && m_hot.what != Hit::Refresh && m_hot.what != Hit::Close &&
                      m_hot.what != Hit::Search && m_hot.what != Hit::Drop;
     const D2D1_RECT_F box{f.F(6), y + f.F(2), W - f.F(12), y + row.height - f.F(2)};
-    if (selected) c.Fill(box, m_focused ? Color::Selected : Color::Hover, f.F(4));
-    else if (hot) c.Fill(box, Color::Hover, f.F(4));
+    DrawListSelection(c, box, selected, m_focused, hot, !m_known ? Color::Text2 : app.user ? Color::AccentText : Color::Bluetooth);
     const float mid = y + row.height / 2;
-    // The selection's mark in the app's own accent: green the user's, blue Android's.
-    if (selected) c.Fill({box.left, mid - f.F(8), box.left + f.F(3), mid + f.F(8)}, !m_known ? Color::Text2 : app.user ? Color::AccentText : Color::Bluetooth, f.F(1.5f));
 
     const float iconLeft = std::round(f.F(18)), iconTop = std::round(mid - static_cast<float>(m_iconPx) / 2);
     const D2D1_RECT_F iconRect{iconLeft, iconTop, iconLeft + static_cast<float>(m_iconPx), iconTop + static_cast<float>(m_iconPx)};

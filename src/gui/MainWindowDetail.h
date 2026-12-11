@@ -39,6 +39,7 @@ enum Command : UINT {
     CmdViewLog, CmdCopyLog, CmdClearLog, CmdExpand,
     CmdHelpCli, CmdAbout, CmdUninstall,
     CmdBtStart, CmdBtStop, CmdBtToggle, CmdBtAutostart, CmdBtLog, CmdStopWsa, CmdElevation, CmdElevationSu, CmdTray,
+    CmdNfc,
     CmdHelloRememberOff, CmdHelloRemember5, CmdHelloRemember30, CmdHelloRememberLock,  // Android > Remember Windows Hello
     CmdAndroidSettings,  // Android > Android settings (com.android.settings)
     CmdAndroidFiles,     // Android > Android files (com.android.documentsui, D#103)
@@ -77,12 +78,13 @@ enum Command : UINT {
     CmdWindowsDrives,       // Android > Windows drives in Android (Host::SetWindowsDrives, host/Folders.h)
     CmdWindowsFolderAdd,    // Android > Windows folders in Android > Add a folder (Host::AddWindowsFolder)
     CmdAndroidProxy,        // Android > Android uses the Windows proxy (Host::SetAndroidProxy, D#112)
+    CmdUsbDevices,         // Android > USB devices
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
     CmdWindowsFolderFirst = 1200,  // ... > Windows folders in Android: one per folder shared (a click removes it)
     CmdWindowsFolderLast = 1263,
 };
-static_assert(CmdWindowsFolderAdd < CmdLanguageAuto);
+static_assert(CmdUsbDevices < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
 inline constexpr int kIdApps = 2002;
 

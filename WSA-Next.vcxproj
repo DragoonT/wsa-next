@@ -50,7 +50,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ControlFlowGuard>Guard</ControlFlowGuard>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party\zstd;$(ProjectDir)third_party\puff;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)android\device\wsa\wsa_x86_64\nfc;$(ProjectDir)third_party\zstd;$(ProjectDir)third_party\puff;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /Brepro /experimental:deterministic /pathmap:$(ProjectDir)=. /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -95,6 +95,11 @@
     <ClCompile Include="src\host\Registration.cpp" />
     <ClCompile Include="src\host\Identity.cpp" />
     <ClCompile Include="src\host\Folders.cpp" />
+    <ClCompile Include="src\usb\UsbBridge.cpp" />
+    <ClCompile Include="src\usb\Exporter.cpp" />
+    <ClCompile Include="src\usb\Inventory.cpp" />
+    <ClCompile Include="src\usb\WinUsbDevice.cpp" />
+    <ClCompile Include="src\usb\DriverBinding.cpp" />
     <ClCompile Include="src\host\Share.cpp" />
     <ClCompile Include="src\host\Tray.cpp" />
     <ClCompile Include="src\host\LastWindow.cpp" />
@@ -102,6 +107,8 @@
     <ClCompile Include="src\biometrics\HelloBridge.cpp" />
     <ClCompile Include="src\biometrics\WindowsHello.cpp" />
     <ClCompile Include="src\telephony\AtModem.cpp" />
+    <ClCompile Include="src\nfc\NfcBridge.cpp" />
+    <ClCompile Include="android\device\wsa\wsa_x86_64\nfc\NciController.cpp" />
     <ClCompile Include="src\telephony\Modem.cpp" />
     <ClCompile Include="src\telephony\MmsRelay.cpp" />
     <ClCompile Include="src\telephony\ModemBridge.cpp" />
@@ -142,6 +149,7 @@
     <ClCompile Include="src\core\KernelSu.cpp" />
     <ClCompile Include="src\host\Updates.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
+    <ClCompile Include="src\gui\UsbDialog.cpp" />
     <ClCompile Include="src\gui\ApkDialog.cpp" />
     <ClCompile Include="src\gui\ShareMenu.cpp" />
     <ClCompile Include="src\gui\AppsPanel.cpp" />
@@ -201,6 +209,11 @@
     <ClInclude Include="src\host\Registration.h" />
     <ClInclude Include="src\host\Identity.h" />
     <ClInclude Include="src\host\Folders.h" />
+    <ClInclude Include="src\usb\UsbBridge.h" />
+    <ClInclude Include="src\usb\Device.h" />
+    <ClInclude Include="src\usb\Exporter.h" />
+    <ClInclude Include="src\usb\WinUsbDevice.h" />
+    <ClInclude Include="src\usb\DriverBinding.h" />
     <ClInclude Include="src\host\Share.h" />
     <ClInclude Include="src\host\Tray.h" />
     <ClInclude Include="src\host\LastWindow.h" />
@@ -210,6 +223,8 @@
     <ClInclude Include="src\biometrics\Protocol.h" />
     <ClInclude Include="src\biometrics\WindowsHello.h" />
     <ClInclude Include="src\telephony\AtModem.h" />
+    <ClInclude Include="src\nfc\Bridge.h" />
+    <ClInclude Include="android\device\wsa\wsa_x86_64\nfc\NciController.h" />
     <ClInclude Include="src\telephony\Modem.h" />
     <ClInclude Include="src\telephony\MmsRelay.h" />
     <ClInclude Include="src\telephony\ModemBridge.h" />
@@ -252,6 +267,7 @@
     <ClInclude Include="src\core\Update.h" />
     <ClInclude Include="src\host\Updates.h" />
     <ClInclude Include="src\gui\Dialogs.h" />
+    <ClInclude Include="src\gui\UsbDialog.h" />
     <ClInclude Include="src\gui\ApkDialog.h" />
     <ClInclude Include="src\gui\ShareMenu.h" />
     <ClInclude Include="src\gui\AppsPanel.h" />

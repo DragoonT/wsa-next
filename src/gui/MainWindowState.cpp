@@ -172,6 +172,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdBtToggle: return !m_removing && m_btAdapter != 0 && Signature::OfficialFeatures();
     case CmdBtAutostart: return !m_removing && m_btAdapter && Signature::OfficialFeatures();
     case CmdBtLog: { std::error_code ec; return std::filesystem::exists(Bt::LogFolder() / L"bluetooth.log", ec); }
+    case CmdNfc: return !m_removing && Signature::OfficialFeatures();
     case CmdElevation: return !m_removing && Signature::OfficialFeatures();
     case CmdTray:
     case CmdStopWithLastWindow:
@@ -213,6 +214,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdRefreshGooglePlay: return !m_busy && ShowsGooglePlay() && m_system && m_system->package;
     case CmdCheck: return idle;
     case CmdLaunch: return !m_busy && m_system && m_system->package;
+    case CmdUsbDevices: return !m_busy && !m_removing;  // inventory has no guest prerequisite
     case CmdAndroidSettings:
     case CmdAndroidFiles: return !m_busy && m_system && m_system->package;
     case CmdKeepRunning: return !m_removing && m_system && m_system->package;  // WSA's own setting

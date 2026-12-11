@@ -27,6 +27,7 @@ constexpr DWORD kConnectTimeoutMs = 2000;
 
 GUID ServiceGuid(std::uint32_t port) {
     // vsock port P of a Linux guest = Hyper-V service "PPPPPPPP-FACB-11E6-BD58-64006A7986D3".
+    // NFC uses 0x57534E46 ("WSNF"), with raw NCI packets and no extra stream framing.
     return GUID{port, 0xFACB, 0x11E6, {0xBD, 0x58, 0x64, 0x00, 0x6A, 0x79, 0x86, 0xD3}};
 }
 

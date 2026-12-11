@@ -47,6 +47,12 @@ void Reload();       // the running host reads its settings again (and its icon 
 [[nodiscard]] bool BluetoothEnabled();
 Result<> SetBluetoothEnabled(bool enabled);
 
+// NFC for Android: reader/writer, off by default. An empty reader name selects contactless readers.
+[[nodiscard]] bool NfcEnabled();
+std::wstring NfcReader();
+Result<> SetNfcEnabled(bool enabled);
+void SetNfcReader(const std::wstring& reader);
+
 // WSA's developer mode (adb) from WSA-Next, without restarting Android: the setting WSA reads at
 // Android's start (DeveloperModeEnabled, the one WSA Settings switches), applied to a running
 // Android at once, and this host's adb relay on 127.0.0.1:58526, which follows the setting.

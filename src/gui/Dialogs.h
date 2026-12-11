@@ -16,6 +16,20 @@ struct DialogField {
     const wchar_t* filter = nullptr;  // "Name\0*.ext\0..." for the Browse button; nullptr = no button
 };
 
+// Optional native controls between the standard message and footer. The caller
+// owns the content for the duration of RunDialog, including the modal loop.
+struct DialogBody {
+    virtual void Build(HWND dialog) = 0;
+    virtual void Layout(RECT bounds, HFONT font) = 0;
+    virtual std::optional<LRESULT> Handle(UINT message, WPARAM wParam, LPARAM lParam) = 0;
+    std::vector<HWND> controls;
+    std::wstring note;
+    bool caution = false;
+    int height = 0;  // DIP
+};
+
+inline constexpr int kDialogExtra = 3;
+
 struct DialogSpec {
     std::wstring heading;
     std::wstring message;       // wrapped paragraph, may be empty
@@ -27,6 +41,7 @@ struct DialogSpec {
     std::wstring extra;               // optional third button (result 2)
     bool danger = false;              // heading in the critical colour
     int width = 460;                  // DIP
+    DialogBody* body = nullptr;
     // Returns an error to show (the dialog stays open) or nullopt to accept the values.
     std::function<std::optional<std::wstring>(const std::vector<std::wstring>&)> validate;
 };

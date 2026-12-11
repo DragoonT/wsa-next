@@ -118,6 +118,8 @@
 #define IDS_MI_GROUP_SECURITY            11089
 #define IDS_MI_GROUP_DEVELOPER           11090
 #define IDS_MI_ELEVATION_KERNELSU        11091
+#define IDS_MI_GROUP_HARDWARE            11092
+#define IDS_MI_NFC                       11093
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -305,6 +307,9 @@
 #define IDS_KERNELSU_HEADING             15064
 #define IDS_KERNELSU_TEXT                15065
 #define IDS_KERNELSU_OK                  15066
+#define IDS_NFC_HEADING                  15067
+#define IDS_NFC_TEXT                     15068
+#define IDS_NFC_OK                       15069
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -617,4 +622,35 @@
 #define IDS_KM_CHORD_HELP                19426
 #define IDS_KM_WALK_KEYS_HELP            19427
 #define IDS_KM_SLANT_HELP                19428
+
+// USB devices (gui/UsbDialog)
+#define IDC_USB_LIST                     4203
+#define IDC_USB_SHOW_ALL                 4206
+#define IDC_USB_DRIVER                   4207
+#define IDS_USB_TITLE                    19500
+#define IDS_USB_DESCRIPTION              19501
+#define IDS_USB_PORT                     19502
+#define IDS_USB_TYPE                     19503
+#define IDS_USB_FIDO                     19504
+#define IDS_USB_SERIAL                   19505
+#define IDS_USB_BLOCKED                  19506
+#define IDS_USB_REFRESH                  19507
+#define IDS_USB_CONNECT                  19508
+#define IDS_USB_DISCONNECT               19509
+#define IDS_USB_SHOW_ALL                 19510
+#define IDS_USB_HINT                     19511
+#define IDS_USB_EMPTY                    19512
+#define IDS_USB_START_WSA                19513
+#define IDS_USB_OFFLINE                  19514
+#define IDS_USB_CONFIRM                  19515
+#define IDS_USB_NOTICE                   19516
+#define IDS_USB_CONNECTED                19517
+#define IDS_USB_FAILED                   19518
+#define IDS_USB_WINUSB                   19519
+#define IDS_USB_NEEDS_DRIVER             19520
+#define IDS_USB_INBOX_UNAVAILABLE        19521
+#define IDS_USB_DRIVER_RESTART           19522
+#define IDS_USB_SWITCH_DRIVER            19523
+#define IDS_USB_RESTORE_DRIVER           19524
+#define IDS_USB_DRIVER_NOTICE            19525
 #endif

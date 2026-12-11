@@ -9,7 +9,7 @@
 #   --images    folder with system.vhdx, system_ext.vhdx and product.vhdx (tools/build.sh output)
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
-#   --kernel    optional replacement kernel bzImage (defaults to <wsa>/Tools/kernel)
+#   --kernel    kernel from the same build as system_ext (defaults to <wsa>/Tools/kernel)
 #   --out       output folder (manifest.json and the .zst files)
 #   --base-url  prefix for the component URLs in the manifest (default: relative to the manifest)
 #   --overlay   folder of files that replace files of the same name in the Windows package, such as
@@ -55,6 +55,11 @@ for v in IMAGES WSA INITRD OUT VERSION; do
     [[ -n ${!v} ]] || { echo "--${v,,} is required" >&2; exit 2; }
 done
 [[ $ARCH == x64 || $ARCH == arm64 ]] || { echo "--arch must be x64 or arm64" >&2; exit 2; }
+# A new USB-capable kernel must not silently fall back to an unrelated system_ext.
+if [[ -n $KERNEL && ! -f $IMAGES/system_ext.vhdx.pair ]] &&
+   grep -Fq '  vhci-hcd.ko' "$(dirname "$KERNEL")/SHA256SUMS" 2>/dev/null; then
+    echo "missing system_ext.vhdx.pair for USB kernel" >&2; exit 2
+fi
 for tool in zstd tar sha256sum; do
     command -v $tool >/dev/null || { echo "$tool is required" >&2; exit 1; }
 done
@@ -75,6 +80,10 @@ component() {
     local size sum stamp
     size=$(stat -c %s "$src")
     sum=$(sha256sum "$src" | cut -d' ' -f1)
+    if [[ -f $IMAGES/system_ext.vhdx.pair && ( $id == kernel || $id == system_ext ) ]]; then
+        grep -Fxq "$sum  ${target##*/}" "$IMAGES/system_ext.vhdx.pair" ||
+            { echo "$target does not match the system_ext kernel pair" >&2; exit 1; }
+    fi
     stamp="$id $size $sum"
     if grep -qxF "$stamp" "$SOURCES" && [[ -f $OUT/$zst ]]; then
         log "$id: unchanged"
