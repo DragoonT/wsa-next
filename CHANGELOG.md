@@ -9,6 +9,15 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.3 (2026-12-12)
+
+With Android `15.0.20261212.3`.
+
+- **ARM-only React Native apps start** - issue #184, reported by @sousclef. Memrise and other ARM-only React Native apps with `extractNativeLibs=false` crashed at start because Android 15 left `lib/arm64` empty and SoLoader only looked inside the APK under `lib/x86_64`. Android now extracts native libraries at install and update whenever they run through the ARM translator.
+- **x64 build warns on ARM64 Windows** - issue #183, reported by @glaglaive-commits. Running the x64 build under Prism emulation on an ARM64 PC used to report virtualization off in BIOS; WSA-Next now detects native ARM64 and points to `WSA-Next-arm64.msi` in the GUI, in `status` and on the welcome page of the x64 MSI installer, in all 20 languages.
+- **NFC contact readers get full access** - discussion #115, asked for by @xrh0905. Contact smart card readers picked by name are no longer blocked from PIN commands; picking one is the user's decision, with a warning in the CLI and updated consent text in all 20 languages. Also fixed ATQA `0x84` reporting for 10-byte UIDs.
+- **Draw the unlock pattern with the mouse** - Android's unlock window now lets you draw a pattern directly with the mouse while keeping the per-second lockout countdown.
+
 ### 0.4.2 (2026-12-12)
 
 With Android `15.0.20261212.2` (no new Android).
@@ -143,6 +152,14 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261212.3 (2026-12-12)
+
+With WSA-Next `0.4.3`. Needs WSA-Next `0.4.1` or newer.
+
+- **`frameworks/base` patch `0017`** - issue #184. `NativeLibraryHelper.copyNativeBinariesForSupportedAbi` now extracts native libraries whenever `ro.dalvik.vm.isa.<isa>` is set for the app's ABI, even if the APK sets `extractNativeLibs=false`. Fixes ARM-only React Native apps such as Memrise whose SoLoader expects libraries in `lib/arm64` on disk, across fresh installs and Play updates.
+- **Unlock window pattern pad** - `WsaUnlockActivity` now supports drawing a lock pattern directly with the mouse while keeping the per-second lockout countdown.
+- **NFC HAL fixes** - `WsaNfc.cpp` re-opens its vsock listener on `Op::Open` if it dropped, and `NciController.cpp` reports ATQA `0x84` for 10-byte UIDs.
 
 ### 15.0.20261212.2 (2026-12-12)
 

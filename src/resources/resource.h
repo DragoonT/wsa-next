@@ -203,6 +203,8 @@
 #define IDS_SYS_GOOGLE_ALLOWED           13121
 #define IDS_SYS_GOOGLE_REFUSED           13122
 #define IDS_SYS_GOOGLE_ALLOWED_NOW       13123
+#define IDS_SYS_X64_ON_ARM64             13124
+#define IDS_X64_ON_ARM64                 13125
 
 // Status line
 #define IDS_STATUS_READING               14000

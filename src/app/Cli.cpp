@@ -206,6 +206,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Memory (PC)               {}", MemoryText()));
     con.Line(std::format(L"Supported                 {}", s.Supported() ? L"yes" : L"no (Windows 11 required)"));
     con.Line(std::format(L"Virtual Machine Platform  {}", YesNo(s.virtualMachinePlatform)));
+    if (s.x64OnArm64) con.Line(L"Architecture              x64 build on an ARM64 PC: x64 Android cannot run here, install WSA-Next-arm64.msi");
     if (s.virtualizationOff) con.Line(L"Virtualization            OFF in the BIOS/UEFI: turn on Intel VT-x or AMD SVM there, Android cannot start");
     con.Line(std::format(L"Developer mode            {}", s.developerMode ? L"on" : L"off"));
     if (s.NeedsPatch()) con.Line(L"WSAPatch                  needed on this build");
@@ -675,6 +676,11 @@ int NfcCommand(Console& con, const Args& args) {
                     return 1;
                 }
                 Host::SetNfcReader(found->name);
+                // The user's call (#115); WSA-Next only says what it means once, when it is made.
+                if (found->kind != Nfc::ReaderKind::Contactless)
+                    con.Status(Level::Warning, L"this is a contact reader: every Android app with NFC access can send any "
+                                               L"command to the card in its slot, PIN checks too, and wrong PINs can block "
+                                               L"the card. Leave only a card you want to use in Android there.");
             }
         } else if (args.positional.size() == 1 && (action == L"on" || action == L"off")) {
             if (auto result = Host::SetNfcEnabled(action == L"on"); !result) {

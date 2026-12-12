@@ -146,6 +146,8 @@
 13121={}까지 허용
 13122=Google에서 허용하지 않음
 13123=Google에서 허용
+13124=ARM64 PC의 x64 버전
+13125=이것은 x64 PC용 WSA-Next이며, 이 PC는 x64 Android를 실행할 수 없는 ARM64 프로세서를 사용합니다. 제거한 다음 같은 릴리스의 WSA-Next-arm64.msi를 설치하세요.
 
 # Status line
 14000=릴리스를 읽는 중…
@@ -578,7 +580,7 @@
 15065=이 Android 릴리스의 서명된 이미지에는 KernelSU-Next 커널 모듈이 들어 있습니다. WSA-Next는 같은 릴리스의 KernelSU-Next 앱을 GitHub(KernelSU-Next/KernelSU-Next)에서 다운로드하고, GitHub가 파일에 표시한 SHA-256으로 확인합니다. 그러면 Android는 시작할 때마다 KernelSU-Next를 불러옵니다. 앱은 KernelSU-Next 앱에서 허용하면 su를 받고, 모듈도 작동합니다. 적용을 위해 Android가 한 번 다시 시작됩니다.\n\n어떤 앱이 루트를 가질지는 Windows Hello가 아니라 KernelSU-Next가 정합니다. 명령 0은 계속 Windows Hello로 확인합니다. 둘 중 하나만 켤 수 있으므로 Magisk 모드는 꺼집니다. 끄면 다음 Android 시작 때 KernelSU-Next가 빠지며, 모듈과 설정은 Android 데이터에 남습니다.\n\n모듈은 KernelSU-Next 앱에서 설치합니다. Zygisk는 모듈(예: NeoZygisk)로 제공되며, Vector 같은 LSPosed 계열 프레임워크는 그 위에서 동작합니다. 시스템 파일을 바꾸는 모듈에는 먼저 메타모듈(예: meta-overlayfs)이 필요합니다. WSA-Next는 모듈을 포함하지 않으며, 어떤 모듈을 쓸지는 사용자가 정합니다.
 15066=다운로드 후 켜기
 15067=PC의 NFC 리더를 Android에서 사용
-15068=Android가 PC의 비접촉식 카드 리더를 NFC 리더로 사용합니다. 앱은 NTAG, Ultralight 같은 NFC 태그를 읽고 쓰며 비접촉식 카드(ISO-DEP)와 통신합니다. Android가 직접 카드 역할을 할 수는 없으므로 탭 결제는 작동하지 않습니다.\n\nNFC 권한이 있는 모든 Android 앱이 리더에 올려 둔 카드나 태그를 읽을 수 있으니, Android에서 쓰려는 카드만 올려 두세요. 모뎀의 SIM과 Windows Hello의 가상 스마트 카드는 절대 공유되지 않습니다. 접촉식 리더는 명령줄에서 선택한 경우(nfc reader)에만 공유되며, PIN 명령은 슬롯에 꽂힌 카드에 절대 전달되지 않습니다.\n\nAndroid 설정에서 NFC가 꺼져 있다면 거기서도 켜세요.
+15068=Android가 PC의 비접촉식 카드 리더를 NFC 리더로 사용합니다. 앱은 NTAG, Ultralight 같은 NFC 태그를 읽고 쓰며 비접촉식 카드(ISO-DEP)와 통신합니다. Android가 직접 카드 역할을 할 수는 없으므로 탭 결제는 작동하지 않습니다.\n\nNFC 권한이 있는 모든 Android 앱이 리더에 올려 둔 카드나 태그를 읽을 수 있으니, Android에서 쓰려는 카드만 올려 두세요. 모뎀의 SIM과 Windows Hello의 가상 스마트 카드는 절대 공유되지 않습니다. 접촉식 리더는 명령줄에서 선택한 경우(nfc reader)에만 공유되며, 이때 앱은 슬롯에 꽂힌 카드에 PIN 확인까지 포함해 완전히 접근할 수 있으므로 잘못된 PIN으로 카드가 잠길 수 있습니다.\n\nAndroid 설정에서 NFC가 꺼져 있다면 거기서도 켜세요.
 15069=켜기
 15070=Android 화면 잠금
 15071=Android에 자체 화면 잠금(PIN, 비밀번호, 패턴)을 설정할 수 있습니다. Google Workspace 같은 일부 앱과 업무용 계정은 화면 잠금이 필요합니다. Android 설정에서 화면 잠금을 검색해 설정하세요.\n\n화면 잠금이 있으면 Windows가 잠길 때와 Android가 시작될 때 Android도 잠깁니다. Windows 잠금을 해제할 때 Windows Hello가 Android의 지문으로 연결되어 있으면 Android도 함께 해제되고, 그렇지 않으면 WSA 창에서 PIN을 묻습니다. 시작한 뒤에는 재시작한 휴대전화처럼 항상 먼저 PIN을 요구합니다.\n\nPIN을 잘 보관하세요. PIN 없이는 Android 잠금을 해제할 수 없습니다.

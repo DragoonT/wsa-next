@@ -99,6 +99,8 @@ Result<> ShareWithAndroidApp(const std::wstring& package, const std::vector<std:
 // The processor's virtualization (Intel VT-x, AMD-V) is switched off in the BIOS/UEFI, so no
 // virtual machine, WSA's included, can start. Always false on Windows on ARM.
 [[nodiscard]] bool VirtualizationOffInFirmware();
+// This x64 WSA-Next runs emulated on an ARM64 PC, where an x64 Android cannot run (#183).
+[[nodiscard]] bool X64BuildOnArm64();
 // An Android app by its package name (starts Android first when it is not running).
 Result<> LaunchApp(const std::wstring& package);
 // Starts Android without showing an app ("wsa://system"), for work that needs it running.

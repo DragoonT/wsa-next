@@ -222,6 +222,9 @@ private:
     void Process(Request request) {
         switch (request.op) {
         case Op::Open:
+            // A port that could not be bound or that failed later is tried again whenever the
+            // stack opens the HAL (turning NFC off and on), so it is not dead until a reboot.
+            if (!m_listener.ok()) m_listener = Listen();
             if (m_callback) DropPeer(false);
             ForgetClient();
             ResetLocal();
@@ -323,9 +326,9 @@ private:
     }
 
     void Run() {
-        auto listener = Listen();
+        m_listener = Listen();
         while (!m_stopping) {
-            pollfd fds[]{{m_wake.get(), POLLIN, 0}, {listener.get(), POLLIN, 0},
+            pollfd fds[]{{m_wake.get(), POLLIN, 0}, {m_listener.get(), POLLIN, 0},
                          {m_peer.get(), static_cast<short>(POLLIN | (m_output.empty() ? 0 : POLLOUT)), 0}};
             if (TEMP_FAILURE_RETRY(poll(fds, 3, -1)) < 0 || m_stopping) break;
             // Read the socket before its HUP: Hyper-V can deliver a final response with the close.
@@ -335,8 +338,8 @@ private:
                 DropPeer(true);
             }
             if ((fds[2].revents & POLLOUT) && m_peer.ok() && !Flush()) DropPeer(true);
-            if (fds[1].revents & (POLLERR | POLLHUP | POLLNVAL)) listener.reset();
-            if ((fds[1].revents & POLLIN) && listener.ok()) Accept(listener.get());
+            if (fds[1].revents & (POLLERR | POLLHUP | POLLNVAL)) m_listener.reset();
+            if ((fds[1].revents & POLLIN) && m_listener.ok()) Accept(m_listener.get());
             if (fds[0].revents & POLLIN) {
                 eventfd_t ticks = 0;
                 (void)TEMP_FAILURE_RETRY(eventfd_read(m_wake.get(), &ticks));
@@ -365,7 +368,7 @@ private:
     std::uint64_t m_activeGeneration = 0;
     bool m_observeOnly = false;
     Controller m_local;
-    unique_fd m_peer;
+    unique_fd m_listener, m_peer;
     Bytes m_input;
     std::deque<Bytes> m_output, m_pending;
     std::deque<Header> m_replay;

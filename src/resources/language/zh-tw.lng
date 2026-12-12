@@ -146,6 +146,8 @@
 13121=允許至 {}
 13122=Google 不允許
 13123=Google 允許
+13124=ARM64 電腦上的 x64 版本
+13125=這是適用於 x64 電腦的 WSA-Next，而這台電腦使用 ARM64 處理器，無法執行 x64 Android。請解除安裝，然後安裝同一版本中的 WSA-Next-arm64.msi。
 
 # Status line
 14000=正在讀取發行版…
@@ -578,7 +580,7 @@
 15065=此 Android 版本的已簽署映像中含有 KernelSU-Next 的核心模組。WSA-Next 會從 GitHub（KernelSU-Next/KernelSU-Next）下載同一版本的 KernelSU-Next 應用程式，並以 GitHub 為該檔案列出的 SHA-256 驗證。之後 Android 每次啟動都會載入 KernelSU-Next：你在 KernelSU-Next 應用程式中授權後，應用程式即可取得 su，模組也能運作。Android 會重新啟動一次以套用。\n\n決定哪些應用程式擁有 root 的是 KernelSU-Next，而不是 Windows Hello；命令 0 仍會透過 Windows Hello 確認。Magisk 模式會關閉，因為兩者只能開啟其一。關閉後，KernelSU-Next 會在 Android 下次啟動時移除；其模組與設定會保留在 Android 資料中。\n\n模組在 KernelSU-Next 應用程式中安裝。Zygisk 由模組提供（例如 NeoZygisk），Vector 等 LSPosed 類框架在其上執行；取代系統檔案的模組需要先安裝元模組（例如 meta-overlayfs）。WSA-Next 不附帶任何模組：要用哪些由使用者決定。
 15066=下載並開啟
 15067=把電腦的 NFC 讀卡機交給 Android
-15068=Android 會把電腦的非接觸式讀卡機當作自己的 NFC 讀卡機：應用程式可以讀寫 NTAG、Ultralight 等 NFC 標籤，並與非接觸式卡片（ISO-DEP）通訊。Android 本身無法模擬卡片，因此無法感應付款。\n\n任何具有 NFC 權限的 Android 應用程式都能讀取你放在讀卡機上的卡片或標籤，所以只在上面放你想在 Android 中使用的卡片。數據機的 SIM 卡和 Windows Hello 的虛擬智慧卡永遠不會被共用。接觸式讀卡機只有在你透過命令列選擇它時（nfc reader）才會共用，而且 PIN 指令永遠不會到達其插槽中的卡片。\n\n如果 Android 設定中的 NFC 是關閉的，也請在那裡開啟。
+15068=Android 會把電腦的非接觸式讀卡機當作自己的 NFC 讀卡機：應用程式可以讀寫 NTAG、Ultralight 等 NFC 標籤，並與非接觸式卡片（ISO-DEP）通訊。Android 本身無法模擬卡片，因此無法感應付款。\n\n任何具有 NFC 權限的 Android 應用程式都能讀取你放在讀卡機上的卡片或標籤，所以只在上面放你想在 Android 中使用的卡片。數據機的 SIM 卡和 Windows Hello 的虛擬智慧卡永遠不會被共用。接觸式讀卡機只有在你透過命令列選擇它時（nfc reader）才會共用，此時應用程式可以完整存取其插槽中的卡片，包括 PIN 驗證，因此輸錯 PIN 可能會鎖住卡片。\n\n如果 Android 設定中的 NFC 是關閉的，也請在那裡開啟。
 15069=開啟
 15070=Android 螢幕鎖定
 15071=Android 可以有自己的螢幕鎖定：PIN 碼、密碼或解鎖圖案。有些應用程式和工作帳戶需要它，例如 Google Workspace。請在 Android 設定中搜尋「螢幕鎖定」來設定。\n\n設定螢幕鎖定後，Windows 鎖定時以及 Android 啟動時，Android 都會鎖定。解鎖 Windows 時，如果 Windows Hello 已連結為 Android 的指紋，Android 會一起解鎖；否則會有一個 WSA 視窗要求輸入 PIN 碼。Android 啟動後一律先要求 PIN 碼，就像手機重新啟動後一樣。\n\n請妥善保管 PIN 碼：沒有它就無法解鎖 Android。
