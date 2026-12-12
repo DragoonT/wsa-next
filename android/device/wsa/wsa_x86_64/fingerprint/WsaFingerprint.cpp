@@ -45,6 +45,7 @@ constexpr uint32_t kMagic = 0x50465357;       // 'W','S','F','P' little-endian
 constexpr uint8_t kOpAuthenticate = 3;        // HAL -> bridge request, bridge -> HAL answer
 constexpr uint8_t kOpAvailability = 4;        // bridge -> HAL, whenever it changes
 constexpr uint8_t kOpCancel = 5;              // HAL -> bridge: close the Windows Hello dialog
+constexpr uint8_t kOpSession = 6;             // bridge -> HAL: Windows locked (1) or unlocked (0)
 constexpr uint8_t kStatusOk = 0;
 constexpr uint8_t kStatusVerified = 1;
 constexpr uint8_t kStatusCanceled = 2;
@@ -61,6 +62,10 @@ struct FrameHeader {
 static_assert(sizeof(FrameHeader) == 8);
 
 constexpr char kAvailableProperty[] = "sys.wsa.fingerprint.hello";
+// Whether the Windows session is locked: "locked", "unlocked", or "unknown" while no bridge (or an
+// older one, which does not send it) is connected. Android's lock screen follows it (WSA-Next's
+// services in system_server and SystemUI).
+constexpr char kSessionProperty[] = "sys.wsa.fingerprint.session";
 constexpr char kStatePrefix[] = "persist.wsa.fingerprint.u";
 constexpr int32_t kTemplateId = 1;  // the one template: "Windows Hello"
 
@@ -157,6 +162,7 @@ class HelloLink {
  private:
   HelloLink() {
     ::android::base::SetProperty(kAvailableProperty, "0");
+    ::android::base::SetProperty(kSessionProperty, "unknown");
     std::thread(&HelloLink::Serve, this).detach();
   }
 
@@ -172,6 +178,7 @@ class HelloLink {
     mConnection = -1;
     ++mGeneration;  // fails a waiting request
     SetAvailableLocked(false);
+    ::android::base::SetProperty(kSessionProperty, "unknown");
     mChanged.notify_all();
   }
 
@@ -225,6 +232,10 @@ class HelloLink {
         DropLocked();
       } else if (frame.op == kOpAvailability) {
         SetAvailableLocked(frame.status == kStatusOk);
+      } else if (frame.op == kOpSession) {
+        const bool locked = frame.status != 0;
+        ::android::base::SetProperty(kSessionProperty, locked ? "locked" : "unlocked");
+        ALOGI("Windows %s", locked ? "locked" : "unlocked");
       } else if (frame.op == kOpAuthenticate && mWaiting) {
         mAnswer = frame.status;
         mChanged.notify_all();

@@ -16,8 +16,16 @@
 #include <Windows.h>
 #include <ShlObj.h>
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
 #include <cwctype>
 #include <chrono>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <thread>
+#include <vector>
 #include <format>
 #include <fstream>
 #include <map>
@@ -268,6 +276,41 @@ Plan MakePlan(const Manifest& manifest, const InstalledState& state, const Syste
     return plan;
 }
 
+namespace {
+
+// The order of the downloads (and of the unpacking, which follows them): Johnson's rule for a
+// two-machine flow shop, which gives the shortest total time when every job passes the same two
+// stages in the same order. Job i takes a(i) on the network and b(i) on the disk; jobs with
+// a <= b go first by increasing a, the others last by decreasing b. Only which stage of a job is
+// longer and their ranking matter, so typical rates are enough: a connection is far slower than
+// unpacking (zstd at about 500 MB/s plus an SSD), so in practice this is "the largest unpacked
+// size first" (product, system, ...), and the small components unpack at the end while nothing
+// else waits. Modeled for a typical update in #171: 763 s one stage after the other, 691 s
+// overlapped in the old order (system first), 619 s overlapped in this one.
+std::vector<const Component*> JohnsonOrder(const Plan& plan) {
+    constexpr double kDownloadRate = 25e6;  // bytes/s: a 200 Mbit/s connection
+    constexpr double kUnpackRate = 400e6;   // bytes/s written: zstd -d, SHA-256 and the disk
+    struct Job {
+        const Component* c;
+        double a, b;
+    };
+    std::vector<Job> first, last;
+    for (const PlanItem& item : plan.items) {
+        if (!item.needed) continue;
+        const Job job{item.component, static_cast<double>(item.component->packedSize) / kDownloadRate,
+                      static_cast<double>(item.component->size) / kUnpackRate};
+        (job.a <= job.b ? first : last).push_back(job);
+    }
+    std::ranges::stable_sort(first, std::less<>{}, &Job::a);
+    std::ranges::stable_sort(last, std::greater<>{}, &Job::b);
+    std::vector<const Component*> order;
+    for (const Job& j : first) order.push_back(j.c);
+    for (const Job& j : last) order.push_back(j.c);
+    return order;
+}
+
+}  // namespace
+
 Result<Outcome> Run(const Manifest& manifest, const Options& options, const Callbacks& cb, std::stop_token stop) {
     Outcome outcome;
     Meter meter(cb.progress);
@@ -316,16 +359,124 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         log(Level::Info, Text::Format(IDS_LOG_OTHER_USER, other.user));
     }
 
-    // --- Downloads (WSA may keep running meanwhile) -------------------------------------------
-    const int steps = static_cast<int>(std::ranges::count_if(plan.items, [](const PlanItem& i) { return i.needed; }));
+    // --- Downloads and unpacking, overlapped (WSA may keep running meanwhile) -----------------
+    // Two stages in a row, the network and then the disk: a component is unpacked while the next
+    // one downloads (#171). Every component is unpacked to "<name>.new" first; the installed
+    // release changes only once all of them are complete, so a failure or a cancellation midway
+    // leaves it as it was. The order is Johnson's rule (JohnsonOrder), the shortest total time.
+    const std::vector<const Component*> order = JohnsonOrder(plan);
+    const int steps = static_cast<int>(order.size());
+    std::uint64_t unpackTotal = 0;
+    for (const Component* c : order) unpackTotal += c->size;
+    unpackTotal = std::max<std::uint64_t>(unpackTotal, 1);
+
+    // One lock for the progress meter and the log: both stages report.
+    std::mutex ui;
+    auto report = [&](Level level, std::wstring text) {
+        std::lock_guard guard(ui);
+        log(level, std::move(text));
+    };
+    bool downloading = true;                  // under `ui`: the meter shows the downloads
+    const Component* unpacking = nullptr;     // under `ui`: the component being unpacked
+    int unpackStep = 0;
+    std::uint64_t unpackedBefore = 0;         // under `ui`: components unpacked completely
+    std::atomic<std::uint64_t> unpacked{0};   // bytes unpacked so far, for the whole bar
+    auto unpackPermille = [&](std::uint64_t bytes) {
+        return static_cast<int>(kUnpackShare * static_cast<double>(bytes) / static_cast<double>(unpackTotal));
+    };
+
+    // The unpacking stage: one worker, components in the order they finish downloading.
+    std::stop_source abort;  // the user's Cancel, a failed download or a failed unpack
+    const std::stop_callback forward(stop, [&] { abort.request_stop(); });
+    std::mutex queueLock;
+    std::condition_variable queued;
+    std::deque<const Component*> queue;
+    bool closed = false;
+    std::optional<std::wstring> unpackError;
+    Install::Staged staged;
+    std::map<std::wstring, std::vector<std::wstring>> entries;
+    std::vector<const Component*> digested;  // disks whose digest the unpacking has just checked
+    auto unpackOne = [&](const Component& c, int step) -> Result<> {
+        {
+            std::lock_guard guard(ui);
+            unpacking = &c;
+            unpackStep = step;
+            if (!downloading) meter.Step(Text::Format(IDS_PHASE_UNPACK, TargetName(c)), step, steps);
+        }
+        auto progress = [&](std::uint64_t done, std::uint64_t total) {
+            std::lock_guard guard(ui);
+            unpacked = unpackedBefore + done;
+            if (!downloading)
+                meter.Bytes(done, total, kDownloadShare + unpackPermille(unpackedBefore), unpackPermille(c.size));
+        };
+        const fs::path zst = downloads / (c.id + L".zst");
+        if (c.kind == ComponentKind::Archive) {
+            auto r = Install::UnpackArchive(zst, folder / c.target, c.size, progress, abort.get_token());
+            if (!r) return std::unexpected(Text::Format(IDS_UNPACK_FAILED, TargetName(c), r.error()));
+            report(Level::Success, Text::Format(IDS_LOG_UNPACKED_ARCHIVE, TargetName(c), r->files, FormatBytes(r->bytes)));
+            entries[c.id] = EntriesOf(c, &r->topLevel);
+            staged.Append(std::move(r->staged));
+        } else {
+            auto r = Install::UnpackFile(zst, folder / c.target, c.size, c.sha256, progress, abort.get_token());
+            if (!r) return std::unexpected(Text::Format(IDS_UNPACK_FAILED, TargetName(c), r.error()));
+            report(Level::Success, Text::Format(IDS_LOG_UNPACKED, TargetName(c), FormatBytes(r->bytes)));
+            entries[c.id] = EntriesOf(c, nullptr);
+            staged.Append(std::move(r->staged));
+            if (!c.sha256.empty()) digested.push_back(&c);
+        }
+        std::lock_guard guard(ui);
+        unpackedBefore += c.size;
+        unpacked = unpackedBefore;
+        unpacking = nullptr;
+        return {};
+    };
+    std::jthread worker([&] {
+        for (int step = 1;; ++step) {
+            const Component* c = nullptr;
+            {
+                std::unique_lock lock(queueLock);
+                queued.wait(lock, [&] { return !queue.empty() || closed; });
+                if (queue.empty()) return;  // closed: all done, or stopped
+                c = queue.front();
+                queue.pop_front();
+            }
+            if (abort.stop_requested()) return;
+            if (auto r = unpackOne(*c, step); !r) {
+                unpackError = r.error();
+                abort.request_stop();  // ends the download that runs meanwhile
+                return;
+            }
+        }
+    });
+    // No more work: the worker unpacks what is queued and ends.
+    auto finish = [&] {
+        {
+            std::lock_guard lock(queueLock);
+            closed = true;
+        }
+        queued.notify_all();
+        if (worker.joinable()) worker.join();
+    };
+    // Every other way out of this function stops the unpacking first, then joins the worker.
+    struct Finally {
+        std::function<void()> f;
+        ~Finally() { f(); }
+    } const stopOnExit{[&] {
+        abort.request_stop();
+        finish();
+    }};
+
     std::uint64_t downloadedBefore = 0;
     int step = 0;
-    for (const PlanItem& item : plan.items) {
-        if (!item.needed) continue;
-        const Component& c = *item.component;
+    for (const Component* cp : order) {
+        const Component& c = *cp;
         ++step;
-        meter.Step(Text::Format(IDS_PHASE_DOWNLOAD, TargetName(c)), step, steps);
-        log(Level::Info, Text::Format(IDS_LOG_DOWNLOAD, c.url, FormatBytes(c.packedSize)));
+        if (abort.stop_requested()) break;
+        {
+            std::lock_guard guard(ui);
+            meter.Step(Text::Format(IDS_PHASE_DOWNLOAD, TargetName(c)), step, steps);
+            log(Level::Info, Text::Format(IDS_LOG_DOWNLOAD, c.url, FormatBytes(c.packedSize)));
+        }
         const std::uint64_t before = downloadedBefore;
         auto r = Net::Download(
             c.url, downloads / (c.id + L".zst"), c.packedSize, c.packedSha256, Config::kDownloadAttempts,
@@ -333,47 +484,35 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
                 const std::uint64_t all = std::max<std::uint64_t>(plan.downloadBytes, 1);
                 const int base = static_cast<int>(kDownloadShare * static_cast<double>(before) / static_cast<double>(all));
                 const int share = static_cast<int>(kDownloadShare * static_cast<double>(c.packedSize) / static_cast<double>(all));
-                meter.Bytes(done, total, base, share);
+                std::lock_guard guard(ui);
+                meter.Bytes(done, total, base + unpackPermille(unpacked.load()), share);
             },
-            [&](std::wstring text) { log(Level::Info, std::move(text)); }, stop);
-        if (!r) return Fail(Text::Format(IDS_DOWNLOAD_FAILED, TargetName(c), r.error()));
-        downloadedBefore += c.packedSize;
-        log(Level::Success, Text::Format(IDS_LOG_VERIFIED, TargetName(c)));
-    }
-
-    // --- Unpacking next to the installed files (WSA may keep running meanwhile) ---------------
-    // Every component is unpacked to "<name>.new" first; the installed release changes only once
-    // all of them are complete, so a failure or a cancellation midway leaves it as it was.
-    Install::Staged staged;
-    std::map<std::wstring, std::vector<std::wstring>> entries;
-    std::vector<const Component*> digested;  // disks whose digest the unpacking has just checked
-    step = 0;
-    for (const PlanItem& item : plan.items) {
-        if (!item.needed) continue;
-        const Component& c = *item.component;
-        ++step;
-        if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
-        meter.Step(Text::Format(IDS_PHASE_UNPACK, TargetName(c)), step, steps);
-        const int base = kDownloadShare + kUnpackShare * (step - 1) / std::max(steps, 1);
-        const int share = kUnpackShare / std::max(steps, 1);
-        auto progress = [&](std::uint64_t done, std::uint64_t total) { meter.Bytes(done, total, base, share); };
-        const fs::path zst = downloads / (c.id + L".zst");
-        if (c.kind == ComponentKind::Archive) {
-            auto r = Install::UnpackArchive(zst, folder / c.target, c.size, progress, stop);
-            if (!r) return Fail(Text::Format(IDS_UNPACK_FAILED, TargetName(c), r.error()));
-            log(Level::Success, Text::Format(IDS_LOG_UNPACKED_ARCHIVE, TargetName(c), r->files, FormatBytes(r->bytes)));
-            entries[c.id] = EntriesOf(c, &r->topLevel);
-            staged.Append(std::move(r->staged));
-        } else {
-            auto r = Install::UnpackFile(zst, folder / c.target, c.size, c.sha256, progress, stop);
-            if (!r) return Fail(Text::Format(IDS_UNPACK_FAILED, TargetName(c), r.error()));
-            log(Level::Success, Text::Format(IDS_LOG_UNPACKED, TargetName(c), FormatBytes(r->bytes)));
-            entries[c.id] = EntriesOf(c, nullptr);
-            staged.Append(std::move(r->staged));
-            if (!c.sha256.empty()) digested.push_back(&c);
+            [&](std::wstring text) { report(Level::Info, std::move(text)); }, abort.get_token());
+        if (!r) {
+            // A failed unpack stops the download that runs meanwhile; its error explains it best.
+            const bool stopped = abort.stop_requested();
+            stopOnExit.f();
+            if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
+            if (stopped && unpackError) return Fail(*unpackError);
+            return Fail(Text::Format(IDS_DOWNLOAD_FAILED, TargetName(c), r.error()));
         }
+        downloadedBefore += c.packedSize;
+        report(Level::Success, Text::Format(IDS_LOG_VERIFIED, TargetName(c)));
+        {
+            std::lock_guard lock(queueLock);
+            queue.push_back(&c);
+        }
+        queued.notify_one();
     }
+    {
+        // The downloads are done: the meter follows the unpacking that is left.
+        std::lock_guard guard(ui);
+        downloading = false;
+        if (unpacking) meter.Step(Text::Format(IDS_PHASE_UNPACK, TargetName(*unpacking)), unpackStep, steps);
+    }
+    finish();
     if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
+    if (unpackError) return Fail(*unpackError);
 
     // --- The switch: WSA must not use the disks while they are replaced ----------------------
     if (steps) {

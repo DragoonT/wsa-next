@@ -116,6 +116,7 @@ void MainWindow::BuildMenus() {
     item(root, CmdElevationMagisk, IDS_MI_ELEVATION_MAGISK);
     item(root, CmdElevationKernelSu, IDS_MI_ELEVATION_KERNELSU);
     m.AddSeparator(root);
+    item(root, CmdScreenLock, IDS_MI_SCREEN_LOCK);
     HMENU remember = m.AddSubmenu(root, Text::Get(IDS_MI_HELLO_REMEMBER));
     item(remember, CmdHelloRememberOff, IDS_MI_HELLO_REMEMBER_OFF, L"", true);
     item(remember, CmdHelloRemember5, IDS_MI_HELLO_REMEMBER_5, L"", true);

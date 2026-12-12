@@ -39,6 +39,8 @@ public:
     void set_progress_enabled(bool enabled) { m_progressEnabled = enabled; }
 
     [[nodiscard]] bool color() const noexcept { return m_vt; }
+    // The width of the console window stdout writes to; 0 when stdout is a file or a pipe.
+    [[nodiscard]] int Columns() const;
 
 private:
     struct Stream {

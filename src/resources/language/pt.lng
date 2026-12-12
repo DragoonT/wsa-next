@@ -577,6 +577,9 @@
 15067=O leitor NFC do PC para o Android
 15068=O Android usa o leitor de cartões por aproximação do seu PC como leitor NFC: os apps leem e gravam tags NFC, como NTAG e Ultralight, e se comunicam com cartões por aproximação (ISO-DEP). O Android não consegue agir como um cartão, então o pagamento por aproximação não funciona.\n\nQualquer app Android com acesso a NFC pode ler um cartão ou tag que você colocar no leitor, então deixe ali só os cartões que você quer usar no Android. O chip SIM de um modem e os cartões inteligentes virtuais do Windows Hello nunca são compartilhados. Um leitor de contato só é compartilhado quando você o escolhe na linha de comando (nfc reader), e os comandos de PIN nunca chegam ao cartão no slot dele.\n\nAtive também o NFC nas configurações do Android se ele estiver desligado lá.
 15069=Ativar
+15070=Bloqueio de tela do Android
+15071=O Android pode ter o próprio bloqueio de tela: um PIN, uma senha ou um padrão. Alguns apps e contas de trabalho exigem um, por exemplo o Google Workspace. Você o define nas configurações do Android: pesquise ali por Bloqueio de tela.\n\nCom um bloqueio de tela, o Android é bloqueado quando o Windows é bloqueado e quando o Android inicia. Quando você desbloqueia o Windows, o Android é desbloqueado junto se o Windows Hello estiver vinculado como a impressão digital dele; caso contrário, uma janela do WSA pede o PIN. Depois de iniciar, o Android sempre pede o PIN primeiro, como um celular após reiniciar.\n\nGuarde bem o PIN: sem ele não é possível desbloquear o Android.
+15072=Abrir as configurações do Android
 17087={} está no Android em {} enquanto o WSA estiver em execução.
 17088={} não está mais no Android.
 17089=As unidades deste PC estão no Android em /sdcard/PC enquanto o WSA estiver em execução.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su e módulos
 11092=Hardware
 11093=Leitor NFC para Android
+11094=Bloqueio de tela do Android…
 17094=O Android usa o proxy do Windows: enquanto o Windows usar um proxy HTTP (definido manualmente, por script ou detetado), as ligações do Android passam por ele.
 17095=O Android volta a ligar-se diretamente, sem o proxy do Windows.
 17096=Baixando o app KernelSU-Next {} ({})

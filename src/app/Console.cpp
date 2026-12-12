@@ -140,6 +140,12 @@ void Console::Status(Level level, std::wstring_view text) {
     else Out(line);
 }
 
+int Console::Columns() const {
+    CONSOLE_SCREEN_BUFFER_INFO info{};
+    if (m_out.console && GetConsoleScreenBufferInfo(m_out.handle, &info)) return info.srWindow.Right - info.srWindow.Left + 1;
+    return 0;
+}
+
 int Console::Width() const {
     CONSOLE_SCREEN_BUFFER_INFO info{};
     if (m_bar.console && GetConsoleScreenBufferInfo(m_bar.handle, &info))

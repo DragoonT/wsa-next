@@ -191,6 +191,13 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.companion_device_setup.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.companion_device_setup.xml
 
+# Screen lock (WSA 2407 had none, #172): without the feature Android refuses a PIN, password or
+# pattern, so a Google Workspace account that requires a screen lock cannot be added. The lock is
+# optional; set, it follows Windows (it locks with Windows and unlocks with it or with the PIN in
+# a WSA window, see vendor/wsa WsaSystemUI).
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.software.secure_lock_screen.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.secure_lock_screen.xml
+
 PRODUCT_BUILD_SYSTEM_IMAGE := true
 PRODUCT_BUILD_SYSTEM_EXT_IMAGE := true
 PRODUCT_BUILD_PRODUCT_IMAGE := true

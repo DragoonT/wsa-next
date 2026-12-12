@@ -577,6 +577,9 @@
 15067=Čtečka NFC počítače pro Android
 15068=Android použije bezkontaktní čtečku karet vašeho počítače jako svou čtečku NFC: aplikace čtou a zapisují štítky NFC, například NTAG a Ultralight, a komunikují s bezkontaktními kartami (ISO-DEP). Android sám nemůže fungovat jako karta, takže bezkontaktní platby nefungují.\n\nKaždá aplikace pro Android s přístupem k NFC může přečíst kartu nebo štítek, který položíte na čtečku, proto na ní nechávejte jen karty, které chcete v Androidu používat. SIM karta modemu a virtuální čipové karty Windows Hello se nikdy nesdílejí. Kontaktní čtečka se sdílí jen tehdy, když ji vyberete v příkazovém řádku (nfc reader), a příkazy PIN se ke kartě v jejím slotu nikdy nedostanou.\n\nPokud je NFC v nastavení Androidu vypnuté, zapněte ho i tam.
 15069=Zapnout
+15070=Zámek obrazovky Androidu
+15071=Android může mít vlastní zámek obrazovky: PIN, heslo nebo gesto. Některé aplikace a pracovní účty ho vyžadují, například Google Workspace. Nastavíte ho v nastavení Androidu: vyhledejte tam Zámek obrazovky.\n\nSe zámkem obrazovky se Android zamkne, když se zamkne Windows, a když se Android spustí. Když odemknete Windows, Android se odemkne s ním, pokud je Windows Hello propojené jako jeho otisk prstu; jinak si okno WSA řekne o PIN. Po spuštění Android vždy nejdřív žádá PIN, jako telefon po restartu.\n\nPIN si dobře uschovejte: bez něj Android odemknout nelze.
+15072=Otevřít nastavení Androidu
 17087={} je v Androidu jako {}, dokud běží WSA.
 17088={} už v Androidu není.
 17089=Disky tohoto počítače jsou v Androidu v /sdcard/PC, dokud běží WSA.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su a moduly
 11092=Hardware
 11093=Čtečka NFC pro Android
+11094=Zámek obrazovky Androidu…
 17094=Android používá proxy Windows: dokud Windows používá HTTP proxy (nastavenou ručně, skriptem nebo zjištěnou automaticky), spojení Androidu vedou přes ni.
 17095=Android se opět připojuje přímo, bez proxy Windows.
 17096=Stahování aplikace KernelSU-Next {} ({})

@@ -577,6 +577,9 @@
 15067=PC의 NFC 리더를 Android에서 사용
 15068=Android가 PC의 비접촉식 카드 리더를 NFC 리더로 사용합니다. 앱은 NTAG, Ultralight 같은 NFC 태그를 읽고 쓰며 비접촉식 카드(ISO-DEP)와 통신합니다. Android가 직접 카드 역할을 할 수는 없으므로 탭 결제는 작동하지 않습니다.\n\nNFC 권한이 있는 모든 Android 앱이 리더에 올려 둔 카드나 태그를 읽을 수 있으니, Android에서 쓰려는 카드만 올려 두세요. 모뎀의 SIM과 Windows Hello의 가상 스마트 카드는 절대 공유되지 않습니다. 접촉식 리더는 명령줄에서 선택한 경우(nfc reader)에만 공유되며, PIN 명령은 슬롯에 꽂힌 카드에 절대 전달되지 않습니다.\n\nAndroid 설정에서 NFC가 꺼져 있다면 거기서도 켜세요.
 15069=켜기
+15070=Android 화면 잠금
+15071=Android에 자체 화면 잠금(PIN, 비밀번호, 패턴)을 설정할 수 있습니다. Google Workspace 같은 일부 앱과 업무용 계정은 화면 잠금이 필요합니다. Android 설정에서 화면 잠금을 검색해 설정하세요.\n\n화면 잠금이 있으면 Windows가 잠길 때와 Android가 시작될 때 Android도 잠깁니다. Windows 잠금을 해제할 때 Windows Hello가 Android의 지문으로 연결되어 있으면 Android도 함께 해제되고, 그렇지 않으면 WSA 창에서 PIN을 묻습니다. 시작한 뒤에는 재시작한 휴대전화처럼 항상 먼저 PIN을 요구합니다.\n\nPIN을 잘 보관하세요. PIN 없이는 Android 잠금을 해제할 수 없습니다.
+15072=Android 설정 열기
 17087={}은(는) WSA가 실행되는 동안 Android의 {}에 있습니다.
 17088={}은(는) 더 이상 Android에 없습니다.
 17089=이 PC의 드라이브는 WSA가 실행되는 동안 Android의 /sdcard/PC에 있습니다.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su, 모듈
 11092=하드웨어
 11093=Android용 NFC 리더
+11094=Android 화면 잠금…
 17094=Android가 Windows 프록시를 사용합니다. Windows가 HTTP 프록시(수동 설정, 스크립트 또는 자동 감지)를 사용하는 동안 Android 연결은 그 프록시를 거칩니다.
 17095=Android가 Windows 프록시 없이 다시 직접 연결합니다.
 17096=KernelSU-Next 앱 {} 다운로드 중 ({})

@@ -577,6 +577,9 @@
 15067=Le lecteur NFC du PC pour Android
 15068=Android utilise le lecteur de cartes sans contact de votre PC comme lecteur NFC : les applications lisent et écrivent des tags NFC, comme NTAG et Ultralight, et communiquent avec les cartes sans contact (ISO-DEP). Android ne peut pas jouer lui-même le rôle d'une carte, donc le paiement sans contact ne fonctionne pas.\n\nToute application Android ayant accès au NFC peut lire une carte ou un tag posé sur le lecteur : n'y laissez que les cartes que vous voulez utiliser dans Android. La SIM d'un modem et les cartes à puce virtuelles de Windows Hello ne sont jamais partagées. Un lecteur à contact n'est partagé que si vous le choisissez en ligne de commande (nfc reader), et les commandes de code PIN n'atteignent jamais la carte insérée dans sa fente.\n\nActivez aussi le NFC dans les paramètres d'Android s'il y est désactivé.
 15069=Activer
+15070=Verrouillage de l'écran d'Android
+15071=Android peut avoir son propre verrouillage de l'écran : un code, un mot de passe ou un schéma. Certaines applications et certains comptes professionnels l'exigent, Google Workspace par exemple. Vous le configurez dans les paramètres d'Android : recherchez-y Verrouillage de l'écran.\n\nAvec un verrouillage de l'écran, Android se verrouille quand Windows se verrouille et quand Android démarre. Quand vous déverrouillez Windows, Android se déverrouille aussi si Windows Hello est associé comme son empreinte digitale ; sinon, une fenêtre WSA demande le code. Après son démarrage, Android demande toujours le code d'abord, comme un téléphone après un redémarrage.\n\nGardez le code en lieu sûr : sans lui, Android ne peut pas être déverrouillé.
+15072=Ouvrir les paramètres d'Android
 17087={} est dans Android sous {} tant que WSA fonctionne.
 17088={} n'est plus dans Android.
 17089=Les lecteurs de ce PC sont dans Android sous /sdcard/PC tant que WSA fonctionne.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next : su et modules
 11092=Matériel
 11093=Lecteur NFC pour Android
+11094=Verrouillage de l'écran d'Android…
 17094=Android utilise le proxy de Windows : tant que Windows utilise un proxy HTTP (configuré manuellement, par script ou détecté), les connexions d'Android passent par lui.
 17095=Android se connecte de nouveau directement, sans le proxy de Windows.
 17096=Téléchargement de l'app KernelSU-Next {} ({})

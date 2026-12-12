@@ -7,9 +7,11 @@
 #include "support/Handle.h"
 #include "support/Text.h"
 #include <CommCtrl.h>
+#include <Richedit.h>
 #include <ShObjIdl.h>
 #include <uxtheme.h>
 #include <algorithm>
+#include <cmath>
 #include <unordered_map>
 
 #pragma comment(lib, "ole32.lib")
@@ -24,6 +26,12 @@ constexpr int kFieldBase = 100, kBrowseBase = 200, kMonospace = 300;
 // pixels as they are instead of adding them to the window's Mica backdrop.
 void MakeOpaque(HWND child) {
     if (child) SetLayeredWindowAttributes(child, 0, 255, LWA_ALPHA);
+}
+
+// Msftedit's rich edit (MSFTEDIT_CLASS), loaded from System32 the first time a help listing needs it.
+bool LoadRichEdit() {
+    static const bool loaded = LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32) != nullptr;
+    return loaded;
 }
 
 Gdi<HFONT> MakeGdiFont(const Fonts& f, const wchar_t* family, float pixels) {
@@ -75,6 +83,9 @@ public:
         if (!m_hwnd) return {};
         const bool ownerWasEnabled = !EnableWindow(m_owner, FALSE);
         ShowWindow(m_hwnd, SW_SHOW);
+        // The rich edit was filled while the dialog was hidden and does not paint that on its own
+        // (a layered child): it stayed blank until a selection redrew it.
+        if (m_rich) RedrawWindow(m_mono, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW);
         if (!m_edits.empty()) {
             SetFocus(m_edits.front());
             SendMessageW(m_edits.front(), EM_SETSEL, 0, -1);
@@ -145,19 +156,26 @@ private:
             }
             m_browse.push_back(browse);
         }
-        if (!m_spec.monospace.empty()) {
-            m_mono = CreateWindowExW(WS_EX_LAYERED, L"EDIT", nullptr,
-                                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 0, 0,
-                                     10, 10, m_hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kMonospace)), nullptr, nullptr);
-            MakeOpaque(m_mono);
-            SetWindowTheme(m_mono, DarkTheme() ? L"DarkMode_Explorer" : L"Explorer", nullptr);
-            Access::NameControl(m_mono, m_spec.heading);
+        constexpr DWORD kMonoStyle = WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL;
+        const auto monoId = reinterpret_cast<HMENU>(static_cast<INT_PTR>(kMonospace));
+        // A help listing goes into a rich edit (filled by FillHelp once the font is known): colours,
+        // and hanging indents it wraps itself. Without Msftedit the plain text stands in.
+        if (!m_spec.help.empty() && LoadRichEdit())
+            m_mono = CreateWindowExW(WS_EX_LAYERED, MSFTEDIT_CLASS, nullptr, kMonoStyle, 0, 0, 10, 10, m_hwnd, monoId, nullptr, nullptr);
+        m_rich = m_mono != nullptr;
+        if (!m_mono && !m_spec.monospace.empty()) {
+            m_mono = CreateWindowExW(WS_EX_LAYERED, L"EDIT", nullptr, kMonoStyle, 0, 0, 10, 10, m_hwnd, monoId, nullptr, nullptr);
             std::wstring text;
             for (wchar_t c : m_spec.monospace) {  // the EDIT control wants CRLF
                 if (c == L'\n') text += L'\r';
                 text += c;
             }
             SetWindowTextW(m_mono, text.c_str());
+        }
+        if (m_mono) {
+            MakeOpaque(m_mono);
+            SetWindowTheme(m_mono, DarkTheme() ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+            Access::NameControl(m_mono, m_spec.heading);
         }
         auto button = [&](int id, const std::wstring& text, ButtonKind kind) {
             HWND b = CreateButton(m_hwnd, id, text.c_str());
@@ -209,6 +227,7 @@ private:
                          static_cast<int>(box.right - box.left - f.F(10)), static_cast<int>(box.bottom - box.top - f.F(12)),
                          SWP_NOZORDER | SWP_NOACTIVATE);
             SendMessageW(m_mono, WM_SETFONT, reinterpret_cast<WPARAM>(m_monoFont.get()), TRUE);
+            if (m_rich) FillHelp();
             y = box.bottom + f.F(12);
         }
         if (auto* body = m_spec.body) {
@@ -425,6 +444,131 @@ private:
         return DefWindowProcW(m_hwnd, message, wParam, lParam);
     }
 
+    // The help listing in the rich edit, for its current font (again after a DPI change): terms in
+    // the accent colour, their descriptions from one column on and wrapped there (a hanging
+    // indent), a term too long for its column with its description below it.
+    void FillHelp() {
+        constexpr std::size_t kIndent = 2, kColumn = 28;  // in characters, as in the console's help
+        const auto& g = Graphics::Get();
+        HWND e = m_mono;
+        SendMessageW(e, EM_SETBKGNDCOLOR, 0, g.GdiOpaque(Color::Control));
+        SendMessageW(e, EM_SETLANGOPTIONS, 0, SendMessageW(e, EM_GETLANGOPTIONS, 0, 0) & ~IMF_AUTOFONT);
+        SendMessageW(e, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(m_fonts.S(2), m_fonts.S(12)));
+        const SETTEXTEX plain{ST_DEFAULT, 1200};
+        const auto setText = [&](const wchar_t* text) {
+            SendMessageW(e, EM_SETTEXTEX, reinterpret_cast<WPARAM>(&plain), reinterpret_cast<LPARAM>(text));
+        };
+        const auto left = [&](LONG index) {
+            POINTL p{};
+            SendMessageW(e, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&p), index);
+            return static_cast<double>(p.x);
+        };
+        // Justified paragraphs need the rich edit's advanced typography.
+        SendMessageW(e, EM_SETTYPOGRAPHYOPTIONS, TO_ADVANCEDTYPOGRAPHY, TO_ADVANCEDTYPOGRAPHY);
+        const auto paragraph = [&](LONG at, LONG indent, LONG offset, LONG tab, bool justify) {
+            PARAFORMAT2 pf{};
+            pf.cbSize = sizeof pf;
+            pf.dwMask = PFM_STARTINDENT | PFM_OFFSET | PFM_TABSTOPS | PFM_ALIGNMENT;
+            pf.dxStartIndent = indent;
+            pf.dxOffset = offset;
+            pf.wAlignment = justify ? PFA_JUSTIFY : PFA_LEFT;
+            if (tab > 0) {
+                pf.cTabCount = 1;
+                pf.rgxTabs[0] = tab;
+            }
+            SendMessageW(e, EM_SETSEL, at, at);
+            SendMessageW(e, EM_SETPARAFORMAT, 0, reinterpret_cast<LPARAM>(&pf));
+        };
+        // Indents are twips, the font is pixels: measure both in the control itself, ten characters
+        // and then the same line indented by an inch, so the columns match the characters exactly.
+        setText(L"0000000000");
+        const double x0 = left(0), cell = (left(9) - x0) / 9.0;
+        paragraph(0, 1440, 0, 0, false);
+        double inch = left(0) - x0;
+        if (inch <= 0) inch = static_cast<double>(GetDpiForWindow(e));
+        const auto twips = [&](std::size_t chars) { return static_cast<LONG>(std::lround(static_cast<double>(chars) * cell * 1440.0 / inch)); };
+
+        struct Span {
+            LONG start, end;
+            COLORREF color;
+            bool bold;
+            bool ui;  // the UI font (prose), else the monospace one (commands, code)
+        };
+        struct Para {
+            LONG start, indent, offset, tab;
+            bool justify;  // a description
+        };
+        std::wstring text;
+        std::vector<Span> spans;
+        std::vector<Para> paras;
+        const COLORREF body = g.GdiOpaque(Color::Text), accent = g.GdiOpaque(Color::AccentText);
+        const auto at = [&] { return static_cast<LONG>(text.size()); };
+        const auto add = [&](const std::wstring& part, COLORREF color, bool bold, bool ui) {
+            spans.push_back({at(), at() + static_cast<LONG>(part.size()), color, bold, ui});
+            text += part;
+        };
+        for (const HelpEntry& entry : m_spec.help) {
+            switch (entry.kind) {
+            case HelpEntry::Kind::Title:
+                add(entry.text, body, true, true);
+                text += L'\r';
+                break;
+            case HelpEntry::Kind::Heading:
+                text += L'\r';
+                add(entry.text, body, true, true);
+                text += L'\r';
+                break;
+            case HelpEntry::Kind::Text:
+                text += L'\r';
+                text += entry.text;
+                text += L'\r';
+                break;
+            case HelpEntry::Kind::Term:
+                if (kIndent + entry.term.size() + 2 <= kColumn) {
+                    paras.push_back({at(), twips(kIndent), twips(kColumn) - twips(kIndent), twips(kColumn), true});
+                    add(entry.term, accent, false, false);
+                    text += L'\t';
+                } else {
+                    paras.push_back({at(), twips(kIndent), 0, 0, false});
+                    add(entry.term, accent, false, false);
+                    text += L'\r';
+                    paras.push_back({at(), twips(kColumn), 0, 0, true});
+                }
+                add(entry.text, body, false, true);  // prose in the UI font: justified without gaps
+                text += L'\r';
+                break;
+            }
+        }
+        if (!text.empty() && text.back() == L'\r') text.pop_back();
+
+        setText(text.c_str());
+        PARAFORMAT2 flat{};  // no indent or tab left over from the measuring
+        flat.cbSize = sizeof flat;
+        flat.dwMask = PFM_STARTINDENT | PFM_OFFSET | PFM_TABSTOPS | PFM_ALIGNMENT;
+        flat.wAlignment = PFA_LEFT;
+        SendMessageW(e, EM_SETSEL, 0, -1);
+        SendMessageW(e, EM_SETPARAFORMAT, 0, reinterpret_cast<LPARAM>(&flat));
+        CHARFORMAT2W cf{};
+        cf.cbSize = sizeof cf;
+        cf.dwMask = CFM_COLOR | CFM_BOLD;
+        cf.crTextColor = body;
+        SendMessageW(e, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&cf));
+        // The UI font at the dialog's 13 px, in the twips the rich edit measures in.
+        wcsncpy_s(cf.szFaceName, m_fonts.UiFamily(), _TRUNCATE);
+        cf.yHeight = static_cast<LONG>(std::lround(m_fonts.F(13.0f) * 1440.0 / inch));
+        for (const Span& span : spans) {
+            cf.dwMask = CFM_COLOR | CFM_BOLD | (span.ui ? CFM_FACE | CFM_SIZE : 0);
+            cf.crTextColor = span.color;
+            cf.dwEffects = span.bold ? CFE_BOLD : 0;
+            SendMessageW(e, EM_SETSEL, span.start, span.end);
+            SendMessageW(e, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&cf));
+        }
+        for (const Para& p : paras) paragraph(p.start, p.indent, p.offset, p.tab, p.justify);
+        SendMessageW(e, EM_SETSEL, 0, 0);
+        SendMessageW(e, WM_VSCROLL, SB_TOP, 0);
+        if (IsWindowVisible(m_hwnd)) RedrawWindow(e, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW);
+    }
+
     HWND m_owner;
     const DialogSpec& m_spec;
     HWND m_hwnd = nullptr;
@@ -433,6 +577,7 @@ private:
     Gdi<HBRUSH> m_fieldBrush;
     std::vector<HWND> m_edits, m_browse, m_buttons;
     HWND m_mono = nullptr;
+    bool m_rich = false;  // m_mono is the rich edit of a help listing
     std::unordered_map<HWND, ButtonLook> m_looks;
     D2D1_RECT_F m_headingRect{}, m_messageRect{}, m_monoRect{}, m_errorRect{}, m_noteRect{}, m_footer{};
     std::vector<D2D1_RECT_F> m_fieldRects, m_labelRects;

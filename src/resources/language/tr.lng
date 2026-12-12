@@ -577,6 +577,9 @@
 15067=Bilgisayarın NFC okuyucusu Android için
 15068=Android, bilgisayarınızın temassız kart okuyucusunu kendi NFC okuyucusu olarak kullanır: uygulamalar NTAG ve Ultralight gibi NFC etiketlerini okuyup yazar ve temassız kartlarla (ISO-DEP) iletişim kurar. Android kendisi kart gibi davranamaz, bu yüzden temassız ödeme çalışmaz.\n\nNFC erişimi olan her Android uygulaması okuyucuya koyduğunuz kartı veya etiketi okuyabilir; bu yüzden orada yalnızca Android'de kullanmak istediğiniz kartları bırakın. Bir modemin SIM kartı ve Windows Hello'nun sanal akıllı kartları asla paylaşılmaz. Temaslı bir okuyucu yalnızca onu komut satırında seçtiğinizde (nfc reader) paylaşılır ve PIN komutları yuvasındaki karta asla ulaşmaz.\n\nAndroid ayarlarında NFC kapalıysa orada da açın.
 15069=Aç
+15070=Android için ekran kilidi
+15071=Android'in kendi ekran kilidi olabilir: PIN, şifre veya desen. Bazı uygulamalar ve iş hesapları, örneğin Google Workspace, bunu ister. Android ayarlarında ayarlarsınız: orada Ekran kilidi diye arayın.\n\nEkran kilidiyle Android, Windows kilitlendiğinde ve Android başladığında kilitlenir. Windows'un kilidini açtığınızda, Windows Hello parmak izi olarak bağlıysa Android'in kilidi de açılır; değilse bir WSA penceresi PIN'i sorar. Android başladıktan sonra, yeniden başlatılan bir telefon gibi, her zaman önce PIN'i ister.\n\nPIN'i iyi saklayın: o olmadan Android'in kilidi açılamaz.
+15072=Android ayarlarını aç
 17087={}, WSA çalıştığı sürece Android'de {} konumunda.
 17088={} artık Android'de değil.
 17089=Bu bilgisayarın sürücüleri, WSA çalıştığı sürece Android'de /sdcard/PC içinde.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su ve modüller
 11092=Donanım
 11093=Android için NFC okuyucu
+11094=Android için ekran kilidi…
 17094=Android, Windows proxy'sini kullanır: Windows bir HTTP proxy'si kullandığı sürece (elle, betikle ya da otomatik algılanarak), Android'in bağlantıları onun üzerinden geçer.
 17095=Android, Windows proxy'si olmadan yeniden doğrudan bağlanır.
 17096=KernelSU-Next uygulaması {} indiriliyor ({})

@@ -79,12 +79,13 @@ enum Command : UINT {
     CmdWindowsFolderAdd,    // Android > Windows folders in Android > Add a folder (Host::AddWindowsFolder)
     CmdAndroidProxy,        // Android > Android uses the Windows proxy (Host::SetAndroidProxy, D#112)
     CmdUsbDevices,         // Android > USB devices
+    CmdScreenLock,         // Android > Root and Windows Hello > Screen lock for Android (#172): help, then Android settings
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
     CmdWindowsFolderFirst = 1200,  // ... > Windows folders in Android: one per folder shared (a click removes it)
     CmdWindowsFolderLast = 1263,
 };
-static_assert(CmdUsbDevices < CmdLanguageAuto);
+static_assert(CmdScreenLock < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
 inline constexpr int kIdApps = 2002;
 

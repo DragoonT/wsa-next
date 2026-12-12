@@ -73,9 +73,12 @@ bool Save(const Device& device, const Binding& binding) {
     ScopeExit close([&] { RegCloseKey(key); });
     if (disposition != REG_CREATED_NEW_KEY) return false;  // never overwrite an original binding
     // Write Instance last. An incomplete record cannot be used to bind a device.
-    return Write(key, L"Inf", binding.inf) && Write(key, L"Section", binding.section) &&
-           Write(key, L"Service", binding.service) && Write(key, L"Instance", binding.instance) &&
-           RegFlushKey(key) == ERROR_SUCCESS;
+    if (Write(key, L"Inf", binding.inf) && Write(key, L"Section", binding.section) &&
+        Write(key, L"Service", binding.service) && Write(key, L"Instance", binding.instance) &&
+        RegFlushKey(key) == ERROR_SUCCESS) return true;
+    // Remove the incomplete record, or the next switch would refuse this device for good.
+    RegDeleteKeyW(HKEY_LOCAL_MACHINE, Slot(device).c_str());
+    return false;
 }
 
 std::wstring InfName(const wchar_t* path) {

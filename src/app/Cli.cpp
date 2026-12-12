@@ -936,138 +936,262 @@ std::wstring SourceUrl(const std::wstring& source) {
     return source;
 }
 
-std::wstring HelpText() {
-    return std::format(
-        L"{0} {1} - Windows Subsystem for Android with Android 15\n"
-        L"\n"
-        L"Usage: {2} <command> [options]   (no command: graphical interface)\n"
-        L"\n"
-        L"Commands:\n"
-        L"  status               Windows, Virtual Machine Platform, developer mode, installed WSA\n"
-        L"  check                read the release manifest and show what would be downloaded\n"
-        L"  install              download, verify, unpack and register WSA-Next (administrator)\n"
-        L"  uninstall            remove WSA-Next; Android apps and data stay for the next installation\n"
-        L"  uninstall --all      remove everything: also Android apps and data, their Start menu entries\n"
-        L"                       and associations, WSA-Next's settings; developer mode and Virtual Machine\n"
-        L"                       Platform are turned off again if WSA-Next turned them on (administrator)\n"
-        L"                       Installed with WSA-Next Setup (WSA-Next.msi): Windows Installer removes it\n"
-        L"  bluetooth            give Android the PC's Bluetooth adapter until Ctrl+C (administrator)\n"
-        L"  nfc [on|off|--list-readers]  give Android the PC's NFC reader (off by default)\n"
-        L"  nfc reader <auto|name>      select a PC/SC reader by its full name\n"
-        L"  usb --list [--all] | --status | --attach <id> | --detach\n"
-        L"  usb --switch-driver <id> | --restore-driver <id>  change a compatible USB driver explicitly\n"
-        L"  bluetooth --list-vms what the Host Compute Service reports (diagnostics)\n"
-        L"  hello                bridge Windows Hello (fingerprint/PIN) to Android until Ctrl+C (administrator)\n"
-        L"  hello --check        check whether Windows Hello is configured for this Windows account\n"
-        L"  hello --test         prompt Windows Hello right now to verify the reader/PIN\n"
-        L"  hello remember [off|5|30|lock] [--yes]\n"
-        L"                       let Android apps that ask for a fingerprint in without asking again for 5 or\n"
-        L"                       30 minutes, or until Windows is locked, after one Windows Hello confirmation\n"
-        L"                       (off by default; locking Windows always ends it; root still asks every time)\n"
-        L"  modem                the PC's modem as Android sees it: SIM, network, signal, SMS centre (diagnostics)\n"
-        L"  elevation [on|off]   root for Android apps: an app runs \"0 [command]\" (root is uid 0) and Windows\n"
-        L"                       Hello confirms every request on this PC (off by default)\n"
-        L"  elevation su on|off  also offer root apps the name they look for, su (a link to 0)\n"
-        L"  elevation magisk on|off\n"
-        L"                       root through the official Magisk instead (downloaded from topjohnwu's GitHub\n"
-        L"                       releases and checked): su for the apps granted in Magisk, Zygisk, modules\n"
-        L"  elevation kernelsu on|off\n"
-        L"                       root through KernelSU-Next instead of Magisk (releases that list it): its\n"
-        L"                       kernel module is in the signed images, its official manager comes from its\n"
-        L"                       GitHub release, checked; su for the apps granted in the manager, modules\n"
-        L"  share-folders [on|off]\n"
-        L"                       WSA's Share user folders: Android shows your Windows user folder as\n"
-        L"                       /sdcard/Windows (off by default; from Android's next start)\n"
-        L"  install-apk <file>   install or update an Android app from an .apk, .apks or .apkm (split APKs) or\n"
-        L"                       .xapk file (with its OBB game data) through the background host: no developer\n"
-        L"                       mode, no adb; Android is started when it is not running\n"
-        L"  apk-info <file>      what install-apk would install from that file: the app, its APKs and OBBs\n"
-        L"  developer-mode [on|off|settings]\n"
-        L"                       WSA's developer mode (adb at 127.0.0.1:58526): on/off from Android's next\n"
-        L"                       start; settings opens WSA Settings' page, which switches it at once\n"
-        L"  memory [default|<GB>]\n"
-        L"                       the memory of WSA's VM (WSA's own setting), from Android's next start\n"
-        L"  gles31 [on|off]      OpenGL ES 3.1 for Android apps (experimental, off by default; from Android's\n"
-        L"                       next start): OpenGL ES on ANGLE's Vulkan backend\n"
-        L"  vulkan-apps [on|off] Vulkan for Android apps (experimental, off by default; from Android's next\n"
-        L"                       start), on WSA's own D3D12 path (WSA's Vulkan driver option); for games and\n"
-        L"                       benchmarks: Chrome then draws through it too, and on non-Intel GPUs its\n"
-        L"                       videos stay black\n"
-        L"  apps                 the apps installed by the user: name, package, version code\n"
-        L"  uninstall-apk <package> --yes\n"
-        L"                       remove such an app (with its data)\n"
-        L"  clear-data <package> --yes\n"
-        L"                       clear an app's data, as Android's Settings > Apps > Storage does\n"
-        L"  backup <folder>      copy Android's data (apps, accounts, files) into a new folder there; WSA\n"
-        L"                       stops while its disks are copied (administrator)\n"
-        L"  restore <folder> --yes\n"
-        L"                       put such a backup in place of Android's data; the replaced data stays in\n"
-        L"                       LocalCache\\WSA-Next data before restore until the next restore (administrator)\n"
-        L"  discard-previous --yes\n"
-        L"                       delete that replaced data once the restored Android works\n"
-        L"  launch               start Android (the Play Store, or Android's Settings)\n"
-        L"  settings             open Android's own settings (networks, the SIM, apps, storage)\n"
-        L"  files                open Android's own file manager (Downloads, shared storage, the PC's\n"
-        L"                       drives and folders in /sdcard/PC)\n"
-        L"  register             register this PC with Google Play: the background host copies the device\n"
-        L"                       ID and opens Google's page (Android is started first when it has not\n"
-        L"                       handed the ID over yet)\n"
-        L"  refresh-google-play  have Android check in with Google at once, say until when Google allows the\n"
-        L"                       device ID, and clear the cached verdict (exit code 1: not allowed)\n"
-        L"  stop                 stop WSA and free its memory, nothing is removed; it starts again\n"
-        L"                       with the next Android app (administrator)\n"
-        L"  keep-running [on|off]\n"
-        L"                       keep Android running in the background (off by default): apps without a\n"
-        L"                       window go on working until WSA is stopped, and WSA starts with Windows\n"
-        L"                       (WSA's \"Continuous\" subsystem resources; turns auto-stop off)\n"
-        L"  auto-stop [on|off]   stop WSA as soon as the last Android window closes (off by default: WSA\n"
-        L"                       stops on its own after a while; music and Bluetooth audio from apps without\n"
-        L"                       a window would end too)\n"
-        L"  keymapper [on|off]   keys and the mouse as fingers for games that have a key map (on by\n"
-        L"                       default; F12 in the game turns its key map on and off)\n"
-        L"  android-drive [on|off]\n"
-        L"                       Android's storage (/sdcard) as a drive in Windows while WSA runs (off by\n"
-        L"                       default; Windows 11 24H2 or later)\n"
-        L"  windows-folders [drives on|off | add <folder> | remove <folder>]\n"
-        L"                       Windows drives and folders in Android while WSA runs: every local drive\n"
-        L"                       (off by default) at /sdcard/PC/C, /sdcard/PC/D..., and the folders added\n"
-        L"                       at /sdcard/PC/<name>, with your rights but not an administrator's\n"
-        L"  proxy [on|off]       Android follows the proxy Windows uses (off by default): while Windows\n"
-        L"                       uses an HTTP proxy (set by hand, by a script or detected), Android's\n"
-        L"                       connections go through it; the status shows the proxy found now\n"
-        L"  share [--package <package>] <file>...\n"
-        L"                       hand files to an Android app as Android shares files (a menu of the\n"
-        L"                       apps without --package; Explorer: Send to > Android app)\n"
-        L"  apps-in-windows [on|off]\n"
-        L"                       Android apps in the Start menu and in Settings > Apps (on by default;\n"
-        L"                       off: they stay installed in Android and in WSA-Next's apps panel)\n"
-        L"  apps-folder [<name>|off]\n"
-        L"                       keep the Start menu entries of Android apps in one Start menu folder\n"
-        L"                       (none by default; off: back in the Start menu itself)\n"
-        L"  verify [folder]      check that the installed Android is an official release, unchanged\n"
-        L"  version              print the version\n"
-        L"  lng-export <file>    write the English strings (start of a translation)\n"
-        L"  lng-check [file]     coverage and placeholder check of language files\n"
-        L"  msi stop-hosts | msi uninstall <SID> [--all]\n"
-        L"                       used by WSA-Next Setup (LocalSystem): stop the background host in every\n"
-        L"                       session; remove WSA-Next as the user who removes Setup, without a second\n"
-        L"                       UAC prompt\n"
-        L"\n"
-        L"Options:\n"
-        L"  --source <s>         local (http://localhost/wsa-next), mirror (kvc.pl), github,\n"
-        L"                       or the URL of a manifest.json\n"
-        L"  --dir <folder>       install folder (default {3})\n"
-        L"  --files-only         install: files only, do not touch the Windows registration\n"
-        L"  --keep-downloads     install: keep the compressed downloads\n"
-        L"  --older              install: go back to the source's release when it is older than the\n"
-        L"                       installed one (without it, an older release is not installed)\n"
-        L"  --yes                install: accept the questions (developer mode, Virtual Machine Platform,\n"
-        L"                       replacing WSA from the Microsoft Store); uninstall: confirm\n"
-        L"  --no-progress        no progress bar\n"
-        L"\n"
-        L"Exit codes: 0 ok, 1 failed, 2 usage, 3 unavailable, 4 canceled, 5 restart Windows to finish\n",
-        Config::kAppTitle, Config::kAppVersion, Config::kExeName, Core::DefaultFolder().wstring());
+std::vector<HelpRow> HelpRows() {
+    using Kind = HelpRow::Kind;
+    const auto title = [](std::wstring text) { return HelpRow{Kind::Title, {}, std::move(text)}; };
+    const auto heading = [](std::wstring text) { return HelpRow{Kind::Heading, {}, std::move(text)}; };
+    const auto line = [](std::wstring text) { return HelpRow{Kind::Text, {}, std::move(text)}; };
+    const auto command = [](std::wstring name, std::wstring text) { return HelpRow{Kind::Command, std::move(name), std::move(text)}; };
+    return {
+        title(std::format(L"{} {} - Windows Subsystem for Android with Android 15", Config::kAppTitle, Config::kAppVersion)),
+        line(std::format(L"Usage: {} <command> [options]   (no command: graphical interface)", Config::kExeName)),
+
+        heading(L"Installation"),
+        command(L"status", L"Windows, Virtual Machine Platform, developer mode, installed WSA"),
+        command(L"check", L"read the release manifest and show what would be downloaded"),
+        command(L"install", L"download, verify, unpack and register WSA-Next (administrator)"),
+        command(L"verify [folder]", L"check that the installed Android is an official release, unchanged"),
+        command(L"uninstall", L"remove WSA-Next; Android apps and data stay for the next installation"),
+        command(L"uninstall --all",
+                L"remove everything: also Android apps and data, their Start menu entries and associations, WSA-Next's "
+                L"settings; developer mode and Virtual Machine Platform are turned off again if WSA-Next turned them on "
+                L"(administrator). Installed with WSA-Next Setup (WSA-Next.msi): Windows Installer removes it"),
+        command(L"version", L"print the version"),
+
+        heading(L"Android"),
+        command(L"launch", L"start Android (the Play Store, or Android's Settings)"),
+        command(L"settings", L"open Android's own settings (networks, the SIM, apps, storage)"),
+        command(L"files", L"open Android's own file manager (Downloads, shared storage, the PC's drives and folders in /sdcard/PC)"),
+        command(L"stop", L"stop WSA and free its memory, nothing is removed; it starts again with the next Android app (administrator)"),
+        command(L"keep-running [on|off]",
+                L"keep Android running in the background (off by default): apps without a window go on working until WSA "
+                L"is stopped, and WSA starts with Windows (WSA's \"Continuous\" subsystem resources; turns auto-stop off)"),
+        command(L"auto-stop [on|off]",
+                L"stop WSA as soon as the last Android window closes (off by default: WSA stops on its own after a while; "
+                L"music and Bluetooth audio from apps without a window would end too)"),
+        command(L"memory [default|<GB>]", L"the memory of WSA's VM (WSA's own setting), from Android's next start"),
+        command(L"developer-mode [on|off|settings]",
+                L"WSA's developer mode (adb at 127.0.0.1:58526): on/off from Android's next start; settings opens WSA "
+                L"Settings' page, which switches it at once"),
+        command(L"proxy [on|off]",
+                L"Android follows the proxy Windows uses (off by default): while Windows uses an HTTP proxy (set by hand, "
+                L"by a script or detected), Android's connections go through it; the status shows the proxy found now"),
+        command(L"register",
+                L"register this PC with Google Play: the background host copies the device ID and opens Google's page "
+                L"(Android is started first when it has not handed the ID over yet)"),
+        command(L"refresh-google-play",
+                L"have Android check in with Google at once, say until when Google allows the device ID, and clear the "
+                L"cached verdict (exit code 1: not allowed)"),
+
+        heading(L"Android apps"),
+        command(L"apps", L"the apps installed by the user: name, package, version code"),
+        command(L"install-apk <file>",
+                L"install or update an Android app from an .apk, .apks or .apkm (split APKs) or .xapk file (with its OBB "
+                L"game data) through the background host: no developer mode, no adb; Android is started when it is not running"),
+        command(L"apk-info <file>", L"what install-apk would install from that file: the app, its APKs and OBBs"),
+        command(L"uninstall-apk <package> --yes", L"remove such an app (with its data)"),
+        command(L"clear-data <package> --yes", L"clear an app's data, as Android's Settings > Apps > Storage does"),
+        command(L"share [--package <package>] <file>...",
+                L"hand files to an Android app as Android shares files (a menu of the apps without --package; Explorer: "
+                L"Send to > Android app)"),
+        command(L"apps-in-windows [on|off]",
+                L"Android apps in the Start menu and in Settings > Apps (on by default; off: they stay installed in Android "
+                L"and in WSA-Next's apps panel)"),
+        command(L"apps-folder [<name>|off]",
+                L"keep the Start menu entries of Android apps in one Start menu folder (none by default; off: back in the "
+                L"Start menu itself)"),
+
+        heading(L"Files, drives and backups"),
+        command(L"share-folders [on|off]",
+                L"WSA's Share user folders: Android shows your Windows user folder as /sdcard/Windows (off by default; "
+                L"from Android's next start)"),
+        command(L"windows-folders [drives on|off | add <folder> | remove <folder>]",
+                L"Windows drives and folders in Android while WSA runs: every local drive (off by default) at /sdcard/PC/C, "
+                L"/sdcard/PC/D..., and the folders added at /sdcard/PC/<name>, with your rights but not an administrator's"),
+        command(L"android-drive [on|off]",
+                L"Android's storage (/sdcard) as a drive in Windows while WSA runs (off by default; Windows 11 24H2 or later)"),
+        command(L"backup <folder>",
+                L"copy Android's data (apps, accounts, files) into a new folder there; WSA stops while its disks are copied "
+                L"(administrator)"),
+        command(L"restore <folder> --yes",
+                L"put such a backup in place of Android's data; the replaced data stays in LocalCache\\WSA-Next data before "
+                L"restore until the next restore (administrator)"),
+        command(L"discard-previous --yes", L"delete that replaced data once the restored Android works"),
+
+        heading(L"Devices"),
+        command(L"bluetooth", L"give Android the PC's Bluetooth adapter until Ctrl+C (administrator)"),
+        command(L"bluetooth --list-vms", L"what the Host Compute Service reports (diagnostics)"),
+        command(L"nfc [on|off|--list-readers]", L"give Android the PC's NFC reader (off by default)"),
+        command(L"nfc reader <auto|name>", L"select a PC/SC reader by its full name"),
+        command(L"usb --list [--all]", L"the PC's USB devices and their ids (--all: also the blocked ones)"),
+        command(L"usb --status", L"whether a USB device is in Android now"),
+        command(L"usb --attach <id>", L"give Android that USB device (administrator)"),
+        command(L"usb --detach", L"give it back to Windows (administrator)"),
+        command(L"usb --switch-driver <id>",
+                L"change a compatible USB driver explicitly; --restore-driver <id> puts the previous one back (administrator)"),
+        command(L"hello", L"bridge Windows Hello (fingerprint/PIN) to Android until Ctrl+C (administrator)"),
+        command(L"hello --check", L"check whether Windows Hello is configured for this Windows account"),
+        command(L"hello --test", L"prompt Windows Hello right now to verify the reader/PIN"),
+        command(L"hello remember [off|5|30|lock] [--yes]",
+                L"let Android apps that ask for a fingerprint in without asking again for 5 or 30 minutes, or until Windows "
+                L"is locked, after one Windows Hello confirmation (off by default; locking Windows always ends it; root "
+                L"still asks every time)"),
+        command(L"modem", L"the PC's modem as Android sees it: SIM, network, signal, SMS centre (diagnostics)"),
+        command(L"keymapper [on|off]",
+                L"keys and the mouse as fingers for games that have a key map (on by default; F12 in the game turns its key "
+                L"map on and off)"),
+
+        heading(L"Root"),
+        command(L"elevation [on|off]",
+                L"root for Android apps: an app runs \"0 [command]\" (root is uid 0) and Windows Hello confirms every "
+                L"request on this PC (off by default)"),
+        command(L"elevation su on|off", L"also offer root apps the name they look for, su (a link to 0)"),
+        command(L"elevation magisk on|off",
+                L"root through the official Magisk instead (downloaded from topjohnwu's GitHub releases and checked): su "
+                L"for the apps granted in Magisk, Zygisk, modules"),
+        command(L"elevation kernelsu on|off",
+                L"root through KernelSU-Next instead of Magisk (releases that list it): its kernel module is in the signed "
+                L"images, its official manager comes from its GitHub release, checked; su for the apps granted in the "
+                L"manager, modules"),
+
+        heading(L"Graphics"),
+        command(L"gles31 [on|off]",
+                L"OpenGL ES 3.1 for Android apps (experimental, off by default; from Android's next start): OpenGL ES on "
+                L"ANGLE's Vulkan backend"),
+        command(L"vulkan-apps [on|off]",
+                L"Vulkan for Android apps (experimental, off by default; from Android's next start), on WSA's own D3D12 path "
+                L"(WSA's Vulkan driver option); for games and benchmarks: Chrome then draws through it too, and on "
+                L"non-Intel GPUs its videos stay black"),
+
+        heading(L"Translations and Setup"),
+        command(L"lng-export <file>", L"write the English strings (start of a translation)"),
+        command(L"lng-check [file]", L"coverage and placeholder check of language files"),
+        command(L"msi stop-hosts | msi uninstall <SID> [--all]",
+                L"used by WSA-Next Setup (LocalSystem): stop the background host in every session; remove WSA-Next as the "
+                L"user who removes Setup, without a second UAC prompt"),
+
+        heading(L"Options"),
+        command(L"--source <s>", L"local (http://localhost/wsa-next), mirror (kvc.pl), github, or the URL of a manifest.json"),
+        command(L"--dir <folder>", std::format(L"install folder (default {})", Core::DefaultFolder().wstring())),
+        command(L"--files-only", L"install: files only, do not touch the Windows registration"),
+        command(L"--keep-downloads", L"install: keep the compressed downloads"),
+        command(L"--older",
+                L"install: go back to the source's release when it is older than the installed one (without it, an older "
+                L"release is not installed)"),
+        command(L"--yes",
+                L"install: accept the questions (developer mode, Virtual Machine Platform, replacing WSA from the Microsoft "
+                L"Store); uninstall: confirm"),
+        command(L"--no-progress", L"no progress bar"),
+
+        line(L"Exit codes: 0 ok, 1 failed, 2 usage, 3 unavailable, 4 canceled, 5 restart Windows to finish"),
+    };
 }
+
+namespace {
+
+// Greedy word wrap into lines of at most `width` characters; a longer word gets a line of its own.
+std::vector<std::wstring_view> WrapWords(std::wstring_view text, std::size_t width) {
+    std::vector<std::wstring_view> lines;
+    std::size_t start = 0;
+    while (true) {
+        while (start < text.size() && text[start] == L' ') ++start;
+        if (start >= text.size()) break;
+        std::size_t end = start, next = start;
+        while (true) {
+            const std::size_t space = text.find(L' ', next);
+            const std::size_t wordEnd = space == std::wstring_view::npos ? text.size() : space;
+            if (wordEnd - start > width && end > start) break;  // the word goes to the next line
+            end = wordEnd;
+            if (space == std::wstring_view::npos || wordEnd - start > width) break;
+            next = space + 1;
+        }
+        lines.push_back(text.substr(start, end - start));
+        start = end;
+    }
+    return lines;
+}
+
+// A wrapped line justified to `width`: its spaces spread out, the left gaps taking the extra ones.
+// A line of one word stays as it is.
+std::wstring Justify(std::wstring_view line, std::size_t width) {
+    std::vector<std::wstring_view> words;
+    std::size_t letters = 0;
+    for (std::size_t i = 0; i < line.size();) {
+        const std::size_t end = std::min(line.find(L' ', i), line.size());
+        if (end > i) {
+            words.push_back(line.substr(i, end - i));
+            letters += end - i;
+        }
+        i = end + 1;
+    }
+    if (words.size() < 2 || letters + words.size() - 1 >= width) return std::wstring(line);
+    const std::size_t gaps = words.size() - 1, spaces = width - letters;
+    std::wstring out;
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        out.append(words[i]);
+        if (i < gaps) out.append(spaces / gaps + (i < spaces % gaps ? 1 : 0), L' ');
+    }
+    return out;
+}
+
+}  // namespace
+
+std::wstring HelpText(int width, bool color) {
+    // The descriptions start at one column whatever the width; the last column of a console stays
+    // empty, so the console never wraps a line on its own and breaks the indent.
+    constexpr std::size_t kIndent = 2, kColumn = 28;
+    const std::size_t columns = static_cast<std::size_t>(std::clamp(width, 40, 120)) - 1;
+    const bool narrow = columns < 72;  // descriptions always below their command
+    const std::size_t at = narrow ? kIndent + 4 : kColumn;
+    const std::wstring_view reset = color ? L"\x1b[0m" : L"", bold = color ? L"\x1b[1m" : L"";
+    const std::wstring_view name = color ? L"\x1b[38;2;61;220;132m" : L"";   // Android green, as in the GUI
+    const std::wstring_view args = color ? L"\x1b[38;2;150;205;170m" : L"";  // the arguments, dimmer
+    std::wstring out;
+    for (const HelpRow& row : HelpRows()) {
+        switch (row.kind) {
+        case HelpRow::Kind::Title:
+            out.append(bold).append(row.text).append(reset).append(L"\n");
+            break;
+        case HelpRow::Kind::Heading:
+            out.append(L"\n").append(bold).append(row.text).append(L":").append(reset).append(L"\n");
+            break;
+        case HelpRow::Kind::Text:
+            out.append(L"\n");
+            for (std::wstring_view part : WrapWords(row.text, columns)) out.append(part).append(L"\n");
+            break;
+        case HelpRow::Kind::Command: {
+            const std::size_t split = std::min(row.command.find(L' '), row.command.size());
+            out.append(kIndent, L' ').append(name).append(row.command, 0, split);
+            out.append(args).append(row.command, split).append(reset);
+            // The description is justified, all but its last line.
+            const std::vector<std::wstring_view> lines = WrapWords(row.text, columns - at);
+            const auto shown = [&](std::size_t i) {
+                return i + 1 < lines.size() ? Justify(lines[i], columns - at) : std::wstring(lines[i]);
+            };
+            std::size_t i = 0;
+            const std::size_t used = kIndent + row.command.size();
+            if (!narrow && used + 2 <= at && !lines.empty()) {  // room beside the command
+                out.append(at - used, L' ').append(shown(0));
+                i = 1;
+            }
+            out.append(L"\n");
+            for (; i < lines.size(); ++i) out.append(at, L' ').append(shown(i)).append(L"\n");
+            break;
+        }
+        }
+    }
+    return out;
+}
+
+namespace {
+
+// --help on a console: laid out for its width, in colour. A file or a pipe gets 100 columns, plain.
+void PrintHelp(Console& con) {
+    const int columns = con.Columns();
+    con.Out(HelpText(columns > 0 ? columns : 100, con.color()));
+}
+
+}  // namespace
 
 // An Android app from an .apk, .apks, .apkm or .xapk file, through the background host (or, elevated,
 // straight to Android).
@@ -1124,12 +1248,12 @@ int Run(int argc, wchar_t** argv) {
     Text::Use(L"en");
     Args args;
     if (argc > 1 && IsHelp(argv[1])) {
-        con.Out(HelpText());
+        PrintHelp(con);
         return kOk;
     }
     if (auto error = Parse(std::span<wchar_t*>(argv + 1, static_cast<std::size_t>(argc - 1)), args)) {
         con.Err(*error + L"\n\n");
-        con.Out(HelpText());
+        PrintHelp(con);
         return kUsage;
     }
     // Package manager and WMI calls need COM (multithreaded: their async operations block).
@@ -1660,7 +1784,7 @@ int Run(int argc, wchar_t** argv) {
         return worst;
     }
     con.Err(std::format(L"unknown command {}\n\n", args.command));
-    con.Out(HelpText());
+    PrintHelp(con);
     return kUsage;
 }
 

@@ -117,6 +117,7 @@ BEGIN
     IDS_MI_ELEVATION_KERNELSU        "KernelSU-Next: su and modules"
     IDS_MI_GROUP_HARDWARE            "Hardware"
     IDS_MI_NFC                       "NFC reader for Android"
+    IDS_MI_SCREEN_LOCK               "Screen lock for Android…"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -306,6 +307,9 @@ BEGIN
     IDS_NFC_HEADING                  "Give Android the PC's NFC reader"
     IDS_NFC_TEXT                     "Android uses your PC's contactless card reader as its NFC reader: apps read and write NFC tags, such as NTAG and Ultralight, and talk to contactless cards (ISO-DEP). Android cannot act as a card itself, so tap-to-pay does not work.\n\nEvery Android app with NFC access can read a card or tag you put on the reader, so leave only the cards you want to use in Android there. A modem's SIM and Windows Hello's virtual smart cards are never shared. A contact reader is shared only when you select it on the command line (nfc reader), and PIN commands never reach a card in its slot.\n\nTurn on NFC in Android's settings too if it is off there."
     IDS_NFC_OK                       "Turn on"
+    IDS_SCREEN_LOCK_HEADING          "Screen lock for Android"
+    IDS_SCREEN_LOCK_TEXT             "Android can have its own screen lock: a PIN, a password or a pattern. Some apps and work accounts need one, Google Workspace for example. You set it in Android's settings: search for Screen lock there.\n\nWith a screen lock, Android locks when Windows locks and when Android starts. When you unlock Windows, Android unlocks with it if Windows Hello is linked as its fingerprint; otherwise a WSA window asks for the PIN. After Android starts it always asks for the PIN first, like a phone after a restart.\n\nKeep the PIN safe: Android can't be unlocked without it."
+    IDS_SCREEN_LOCK_OK               "Open Android settings"
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"

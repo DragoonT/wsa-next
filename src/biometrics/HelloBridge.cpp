@@ -19,6 +19,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #pragma comment(lib, "cfgmgr32.lib")
 #pragma comment(lib, "advapi32.lib")
@@ -132,11 +133,59 @@ void Remember(VerifyResult result) {
     }
 }
 
+// Whether this Windows session is locked (1), unlocked (0) or unknown (-1), for Android's screen
+// lock (#172): every connected HAL session registers an event that is signaled when it changes.
+std::atomic<int> g_sessionLocked{-1};
+std::mutex g_sessionWaitersLock;
+std::vector<HANDLE> g_sessionWaiters;
+
+void SetSessionLocked(int locked) {
+    if (g_sessionLocked.exchange(locked) == locked) return;
+    std::lock_guard guard(g_sessionWaitersLock);
+    for (const HANDLE event : g_sessionWaiters) SetEvent(event);
+}
+
+// WTSSessionInfoEx: the lock state at the start, before any notification arrived.
+int QuerySessionLocked() {
+    WTSINFOEXW* info = nullptr;
+    DWORD bytes = 0;
+    int locked = -1;
+    if (WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSSessionInfoEx,
+                                    reinterpret_cast<LPWSTR*>(&info), &bytes) && info) {
+        if (info->Level == 1) {
+            const LONG flags = info->Data.WTSInfoExLevel1.SessionFlags;
+            if (flags == WTS_SESSIONSTATE_LOCK) locked = 1;
+            else if (flags == WTS_SESSIONSTATE_UNLOCK) locked = 0;
+        }
+        WTSFreeMemory(info);
+    }
+    return locked;
+}
+
+class SessionWaiter {
+public:
+    explicit SessionWaiter(HANDLE event) : m_event(event) {
+        std::lock_guard guard(g_sessionWaitersLock);
+        g_sessionWaiters.push_back(event);
+    }
+    ~SessionWaiter() {
+        std::lock_guard guard(g_sessionWaitersLock);
+        std::erase(g_sessionWaiters, m_event);
+    }
+    SessionWaiter(const SessionWaiter&) = delete;
+    SessionWaiter& operator=(const SessionWaiter&) = delete;
+
+private:
+    HANDLE m_event;
+};
+
 // Session notifications (WTSRegisterSessionNotification) on a message-only window: locking Windows
-// (Win+L, the lock after sleep), signing out and disconnecting end the remembered verification.
+// (Win+L, the lock after sleep), signing out and disconnecting end the remembered verification and
+// lock Android when it has a screen lock; unlocking unlocks it (SetSessionLocked).
 class SessionLockWatch {
 public:
     SessionLockWatch() {
+        SetSessionLocked(QuerySessionLocked());
         m_thread = std::jthread([this] { Run(); });
     }
     // Either this sees the window, or the thread sees the flag right after creating it.
@@ -155,6 +204,11 @@ private:
                 wParam == WTS_REMOTE_DISCONNECT) {
                 ++g_lockEpoch;
                 Bt::Log("hello: Windows locked or left, a remembered verification is forgotten");
+                SetSessionLocked(1);
+            } else if (wParam == WTS_SESSION_UNLOCK) {
+                SetSessionLocked(0);
+            } else if (wParam == WTS_CONSOLE_CONNECT || wParam == WTS_REMOTE_CONNECT) {
+                SetSessionLocked(QuerySessionLocked());  // back through the lock screen or not
             }
             return 0;
         case WM_CLOSE:
@@ -224,13 +278,21 @@ void RunSession(std::uintptr_t handle, std::stop_token) {
 
     const KernelHandle changed(CreateEventW(nullptr, FALSE, TRUE, nullptr));  // signaled: push the state at once
     const HelloChangeWatch watch(changed.get());
+    const SessionWaiter sessionWaiter(changed.get());
     std::jthread pusher = StartMta([&](std::stop_token stop) {
         const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
         int last = -1;
+        int lastLocked = -1;
         for (;;) {
             const HANDLE events[] = {stopEvent.get(), changed.get()};
             if (WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0) return;
+            // The session first: a lock must reach Android before anything slower.
+            if (const int locked = g_sessionLocked.load(); locked >= 0 && locked != lastLocked) {
+                lastLocked = locked;
+                Bt::Log("hello: Windows {}", locked ? "locked" : "unlocked");
+                send(Op::Session, static_cast<Status>(locked));  // 1 = locked, 0 = unlocked
+            }
             const int now = CheckAvailability() == HelloStatus::Available ? 1 : 0;
             if (now == last) continue;
             last = now;

@@ -577,6 +577,9 @@
 15067=Pembaca NFC PC untuk Android
 15068=Android memakai pembaca kartu nirsentuh PC Anda sebagai pembaca NFC-nya: aplikasi membaca dan menulis tag NFC, seperti NTAG dan Ultralight, serta berkomunikasi dengan kartu nirsentuh (ISO-DEP). Android tidak bisa berperan sebagai kartu, jadi pembayaran dengan tap tidak berfungsi.\n\nSetiap aplikasi Android yang punya akses NFC bisa membaca kartu atau tag yang Anda letakkan di pembaca, jadi tinggalkan di sana hanya kartu yang ingin Anda pakai di Android. SIM modem dan kartu pintar virtual Windows Hello tidak pernah dibagikan. Pembaca kontak hanya dibagikan jika Anda memilihnya di baris perintah (nfc reader), dan perintah PIN tidak pernah sampai ke kartu di slotnya.\n\nNyalakan juga NFC di pengaturan Android jika di sana masih mati.
 15069=Aktifkan
+15070=Kunci layar untuk Android
+15071=Android bisa punya kunci layar sendiri: PIN, sandi, atau pola. Beberapa aplikasi dan akun kerja membutuhkannya, misalnya Google Workspace. Anda mengaturnya di setelan Android: cari Kunci layar di sana.\n\nDengan kunci layar, Android terkunci saat Windows terkunci dan saat Android dimulai. Saat Anda membuka kunci Windows, Android ikut terbuka jika Windows Hello ditautkan sebagai sidik jarinya; jika tidak, jendela WSA meminta PIN. Setelah dimulai, Android selalu meminta PIN dulu, seperti ponsel setelah dimulai ulang.\n\nSimpan PIN baik-baik: tanpa PIN, kunci Android tidak bisa dibuka.
+15072=Buka setelan Android
 17087={} ada di Android di {} selama WSA berjalan.
 17088={} tidak lagi ada di Android.
 17089=Drive PC ini ada di Android di /sdcard/PC selama WSA berjalan.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su dan modul
 11092=Perangkat keras
 11093=Pembaca NFC untuk Android
+11094=Kunci layar untuk Android…
 17094=Android memakai proxy Windows: selama Windows memakai proxy HTTP (diatur manual, lewat skrip, atau terdeteksi otomatis), koneksi Android melewatinya.
 17095=Android kembali terhubung langsung, tanpa proxy Windows.
 17096=Mengunduh aplikasi KernelSU-Next {} ({})

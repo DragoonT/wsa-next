@@ -13,8 +13,11 @@ hal_server_domain(hal_fingerprint_wsa, hal_fingerprint)
 # The Windows Hello bridge connects to the HAL (vsock port "WSFP").
 allow hal_fingerprint_wsa self:vsock_socket { create bind listen accept read write getattr getopt setopt shutdown };
 
-# sys.wsa.fingerprint.hello (is Windows Hello available) and persist.wsa.fingerprint.u<user>
-# (the HAL's enrollments): written by the HAL; system_server reads the first to link Windows Hello.
+# sys.wsa.fingerprint.hello (is Windows Hello available), sys.wsa.fingerprint.session (is Windows
+# locked) and persist.wsa.fingerprint.u<user> (the HAL's enrollments): written by the HAL;
+# system_server reads the first two to link Windows Hello and to lock Android with Windows, and
+# SystemUI (platform_app) reads the session when the lock screen decides how to unlock.
 system_internal_prop(wsa_fingerprint_prop)
 set_prop(hal_fingerprint_wsa, wsa_fingerprint_prop)
 get_prop(system_server, wsa_fingerprint_prop)
+get_prop(platform_app, wsa_fingerprint_prop)

@@ -120,6 +120,7 @@
 #define IDS_MI_ELEVATION_KERNELSU        11091
 #define IDS_MI_GROUP_HARDWARE            11092
 #define IDS_MI_NFC                       11093
+#define IDS_MI_SCREEN_LOCK               11094
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -310,6 +311,9 @@
 #define IDS_NFC_HEADING                  15067
 #define IDS_NFC_TEXT                     15068
 #define IDS_NFC_OK                       15069
+#define IDS_SCREEN_LOCK_HEADING          15070
+#define IDS_SCREEN_LOCK_TEXT             15071
+#define IDS_SCREEN_LOCK_OK               15072
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001

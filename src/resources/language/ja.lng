@@ -577,6 +577,9 @@
 15067=PC の NFC リーダーを Android で使う
 15068=Android は PC の非接触カードリーダーを NFC リーダーとして使います。アプリは NTAG や Ultralight などの NFC タグを読み書きし、非接触カード (ISO-DEP) と通信できます。Android 自身はカードとして振る舞えないため、タッチ決済は使えません。\n\nNFC へのアクセス権を持つ Android アプリはすべて、リーダーに置いたカードやタグを読み取れます。Android で使いたいカードだけを置いてください。モデムの SIM と Windows Hello の仮想スマートカードは共有されません。接触型リーダーはコマンドラインで選んだとき (nfc reader) だけ共有され、PIN のコマンドがスロット内のカードに届くことはありません。\n\nAndroid の設定で NFC がオフなら、そちらもオンにしてください。
 15069=オンにする
+15070=Android の画面ロック
+15071=Android には独自の画面ロック (PIN、パスワード、パターン) を設定できます。Google Workspace など、一部のアプリや仕事用アカウントでは必要です。Android の設定で「画面ロック」を検索して設定します。\n\n画面ロックを設定すると、Windows がロックされたときと Android の起動時に Android もロックされます。Windows のロックを解除すると、Windows Hello が Android の指紋として連携されていれば Android も一緒に解除されます。そうでなければ WSA のウィンドウが PIN を求めます。起動後は、再起動後のスマートフォンと同じく、必ず最初に PIN が必要です。\n\nPIN は大切に保管してください。PIN がないと Android のロックを解除できません。
+15072=Android の設定を開く
 17087={} は WSA の実行中、Android の {} にあります。
 17088={} は Android から外されました。
 17089=この PC のドライブは WSA の実行中、Android の /sdcard/PC にあります。
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su、モジュール
 11092=ハードウェア
 11093=Android 用 NFC リーダー
+11094=Android の画面ロック…
 17094=Android は Windows のプロキシを使用します。Windows が HTTP プロキシ（手動設定、スクリプト、自動検出）を使っている間、Android の接続はそれを経由します。
 17095=Android は Windows のプロキシを使わず、再び直接接続します。
 17096=KernelSU-Next アプリ {} をダウンロードしています ({})

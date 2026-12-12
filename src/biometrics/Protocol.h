@@ -8,6 +8,8 @@
 //   bridge -> HAL  Availability   on connecting and whenever Windows Hello becomes (un)available
 //   HAL -> bridge  Authenticate   with the prompt; answered by an Authenticate message
 //   HAL -> bridge  Cancel         closes the Windows Hello dialog; the answer is "Canceled"
+//   bridge -> HAL  Session        on connecting and whenever the Windows session is locked or
+//                                 unlocked (status 1 or 0); Android's screen lock follows it (#172)
 #pragma once
 #include <cstdint>
 
@@ -22,6 +24,7 @@ enum class Op : std::uint8_t {
     Authenticate = 3,
     Availability = 4,
     Cancel = 5,
+    Session = 6,  // status: 0 = Windows unlocked, 1 = locked
 };
 
 enum class Status : std::uint8_t {

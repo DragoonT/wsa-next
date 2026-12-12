@@ -21,7 +21,9 @@
 // "Windows Hello". Enrolling links Android to the Windows Hello of the signed-in Windows user; it
 // needs no finger and no prompt, because every authentication is verified by Windows Hello itself
 // (fingerprint, face or PIN, in Windows' own dialog). WSA-Next's system_server service enrolls it
-// automatically, so no Android screen lock is needed (a lock screen would hide WSA's windows).
+// automatically, without an Android screen lock. A screen lock is optional: when the user sets one,
+// Android locks with Windows and unlocks with it (the bridge also pushes whether the Windows session
+// is locked, published in sys.wsa.fingerprint.session).
 //
 // The Windows side is the Windows Hello bridge of WSA-Next.exe, which connects to this HAL over a
 // Hyper-V socket (vsock port "WSFP") when it starts and keeps the connection. It pushes whether

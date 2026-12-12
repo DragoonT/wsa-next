@@ -171,6 +171,10 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         break;
     }
     case CmdUsbDevices: ShowUsbDialog(m_hwnd); break;
+    case CmdScreenLock:
+        // The lock itself is Android's own setting; this explains how it works with Windows.
+        if (!Confirm(m_hwnd, Text::Get(IDS_SCREEN_LOCK_HEADING), Text::Get(IDS_SCREEN_LOCK_TEXT), Text::Get(IDS_SCREEN_LOCK_OK))) break;
+        [[fallthrough]];
     case CmdAndroidSettings:
     case CmdAndroidFiles:
         if (auto r = id == CmdAndroidFiles ? Install::LaunchAndroidFiles() : Install::LaunchAndroidSettings(); !r) {
@@ -1214,7 +1218,15 @@ void MainWindow::ShowCommandLineHelp() {
     DialogSpec spec;
     spec.heading = Text::Get(IDS_CLI_HEADING);
     spec.message = Text::Format(IDS_HELP_MESSAGE, Config::kExeName);
-    spec.monospace = Cli::HelpText();  // the command line is English, so is its help
+    spec.monospace = Cli::HelpText();  // the command line is English, so is its help (Copy takes this)
+    for (const Cli::HelpRow& row : Cli::HelpRows()) {
+        using Kind = HelpEntry::Kind;
+        const Kind kind = row.kind == Cli::HelpRow::Kind::Title     ? Kind::Title
+                          : row.kind == Cli::HelpRow::Kind::Heading ? Kind::Heading
+                          : row.kind == Cli::HelpRow::Kind::Command ? Kind::Term
+                                                                    : Kind::Text;
+        spec.help.push_back({kind, row.command, row.text});
+    }
     spec.ok = Text::Get(IDS_CLOSE);
     spec.cancelButton = false;
     spec.extra = Text::Get(IDS_COPY);

@@ -577,6 +577,9 @@
 15067=De NFC-lezer van de pc voor Android
 15068=Android gebruikt de contactloze kaartlezer van uw pc als NFC-lezer: apps lezen en schrijven NFC-tags, zoals NTAG en Ultralight, en communiceren met contactloze kaarten (ISO-DEP). Android kan zelf geen kaart nabootsen, dus contactloos betalen werkt niet.\n\nElke Android-app met NFC-toegang kan een kaart of tag lezen die u op de lezer legt, dus laat daar alleen kaarten liggen die u in Android wilt gebruiken. De simkaart van een modem en de virtuele smartcards van Windows Hello worden nooit gedeeld. Een contactlezer wordt alleen gedeeld als u hem op de opdrachtregel kiest (nfc reader), en pincodeopdrachten bereiken nooit de kaart in de sleuf.\n\nZet NFC ook aan in de instellingen van Android als het daar uit staat.
 15069=Inschakelen
+15070=Schermvergrendeling voor Android
+15071=Android kan een eigen schermvergrendeling hebben: een pincode, een wachtwoord of een patroon. Sommige apps en werkaccounts vereisen er een, bijvoorbeeld Google Workspace. U stelt die in bij de instellingen van Android: zoek daar naar Schermvergrendeling.\n\nMet een schermvergrendeling vergrendelt Android wanneer Windows vergrendelt en wanneer Android start. Wanneer u Windows ontgrendelt, ontgrendelt Android mee als Windows Hello als vingerafdruk is gekoppeld; anders vraagt een WSA-venster om de pincode. Na het starten vraagt Android altijd eerst om de pincode, zoals een telefoon na een herstart.\n\nBewaar de pincode goed: zonder kan Android niet worden ontgrendeld.
+15072=Android-instellingen openen
 17087={} staat in Android op {} zolang WSA draait.
 17088={} staat niet meer in Android.
 17089=De stations van deze pc staan in Android op /sdcard/PC zolang WSA draait.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su en modules
 11092=Hardware
 11093=NFC-lezer voor Android
+11094=Schermvergrendeling voor Android…
 17094=Android gebruikt de Windows-proxy: zolang Windows een HTTP-proxy gebruikt (handmatig, via een script of automatisch gevonden), lopen de verbindingen van Android erdoor.
 17095=Android maakt weer rechtstreeks verbinding, zonder de Windows-proxy.
 17096=KernelSU-Next-app {} downloaden ({})

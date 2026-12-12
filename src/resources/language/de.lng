@@ -577,6 +577,9 @@
 15067=NFC-Lesegerät des PCs für Android
 15068=Android nutzt das kontaktlose Kartenlesegerät Ihres PCs als NFC-Lesegerät: Apps lesen und beschreiben NFC-Tags wie NTAG und Ultralight und kommunizieren mit kontaktlosen Karten (ISO-DEP). Android kann selbst keine Karte nachbilden, daher funktioniert kontaktloses Bezahlen nicht.\n\nJede Android-App mit NFC-Zugriff kann eine Karte oder einen Tag auf dem Lesegerät lesen. Lassen Sie dort also nur Karten liegen, die Sie in Android verwenden möchten. Die SIM-Karte eines Modems und die virtuellen Smartcards von Windows Hello werden nie freigegeben. Ein kontaktbehaftetes Lesegerät wird nur freigegeben, wenn Sie es in der Befehlszeile auswählen (nfc reader), und PIN-Befehle erreichen eine Karte in seinem Steckplatz nie.\n\nSchalten Sie NFC auch in den Android-Einstellungen ein, falls es dort aus ist.
 15069=Einschalten
+15070=Displaysperre für Android
+15071=Android kann eine eigene Displaysperre haben: eine PIN, ein Passwort oder ein Muster. Manche Apps und Arbeitskonten verlangen eine, zum Beispiel Google Workspace. Sie richten sie in den Android-Einstellungen ein: Suchen Sie dort nach Displaysperre.\n\nMit einer Displaysperre sperrt sich Android, wenn Windows gesperrt wird und wenn Android startet. Wenn Sie Windows entsperren, entsperrt sich Android mit, sofern Windows Hello als sein Fingerabdruck verknüpft ist; sonst fragt ein WSA-Fenster nach der PIN. Nach dem Start fragt Android immer zuerst nach der PIN, wie ein Handy nach einem Neustart.\n\nBewahren Sie die PIN gut auf: Ohne sie lässt sich Android nicht entsperren.
+15072=Android-Einstellungen öffnen
 17087={} ist in Android unter {}, solange WSA läuft.
 17088={} ist nicht mehr in Android.
 17089=Die Laufwerke dieses PCs sind in Android unter /sdcard/PC, solange WSA läuft.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su und Module
 11092=Hardware
 11093=NFC-Lesegerät für Android
+11094=Displaysperre für Android…
 17094=Android nutzt den Windows-Proxy: Solange Windows einen HTTP-Proxy verwendet (manuell, per Skript oder automatisch erkannt), laufen die Verbindungen von Android darüber.
 17095=Android verbindet sich wieder direkt, ohne den Windows-Proxy.
 17096=KernelSU-Next-App {} wird heruntergeladen ({})

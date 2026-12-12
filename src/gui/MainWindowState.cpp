@@ -194,6 +194,7 @@ bool MainWindow::Can(UINT command) const {
         return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled() &&
                (Host::KernelSuEnabled() || (m_system && m_system->kernelsu));
     case CmdShareFolders: return !m_busy && m_system && m_system->package;  // WSA's own option: any build
+    case CmdScreenLock: return m_system && m_system->package;  // Android's own setting: any build
     case CmdInstallApk: return !m_busy && m_system && m_system->package;
     case CmdBackup:
     case CmdRestore: return !m_busy && m_system && m_system->package;

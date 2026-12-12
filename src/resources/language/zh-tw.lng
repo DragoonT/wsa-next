@@ -577,6 +577,9 @@
 15067=把電腦的 NFC 讀卡機交給 Android
 15068=Android 會把電腦的非接觸式讀卡機當作自己的 NFC 讀卡機：應用程式可以讀寫 NTAG、Ultralight 等 NFC 標籤，並與非接觸式卡片（ISO-DEP）通訊。Android 本身無法模擬卡片，因此無法感應付款。\n\n任何具有 NFC 權限的 Android 應用程式都能讀取你放在讀卡機上的卡片或標籤，所以只在上面放你想在 Android 中使用的卡片。數據機的 SIM 卡和 Windows Hello 的虛擬智慧卡永遠不會被共用。接觸式讀卡機只有在你透過命令列選擇它時（nfc reader）才會共用，而且 PIN 指令永遠不會到達其插槽中的卡片。\n\n如果 Android 設定中的 NFC 是關閉的，也請在那裡開啟。
 15069=開啟
+15070=Android 螢幕鎖定
+15071=Android 可以有自己的螢幕鎖定：PIN 碼、密碼或解鎖圖案。有些應用程式和工作帳戶需要它，例如 Google Workspace。請在 Android 設定中搜尋「螢幕鎖定」來設定。\n\n設定螢幕鎖定後，Windows 鎖定時以及 Android 啟動時，Android 都會鎖定。解鎖 Windows 時，如果 Windows Hello 已連結為 Android 的指紋，Android 會一起解鎖；否則會有一個 WSA 視窗要求輸入 PIN 碼。Android 啟動後一律先要求 PIN 碼，就像手機重新啟動後一樣。\n\n請妥善保管 PIN 碼：沒有它就無法解鎖 Android。
+15072=開啟 Android 設定
 17087=WSA 執行期間，{} 位於 Android 的 {}。
 17088={} 已不在 Android 中。
 17089=WSA 執行期間，這台電腦的磁碟機位於 Android 的 /sdcard/PC。
@@ -618,6 +621,7 @@
 11091=KernelSU-Next：su 與模組
 11092=硬體
 11093=Android 的 NFC 讀卡機
+11094=Android 螢幕鎖定…
 17094=Android 使用 Windows 的 Proxy：只要 Windows 使用 HTTP Proxy（手動設定、指令碼或自動偵測），Android 的連線就會經過它。
 17095=Android 重新直接連線，不再使用 Windows 的 Proxy。
 17096=正在下載 KernelSU-Next 應用程式 {}（{}）

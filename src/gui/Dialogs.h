@@ -30,10 +30,22 @@ struct DialogBody {
 
 inline constexpr int kDialogExtra = 3;
 
+// One row of a help listing: a title, a heading, a line of text, or a term (a command) with its
+// description in a column beside it.
+struct HelpEntry {
+    enum class Kind { Title, Heading, Text, Term };
+    Kind kind;
+    std::wstring term;
+    std::wstring text;
+};
+
 struct DialogSpec {
     std::wstring heading;
     std::wstring message;       // wrapped paragraph, may be empty
     std::wstring monospace;     // scrollable read-only text block (help), may be empty
+    // A help listing shown instead of `monospace` (which Copy still takes): terms in the accent
+    // colour, their descriptions wrapped in a column of their own at any width.
+    std::vector<HelpEntry> help;
     std::vector<DialogField> fields;
     std::wstring ok;                  // empty = "OK" in the current language
     std::wstring cancel;              // empty = "Cancel" in the current language

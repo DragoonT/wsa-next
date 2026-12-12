@@ -577,6 +577,9 @@
 15067=Il lettore NFC del PC per Android
 15068=Android usa il lettore di carte contactless del tuo PC come lettore NFC: le app leggono e scrivono tag NFC, come NTAG e Ultralight, e comunicano con le carte contactless (ISO-DEP). Android non può fare da carta, quindi il pagamento contactless non funziona.\n\nOgni app Android con accesso all'NFC può leggere una carta o un tag che appoggi sul lettore, quindi lasciaci solo le carte che vuoi usare in Android. La SIM di un modem e le smart card virtuali di Windows Hello non vengono mai condivise. Un lettore a contatto viene condiviso solo se lo scegli dalla riga di comando (nfc reader), e i comandi del PIN non raggiungono mai la carta inserita nel suo slot.\n\nAttiva l'NFC anche nelle impostazioni di Android se lì è disattivato.
 15069=Attiva
+15070=Blocco schermo di Android
+15071=Android può avere un proprio blocco schermo: un PIN, una password o una sequenza. Alcune app e alcuni account di lavoro lo richiedono, per esempio Google Workspace. Lo imposti nelle impostazioni di Android: cerca lì Blocco schermo.\n\nCon un blocco schermo, Android si blocca quando si blocca Windows e quando Android si avvia. Quando sblocchi Windows, si sblocca anche Android se Windows Hello è collegato come sua impronta digitale; altrimenti una finestra di WSA chiede il PIN. Dopo l'avvio Android chiede sempre prima il PIN, come un telefono dopo un riavvio.\n\nConserva bene il PIN: senza di esso Android non si può sbloccare.
+15072=Apri le impostazioni di Android
 17087={} è in Android in {} mentre WSA è in esecuzione.
 17088={} non è più in Android.
 17089=Le unità di questo PC sono in Android in /sdcard/PC mentre WSA è in esecuzione.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su e moduli
 11092=Hardware
 11093=Lettore NFC per Android
+11094=Blocco schermo di Android…
 17094=Android usa il proxy di Windows: finché Windows utilizza un proxy HTTP (impostato manualmente, da script o rilevato), le connessioni di Android passano da lì.
 17095=Android si connette di nuovo direttamente, senza il proxy di Windows.
 17096=Download dell'app KernelSU-Next {} ({})

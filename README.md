@@ -133,6 +133,14 @@ default and at your own responsibility: whoever uses the unlocked PC meanwhile g
 Locking Windows (Win+L), sleep with a sign-in and signing out always end it, and root for
 Android apps (`0`) still asks every time.
 
+Need a **screen lock** in Android? Some apps and work accounts want one (Google Workspace, for
+example). From 0.4.0 Android can have its own PIN, password or pattern: set it in Android's
+settings (**Android › Root and Windows Hello › Screen lock for Android** explains it and opens
+them). Android then locks with Windows and when it starts. Unlocking Windows unlocks Android too
+when Windows Hello is linked as its fingerprint, otherwise a small WSA window asks for the PIN.
+After a start it always asks for the PIN first, like a phone after a restart. Keep the PIN safe:
+Android can't be unlocked without it.
+
 **3. Bluetooth for Android** (optional): menu **Bluetooth › Start**. Android then sees your PC's
 Bluetooth adapter: scan for a BLE device (a smart band, a sensor, a scale) from an Android app.
 Classic devices work too: pair them in Android's Bluetooth settings (Windows pairs with them at
@@ -263,6 +271,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
 | Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0) |
+| Screen lock | optional PIN, password or pattern (from 0.4.0 and the Android release that comes with it, #172): Android locks with Windows and when it starts, unlocks with Windows when Windows Hello is linked, otherwise a WSA window asks for it; apps and work accounts that need a secure device accept it (WSA 2407 had no screen lock) |
 | NFC | the PC's contactless card reader as Android's NFC reader (from 0.3.9, **Android › Hardware › NFC reader for Android**, off by default): NFC tags and contactless cards, no tap-to-pay (WSA 2407 has no NFC) |
 | USB devices | one device at a time through **Android › USB devices** (Ctrl+U, from 0.3.9): USB serial adapters, FIDO security keys and WinUSB devices; tested with a CH341A serial adapter (WSA 2407 has no USB) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
@@ -304,7 +313,7 @@ flowchart LR
     V -->|"no · built from sources"| W(["Warning"]):::step --> P
     V -->|"no · official exe"| X(["Refused"]):::stop
     P --> D(["Download<br/>WinHTTP · resume · SHA-256"]):::step
-    D --> U(["Unpack<br/>zstd to name.new · SHA-256"]):::step
+    D -->|"while the next one downloads"| U(["Unpack<br/>zstd to name.new · SHA-256"]):::step
     U --> S(["Switch<br/>stop WSA · rename all at once"]):::step
     S --> R(["Register WSA<br/>background host at logon"]):::done
 ```
@@ -314,7 +323,7 @@ flowchart LR
 | Release | `manifest.json` from GitHub Releases, the kvc.pl mirror, a local test server or any URL (HTTPS; plain HTTP only for `localhost`) |
 | Plan | each component (`system`, `system_ext`, `product`, `vendor`, kernel, initrd, the Windows part, the metadata and user data templates) is compared with `wsa-next.json` in the install folder; unchanged ones are not downloaded |
 | Download | WinHTTP, resumed with HTTP range requests after an interruption or on the next start, up to five attempts, SHA-256 of every file; IPv6 falls back to IPv4 at once when the IPv6 route leads nowhere, and after a network error the next attempt switches between HTTP/2 and HTTP/1.1, as some proxies and security programs break HTTP/2 and the request only times out (WinHTTP 12002, #66) |
-| Unpack | one zstd stream per component (`--long=31`), every file to `<name>.new` next to the installed one, bounded by the size in the manifest and checked against its SHA-256 while it is written; the Windows part is a tar unpacked with checked paths (no `..`, drive letters or device names) |
+| Unpack | each component while the next one downloads (from 0.4.0, #171), the biggest first: the order follows Johnson's rule for two stages in a row, so the disk work hides behind the network; one zstd stream per component (`--long=31`), every file to `<name>.new` next to the installed one, bounded by the size in the manifest and checked against its SHA-256 while it is written; the Windows part is a tar unpacked with checked paths (no `..`, drive letters or device names) |
 | Switch | only when every component has unpacked: WSA is stopped and all `.new` files are renamed over the installed ones, so a failure or a cancellation leaves the previous release untouched and WSA keeps running while the new one unpacks |
 | Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept |
 
@@ -1336,6 +1345,7 @@ where possible.
 | `frameworks/base` 0013 StorageManager: scan files written over WSA-Next's SMB drive | The kernel's SMB server (`ksmbd`) writes straight to `/data/media/0`, past MediaProvider's FUSE, so photos and files copied from Windows through drive `Z:` did not appear in Gallery until a rescan. `wsa-smbd` watches `/data/media/0` with inotify while the drive is on and sends the paths touched by SMB traffic over `/dev/socket/wsa_smbd`; after boot StorageManagerService calls `MediaStore.scanFile()` for each, so new, renamed and deleted files show at once. |
 | `frameworks/base` 0014 input: WSA's mouse events come from Microsoft's touch screen, with `frameworks/native` 0006 | WSA turns the Windows mouse into injected touches, hover and wheel events, and since Android 13 every injected event carries the device id of no device. Apps that take input only from a real device ignored every click: WhatsApp Business at registration. All pointer events of WSA's input bridge (`com.microsoft.windows.userapp`) now carry the id of Microsoft's unused `virtual_touchscreen`, so they stay one device as before, and the dispatcher keeps it for them only. Other injectors, keys and other sources are unchanged. |
 | `frameworks/base` 0015 WM: check a transition again after a pause timeout | Closing an app's window in Windows removes its task, and the CLOSE transition does not count the closing activity as ready while it pauses. A busy app (Microsoft Edge, translated from ARM, among others) did not answer the pause, and after the 500 ms pause timeout nothing asked for a layout, so the transition waited for its 5 s sync timeout and held the transitions queued behind it. A layout is now requested when a pause completes for an activity in a sync. WsaSystemUI also removes the Windows window as soon as the task is being removed, instead of after Android destroyed its activities (up to 10 s more for an app that does not answer). |
+| `frameworks/base` 0016 SystemUI: lock screen without a view | WSA has no lock screen view: apps are Windows windows, and WSA-Next's lock screen asks in a window of its own. SystemUI skipped its lock screen animations without a view but never told WM they were over, so every later window change waited for WM to give up: the unlock window got no input focus, and Android stayed locked 10 s after unlocking. Unlocking with the window not in front (Windows Hello) went through the going-away animation, which needs the views: it waited 10 s for WM and then crashed SystemUI. Skipped animations now finish at once, and without a view Android leaves the lock screen as it does when an app covers it. |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
@@ -1509,9 +1519,8 @@ flowchart LR
   It is honest about what it is: WEAK strength (no TEE signs its auth tokens, so no
   KeyMint-bound keys), one template per user, "Windows Hello", kept in
   `persist.wsa.fingerprint.u<user>`. The integration layer's system_server service links
-  Windows Hello automatically when it becomes available, without an Android screen lock (a
-  lock screen would hide WSA's windows) - every authentication is verified by Windows Hello
-  itself. `Settings.Global wsa_windows_hello = 0` turns the automatic link off.
+  Windows Hello automatically when it becomes available, without needing an Android screen
+  lock - every authentication is verified by Windows Hello itself. `Settings.Global wsa_windows_hello = 0` turns the automatic link off.
   The lock screen listens for a finger also while it is not shown (screen off or dozing), so
   that a touch wakes a phone; a real sensor waits silently then. The HAL does the same: an
   authentication whose context says "keyguard" and a display state other than `LOCKSCREEN`
@@ -1521,6 +1530,21 @@ flowchart LR
   `HelloRemember`, off by default) is decided on Windows: the bridge answers "verified" without a
   dialog within the chosen time after a real verification, and forgets it on every session lock,
   sign-out or disconnect (`WTSRegisterSessionNotification`). The elevation bridge never uses it.
+* Screen lock (optional, discussion #172): WSA declared no `android.software.secure_lock_screen`,
+  so Android refused every PIN ("The device does not support lock screen"), Settings hid Screen
+  lock, and apps and work accounts that need a secure device refused WSA. The feature is declared
+  again (`wsa_common.mk`). WSA's SystemUI has no lock screen view at all, so the integration
+  layer's keyguard controller does the job. The Windows Hello bridge also pushes the Windows
+  session state (locked or unlocked, op 6) to the fingerprint HAL, which publishes it in
+  `sys.wsa.fingerprint.session`; WSA-Next's system_server service turns every change into a
+  broadcast only SystemUI gets. Android locks when Windows locks and when it starts, not when
+  WSA's display sleeps after 15 seconds without input (the lock delay and the power key lock are
+  off by default). When Windows unlocks and Android allows a biometric unlock at that moment
+  (Windows Hello linked, not right after a start, not after the strong auth timeout), Android
+  unlocks with it as a WEAK biometric. Otherwise a WSA window asks for the PIN, password or
+  pattern (typed as the numbers of its dots), checked by LockSettingsService with its usual
+  attempt counting and lockouts. While Android is locked its apps' windows are hidden; starting
+  an app opens the unlock window.
 * Google Play services holds the system activity recognizer role (`config_systemActivityRecognizer`,
   `rro/GoogleServices`), as on phones with Google's apps; it grants Play services
   `ACTIVITY_RECOGNITION`. Without it Play services refuses every step counting registration, and
@@ -1591,7 +1615,10 @@ Not distributed; listed so that the design is understandable.
   Android 14 a sender that targets Android 14 or later lends the `PendingIntent` its right to
   start an activity from the background only when it opts in, so the app did not open (#126). A
   small subclass sends activities with `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, as AOSP's
-  SystemUI does for a click in its shade. Microsoft's protobuf-lite runtime is relocated with jarjar
+  SystemUI does for a click in its shade. Microsoft's keyguard controller only kept flags (WSA
+  had no screen lock); WSA-Next's locks and unlocks Android with Windows and shows a small unlock
+  window (see the screen lock note in *Device configuration notes*). Microsoft's protobuf-lite
+  runtime is relocated with jarjar
   (Android 15 SystemUI links a newer, incompatible runtime). The SystemUI ProGuard rules
   are included (classes created from config strings, such as `VendorServices`).
 * **Ahead-of-time compilation**: WSA 2407 shipped oat files for all Microsoft apps; the

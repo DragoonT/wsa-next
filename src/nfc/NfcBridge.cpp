@@ -103,7 +103,7 @@ private:
         std::vector<Reader> readers;
         std::vector<SCARD_READERSTATEW> states;
         Observation previous;
-        bool enumerate = true;
+        bool enumerate = true, vanished = false;
         DWORD plug = SCARD_STATE_UNAWARE;
         while (!stop.stop_requested()) {
             if (enumerate) {
@@ -122,7 +122,14 @@ private:
                 }
             }
             const LONG r = SCardGetStatusChangeW(context, INFINITE, states.data(), static_cast<DWORD>(states.size()));
+            // A reader unplugged between the listing and the wait: list again, once. A second
+            // failure in a row ends the watch as before, so this never spins.
+            if ((r == SCARD_E_UNKNOWN_READER || r == SCARD_E_READER_UNAVAILABLE) && !vanished && !stop.stop_requested()) {
+                vanished = enumerate = true;
+                continue;
+            }
             if (r != SCARD_S_SUCCESS) return r;
+            vanished = false;
             if (stop.stop_requested()) break;
             plug = states.front().dwEventState & ~static_cast<DWORD>(SCARD_STATE_CHANGED);
             enumerate = (states.front().dwEventState & SCARD_STATE_CHANGED) != 0;
@@ -194,8 +201,10 @@ std::optional<Protocol> ProtocolOf(std::span<const std::uint8_t> atr) {
     if (atr.size() < 2 || (atr[0] != 0x3b && atr[0] != 0x3f)) return std::nullopt;
     if (match.empty()) return Protocol::IsoDep;
     const auto tail = atr.subspan(static_cast<std::size_t>(match.end() - atr.begin()));
+    // Card names (PC/SC Part 3 supplement): 00 03 MIFARE Ultralight (readers report NTAG21x
+    // the same way), 00 3A MIFARE Ultralight C. Both are NFC Forum Type 2.
     if (tail.size() >= 4 && tail[0] == ridEnd[0] && tail[1] == ridEnd[1] && tail[2] == 0 &&
-        tail[3] == 3) return Protocol::Type2;
+        (tail[3] == 0x03 || tail[3] == 0x3a)) return Protocol::Type2;
     return std::nullopt;
 }
 

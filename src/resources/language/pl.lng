@@ -577,6 +577,9 @@
 15067=Czytnik NFC komputera dla Androida
 15068=Android używa zbliżeniowego czytnika kart w komputerze jako swojego czytnika NFC: aplikacje odczytują i zapisują tagi NFC, takie jak NTAG i Ultralight, i rozmawiają z kartami zbliżeniowymi (ISO-DEP). Android nie może sam udawać karty, więc płatności zbliżeniowe nie działają.\n\nKażda aplikacja Androida z dostępem do NFC może odczytać kartę lub tag położony na czytniku, więc zostawiaj na nim tylko karty, których chcesz używać w Androidzie. Karta SIM modemu i wirtualne karty inteligentne Windows Hello nigdy nie są udostępniane. Czytnik stykowy jest udostępniany tylko wtedy, gdy wybierzesz go w wierszu poleceń (nfc reader), a polecenia PIN-u nigdy nie docierają do karty w jego gnieździe.\n\nWłącz też NFC w ustawieniach Androida, jeśli jest tam wyłączone.
 15069=Włącz
+15070=Blokada ekranu Androida
+15071=Android może mieć własną blokadę ekranu: PIN, hasło albo wzór. Niektóre aplikacje i konta służbowe jej wymagają, na przykład Google Workspace. Ustawisz ją w ustawieniach Androida: wyszukaj tam Blokada ekranu.\n\nZ blokadą ekranu Android blokuje się razem z Windows i przy swoim starcie. Gdy odblokujesz Windows, Android odblokuje się razem z nim, jeśli Windows Hello jest połączone jako jego odcisk palca; w przeciwnym razie okno WSA poprosi o PIN. Po starcie Androida PIN jest zawsze potrzebny najpierw, jak w telefonie po ponownym uruchomieniu.\n\nNie zgub PIN-u: bez niego Androida nie da się odblokować.
+15072=Otwórz ustawienia Androida
 17087={} jest w Androidzie jako {}, gdy działa WSA.
 17088={} nie jest już w Androidzie.
 17089=Dyski tego komputera są w Androidzie w /sdcard/PC, gdy działa WSA.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su i moduły
 11092=Sprzęt
 11093=Czytnik NFC dla Androida
+11094=Blokada ekranu Androida…
 17094=Android korzysta z proxy Windows: dopóki Windows używa proxy HTTP (ustawionego ręcznie, skryptem albo wykrytego), połączenia Androida przechodzą przez nie.
 17095=Android znowu łączy się bezpośrednio, bez proxy Windows.
 17096=Pobieranie aplikacji KernelSU-Next {} ({})

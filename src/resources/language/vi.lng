@@ -577,6 +577,9 @@
 15067=Đầu đọc NFC của PC cho Android
 15068=Android dùng đầu đọc thẻ không tiếp xúc của PC làm đầu đọc NFC: ứng dụng đọc và ghi thẻ NFC như NTAG và Ultralight, và giao tiếp với thẻ không tiếp xúc (ISO-DEP). Bản thân Android không thể đóng vai một chiếc thẻ, nên thanh toán chạm không hoạt động.\n\nMọi ứng dụng Android có quyền NFC đều đọc được thẻ hoặc tag bạn đặt lên đầu đọc, vì vậy chỉ để lại đó những thẻ bạn muốn dùng trong Android. SIM của modem và thẻ thông minh ảo của Windows Hello không bao giờ được chia sẻ. Đầu đọc tiếp xúc chỉ được chia sẻ khi bạn chọn nó trong dòng lệnh (nfc reader), và lệnh PIN không bao giờ đến được thẻ trong khe của nó.\n\nHãy bật cả NFC trong phần cài đặt của Android nếu ở đó đang tắt.
 15069=Bật
+15070=Khóa màn hình cho Android
+15071=Android có thể có khóa màn hình riêng: mã PIN, mật khẩu hoặc hình mở khóa. Một số ứng dụng và tài khoản công việc cần có nó, ví dụ Google Workspace. Bạn đặt nó trong phần cài đặt của Android: hãy tìm Khóa màn hình ở đó.\n\nKhi có khóa màn hình, Android khóa khi Windows khóa và khi Android khởi động. Khi bạn mở khóa Windows, Android cũng mở khóa theo nếu Windows Hello đã được liên kết làm vân tay của nó; nếu không, một cửa sổ WSA sẽ hỏi mã PIN. Sau khi khởi động, Android luôn hỏi mã PIN trước, giống điện thoại sau khi khởi động lại.\n\nHãy giữ kỹ mã PIN: không có nó thì không mở khóa được Android.
+15072=Mở cài đặt Android
 17087={} có trong Android tại {} khi WSA đang chạy.
 17088={} không còn trong Android.
 17089=Các ổ đĩa của PC này có trong Android tại /sdcard/PC khi WSA đang chạy.
@@ -618,6 +621,7 @@
 11091=KernelSU-Next: su và mô-đun
 11092=Phần cứng
 11093=Đầu đọc NFC cho Android
+11094=Khóa màn hình cho Android…
 17094=Android dùng proxy của Windows: khi Windows dùng proxy HTTP (đặt thủ công, bằng script hoặc tự phát hiện), các kết nối của Android đi qua proxy đó.
 17095=Android lại kết nối trực tiếp, không qua proxy của Windows.
 17096=Đang tải ứng dụng KernelSU-Next {} ({})
