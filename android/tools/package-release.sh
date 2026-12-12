@@ -158,6 +158,18 @@ done
 # as the software codec path. Microsoft's build.prop otherwise hides every Codec2 component
 # from MediaCodecList. The image is AOSP ext4 with shared blocks and almost no free space:
 # it is grown, its blocks unshared, edited and shrunk again.
+# The x64 OMX patch uses two methods of the 32-bit libui. Check both possible
+# implementations in the images being packaged, also on cache hits.
+check_omx_libui() {
+    local part=$1 path=$2 expected=$3 digest
+    qemu-img convert -f vhdx -O raw "$IMAGES/$part.vhdx" "$WORK/omx-libui.img"
+    digest=$(debugfs -R "cat $path" "$WORK/omx-libui.img" 2>/dev/null | sha256sum | cut -d' ' -f1)
+    rm -f "$WORK/omx-libui.img"
+    [[ $digest == "$expected" ]] || {
+        echo "vendor: OMX patch does not know $part:$path ($digest)" >&2; exit 1;
+    }
+}
+
 VENDOR=$WSA/vendor.vhdx
 VENDOR_RC=/etc/init/init.windows_$([[ $ARCH == arm64 ]] && echo arm64 || echo x86_64).rc
 vendor_in=$(sha256sum "$VENDOR" | cut -d' ' -f1)
@@ -165,6 +177,15 @@ vendor_key=$vendor_in
 if [[ $ARCH == arm64 ]]; then
     [[ -f $VENDOR_AUDIO ]] || { echo "--vendor-audio (64-bit android.hardware.audio.service) is required for arm64" >&2; exit 2; }
     vendor_key="$vendor_in $(sha256sum "$VENDOR_AUDIO" | cut -d' ' -f1) arm64-vendor-2"
+else
+    for tool in qemu-img debugfs; do
+        command -v "$tool" >/dev/null || { echo "vendor: $tool is required for the x64 OMX patch" >&2; exit 1; }
+    done
+    check_omx_libui system /system/lib/libui.so 09e09ff9dbad02767ba8d3716e5aad666fb6e63f5ee174ae625d1681b8010c85
+    check_omx_libui system_ext /apex/com.android.vndk.v33.apex 0468c51f4b79779a0706fefda8c38e6e27e2b8ddad184c25e4f59b5a39610a9f
+    log "vendor: verified both 32-bit OMX graphics ABIs"
+    OMX_PATCH=$(dirname "${BASH_SOURCE[0]}")/patch-libstagefrighthw.py
+    vendor_key="$vendor_in $(sha256sum "$OMX_PATCH" | cut -d' ' -f1) x64-omx-1"
 fi
 # Replaces a file and keeps the original's mode, owner and SELinux label.
 vendor_replace() {
@@ -218,7 +239,34 @@ EOF
         changed=1
         log "vendor: removed $VENDOR_RC.backup"
     fi
-    if [[ $ARCH == arm64 ]]; then
+    if [[ $ARCH == x64 ]]; then
+        omx_path=/lib/libstagefrighthw.so
+        debugfs -R "dump $omx_path $WORK/omx.so" "$WORK/vendor.img" >/dev/null 2>&1
+        [[ -s $WORK/omx.so ]] || { echo "vendor: cannot extract $omx_path" >&2; exit 1; }
+        sha_before=$(sha256sum "$WORK/omx.so" | cut -d' ' -f1)
+        python3 -I "$OMX_PATCH" "$WORK/omx.so"
+        sha_after=$(sha256sum "$WORK/omx.so" | cut -d' ' -f1)
+        if [[ $sha_before != "$sha_after" ]]; then
+            blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
+            [[ $blocks =~ ^[0-9]+$ ]] || { echo "vendor: could not read block count" >&2; exit 1; }
+            debugfs -R "ea_get -f $WORK/omx-label $omx_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
+            [[ -s $WORK/omx-label && $(tr -d '\000' < "$WORK/omx-label") == u:object_r:vendor_file:s0 ]] ||
+                { echo "vendor: unexpected label on $omx_path" >&2; exit 1; }
+            truncate -s +64M "$WORK/vendor.img"
+            resize2fs "$WORK/vendor.img" >/dev/null 2>&1
+            e2fsck -fy -E unshare_blocks "$WORK/vendor.img" >/dev/null 2>&1 || [[ $? -le 1 ]] || { echo "vendor: unsharing blocks failed" >&2; exit 1; }
+            vendor_replace "$WORK/vendor.img" "$omx_path" "$WORK/omx.so"
+            debugfs -R "dump $omx_path $WORK/omx-verify.so" "$WORK/vendor.img" >/dev/null 2>&1
+            debugfs -R "ea_get -f $WORK/omx-label-after $omx_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
+            cmp -s "$WORK/omx.so" "$WORK/omx-verify.so" &&
+                cmp -s "$WORK/omx-label" "$WORK/omx-label-after" ||
+                { echo "vendor: verification failed for $omx_path" >&2; exit 1; }
+            resize2fs "$WORK/vendor.img" $((blocks + 512)) >/dev/null 2>&1 || { echo "vendor: shrinking failed" >&2; exit 1; }
+            truncate -s $(((blocks + 512) * 4096)) "$WORK/vendor.img"
+            changed=1
+            log "vendor: verified x64 OMX patch and vendor_file label"
+        fi
+    else
         blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
         truncate -s +64M "$WORK/vendor.img"
         resize2fs "$WORK/vendor.img" >/dev/null 2>&1

@@ -668,6 +668,15 @@ The Windows part of WSA-Next's releases now carries that DLL with the callback r
 SHA-256 before and after). A request the device cannot read is then dropped as Microsoft's code
 intends, and the network and the shares keep running.
 
+#### Hardware HEVC on x64
+
+The 32-bit WSA OMX decoder could use the wrong chroma pitch or picture size on some HEVC
+streams (#186, reported and investigated by @gua835). The vendor image now carries a scoped
+patch: native buffers use the allocator's plane layout, and the output port can follow
+the coded size without restarting the decoder and losing the first picture at the new size.
+Packaging checks the supported binaries and preserves the library's SELinux label. ARM64
+does not use this OMX service.
+
 ### Keys and mouse in games (keymapper)
 
 **Android › Keys and mouse in games › On** (`keymapper on|off`) maps keys and the mouse to
@@ -1185,6 +1194,7 @@ android/                      everything that builds the Android images
                               libnativebridge state queries from ARM64 code (#147)
     patch-wsldevicehost.py    WSA's device host no longer ends itself on a virtiofs request it
                               cannot read, which took Android's network down with it
+    patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -2063,6 +2073,7 @@ Code from these people is in WSA-Next:
 * **zoutao**: fixes for Google's ARM64 translator, zero-argument JNI calls, CheckMachineIR
   failures and Chromium's WebView support library (#29, #62).
 * **maartix1**: kernel stack offset randomization on by default (#84).
+* **gua835**: hardware HEVC chroma layout and picture size fix for WSA's 32-bit x64 OMX decoder (#186, #187).
 
 And thanks to everyone who reports bugs with logs, tests previews on their own hardware and asks
 for the things WSA never had, like NFC (#115).
