@@ -147,17 +147,20 @@ done
 # beside the patched init.windows_x86_64.rc, which also belongs to the radio user). init parses every
 # file in /vendor/etc/init, so the backup ran Microsoft's early-init and fs actions a second time:
 # mount_all twice (the second pass fails over the virtiofs shares), a second binfmt_misc mount, and
-# duplicate service definitions. The cleaned image is kept in <out>/.vendor keyed by the input's
-# SHA-256: VHDX files carry random GUIDs, and rebuilding it every run would change the vendor disk of
-# every release and make every user download it again.
+# duplicate service definitions. The cleaned image is kept in <out>/.vendor keyed by the input and
+# the edits applied to it: VHDX files carry random GUIDs, and rebuilding it every run would change
+# the vendor disk of every release and make every user download it again.
 #
 # ARM64 (Snapdragon X, whose Oryon cores run no 32-bit code, #24): Microsoft's vendor image has
 # 32-bit-only services. The audio HAL service is replaced by AOSP's built 64-bit (--vendor-audio,
 # device/wsa/wsa_arm64/wsa_arm64.mk), keeping its SELinux label, mode and owner; omx and cas have
 # no 64-bit build here and are taken out (their init scripts and VINTF entries). Enable Codec2
 # as the software codec path. Microsoft's build.prop otherwise hides every Codec2 component
-# from MediaCodecList. The image is AOSP ext4 with shared blocks and almost no free space:
-# it is grown, its blocks unshared, edited and shrunk again.
+# from MediaCodecList. On x64 the same edit replaces /vendor/lib/libstagefrighthw.so
+# (patch-libstagefrighthw.py): the 32-bit HEVC decoder was writing chroma with its own
+# stride and publishing the adaptive maximum as the picture size. The image is AOSP ext4
+# with shared blocks and almost no free space: it is grown, its blocks unshared, edited
+# and shrunk again.
 VENDOR=$WSA/vendor.vhdx
 VENDOR_RC=/etc/init/init.windows_$([[ $ARCH == arm64 ]] && echo arm64 || echo x86_64).rc
 vendor_in=$(sha256sum "$VENDOR" | cut -d' ' -f1)
@@ -165,6 +168,10 @@ vendor_key=$vendor_in
 if [[ $ARCH == arm64 ]]; then
     [[ -f $VENDOR_AUDIO ]] || { echo "--vendor-audio (64-bit android.hardware.audio.service) is required for arm64" >&2; exit 2; }
     vendor_key="$vendor_in $(sha256sum "$VENDOR_AUDIO" | cut -d' ' -f1) arm64-vendor-2"
+else
+    # x64 rewrites /vendor/lib/libstagefrighthw.so below. The key follows the patch script and
+    # the recipe version, so a new patch is not served from a vendor image cached for the old one.
+    vendor_key="$vendor_in $(sha256sum "$(dirname "${BASH_SOURCE[0]}")/patch-libstagefrighthw.py" | cut -d' ' -f1) stagefright-hevc-1"
 fi
 # Replaces a file and keeps the original's mode, owner and SELinux label.
 vendor_replace() {
@@ -218,6 +225,33 @@ EOF
         changed=1
         log "vendor: removed $VENDOR_RC.backup"
     fi
+    # x64 only. The OMX service is a 32-bit process and loads /vendor/lib/libstagefrighthw.so;
+    # lib64 is not mapped, and arm64 does not ship this service. The replacement keeps the
+    # original mode, owner and SELinux label. The file stays the same size, but the image has
+    # almost no free space and shared blocks, so it is grown and unshared for the write.
+    if [[ $ARCH != arm64 ]]; then
+        debugfs -R "dump /lib/libstagefrighthw.so $WORK/libstagefrighthw.so" "$WORK/vendor.img" >/dev/null 2>&1
+        [[ -f "$WORK/libstagefrighthw.so" ]] || { echo "vendor: cannot read /lib/libstagefrighthw.so" >&2; exit 1; }
+        stage_bytes=$(wc -c < "$WORK/libstagefrighthw.so" | tr -d ' ')
+        [[ $stage_bytes -eq 132060 ]] || { echo "vendor: libstagefrighthw.so is $stage_bytes bytes, not the 32-bit WSA 2407 library" >&2; exit 1; }
+        stage_before=$(sha256sum "$WORK/libstagefrighthw.so" | cut -d' ' -f1)
+        python3 "$(dirname "${BASH_SOURCE[0]}")/patch-libstagefrighthw.py" "$WORK/libstagefrighthw.so"
+        stage_after=$(sha256sum "$WORK/libstagefrighthw.so" | cut -d' ' -f1)
+        if [[ $stage_before != $stage_after ]]; then
+            blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
+            truncate -s +64M "$WORK/vendor.img"
+            resize2fs "$WORK/vendor.img" >/dev/null 2>&1
+            e2fsck -fy -E unshare_blocks "$WORK/vendor.img" >/dev/null 2>&1 || [[ $? -le 1 ]] || { echo "vendor: unsharing blocks failed" >&2; exit 1; }
+            vendor_replace "$WORK/vendor.img" /lib/libstagefrighthw.so "$WORK/libstagefrighthw.so"
+            debugfs -R "dump /lib/libstagefrighthw.so $WORK/libstagefrighthw.verify" "$WORK/vendor.img" >/dev/null 2>&1
+            cmp -s "$WORK/libstagefrighthw.so" "$WORK/libstagefrighthw.verify" || { echo "vendor: libstagefrighthw.so verification failed" >&2; exit 1; }
+            resize2fs "$WORK/vendor.img" $((blocks + 512)) >/dev/null 2>&1 || { echo "vendor: shrinking failed" >&2; exit 1; }
+            truncate -s $(((blocks + 512) * 4096)) "$WORK/vendor.img"
+            changed=1
+            log "vendor: HEVC output follows the buffer layout and the coded size"
+        fi
+        rm -f "$WORK/libstagefrighthw.so" "$WORK/libstagefrighthw.verify"
+    fi
     if [[ $ARCH == arm64 ]]; then
         blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
         truncate -s +64M "$WORK/vendor.img"
@@ -250,8 +284,10 @@ EOF
     fi
     rm -f "$WORK/vendor.img"
 else
-    [[ $ARCH == arm64 ]] && { echo "vendor: qemu-img and debugfs are required for arm64" >&2; exit 1; }
-    log "vendor: qemu-img/debugfs missing, vendor image used as unpacked"
+    # x64 has to patch libstagefrighthw.so, and arm64 has to replace the audio HAL. Either one
+    # shipped from the unpacked vendor image would miss that edit.
+    echo "vendor: qemu-img and debugfs are required" >&2
+    exit 1
 fi
 
 component system disk system.vhdx "$IMAGES/system.vhdx"

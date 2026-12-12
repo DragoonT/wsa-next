@@ -144,6 +144,10 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
+### Unreleased
+
+- **HEVC colour and picture size** - on x64, some videos were blue or the wrong size. Microsoft's 32-bit `libstagefrighthw.so` (`OMX.android.latte.hevc.decoder`) padded the chroma stride to a multiple of 16 and treated the adaptive maximum as the picture size, and a picture size that arrived after configure left the host decoder at the old size. `package-release.sh` now runs `patch-libstagefrighthw.py` on that file inside the vendor image and keeps its SELinux label. The 64-bit copy is not loaded. ARM64 does not ship this OMX service, so it is unchanged.
+
 ### 15.0.20261212.2 (2026-12-12)
 
 With WSA-Next `0.4.1`. Needs WSA-Next `0.4.1` or newer.

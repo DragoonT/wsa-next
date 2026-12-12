@@ -1024,7 +1024,14 @@ an update only adds what changed). The vendor image as the WSA tools unpack it c
 `init.windows_x86_64.rc.backup` next to the patched `init.windows_x86_64.rc`, and init parsed it
 as a second script (Microsoft's early-init and fs actions ran twice); the script removes it with
 `debugfs` and keeps the cleaned image per input digest, so the vendor disk of a release changes
-only when Microsoft's does. The publisher then adds WSA-Next Setup to the release: the signed
+only when Microsoft's does, or when the x64 HEVC library patch changes. On x64 that same step
+replaces `/vendor/lib/libstagefrighthw.so` with the output of `patch-libstagefrighthw.py`: the
+32-bit `OMX.android.latte.hevc.decoder` was padding the chroma stride to 16 and publishing the
+adaptive maximum as the picture size, so some videos were blue and the wrong size. The file's
+mode, owner and SELinux label stay as Microsoft set them. The 64-bit library is not replaced,
+because `android.hardware.media.omx@1.0-service` is a 32-bit process and the only one that maps
+this library. ARM64 does not ship that service.
+The publisher then adds WSA-Next Setup to the release: the signed
 `WSA-Next.msi` next to the manifest and an `app` entry in it (`version`, `url`, `size`,
 `sha256`, and optionally `minimum`, the oldest `WSA-Next.exe` that may install the release),
 which versions that do not know it read past. Then the manifest is signed (a catalog made with
@@ -1185,6 +1192,9 @@ android/                      everything that builds the Android images
                               libnativebridge state queries from ARM64 code (#147)
     patch-wsldevicehost.py    WSA's device host no longer ends itself on a virtiofs request it
                               cannot read, which took Android's network down with it
+    patch-libstagefrighthw.py  x64: the 32-bit HEVC decoder writes the buffer's own chroma
+                              layout and sizes the window to the coded picture. package-release.sh
+                              puts it in the vendor image; the 64-bit library is not loaded
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
