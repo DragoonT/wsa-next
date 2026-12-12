@@ -339,6 +339,10 @@ files for them (their registration and their background host's logon task stay a
 and says so; from another folder it stops before downloading anything, and while their WSA
 runs it does not cut it off: they close it first.
 
+`WSA-Next.exe help` (or `--help`, `/?`) lists every command grouped by topic, in colour and in
+columns that fit the console window, plain text when redirected to a file. **Help › Command
+line** in the window shows the same list.
+
 ```
 WSA-Next.exe                         graphical interface (asks for administrator rights)
 WSA-Next.exe status                  Windows, Virtual Machine Platform, developer mode, installed WSA
