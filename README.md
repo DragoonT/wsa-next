@@ -28,7 +28,7 @@ baseline with Android 15 ACK ports), while keeping Microsoft's Windows host and 
 > Zygisk, LSPosed-style frameworks). Its kernel module is built with our kernel and sits unloaded
 > in the signed images until you turn the mode on. See [KernelSU-Next mode](#kernelsu-next-mode).
 
-**Download:** `WSA-Next.msi` (installer) or `WSA-Next.zip` (portable) from the [latest release](https://github.com/wesmar/wsa-next/releases/latest).
+**Download:** `WSA-Next.msi` (installer) or `WSA-Next.zip` (portable) from the [latest release](https://github.com/wesmar/wsa-next/releases/latest). What changed, for the app and for the Android image separately: [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
@@ -2047,8 +2047,8 @@ days, is in [Discussions #44](https://github.com/wesmar/wsa-next/discussions/44)
 read, and fixes go out with the next release.
 
 * **Something doesn't work:** [open an issue](https://github.com/wesmar/wsa-next/issues/new/choose).
-  The form shows where to find the version and the logs; fill in what you can, and if nothing
-  fits, pick "Something else, or not sure".
+  The form shows where to find the version and the logs and asks whether it is the Windows app or
+  the Android image; fill in what you can, and if nothing fits, pick "Something else, or not sure".
 * **Questions and ideas:** [Discussions](https://github.com/wesmar/wsa-next/discussions).
 * **Windows on ARM:** [Discussions #24](https://github.com/wesmar/wsa-next/discussions/24).
 

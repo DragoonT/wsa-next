@@ -28,6 +28,17 @@ body:
         - Windows 10 (legacy build)
         - Not sure
 
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where is the problem?
+      description: |
+        WSA-Next has two parts with their own versions (see [CHANGELOG.md](https://github.com/wesmar/wsa-next/blob/main/CHANGELOG.md)). The **Windows app** is everything outside Android's windows: install and update, WSA-Next's window and command line, Bluetooth, Windows Hello, NFC, USB, the keymapper. The **Android image** is what happens inside Android. Not sure? Pick that, it's fine.
+      options:
+        - WSA-Next, the Windows app
+        - Android image (inside Android)
+        - Not sure
+
   - type: textarea
     id: status
     attributes:
