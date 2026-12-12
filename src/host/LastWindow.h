@@ -17,5 +17,7 @@ void RunLastWindowWatch(std::stop_token stop);
 
 // A visible top-level window WsaClient shows for an Android app (also the keymapper's game window).
 bool AndroidWindow(::HWND__* window);
+// A window of WsaClient's process, shown or not.
+bool OfWsaClient(::HWND__* window);
 
 }  // namespace WN::Host

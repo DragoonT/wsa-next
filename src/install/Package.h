@@ -69,10 +69,17 @@ void CancelPendingDeletions(const std::filesystem::path& folder);
 // running after 30 s is terminated. WSA starts again with the next Android app. Administrator.
 Guest::VmStop Stop();
 
-// Starts Android and shows its first app: the Play Store on the Google Play variant, Android's
-// Settings otherwise. Opening WSA Settings would not start Android, and Windows learns of the
-// Android apps (Start menu, installed apps) only once Android has run.
+// Starts Android and shows its first app: the app chosen for the Launch button while WSA still
+// has it, else the Play Store on the Google Play variant and Android's Settings otherwise. Opening
+// WSA Settings would not start Android, and Windows learns of the Android apps (Start menu,
+// installed apps) only once Android has run.
 Result<> LaunchAndroid();
+// The app chosen for the Launch button and "WSA-Next.exe launch" (setting "LaunchApp", #150): any
+// app WSA can open, a launcher such as Lawnchair too (its home screen opens in a window, the apps
+// started from it in windows of their own). Empty when none is chosen.
+[[nodiscard]] std::wstring LaunchButtonApp();
+// Chooses it; empty: none (the default again). False for a name that is no package name.
+bool SetLaunchButtonApp(const std::wstring& package);
 // Android's own Settings app (com.android.settings: networks, the SIM, apps, storage...), which WSA
 // labels "Windows Subsystem for Android Settings" and lists nowhere else; starts Android if needed.
 Result<> LaunchAndroidSettings();

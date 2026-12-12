@@ -121,6 +121,7 @@
 #define IDS_MI_GROUP_HARDWARE            11092
 #define IDS_MI_NFC                       11093
 #define IDS_MI_SCREEN_LOCK               11094
+#define IDS_MI_APP_FOR_LAUNCH            11095
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -591,6 +592,9 @@
 #define IDS_LOG_APP_CLEAR_FAILED         19223
 #define IDS_LOG_APP_SHORTCUT             19224
 #define IDS_LOG_APP_COPIED               19225
+#define IDS_LOG_LAUNCH_APP_SET           19226
+#define IDS_LOG_LAUNCH_APP_DEFAULT       19227
+#define IDS_LOG_LAUNCH_APP_GONE          19228
 
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300

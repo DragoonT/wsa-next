@@ -215,8 +215,11 @@ bool Through(Session& s, unsigned key, bool down) {
     const bool repeat = down && key < s.held.size() && s.held.test(key);  // the keyboard's auto-repeat
     if (key < s.held.size()) s.held.set(key, down);
     bool taken = false;
+    // Only the first press toggles; the keyboard's auto-repeat is swallowed. K held a little longer
+    // toggled the editor some 30 times a second, so it flashed and ended open or closed by chance
+    // (#177, #179), and its repeats must not bind Ctrl+Shift+K in the editor either.
     if (down && key == 'K' && Mods(s) == (kCtrl | kShift) && !s.front.empty()) {
-        ToggleEditor(s);
+        if (!repeat) ToggleEditor(s);
         taken = true;
     } else if (EditingFront(s)) {
         if (!MouseKey(key)) {

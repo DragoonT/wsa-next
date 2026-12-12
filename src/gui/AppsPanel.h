@@ -34,7 +34,8 @@ namespace WN::Ui {
 std::vector<std::uint8_t> AndroidAppIcon(IWICImagingFactory* wic, const std::filesystem::path& png, const std::filesystem::path& other,
                                          int index, int px);
 
-enum class AppAction { Launch, Uninstall, ClearData, Store, Shortcut, CopyName, Refresh };
+// ForLaunch: the Launch button opens the app from now on (#150), or again the default if it did.
+enum class AppAction { Launch, Uninstall, ClearData, Store, Shortcut, CopyName, ForLaunch, Refresh };
 
 class AppsPanel : private Access::Content {
 public:
@@ -62,6 +63,7 @@ public:
 
     [[nodiscard]] bool Can(AppAction action) const;  // for the selected app
     void Run(AppAction action);
+    [[nodiscard]] bool SelectedIsLaunchButtonApp() const;  // the Launch button opens the selected app
 
 private:
     struct App {

@@ -466,6 +466,9 @@
 19223=De gegevens van {} zijn niet gewist: {}
 19224=Een snelkoppeling naar {} staat op het bureaublad.
 19225=Gekopieerd: {}
+19226=De knop Starten opent nu {}.
+19227=De knop Starten start Android weer zoals vroeger.
+19228={} is niet meer geïnstalleerd: de knop Starten start Android zoals vroeger.
 11047=Back-up van Android-gegevens…
 11048=Android-gegevens terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
@@ -622,6 +625,7 @@
 11092=Hardware
 11093=NFC-lezer voor Android
 11094=Schermvergrendeling voor Android…
+11095=Gebruiken voor de knop Starten
 17094=Android gebruikt de Windows-proxy: zolang Windows een HTTP-proxy gebruikt (handmatig, via een script of automatisch gevonden), lopen de verbindingen van Android erdoor.
 17095=Android maakt weer rechtstreeks verbinding, zonder de Windows-proxy.
 17096=KernelSU-Next-app {} downloaden ({})

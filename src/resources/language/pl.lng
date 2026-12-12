@@ -466,6 +466,9 @@
 19223=Nie wyczyszczono danych {}: {}
 19224=Skrót do {} jest na pulpicie.
 19225=Skopiowano: {}
+19226=Przycisk Uruchom otwiera teraz: {}
+19227=Przycisk Uruchom znów uruchamia Androida jak dawniej.
+19228=Aplikacji {} już nie ma, więc przycisk Uruchom uruchamia Androida jak dawniej.
 11047=Kopia zapasowa danych Androida…
 11048=Przywróć dane Androida…
 15041=Wybierz, gdzie zapisać kopię danych Androida
@@ -622,6 +625,7 @@
 11092=Sprzęt
 11093=Czytnik NFC dla Androida
 11094=Blokada ekranu Androida…
+11095=Otwieraj przyciskiem Uruchom
 17094=Android korzysta z proxy Windows: dopóki Windows używa proxy HTTP (ustawionego ręcznie, skryptem albo wykrytego), połączenia Androida przechodzą przez nie.
 17095=Android znowu łączy się bezpośrednio, bez proxy Windows.
 17096=Pobieranie aplikacji KernelSU-Next {} ({})

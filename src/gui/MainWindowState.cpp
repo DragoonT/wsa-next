@@ -226,7 +226,8 @@ bool MainWindow::Can(UINT command) const {
     case CmdSourceLocal: case CmdSourceMirror: case CmdSourceGitHub: case CmdSourceCustom: return idle;
     case CmdCopyLog: case CmdClearLog: return m_log.Count() > 0;
     case CmdApps: return !m_removing;
-    case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy: case CmdAppsRefresh:
+    case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy:
+    case CmdAppForLaunch: case CmdAppsRefresh:
         for (const auto& [id, action] : kAppActions)
             if (id == command) return !m_removing && m_apps.Can(action);
         return false;

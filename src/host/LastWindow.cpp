@@ -28,6 +28,8 @@ bool PackageLike(std::wstring_view name) {
     return dot;
 }
 
+}  // namespace
+
 bool OfWsaClient(HWND window) {
     DWORD pid = 0;
     GetWindowThreadProcessId(window, &pid);
@@ -40,8 +42,6 @@ bool OfWsaClient(HWND window) {
     const std::wstring_view name = path.substr(path.find_last_of(L'\\') + 1);
     return name.size() == 13 && _wcsnicmp(name.data(), L"WsaClient.exe", 13) == 0;
 }
-
-}  // namespace
 
 bool AndroidWindow(HWND window) {
     if (!window || !IsWindowVisible(window) || GetAncestor(window, GA_PARENT) != GetDesktopWindow()) return false;

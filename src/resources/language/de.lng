@@ -466,6 +466,9 @@
 19223=Die Daten von {} wurden nicht gelöscht: {}
 19224=Eine Verknüpfung zu {} liegt auf dem Desktop.
 19225=Kopiert: {}
+19226=Die Schaltfläche Starten öffnet jetzt {}.
+19227=Die Schaltfläche Starten startet Android wieder wie zuvor.
+19228={} ist nicht mehr installiert: Die Schaltfläche Starten startet Android wie zuvor.
 11047=Android-Daten sichern…
 11048=Android-Daten wiederherstellen…
 15041=Wählen Sie den Ort für die Sicherung der Android-Daten
@@ -622,6 +625,7 @@
 11092=Hardware
 11093=NFC-Lesegerät für Android
 11094=Displaysperre für Android…
+11095=Für die Schaltfläche Starten verwenden
 17094=Android nutzt den Windows-Proxy: Solange Windows einen HTTP-Proxy verwendet (manuell, per Skript oder automatisch erkannt), laufen die Verbindungen von Android darüber.
 17095=Android verbindet sich wieder direkt, ohne den Windows-Proxy.
 17096=KernelSU-Next-App {} wird heruntergeladen ({})

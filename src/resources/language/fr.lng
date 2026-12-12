@@ -466,6 +466,9 @@
 19223=Les données de {} n’ont pas été effacées : {}
 19224=Un raccourci vers {} est sur le Bureau.
 19225=Copié : {}
+19226=Le bouton Lancer ouvre maintenant {}.
+19227=Le bouton Lancer démarre Android comme avant.
+19228={} n'est plus installée : le bouton Lancer démarre Android comme avant.
 11047=Sauvegarder les données Android…
 11048=Restaurer les données Android…
 15041=Choisissez où enregistrer la sauvegarde des données Android
@@ -622,6 +625,7 @@
 11092=Matériel
 11093=Lecteur NFC pour Android
 11094=Verrouillage de l'écran d'Android…
+11095=Utiliser pour le bouton Lancer
 17094=Android utilise le proxy de Windows : tant que Windows utilise un proxy HTTP (configuré manuellement, par script ou détecté), les connexions d'Android passent par lui.
 17095=Android se connecte de nouveau directement, sans le proxy de Windows.
 17096=Téléchargement de l'app KernelSU-Next {} ({})

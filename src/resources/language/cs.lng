@@ -466,6 +466,9 @@
 19223=Data aplikace {} nebyla vymazána: {}
 19224=Zástupce aplikace {} je na ploše.
 19225=Zkopírováno: {}
+19226=Tlačítko Spustit teď otevírá {}.
+19227=Tlačítko Spustit spouští Android jako dřív.
+19228={} už není nainstalovaná: tlačítko Spustit spouští Android jako dřív.
 11047=Zálohovat data Androidu…
 11048=Obnovit data Androidu…
 15041=Vyberte, kam se uloží záloha dat Androidu
@@ -622,6 +625,7 @@
 11092=Hardware
 11093=Čtečka NFC pro Android
 11094=Zámek obrazovky Androidu…
+11095=Použít pro tlačítko Spustit
 17094=Android používá proxy Windows: dokud Windows používá HTTP proxy (nastavenou ručně, skriptem nebo zjištěnou automaticky), spojení Androidu vedou přes ni.
 17095=Android se opět připojuje přímo, bez proxy Windows.
 17096=Stahování aplikace KernelSU-Next {} ({})

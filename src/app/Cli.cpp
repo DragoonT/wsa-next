@@ -138,6 +138,14 @@ std::wstring HelloRememberText(std::uint32_t minutes) {
     return std::format(L"for {} minutes", minutes);
 }
 
+// What the Launch button opens (#150).
+std::wstring LaunchButtonText() {
+    const std::wstring app = Install::LaunchButtonApp();
+    if (app.empty()) return L"default (the Play Store, or Android's Settings)";
+    if (!Install::AndroidAppListed(app)) return std::format(L"{} (not installed any more: the default)", app);
+    return app;
+}
+
 // The PC's memory: installed, and what Windows can use (an integrated GPU keeps a part of it).
 std::wstring MemoryText() {
     ULONGLONG installedKb = 0;
@@ -250,6 +258,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off (WSA stops on its own after a while)"));
+    if (!Install::LaunchButtonApp().empty()) con.Line(std::format(L"Launch button             {}", LaunchButtonText()));
     if (Install::SmartAppControlOn()) con.Line(L"Smart App Control         on: Windows starts only signed or well-known programs");
     con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
     con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
@@ -959,7 +968,12 @@ std::vector<HelpRow> HelpRows() {
         command(L"version", L"print the version"),
 
         heading(L"Android"),
-        command(L"launch", L"start Android (the Play Store, or Android's Settings)"),
+        command(L"launch", L"start Android with the app chosen for it (launch-app), else the Play Store or Android's Settings"),
+        command(L"launch-app [<package>|default]",
+                L"the app that launch and the Launch button open: any app WSA can open (see the apps panel), a launcher "
+                L"such as Lawnchair too (its home screen opens in a window, the apps started from it in windows of their "
+                L"own; leave Microsoft's home app Android's default). default: the Play Store, or Android's Settings. "
+                L"In the window: right-click an app in the apps panel > Use for the Launch button"),
         command(L"settings", L"open Android's own settings (networks, the SIM, apps, storage)"),
         command(L"files", L"open Android's own file manager (Downloads, shared storage, the PC's drives and folders in /sdcard/PC)"),
         command(L"stop", L"stop WSA and free its memory, nothing is removed; it starts again with the next Android app (administrator)"),
@@ -1706,6 +1720,29 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"share") {  // with files, main.cpp runs it without a console (gui/ShareMenu.h)
         con.Err(L"share needs one or more files: share [--package <package>] <file>...\n");
         return kUsage;
+    }
+    if (args.command == L"launch-app") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Launch button             {}", LaunchButtonText()));
+            return kOk;
+        }
+        const std::wstring& value = args.positional[0];
+        if (Lower(value) == L"default") {
+            Install::SetLaunchButtonApp({});
+            con.Status(Level::Success, L"launch and the Launch button start Android as before (the Play Store, or Android's Settings)");
+            return kOk;
+        }
+        if (!Install::AndroidPackageName(value)) {
+            con.Err(L"launch-app: a package name (see apps, or the apps panel) or default\n");
+            return kUsage;
+        }
+        if (!Install::AndroidAppListed(value)) {
+            con.Status(Level::Error, std::format(L"WSA has no app {} to open (not installed, or an app without a launcher entry)", value));
+            return kFailed;
+        }
+        Install::SetLaunchButtonApp(value);
+        con.Status(Level::Success, std::format(L"launch and the Launch button open {} now", value));
+        return kOk;
     }
     if (args.command == L"launch") {
         if (auto r = Install::LaunchAndroid(); !r) {

@@ -118,6 +118,7 @@ BEGIN
     IDS_MI_GROUP_HARDWARE            "Hardware"
     IDS_MI_NFC                       "NFC reader for Android"
     IDS_MI_SCREEN_LOCK               "Screen lock for Android…"
+    IDS_MI_APP_FOR_LAUNCH            "Use for the Launch button"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -584,6 +585,9 @@ BEGIN
     IDS_LOG_APP_CLEAR_FAILED         "The data of {} was not cleared: {}"
     IDS_LOG_APP_SHORTCUT             "A shortcut to {} is on the desktop."
     IDS_LOG_APP_COPIED               "Copied: {}"
+    IDS_LOG_LAUNCH_APP_SET           "The Launch button opens {} now."
+    IDS_LOG_LAUNCH_APP_DEFAULT       "The Launch button starts Android as before."
+    IDS_LOG_LAUNCH_APP_GONE          "{} is not installed any more: the Launch button starts Android as before."
     IDS_ACC_PROGRESS                 "Progress"
     IDS_ACC_MORE                     "More actions"
     IDS_KM_TAP                       "Button"

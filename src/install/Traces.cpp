@@ -363,6 +363,13 @@ std::vector<std::wstring> AndroidAppTraces() {
     return {packages.begin(), packages.end()};
 }
 
+bool AndroidPackageName(std::wstring_view text) { return IsPackageName(text); }
+
+bool AndroidAppListed(const std::wstring& package) {
+    if (package == kAndroidSettingsPackage || package == kAndroidFilesPackage) return true;
+    return IsPackageName(package) && IsAndroidAppEntry(std::wstring(kCurrentVersion) + L"\\Uninstall\\" + package, package);
+}
+
 void RemoveAndroidAppTraces(const std::wstring& package) {
     if (!IsPackageName(package)) return;
     const LogFn quiet = [](std::wstring) {};  // best effort: what stays is tried again next time

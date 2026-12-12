@@ -52,6 +52,12 @@ void RemoveSendToShortcut();
 // The Android apps WsaClient keeps records of in Windows (an "Installed apps" entry, a link or file
 // association, an icon in WSA's package data): their package names, read without Android.
 std::vector<std::wstring> AndroidAppTraces();
+// `text` can be an Android package name: letters, digits, '_', two or more parts between single dots.
+[[nodiscard]] bool AndroidPackageName(std::wstring_view text);
+// An Android app that WSA can open by its package name, read without Android: one with WsaClient's
+// "Installed apps" entry (it writes one for every app with a launcher entry, hidden from Settings or
+// not, #51), or Android's Settings or Files, which WSA-Next gives Start menu entries of their own.
+[[nodiscard]] bool AndroidAppListed(const std::wstring& package);
 // Removes WsaClient's records of the Android app `package`: its "Installed apps" entry with its
 // RegisteredApplications value, its link and file associations (wsa.* ProgIDs and the "Open with"
 // references to them), its notification settings and its icons in WSA's package data. WsaClient

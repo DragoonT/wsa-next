@@ -466,6 +466,9 @@
 19223=Data {} tidak dihapus: {}
 19224=Pintasan ke {} ada di desktop.
 19225=Disalin: {}
+19226=Tombol Jalankan sekarang membuka {}.
+19227=Tombol Jalankan memulai Android seperti sebelumnya.
+19228={} tidak terpasang lagi: tombol Jalankan memulai Android seperti sebelumnya.
 11047=Cadangkan data Android…
 11048=Pulihkan data Android…
 15041=Pilih tempat cadangan data Android
@@ -622,6 +625,7 @@
 11092=Perangkat keras
 11093=Pembaca NFC untuk Android
 11094=Kunci layar untuk Android…
+11095=Gunakan untuk tombol Jalankan
 17094=Android memakai proxy Windows: selama Windows memakai proxy HTTP (diatur manual, lewat skrip, atau terdeteksi otomatis), koneksi Android melewatinya.
 17095=Android kembali terhubung langsung, tanpa proxy Windows.
 17096=Mengunduh aplikasi KernelSU-Next {} ({})

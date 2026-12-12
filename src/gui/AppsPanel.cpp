@@ -412,7 +412,8 @@ bool AppsPanel::Can(AppAction action) const {
     case AppAction::Launch: return !app->shortcut.empty() && app->busy.empty();
     case AppAction::Uninstall: return app->user && app->busy.empty() && !m_managing;
     case AppAction::ClearData: return app->busy.empty() && !m_managing;
-    case AppAction::Shortcut: return !app->shortcut.empty();
+    case AppAction::Shortcut:
+    case AppAction::ForLaunch: return !app->shortcut.empty();  // an app WSA can open
     case AppAction::Store:
     case AppAction::CopyName: return true;
     default: return false;
@@ -453,8 +454,21 @@ void AppsPanel::Run(AppAction action) {
     case AppAction::CopyName:
         if (CopyToClipboard(m_hwnd, package)) log(Level::Info, Text::Format(IDS_LOG_APP_COPIED, package));
         break;
+    case AppAction::ForLaunch:
+        if (Install::LaunchButtonApp() == package) {
+            Install::SetLaunchButtonApp({});
+            log(Level::Success, Text::Get(IDS_LOG_LAUNCH_APP_DEFAULT));
+        } else if (Install::SetLaunchButtonApp(package)) {
+            log(Level::Success, Text::Format(IDS_LOG_LAUNCH_APP_SET, label));
+        }
+        break;
     default: break;
     }
+}
+
+bool AppsPanel::SelectedIsLaunchButtonApp() const {
+    const App* app = Selected();
+    return app && app->package == Install::LaunchButtonApp();
 }
 
 // Uninstalling an app or clearing its data, after a question, on a worker: Android is started for it

@@ -466,6 +466,9 @@
 19223=Os dados de {} não foram limpos: {}
 19224=Um atalho para {} está na área de trabalho.
 19225=Copiado: {}
+19226=O botão Iniciar agora abre {}.
+19227=O botão Iniciar volta a iniciar o Android como antes.
+19228={} não está mais instalado: o botão Iniciar inicia o Android como antes.
 11047=Fazer backup dos dados do Android…
 11048=Restaurar os dados do Android…
 15041=Escolha onde salvar o backup dos dados do Android
@@ -622,6 +625,7 @@
 11092=Hardware
 11093=Leitor NFC para Android
 11094=Bloqueio de tela do Android…
+11095=Usar no botão Iniciar
 17094=O Android usa o proxy do Windows: enquanto o Windows usar um proxy HTTP (definido manualmente, por script ou detetado), as ligações do Android passam por ele.
 17095=O Android volta a ligar-se diretamente, sem o proxy do Windows.
 17096=Baixando o app KernelSU-Next {} ({})

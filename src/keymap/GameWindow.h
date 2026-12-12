@@ -33,14 +33,13 @@ struct GameWindow {
     bool operator==(const GameWindow& other) const noexcept;
 };
 
-// `window` as a game window, if it is an Android app's window that is not minimized. `previous`
-// (the same window a moment ago) spares asking for the caption again while only the position changed.
-std::optional<GameWindow> DescribeGameWindow(HWND window, const GameWindow* previous = nullptr);
-
 // Follows the foreground window on the calling thread until `stop` (WinEvent notifications, no
 // polling): `changed` runs on that thread first with the window in the foreground now, then each
-// time another one comes to the foreground or the game window is moved, resized, minimized or
-// restored (std::nullopt: no Android app in the foreground).
+// time another one comes to the foreground, the foreground window is shown (WsaClient can bring
+// an app's new window to the front before it shows it), or the game window is moved, resized,
+// minimized or restored (std::nullopt: no Android app in the foreground). The caption is asked without waiting
+// for WsaClient: a window that has not told it yet is the game already, with the caption it had
+// before it was resized (or none), and `changed` runs again once the answer comes.
 void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std::optional<GameWindow>&)>& changed);
 
 }  // namespace WN::Keymap

@@ -65,7 +65,7 @@ enum Command : UINT {
     CmdThemeLight,
     CmdThemeDark,
     CmdApps,             // View > Android apps and the "Apps" button: the apps panel (gui/AppsPanel.h)
-    CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppsRefresh,  // its context menu
+    CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppForLaunch, CmdAppsRefresh,  // its context menu
     CmdStopWithLastWindow,  // Android > Stop WSA when the last Android window closes (host/LastWindow.h)
     CmdKeepRunning,         // Android > Keep Android running in the background (D#117)
     CmdKeymapper,           // Android > Keys and mouse in games > on/off (Host::SetKeymapper, keymap/Session.h)
@@ -93,7 +93,7 @@ inline constexpr int kIdApps = 2002;
 inline constexpr std::pair<UINT, AppAction> kAppActions[] = {
     {CmdAppLaunch, AppAction::Launch},     {CmdAppUninstall, AppAction::Uninstall}, {CmdAppClear, AppAction::ClearData},
     {CmdAppStore, AppAction::Store},       {CmdAppShortcut, AppAction::Shortcut},   {CmdAppCopy, AppAction::CopyName},
-    {CmdAppsRefresh, AppAction::Refresh},
+    {CmdAppForLaunch, AppAction::ForLaunch}, {CmdAppsRefresh, AppAction::Refresh},
 };
 
 struct LogMessage {

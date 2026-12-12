@@ -466,6 +466,9 @@
 19223={} verileri temizlenemedi: {}
 19224={} kısayolu masaüstünde.
 19225=Kopyalandı: {}
+19226=Başlat düğmesi artık {} uygulamasını açıyor.
+19227=Başlat düğmesi Android'i eskisi gibi başlatıyor.
+19228={} artık yüklü değil: Başlat düğmesi Android'i eskisi gibi başlatıyor.
 11047=Android verilerini yedekle…
 11048=Android verilerini geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
@@ -622,6 +625,7 @@
 11092=Donanım
 11093=Android için NFC okuyucu
 11094=Android için ekran kilidi…
+11095=Başlat düğmesi için kullan
 17094=Android, Windows proxy'sini kullanır: Windows bir HTTP proxy'si kullandığı sürece (elle, betikle ya da otomatik algılanarak), Android'in bağlantıları onun üzerinden geçer.
 17095=Android, Windows proxy'si olmadan yeniden doğrudan bağlanır.
 17096=KernelSU-Next uygulaması {} indiriliyor ({})

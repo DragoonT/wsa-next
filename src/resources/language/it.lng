@@ -466,6 +466,9 @@
 19223=I dati di {} non sono stati cancellati: {}
 19224=Un collegamento a {} è sul desktop.
 19225=Copiato: {}
+19226=Il pulsante Avvia ora apre {}.
+19227=Il pulsante Avvia avvia Android come prima.
+19228={} non è più installata: il pulsante Avvia avvia Android come prima.
 11047=Backup dei dati Android…
 11048=Ripristina i dati Android…
 15041=Scegli dove salvare il backup dei dati Android
@@ -622,6 +625,7 @@
 11092=Hardware
 11093=Lettore NFC per Android
 11094=Blocco schermo di Android…
+11095=Usa per il pulsante Avvia
 17094=Android usa il proxy di Windows: finché Windows utilizza un proxy HTTP (impostato manualmente, da script o rilevato), le connessioni di Android passano da lì.
 17095=Android si connette di nuovo direttamente, senza il proxy di Windows.
 17096=Download dell'app KernelSU-Next {} ({})

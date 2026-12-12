@@ -175,6 +175,7 @@ void MainWindow::BuildMenus() {
     // An app in the apps panel: its "More" button, a right click, Shift+F10.
     m_appMenu = m.CreatePopup();
     item(m_appMenu, CmdAppLaunch, IDS_MI_APP_LAUNCH, L"Enter");
+    item(m_appMenu, CmdAppForLaunch, IDS_MI_APP_FOR_LAUNCH);
     item(m_appMenu, CmdAppStore, IDS_MI_APP_STORE);
     item(m_appMenu, CmdAppShortcut, IDS_MI_APP_SHORTCUT);
     item(m_appMenu, CmdAppCopy, IDS_MI_APP_COPY);
@@ -246,6 +247,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdSourceCustom: checked = source == L"custom"; break;
             case CmdViewLog: checked = m_logVisible; break;
             case CmdApps: checked = m_apps.IsOpen(); break;
+            case CmdAppForLaunch: checked = m_apps.SelectedIsLaunchButtonApp(); break;
             case CmdBtAutostart: checked = m_btAutostart; break;
             case CmdBtToggle: checked = m_btRunning; break;
             case CmdNfc: checked = Host::NfcEnabled(); break;

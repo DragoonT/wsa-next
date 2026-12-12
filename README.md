@@ -280,6 +280,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
+| Launch button opens any app | right-click an app in the apps panel › **Use for the Launch button** (`WSA-Next.exe launch-app <package>\|default`, from 0.4.2, #150): the Launch button and `WSA-Next.exe launch` open that app instead of the Play Store. A launcher such as Lawnchair works too: its home screen opens in a window and the apps started from it in windows of their own. Leave Microsoft's invisible home app as Android's default home app, and expect a black background (WSA has no wallpaper). An app that is uninstalled later makes Launch start Android as before |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
 pages, packed libraries such as Edge's `libmsaoaidsec.so`). The Google Play variant
@@ -394,7 +395,10 @@ WSA-Next.exe vulkan-apps [on|off]      Vulkan for Android apps (experimental), f
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
-WSA-Next.exe launch                  start Android (opens the Play Store, or Android's Settings)
+WSA-Next.exe launch                  start Android (opens the app chosen with launch-app, else the Play Store
+                                     or Android's Settings)
+WSA-Next.exe launch-app [<package>|default]
+                                     the app launch and the Launch button open, a launcher such as Lawnchair too
 WSA-Next.exe settings                open Android's own settings (networks, the SIM, apps, storage)
 WSA-Next.exe files                   open Android's own file manager (Downloads, shared storage, /sdcard/PC)
 WSA-Next.exe register                register this PC with Google Play: the device ID to the clipboard

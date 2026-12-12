@@ -466,6 +466,9 @@
 19223=Không xóa được dữ liệu của {}: {}
 19224=Lối tắt đến {} đã có trên màn hình nền.
 19225=Đã sao chép: {}
+19226=Nút Chạy giờ mở {}.
+19227=Nút Chạy khởi động Android như trước.
+19228={} không còn được cài đặt: nút Chạy khởi động Android như trước.
 11047=Sao lưu dữ liệu Android…
 11048=Khôi phục dữ liệu Android…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
@@ -622,6 +625,7 @@
 11092=Phần cứng
 11093=Đầu đọc NFC cho Android
 11094=Khóa màn hình cho Android…
+11095=Dùng cho nút Chạy
 17094=Android dùng proxy của Windows: khi Windows dùng proxy HTTP (đặt thủ công, bằng script hoặc tự phát hiện), các kết nối của Android đi qua proxy đó.
 17095=Android lại kết nối trực tiếp, không qua proxy của Windows.
 17096=Đang tải ứng dụng KernelSU-Next {} ({})

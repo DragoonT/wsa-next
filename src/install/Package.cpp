@@ -723,6 +723,21 @@ Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package) {
 
 }  // namespace
 
+namespace {
+constexpr wchar_t kLaunchButtonApp[] = L"LaunchApp";
+}  // namespace
+
+std::wstring LaunchButtonApp() {
+    std::wstring package = Settings::Read(kLaunchButtonApp);
+    return AndroidPackageName(package) ? package : std::wstring();
+}
+
+bool SetLaunchButtonApp(const std::wstring& package) {
+    if (!package.empty() && !AndroidPackageName(package)) return false;
+    Settings::Write(kLaunchButtonApp, package);
+    return true;
+}
+
 Result<> LaunchAndroid() {
     // The installed release names its variant ("variant": "Google Play") in release.json.
     bool googlePlay = false;
@@ -735,6 +750,7 @@ Result<> LaunchAndroid() {
         static const std::regex kVariant(R"re("variant"\s*:\s*"([^"]*)")re");
         googlePlay = std::regex_search(raw, variant, kVariant) && variant[1].str().find("Google") != std::string::npos;
     }
+    if (const std::wstring chosen = LaunchButtonApp(); !chosen.empty() && AndroidAppListed(chosen)) return LaunchAndroidApp(folder, chosen);
     return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings");
 }
 

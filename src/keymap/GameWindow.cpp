@@ -2,47 +2,21 @@
 #include "keymap/GameWindow.h"
 #include "bluetooth/Log.h"
 #include "host/LastWindow.h"
+#include <algorithm>
 #include <iterator>
 
 namespace WN::Keymap {
-namespace {
-
-// Rows of the client area above Android's part (WsaClient's caption); nullopt when the window
-// does not answer (hung, or gone).
-std::optional<int> CaptionHeight(HWND window, const RECT& client) {
-    const int x = client.left + (client.right - client.left) / 2;  // clear of the caption buttons
-    const auto isClient = [&](int row) -> std::optional<bool> {
-        DWORD_PTR hit = 0;
-        if (!SendMessageTimeoutW(window, WM_NCHITTEST, 0, MAKELPARAM(x, client.top + row), SMTO_ABORTIFHUNG, 250, &hit))
-            return std::nullopt;
-        return hit == HTCLIENT;
-    };
-    // Rows hit-test as the frame's top edge, then the caption, then client to the bottom: the
-    // first client row, looked for in the upper half (a caption is never taller).
-    int low = 0, high = (client.bottom - client.top) / 2;
-    const auto top = isClient(low);
-    if (!top) return std::nullopt;
-    if (*top) return 0;
-    const auto middle = isClient(high);
-    if (!middle) return std::nullopt;
-    if (!*middle) return 0;  // nothing that looks like a caption: take the whole client area
-    while (high - low > 1) {  // low is not client, high is
-        const int row = low + (high - low) / 2;
-        const auto at = isClient(row);
-        if (!at) return std::nullopt;
-        (*at ? high : low) = row;
-    }
-    return high;
-}
-
-}  // namespace
 
 bool GameWindow::operator==(const GameWindow& other) const noexcept {
     return window == other.window && package == other.package && EqualRect(&content, &other.content) &&
            EqualRect(&client, &other.client) && EqualRect(&monitor, &other.monitor) && dpi == other.dpi;
 }
 
-std::optional<GameWindow> DescribeGameWindow(HWND window, const GameWindow* previous) {
+namespace {
+
+// `window` as a game window, if it is an Android app's window that is not minimized; its content
+// is the whole client area, the caption is the watch's to take away.
+std::optional<GameWindow> Describe(HWND window) {
     if (!window || IsIconic(window) || !Host::AndroidWindow(window)) return std::nullopt;
     GameWindow game;
     game.window = window;
@@ -57,52 +31,152 @@ std::optional<GameWindow> DescribeGameWindow(HWND window, const GameWindow* prev
     MONITORINFO monitor{sizeof monitor};
     if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) return std::nullopt;
     game.monitor = monitor.rcMonitor;
-
     game.content = game.client;
-    const auto width = [](const RECT& r) { return r.right - r.left; };
-    const auto height = [](const RECT& r) { return r.bottom - r.top; };
-    if (previous && previous->window == window && previous->dpi == game.dpi && width(previous->client) == width(game.client) &&
-        height(previous->client) == height(game.client)) {
-        game.content.top += previous->content.top - previous->client.top;  // only moved
-    } else {
-        const auto caption = CaptionHeight(window, game.client);
-        if (!caption) return std::nullopt;
-        game.content.top += *caption;
-    }
     return game;
 }
 
-namespace {
+// WsaClient's caption over one window at one size and DPI: its rows at the top of the client area.
+struct Caption {
+    HWND window = nullptr;
+    int width = 0, height = 0;
+    unsigned dpi = 0;
+    int rows = 0;
 
-// The watch's state: WinEvent callbacks come on the watch's thread, through its messages.
+    [[nodiscard]] bool Of(const GameWindow& game) const noexcept {
+        return window == game.window && dpi == game.dpi && width == game.client.right - game.client.left &&
+               height == game.client.bottom - game.client.top;
+    }
+};
+
+// The caption is measured by asking the window which rows hit-test as client (WM_NCHITTEST): the
+// frame's top edge, then the caption, then client to the bottom, so the first client row is looked
+// for in the upper half (a caption is never taller), some ten questions. They go out one at a time
+// with SendMessageCallbackW and the answers come back through this thread's messages: the thread
+// never waits for WsaClient. It also serves the keymapper's low-level hooks, which Windows removes
+// without a word when they do not answer in time, and a busy WsaClient used to make a measurement
+// that waited give the game up, the keyboard unhooked until the window moved again (#177).
+struct Measure {
+    enum class Step { Top, Middle, Search };
+    Caption of;              // what is measured (rows unused)
+    ULONG_PTR id = 0;        // the questions' tag: answers to an older measurement are dropped
+    Step step = Step::Top;
+    int low = 0, high = 0;   // the search: low is not client, high is
+    int row = 0;             // the row asked now
+    ULONGLONG started = 0;   // for the log, when WsaClient was slow
+    bool running = false;
+};
+
+// The watch's state: WinEvent callbacks and the caption's answers come on the watch's thread,
+// through its messages.
 struct Watch {
     std::optional<GameWindow> current;
-    HWINEVENTHOOK moves = nullptr;  // location changes in the game window's process only
-    DWORD movesProcess = 0;
+    HWND front = nullptr;  // the foreground window, a game or not, as the last refresh saw it
+    HWINEVENTHOOK moves = nullptr, shows = nullptr;  // in WsaClient's process, while one of its windows is in front
+    DWORD followed = 0;
     bool pending = false;  // a refresh is posted
+    Caption caption;       // the last one measured
+    Measure measure;
+    ULONG_PTR lastId = 0;
 };
 thread_local Watch* t_watch = nullptr;
 
-void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, LONG child, DWORD, DWORD) {
-    if (!t_watch) return;
-    if (event == EVENT_OBJECT_LOCATIONCHANGE &&
-        (object != OBJID_WINDOW || child != CHILDID_SELF || !t_watch->current || window != t_watch->current->window))
-        return;
-    // A drag brings a burst of these: one refresh after everything queued so far.
-    if (t_watch->pending) return;
-    t_watch->pending = true;
+void QueueRefresh(Watch& watch) {
+    // A drag brings a burst of notices: one refresh after everything queued so far.
+    if (watch.pending) return;
+    watch.pending = true;
     PostThreadMessageW(GetCurrentThreadId(), WM_APP, 0, 0);
 }
 
-void FollowMoves(Watch& watch, HWND window) {
+void CALLBACK OnHit(HWND, UINT, ULONG_PTR id, LRESULT hit);
+
+void Ask(Watch& watch, int row) {
+    Measure& m = watch.measure;
+    RECT client{};
+    POINT origin{};
+    if (!GetClientRect(m.of.window, &client) || !ClientToScreen(m.of.window, &origin) || client.right != m.of.width ||
+        client.bottom != m.of.height) {
+        m.running = false;  // gone, or resized: the refresh that follows the change measures anew
+        return;
+    }
+    m.row = row;
+    const int x = origin.x + client.right / 2;  // clear of the caption buttons
+    if (!SendMessageCallbackW(m.of.window, WM_NCHITTEST, 0, MAKELPARAM(x, origin.y + row), OnHit, m.id)) m.running = false;
+}
+
+void Done(Watch& watch, int rows) {
+    Measure& m = watch.measure;
+    m.running = false;
+    watch.caption = m.of;
+    watch.caption.rows = rows;
+    const ULONGLONG took = GetTickCount64() - m.started;
+    if (took >= 250) Bt::Log("keymapper: WsaClient's window took {} ms to tell its caption ({} rows)", took, rows);
+    QueueRefresh(watch);
+}
+
+void Answer(Watch& watch, bool client) {
+    Measure& m = watch.measure;
+    switch (m.step) {
+    case Measure::Step::Top:  // client at the top: no caption at all (full screen)
+        if (client) return Done(watch, 0);
+        m.step = Measure::Step::Middle;
+        return Ask(watch, m.high);
+    case Measure::Step::Middle:  // not client half way down: nothing that looks like a caption, all of it is Android's
+        if (!client) return Done(watch, 0);
+        m.step = Measure::Step::Search;
+        break;
+    case Measure::Step::Search:
+        (client ? m.high : m.low) = m.row;
+        break;
+    }
+    if (m.high - m.low <= 1) return Done(watch, m.high);
+    Ask(watch, m.low + (m.high - m.low) / 2);
+}
+
+void CALLBACK OnHit(HWND, UINT, ULONG_PTR id, LRESULT hit) {
+    if (!t_watch || !t_watch->measure.running || id != t_watch->measure.id) return;
+    Answer(*t_watch, hit == HTCLIENT);
+}
+
+void StartMeasure(Watch& watch, const GameWindow& game) {
+    Measure& m = watch.measure;
+    if (m.running && m.of.Of(game)) return;  // asked already, the answer is on its way
+    const ULONGLONG now = GetTickCount64();
+    if (m.running && now - m.started >= 250)
+        Bt::Log("keymapper: WsaClient's window did not tell its caption in {} ms, asking again", now - m.started);
+    m = {};
+    m.of = {game.window, game.client.right - game.client.left, game.client.bottom - game.client.top, game.dpi, 0};
+    m.id = ++watch.lastId;
+    m.high = m.of.height / 2;
+    m.started = now;
+    m.running = true;
+    Ask(watch, 0);
+}
+
+void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, LONG child, DWORD, DWORD) {
+    if (!t_watch) return;
+    // Of the foreground window only: its moves, and its showing. WsaClient can make an app's new
+    // window the foreground one before it shows it, and that window, still hidden, was no game
+    // until something else came to the front (#177).
+    if ((event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_OBJECT_SHOW) &&
+        (object != OBJID_WINDOW || child != CHILDID_SELF || window != t_watch->front))
+        return;
+    QueueRefresh(*t_watch);
+}
+
+// Moves and showing in WsaClient's process while one of its windows is in front, a game window
+// or one that is about to be (hidden yet, or without its size).
+void FollowFront(Watch& watch, HWND window) {
     DWORD process = 0;
-    if (window) GetWindowThreadProcessId(window, &process);
-    if (process == watch.movesProcess) return;
+    if (window && Host::OfWsaClient(window)) GetWindowThreadProcessId(window, &process);
+    if (process == watch.followed) return;
     if (watch.moves) UnhookWinEvent(watch.moves);
-    watch.moves = process ? SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnWinEvent, process,
-                                            0, WINEVENT_OUTOFCONTEXT)
-                          : nullptr;
-    watch.movesProcess = watch.moves ? process : 0;
+    if (watch.shows) UnhookWinEvent(watch.shows);
+    watch.moves = watch.shows = nullptr;
+    watch.followed = process;
+    if (!process) return;
+    watch.moves = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnWinEvent, process, 0,
+                                  WINEVENT_OUTOFCONTEXT);
+    watch.shows = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, OnWinEvent, process, 0, WINEVENT_OUTOFCONTEXT);
 }
 
 }  // namespace
@@ -124,8 +198,20 @@ void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std
         Bt::Log("keymapper: cannot follow the foreground window (error {})", GetLastError());
     } else {
         const auto refresh = [&](bool first) {
-            auto now = DescribeGameWindow(GetForegroundWindow(), watch.current ? &*watch.current : nullptr);
-            FollowMoves(watch, now ? now->window : nullptr);
+            watch.front = GetForegroundWindow();
+            auto now = Describe(watch.front);
+            if (now) {
+                if (watch.caption.Of(*now)) {
+                    now->content.top += watch.caption.rows;
+                } else {
+                    // The game is in front already: until WsaClient tells, the caption is the one
+                    // the window had before it was resized, or none.
+                    if (watch.caption.window == now->window && watch.caption.dpi == now->dpi)
+                        now->content.top += std::min(watch.caption.rows, static_cast<int>(now->client.bottom - now->client.top) / 2);
+                    StartMeasure(watch, *now);
+                }
+            }
+            FollowFront(watch, watch.front);
             if (!first && now == watch.current) return;
             watch.current = std::move(now);
             changed(watch.current);  // the first time also when there is no game window
@@ -140,7 +226,7 @@ void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std
             DispatchMessageW(&msg);
         }
     }
-    FollowMoves(watch, nullptr);
+    FollowFront(watch, nullptr);
     if (minimize) UnhookWinEvent(minimize);
     if (foreground) UnhookWinEvent(foreground);
     t_watch = nullptr;

@@ -84,7 +84,8 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdGles31: ToggleGraphics(false); break;
     case CmdVulkanApps: ToggleGraphics(true); break;
     case CmdApps: ToggleApps(); break;
-    case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy: case CmdAppsRefresh:
+    case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy:
+    case CmdAppForLaunch: case CmdAppsRefresh:
         for (const auto& [command, action] : kAppActions)
             if (command == id) m_apps.Run(action);
         break;
@@ -984,6 +985,9 @@ bool AnyAndroidWindow() {
 
 void MainWindow::Launch() {
     Log(Level::Info, Text::Get(IDS_LOG_LAUNCH));
+    // The app chosen for Launch (#150) that is gone meanwhile: said, and Android starts as before.
+    if (const std::wstring chosen = Install::LaunchButtonApp(); !chosen.empty() && !Install::AndroidAppListed(chosen))
+        Log(Level::Warning, Text::Format(IDS_LOG_LAUNCH_APP_GONE, chosen));
     // WSA running with no Android window: Android sleeps, and Microsoft's side wakes it for the app.
     const bool asleep = Guest::FindWsaVm().has_value() && !AnyAndroidWindow();
     if (auto r = Install::LaunchAndroid(); !r) {
