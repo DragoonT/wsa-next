@@ -73,11 +73,14 @@ int main() {
         Card card;
         const auto tag = card.Open(L"Alcorlink USB Smart Card Reader 0");
         assert(tag && tag->uid.empty() && fake::sent.empty());  // no GET UID on a contact card
+        // Since #115 PIN commands reach a card in a contact slot too, unchanged: picking a contact
+        // reader is the user's decision, and the command line warns about it.
         for (const auto& apdu : pin) {
-            const auto reply = card.Transmit(apdu);
-            assert(reply && *reply == (Bytes{0x69, 0x82}));
+            if (apdu.size() >= 4) assert(card.Transmit(apdu));
         }
-        assert(fake::sent.empty());
+        assert(fake::sent.size() == pin.size() - 1);
+        for (std::size_t i = 0; i + 1 < pin.size(); ++i) assert(fake::sent[i] == pin[i]);
+        fake::sent.clear();
         assert(card.Transmit(select) && fake::sent.size() == 1 && fake::sent[0] == select);
         const std::vector<std::uint8_t> challenge{0x00, 0x84, 0x00, 0x00, 0x08};  // GET CHALLENGE passes
         assert(card.Transmit(challenge) && fake::sent.size() == 2);
@@ -95,5 +98,5 @@ int main() {
         }
         assert(fake::sent.size() == pin.size() - 1);
     }
-    std::puts("PASS fake PC/SC: PIN commands never reach a card in a contact slot; contactless unchanged");
+    std::puts("PASS fake PC/SC: commands, PIN commands too, reach the card unchanged in contact and contactless readers");
 }

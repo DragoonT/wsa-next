@@ -310,6 +310,7 @@ std::wstring PipeSecurity() {
 // another installation and never starts Android.
 Result<std::unique_ptr<Channel>> OpenChannel(bool query, const StageFn& progress, std::uint64_t total, std::stop_token stop) {
     // No virtual machine can run at all: say why now instead of waiting out Android's start.
+    if (!query && Install::X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
     if (!query && Install::VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));
     const std::wstring name = PipeName(OwnSession());
     auto open = [&] {

@@ -146,6 +146,8 @@
 13121={} まで許可
 13122=Google が許可していません
 13123=Google が許可
+13124=ARM64 PC 上の x64 版
+13125=これは x64 PC 用の WSA-Next ですが、この PC は ARM64 プロセッサで、x64 の Android は動作しません。アンインストールして、同じリリースの WSA-Next-arm64.msi をインストールしてください。
 
 # Status line
 14000=リリースを読み込んでいます…
@@ -578,7 +580,7 @@
 15065=この Android リリースの署名済みイメージには KernelSU-Next のカーネルモジュールが含まれています。WSA-Next は同じリリースの KernelSU-Next アプリを GitHub (KernelSU-Next/KernelSU-Next) からダウンロードし、GitHub がそのファイルに示す SHA-256 で検証します。以後 Android は起動のたびに KernelSU-Next を読み込みます。アプリには KernelSU-Next アプリで許可したときに su が与えられ、モジュールも動作します。反映のため Android は一度再起動します。\n\nどのアプリが root を持つかを決めるのは Windows Hello ではなく KernelSU-Next です。コマンド 0 は引き続き Windows Hello で確認します。同時にオンにできるのは一方だけなので、Magisk モードはオフになります。オフにすると、次回の Android 起動時に KernelSU-Next が外れます。モジュールと設定は Android のデータに残ります。\n\nモジュールは KernelSU-Next アプリでインストールします。Zygisk はモジュール（例: NeoZygisk）として提供され、Vector のような LSPosed 系フレームワークはその上で動きます。システムファイルを置き換えるモジュールには、先にメタモジュール（例: meta-overlayfs）が必要です。WSA-Next はモジュールを同梱しません。どれを使うかは利用者が決めます。
 15066=ダウンロードしてオン
 15067=PC の NFC リーダーを Android で使う
-15068=Android は PC の非接触カードリーダーを NFC リーダーとして使います。アプリは NTAG や Ultralight などの NFC タグを読み書きし、非接触カード (ISO-DEP) と通信できます。Android 自身はカードとして振る舞えないため、タッチ決済は使えません。\n\nNFC へのアクセス権を持つ Android アプリはすべて、リーダーに置いたカードやタグを読み取れます。Android で使いたいカードだけを置いてください。モデムの SIM と Windows Hello の仮想スマートカードは共有されません。接触型リーダーはコマンドラインで選んだとき (nfc reader) だけ共有され、PIN のコマンドがスロット内のカードに届くことはありません。\n\nAndroid の設定で NFC がオフなら、そちらもオンにしてください。
+15068=Android は PC の非接触カードリーダーを NFC リーダーとして使います。アプリは NTAG や Ultralight などの NFC タグを読み書きし、非接触カード (ISO-DEP) と通信できます。Android 自身はカードとして振る舞えないため、タッチ決済は使えません。\n\nNFC へのアクセス権を持つ Android アプリはすべて、リーダーに置いたカードやタグを読み取れます。Android で使いたいカードだけを置いてください。モデムの SIM と Windows Hello の仮想スマートカードは共有されません。接触型リーダーはコマンドラインで選んだとき (nfc reader) だけ共有され、そのときアプリはスロット内のカードに PIN の確認も含めて完全にアクセスできるため、誤った PIN でカードがロックされることがあります。\n\nAndroid の設定で NFC がオフなら、そちらもオンにしてください。
 15069=オンにする
 15070=Android の画面ロック
 15071=Android には独自の画面ロック (PIN、パスワード、パターン) を設定できます。Google Workspace など、一部のアプリや仕事用アカウントでは必要です。Android の設定で「画面ロック」を検索して設定します。\n\n画面ロックを設定すると、Windows がロックされたときと Android の起動時に Android もロックされます。Windows のロックを解除すると、Windows Hello が Android の指紋として連携されていれば Android も一緒に解除されます。そうでなければ WSA のウィンドウが PIN を求めます。起動後は、再起動後のスマートフォンと同じく、必ず最初に PIN が必要です。\n\nPIN は大切に保管してください。PIN がないと Android のロックを解除できません。

@@ -229,7 +229,6 @@ public:
             if (m_context.Open() == SCARD_S_SUCCESS) result = connect();
         }
         if (result != SCARD_S_SUCCESS) return std::nullopt;
-        m_contact = Kind(reader) != ReaderKind::Contactless;
         std::array<std::uint8_t, 36> atr{};  // same bound as SCARD_READERSTATEW::rgbAtr
         DWORD atrSize = static_cast<DWORD>(atr.size());
         if (SCardGetAttrib(m_card, SCARD_ATTR_ATR_STRING, atr.data(), &atrSize) != SCARD_S_SUCCESS || atrSize > atr.size()) {
@@ -255,12 +254,10 @@ public:
 
     std::optional<Bytes> Transmit(std::span<const std::uint8_t> apdu) {
         if (!m_card || apdu.size() > kMaxApdu) return std::nullopt;
-        // A tag is held to a phone for a moment, but a card stays in a contact slot, where every
-        // app with Android's NFC permission (granted at install) could reach it. Keep its PIN out
-        // of their reach: VERIFY, CHANGE REFERENCE DATA, DISABLE/ENABLE VERIFICATION REQUIREMENT
-        // and RESET RETRY COUNTER (ISO 7816-4; EMV uses the same INS) never reach the card, so
-        // wrong tries cannot block it. The app gets "security status not satisfied".
-        if (m_contact && apdu.size() >= 2 && PinCommand(apdu[1])) return Bytes{0x69, 0x82};
+        // Every command goes to the card as the app sent it, PIN commands too, also in a contact
+        // slot: a contact reader is shared only when the user picks it by name (nfc reader), and
+        // the command line warns there that apps then reach the card's PIN (#115: the user
+        // decides, WSA-Next warns).
         const auto* pci = m_protocol == SCARD_PROTOCOL_T0 ? SCARD_PCI_T0 : SCARD_PCI_T1;
         Bytes result(258);  // short APDU: up to 256 bytes plus SW1/SW2
         DWORD size = static_cast<DWORD>(result.size());
@@ -271,17 +268,9 @@ public:
     }
 
 private:
-    static constexpr bool PinCommand(std::uint8_t ins) {
-        switch (ins) {
-        case 0x20: case 0x21: case 0x24: case 0x25: case 0x26: case 0x28: case 0x2c: case 0x2d: return true;
-        default: return false;
-        }
-    }
-
     Context m_context;
     SCARDHANDLE m_card = 0;
     DWORD m_protocol = 0;
-    bool m_contact = false;
 };
 
 void Session(SOCKET socket, std::stop_token stop, const std::wstring& selection) {

@@ -61,8 +61,10 @@ void Controller::Activate() {
     if (type2 ? !m_pollA : (!m_pollA && !m_pollB) || !m_isoDepMapped) return;
     Bytes tech;
     if (mode == kPollA) {
-        tech = {static_cast<std::uint8_t>(m_tag->uid.size() == 7 ? 0x44 : 0x04), 0,
-                static_cast<std::uint8_t>(m_tag->uid.size())};
+        // SENS_RES (ATQA) bits 8-7 give the UID size: single (4 bytes), double (7), triple (10).
+        const auto size = m_tag->uid.size();
+        tech = {static_cast<std::uint8_t>(size == 10 ? 0x84 : size == 7 ? 0x44 : 0x04), 0,
+                static_cast<std::uint8_t>(size)};
         tech.insert(tech.end(), m_tag->uid.begin(), m_tag->uid.end());
         tech.insert(tech.end(), {1, static_cast<std::uint8_t>(type2 ? 0 : 0x20)});
     } else {

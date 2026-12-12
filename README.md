@@ -160,10 +160,10 @@ Every Android app with NFC access can read what you put on the reader, so only l
 you want to use in Android there. WSA-Next picks a reader whose name says it is contactless and
 never shares a modem's SIM or Windows Hello's virtual smart cards. `WSA-Next.exe nfc
 --list-readers` shows the readers Windows has, `nfc reader "full reader name"` picks one by hand
-(a contact reader too, for testing) and `nfc reader auto` goes back. A card stays in a contact
-reader's slot, so PIN commands (VERIFY, CHANGE REFERENCE DATA, RESET RETRY COUNTER and the like)
-never reach it: an app's wrong tries can't block your card, the app gets "security status not
-satisfied" instead. Type 2 tags need a reader with PC/SC's storage card commands; MIFARE
+(a contact reader too) and `nfc reader auto` goes back. A card stays in a contact reader's slot,
+and from 0.4.3 apps reach it fully, PIN checks included (#115: your call, WSA-Next warns when you
+pick such a reader), so wrong tries from an app can block the card: leave only a card you want to
+use in Android there. Type 2 tags need a reader with PC/SC's storage card commands; MIFARE
 Classic, ISO 15693 and FeliCa are not supported. Under the hood it is NCI 2.0 between Android's
 AIDL NFC HAL and the background host, over Hyper-V socket `0x57534E46` (`WSNF`).
 
@@ -1028,9 +1028,9 @@ only when Microsoft's does, or when the x64 HEVC library patch changes. On x64 t
 replaces `/vendor/lib/libstagefrighthw.so` with the output of `patch-libstagefrighthw.py`: the
 32-bit `OMX.android.latte.hevc.decoder` was padding the chroma stride to 16 and publishing the
 adaptive maximum as the picture size, so some videos were blue and the wrong size. The file's
-mode, owner and SELinux label stay as Microsoft set them. The 64-bit library is not replaced,
-because `android.hardware.media.omx@1.0-service` is a 32-bit process and the only one that maps
-this library. ARM64 does not ship that service.
+mode, owner and SELinux label stay as Microsoft set them. The 64-bit library is not replaced:
+the vendor image has no 64-bit `android.hardware.media.omx@1.0-service`, and the 32-bit service is
+the only process that maps this library. ARM64 packaging removes that service.
 The publisher then adds WSA-Next Setup to the release: the signed
 `WSA-Next.msi` next to the manifest and an `app` entry in it (`version`, `url`, `size`,
 `sha256`, and optionally `minimum`, the oldest `WSA-Next.exe` that may install the release),
@@ -1365,6 +1365,7 @@ where possible.
 | `frameworks/base` 0014 input: WSA's mouse events come from Microsoft's touch screen, with `frameworks/native` 0006 | WSA turns the Windows mouse into injected touches, hover and wheel events, and since Android 13 every injected event carries the device id of no device. Apps that take input only from a real device ignored every click: WhatsApp Business at registration. All pointer events of WSA's input bridge (`com.microsoft.windows.userapp`) now carry the id of Microsoft's unused `virtual_touchscreen`, so they stay one device as before, and the dispatcher keeps it for them only. Other injectors, keys and other sources are unchanged. |
 | `frameworks/base` 0015 WM: check a transition again after a pause timeout | Closing an app's window in Windows removes its task, and the CLOSE transition does not count the closing activity as ready while it pauses. A busy app (Microsoft Edge, translated from ARM, among others) did not answer the pause, and after the 500 ms pause timeout nothing asked for a layout, so the transition waited for its 5 s sync timeout and held the transitions queued behind it. A layout is now requested when a pause completes for an activity in a sync. WsaSystemUI also removes the Windows window as soon as the task is being removed, instead of after Android destroyed its activities (up to 10 s more for an app that does not answer). |
 | `frameworks/base` 0016 SystemUI: lock screen without a view | WSA has no lock screen view: apps are Windows windows, and WSA-Next's lock screen asks in a window of its own. SystemUI skipped its lock screen animations without a view but never told WM they were over, so every later window change waited for WM to give up: the unlock window got no input focus, and Android stayed locked 10 s after unlocking. Unlocking with the window not in front (Windows Hello) went through the going-away animation, which needs the views: it waited 10 s for WM and then crashed SystemUI. Skipped animations now finish at once, and without a view Android leaves the lock screen as it does when an app covers it. |
+| `frameworks/base` 0017 PM: extract native libraries that run through a native bridge | Apps may keep their native libraries uncompressed in the APK (`extractNativeLibs=false`), and the package manager then leaves the app's library folder empty. ARM-only apps run through the translator, and loaders such as React Native's SoLoader look for their libraries in that folder, and inside the APK only under `lib/x86_64`: Memrise from Google Play died at start with "couldn't find DSO to load: libreactnative.so" (#184). Libraries of an ABI that runs through the native bridge are now extracted at install and on every update, whatever the APK asks for; x86_64 libraries keep the APK's choice, and the ARM64 build has no bridge, so nothing changes there. |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
@@ -1561,7 +1562,8 @@ flowchart LR
   off by default). When Windows unlocks and Android allows a biometric unlock at that moment
   (Windows Hello linked, not right after a start, not after the strong auth timeout), Android
   unlocks with it as a WEAK biometric. Otherwise a WSA window asks for the PIN, password or
-  pattern (typed as the numbers of its dots), checked by LockSettingsService with its usual
+  pattern (drawn with the mouse, or typed as the numbers of its dots), checked by
+  LockSettingsService with its usual
   attempt counting and lockouts. While Android is locked its apps' windows are hidden; starting
   an app opens the unlock window.
   After a start the credential is needed before the user is unlocked, and until then Android

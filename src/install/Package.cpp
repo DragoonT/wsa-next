@@ -673,8 +673,19 @@ bool SmartAppControlOn() {
            state == 1;
 }
 
+bool X64BuildOnArm64() {
+#if defined(_M_X64)
+    USHORT process = 0, native = 0;
+    return IsWow64Process2(GetCurrentProcess(), &process, &native) && native == IMAGE_FILE_MACHINE_ARM64;
+#else
+    return false;
+#endif
+}
+
 bool VirtualizationOffInFirmware() {
 #if defined(_M_X64)
+    // Under emulation on an ARM64 PC the CPUID below describes no real processor (#183).
+    if (X64BuildOnArm64()) return false;
     // With Hyper-V running (Virtual Machine Platform on), Windows itself is Hyper-V's root
     // partition and the processor feature reads false, so the root partition's own right to
     // create partitions counts as virtualization on.
@@ -701,6 +712,7 @@ namespace {
 // WsaClient.exe (Smart App Control: unsigned files without a reputation) is said as such: the
 // URI handler would only add "no application is associated" (1155) on top (#30).
 Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package) {
+    if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
     if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));  // WsaClient would only spin
     const std::wstring uri = L"wsa://" + package;
     if (const fs::path client = WsaClientAlias(); !client.empty()) {
@@ -761,6 +773,7 @@ Result<> LaunchApp(const std::wstring& package) {
 }
 
 Result<> StartAndroid() {
+    if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
     if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));
     const fs::path client = WsaClientAlias();
     if (client.empty()) return Fail(Text::Get(IDS_APK_NO_WSA));
@@ -784,6 +797,7 @@ Result<> ShareWithAndroidApp(const std::wstring& package, const std::vector<fs::
                            return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'_' || c == L'.';
                        });
     if (!valid || files.empty()) return Fail(Text::Get(IDS_UNKNOWN_ERROR));
+    if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
     if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));
     const fs::path client = WsaClientAlias();
     if (client.empty()) return Fail(Text::Get(IDS_APK_NO_WSA));

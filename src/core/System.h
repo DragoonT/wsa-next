@@ -17,6 +17,7 @@ struct SystemInfo {
     std::wstring displayVersion;             // "24H2"
     std::optional<bool> virtualMachinePlatform;  // nullopt: could not be read
     bool virtualizationOff = false;              // the processor's virtualization is off in the BIOS/UEFI
+    bool x64OnArm64 = false;                     // this x64 build runs emulated on an ARM64 PC (#183)
     bool developerMode = false;
     std::optional<Install::PackageInfo> package;
     // Without a package of its own: WSA registered for another Windows user (one user at a time).

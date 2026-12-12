@@ -256,6 +256,7 @@ try {
         'CREATE TABLE `AppSearch` (`Property` CHAR(72) NOT NULL, `Signature_` CHAR(72) NOT NULL PRIMARY KEY `Property`, `Signature_`)'
         'CREATE TABLE `Signature` (`Signature` CHAR(72) NOT NULL, `FileName` CHAR(255) NOT NULL, `MinVersion` CHAR(20), `MaxVersion` CHAR(20), `MinSize` LONG, `MaxSize` LONG, `MinDate` LONG, `MaxDate` LONG, `Languages` CHAR(255) PRIMARY KEY `Signature`)'
         'CREATE TABLE `DrLocator` (`Signature_` CHAR(72) NOT NULL, `Parent` CHAR(72), `Path` CHAR(255), `Depth` SHORT PRIMARY KEY `Signature_`, `Parent`, `Path`)'
+        'CREATE TABLE `RegLocator` (`Signature_` CHAR(72) NOT NULL, `Root` SHORT NOT NULL, `Key` CHAR(255) NOT NULL, `Name` CHAR(255), `Type` SHORT PRIMARY KEY `Signature_`)'
         'CREATE TABLE `CustomAction` (`Action` CHAR(72) NOT NULL, `Type` SHORT NOT NULL, `Source` CHAR(72), `Target` CHAR(255), `ExtendedType` LONG PRIMARY KEY `Action`)'
         'CREATE TABLE `ActionText` (`Action` CHAR(72) NOT NULL, `Description` CHAR(64) LOCALIZABLE, `Template` CHAR(128) LOCALIZABLE PRIMARY KEY `Action`)'
         'CREATE TABLE `InstallExecuteSequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)'
@@ -376,6 +377,14 @@ try {
     Insert $db 'AppSearch' @('Property', 'Signature_') @('EXISTINGDESKTOPSHORTCUT', 'ExistingDesktopShortcut')
     Insert $db 'Signature' @('Signature', 'FileName', 'MinVersion', 'MaxVersion', 'MinSize', 'MaxSize', 'MinDate', 'MaxDate', 'Languages') @('ExistingDesktopShortcut', 'WSA-Next.lnk', $null, $null, $null, $null, $null, $null, $null)
     Insert $db 'DrLocator' @('Signature_', 'Parent', 'Path', 'Depth') @('ExistingDesktopShortcut', $null, '[DesktopFolder]', 0)
+    # The PC's own processor (#183): the system's PROCESSOR_ARCHITECTURE stays "ARM64" on Windows on
+    # ARM, also for x64 programs it emulates. The x64 package warns there, on the welcome page, that
+    # x64 Android cannot start, and still installs if the user goes on (to debug the x64 build, for
+    # example). Root 2 = HKLM, type 2 + 16 = the raw value from the 64-bit view.
+    if (-not $arm64) {
+        Insert $db 'AppSearch' @('Property', 'Signature_') @('NATIVEARCH', 'NativeArch')
+        Insert $db 'RegLocator' @('Signature_', 'Root', 'Key', 'Name', 'Type') @('NativeArch', 2, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'PROCESSOR_ARCHITECTURE', 18)
+    }
 
     # Custom actions. Type bits: 34 an exe with a working folder, 51 set a property; +64 ignore the
     # exit code, +192 do not wait, +1024 deferred (in the script), +512 commit (after success),
@@ -454,6 +463,12 @@ try {
     Ctl 'WelcomeDlg' 'Bitmap' 'Bitmap' 0 0 370 234 $V $null $null $null 'DialogBmp' $null
     Ctl 'WelcomeDlg' 'Title' 'Text' 135 20 220 40 $label $null 'WelcomeTitle' '{\FontHero}' $null $null
     Ctl 'WelcomeDlg' 'Description' 'Text' 135 70 220 140 $label $null 'WelcomeText' $null $null $null
+    if (-not $arm64) {
+        # The x64 package on an ARM64 PC: the warning takes the description's place, Next stays.
+        Ctl 'WelcomeDlg' 'Arm64Note' 'Text' 135 70 220 140 $hiddenLabel $null 'Arm64Welcome' $null $null $null
+        Cnd 'WelcomeDlg' 'Description' 'Hide' 'NATIVEARCH="ARM64"'
+        Cnd 'WelcomeDlg' 'Arm64Note' 'Show' 'NATIVEARCH="ARM64"'
+    }
     Bottom 'WelcomeDlg'
     Ctl 'WelcomeDlg' 'Back' 'PushButton' 180 243 56 17 $V $null 'Back' $null $null $null
     Ctl 'WelcomeDlg' 'Next' 'PushButton' 236 243 56 17 ($V + $E) $null 'Next' $null $null 'Cancel'
