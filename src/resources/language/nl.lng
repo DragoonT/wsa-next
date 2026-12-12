@@ -656,3 +656,15 @@
 19523=Overschakelen naar WinUSB
 19524=Oorspronkelijk stuurprogramma herstellen
 19525=Het Windows-stuurprogramma wordt gewijzigd. Het apparaat gaat niet automatisch naar Android.
+
+# Android's screen lock at its start
+19600=Android is vergrendeld
+19601=Android is gestart en heeft zijn pincode nodig voordat het een app kan openen. Voer de pincode in die u in Android hebt ingesteld.
+19602=Android is gestart en heeft zijn wachtwoord nodig voordat het een app kan openen. Voer het wachtwoord in dat u in Android hebt ingesteld.
+19603=Android is gestart en heeft zijn patroon nodig voordat het een app kan openen. Typ het als de nummers van de punten, 1 tot en met 9 per rij: 1 is linksboven, 9 rechtsonder.
+19604=Ontgrendelen
+19605=Android afsluiten
+19606=Controleren…
+19607=Dat klopt niet. Probeer het opnieuw.
+19608=Te veel onjuiste pogingen. Android laat u even wachten voor de volgende.
+19609=Android kon het niet controleren. Probeer het opnieuw, of sluit Android af en start het opnieuw.

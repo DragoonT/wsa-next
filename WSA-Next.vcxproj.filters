@@ -166,6 +166,8 @@
     <ClCompile Include="src\host\Registration.cpp"><Filter>Host</Filter></ClCompile>
     <ClCompile Include="src\host\Identity.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\Identity.h"><Filter>Host</Filter></ClInclude>
+    <ClCompile Include="src\host\AndroidLock.cpp"><Filter>Host</Filter></ClCompile>
+    <ClInclude Include="src\host\AndroidLock.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\Folders.cpp"><Filter>Host</Filter></ClCompile>
     <ClCompile Include="src\usb\UsbBridge.cpp"><Filter>Host</Filter></ClCompile>
     <ClCompile Include="src\usb\Exporter.cpp"><Filter>Host</Filter></ClCompile>

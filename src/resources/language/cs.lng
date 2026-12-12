@@ -656,3 +656,15 @@
 19523=Přepnout na WinUSB
 19524=Obnovit původní ovladač
 19525=Změní ovladač vybraného zařízení ve Windows, ale nepřipojí je automaticky k Androidu.
+
+# Android's screen lock at its start
+19600=Android je zamčený
+19601=Android se spustil a než otevře jakoukoli aplikaci, potřebuje svůj PIN. Zadejte PIN, který jste nastavili v Androidu.
+19602=Android se spustil a než otevře jakoukoli aplikaci, potřebuje své heslo. Zadejte heslo, které jste nastavili v Androidu.
+19603=Android se spustil a než otevře jakoukoli aplikaci, potřebuje své gesto. Zadejte ho jako čísla jeho bodů, 1 až 9 po řádcích: 1 je vlevo nahoře, 9 vpravo dole.
+19604=Odemknout
+19605=Vypnout Android
+19606=Ověřuji…
+19607=To není ono. Zkuste to znovu.
+19608=Příliš mnoho chybných pokusů. Android vás nechá chvíli počkat před dalším.
+19609=Android to nemohl ověřit. Zkuste to znovu, nebo Android vypněte a spusťte znovu.

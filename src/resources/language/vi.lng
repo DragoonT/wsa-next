@@ -656,3 +656,15 @@
 19523=Chuyển sang WinUSB
 19524=Khôi phục trình điều khiển gốc
 19525=Trình điều khiển Windows sẽ đổi, nhưng thiết bị không tự kết nối với Android.
+
+# Android's screen lock at its start
+19600=Android đang bị khóa
+19601=Android đã khởi động và cần mã PIN trước khi có thể mở bất kỳ ứng dụng nào. Hãy nhập mã PIN bạn đã đặt trong Android.
+19602=Android đã khởi động và cần mật khẩu trước khi có thể mở bất kỳ ứng dụng nào. Hãy nhập mật khẩu bạn đã đặt trong Android.
+19603=Android đã khởi động và cần hình mở khóa trước khi có thể mở bất kỳ ứng dụng nào. Hãy nhập nó dưới dạng số của các chấm, từ 1 đến 9 theo từng hàng: 1 ở góc trên bên trái, 9 ở góc dưới bên phải.
+19604=Mở khóa
+19605=Tắt Android
+19606=Đang kiểm tra…
+19607=Không đúng. Hãy thử lại.
+19608=Quá nhiều lần thử sai. Android yêu cầu bạn chờ một chút trước lần tiếp theo.
+19609=Android không thể kiểm tra. Hãy thử lại, hoặc tắt Android rồi khởi động lại.

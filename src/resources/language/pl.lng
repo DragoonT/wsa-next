@@ -656,3 +656,15 @@
 19523=Przełącz na WinUSB
 19524=Przywróć oryginalny sterownik
 19525=Zmieni to sterownik urządzenia w Windows, ale nie podłączy go automatycznie do Androida.
+
+# Android's screen lock at its start
+19600=Android jest zablokowany
+19601=Android wystartował i zanim otworzy jakąkolwiek aplikację, potrzebuje swojego PIN-u. Wpisz PIN ustawiony w Androidzie.
+19602=Android wystartował i zanim otworzy jakąkolwiek aplikację, potrzebuje swojego hasła. Wpisz hasło ustawione w Androidzie.
+19603=Android wystartował i zanim otworzy jakąkolwiek aplikację, potrzebuje swojego wzoru. Wpisz go jako numery kropek, od 1 do 9 rzędami: 1 to lewa górna, 9 prawa dolna.
+19604=Odblokuj
+19605=Wyłącz Androida
+19606=Sprawdzam…
+19607=To nie to. Spróbuj jeszcze raz.
+19608=Za dużo błędnych prób. Android każe chwilę odczekać przed następną.
+19609=Android nie mógł tego sprawdzić. Spróbuj jeszcze raz albo wyłącz Androida i uruchom go ponownie.

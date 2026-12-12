@@ -138,8 +138,9 @@ example). From 0.4.0 Android can have its own PIN, password or pattern: set it i
 settings (**Android › Root and Windows Hello › Screen lock for Android** explains it and opens
 them). Android then locks with Windows and when it starts. Unlocking Windows unlocks Android too
 when Windows Hello is linked as its fingerprint, otherwise a small WSA window asks for the PIN.
-After a start it always asks for the PIN first, like a phone after a restart. Keep the PIN safe:
-Android can't be unlocked without it.
+After a start it always asks for the PIN first, like a phone after a restart: from 0.4.1
+WSA-Next asks for it in a Windows window, as Android shows no window of its own until then.
+Keep the PIN safe: Android can't be unlocked without it.
 
 **3. Bluetooth for Android** (optional): menu **Bluetooth › Start**. Android then sees your PC's
 Bluetooth adapter: scan for a BLE device (a smart band, a sensor, a scale) from an Android app.
@@ -1549,6 +1550,17 @@ flowchart LR
   pattern (typed as the numbers of its dots), checked by LockSettingsService with its usual
   attempt counting and lockouts. While Android is locked its apps' windows are hidden; starting
   an app opens the unlock window.
+  After a start the credential is needed before the user is unlocked, and until then Android
+  starts no app that is not direct-boot aware. Microsoft's SystemApp is one of them: it waits for
+  `BOOT_COMPLETED`, and WSA shows no Android window until SystemApp reports in, so WSA hung at
+  "Starting Windows Subsystem for Android" in 0.4.0. From 0.4.1 `wsa-elevated` listens on vsock
+  "WSLK": at the end of the boot it tells WSA-Next whether the user is locked and with which kind
+  of credential (`dumpsys lock_settings`, no attempt spent), the host asks for it in a Windows
+  window, and `cmd lock_settings verify` checks it with the usual attempt counting. The user's
+  unlock ends Android's lock screen too, so nothing asks a second time. WsaClient ends a session
+  whose SystemApp sends no heartbeat for two minutes, so while the user is locked the host sets
+  WsaClient's own `KGDBEnabled` switch, which makes it wait (WSA-Next sets it only when it isn't
+  there, and takes it away once SystemApp has started).
 * Google Play services holds the system activity recognizer role (`config_systemActivityRecognizer`,
   `rro/GoogleServices`), as on phones with Google's apps; it grants Play services
   `ACTIVITY_RECOGNITION`. Without it Play services refuses every step counting registration, and

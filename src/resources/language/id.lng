@@ -656,3 +656,15 @@
 19523=Beralih ke WinUSB
 19524=Pulihkan driver asli
 19525=Driver Windows berubah tanpa menghubungkan perangkat ke Android secara otomatis.
+
+# Android's screen lock at its start
+19600=Android terkunci
+19601=Android sudah dimulai dan memerlukan PIN-nya sebelum bisa membuka aplikasi apa pun. Masukkan PIN yang Anda atur di Android.
+19602=Android sudah dimulai dan memerlukan sandinya sebelum bisa membuka aplikasi apa pun. Masukkan sandi yang Anda atur di Android.
+19603=Android sudah dimulai dan memerlukan polanya sebelum bisa membuka aplikasi apa pun. Ketik sebagai nomor titik-titiknya, 1 sampai 9 baris demi baris: 1 di kiri atas, 9 di kanan bawah.
+19604=Buka kunci
+19605=Matikan Android
+19606=Memeriksa…
+19607=Bukan itu. Coba lagi.
+19608=Terlalu banyak percobaan yang salah. Android meminta Anda menunggu sebentar sebelum percobaan berikutnya.
+19609=Android tidak dapat memeriksanya. Coba lagi, atau matikan Android lalu mulai lagi.

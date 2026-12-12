@@ -656,3 +656,15 @@
 19523=Passer à WinUSB
 19524=Restaurer le pilote d’origine
 19525=Le pilote Windows du périphérique change, sans connexion automatique à Android.
+
+# Android's screen lock at its start
+19600=Android est verrouillé
+19601=Android a démarré et a besoin de son code avant de pouvoir ouvrir une application. Saisissez le code défini dans Android.
+19602=Android a démarré et a besoin de son mot de passe avant de pouvoir ouvrir une application. Saisissez le mot de passe défini dans Android.
+19603=Android a démarré et a besoin de son schéma avant de pouvoir ouvrir une application. Saisissez-le sous forme des numéros de ses points, de 1 à 9 ligne par ligne : 1 en haut à gauche, 9 en bas à droite.
+19604=Déverrouiller
+19605=Arrêter Android
+19606=Vérification…
+19607=Ce n'est pas ça. Réessayez.
+19608=Trop de tentatives incorrectes. Android vous fait patienter un peu avant la suivante.
+19609=Android n'a pas pu le vérifier. Réessayez, ou arrêtez Android et redémarrez-le.

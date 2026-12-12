@@ -657,4 +657,14 @@
 #define IDS_USB_SWITCH_DRIVER            19523
 #define IDS_USB_RESTORE_DRIVER           19524
 #define IDS_USB_DRIVER_NOTICE            19525
+#define IDS_LOCK_TITLE                   19600
+#define IDS_LOCK_PIN                     19601
+#define IDS_LOCK_PASSWORD                19602
+#define IDS_LOCK_PATTERN                 19603
+#define IDS_LOCK_UNLOCK                  19604
+#define IDS_LOCK_SHUT_DOWN               19605
+#define IDS_LOCK_CHECKING                19606
+#define IDS_LOCK_WRONG                   19607
+#define IDS_LOCK_THROTTLED               19608
+#define IDS_LOCK_ERROR                   19609
 #endif

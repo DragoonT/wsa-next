@@ -9,6 +9,7 @@
 #include "host/Folders.h"
 #include "keymap/Session.h"
 #include "host/Guest.h"
+#include "host/AndroidLock.h"
 #include "host/Identity.h"
 #include "host/LastWindow.h"
 #include "host/Registration.h"
@@ -281,6 +282,9 @@ int RunBackground() {
     std::jthread registration = StartBridge([](std::stop_token stop) { RunRegistration(stop); });
     // This installation's own serial number for Android (host/Identity.h): DPAPI keeps its seed.
     std::jthread identity = StartBridge([](std::stop_token stop) { RunIdentity(stop); });
+    // Android started with a screen lock shows no window until its PIN is entered: asked on
+    // Windows (host/AndroidLock.h).
+    std::jthread androidLock = StartBridge([](std::stop_token stop) { RunAndroidLock(stop); });
     // The PC's modem as Android's SIM, network and SMS (ends at once on a PC without one).
     std::jthread modem = StartBridge([](std::stop_token stop) { Tel::RunBridge(stop); });
     // The PC's Wi-Fi connection for Android's WifiManager (wifi/WifiBridge.h); read only.

@@ -656,3 +656,15 @@
 19523=WinUSB’ye geç
 19524=Özgün sürücüyü geri yükle
 19525=Windows sürücüsü değişir; cihaz Android’e otomatik bağlanmaz.
+
+# Android's screen lock at its start
+19600=Android kilitli
+19601=Android başladı ve herhangi bir uygulamayı açmadan önce PIN'ine ihtiyaç duyuyor. Android'de ayarladığınız PIN'i girin.
+19602=Android başladı ve herhangi bir uygulamayı açmadan önce şifresine ihtiyaç duyuyor. Android'de ayarladığınız şifreyi girin.
+19603=Android başladı ve herhangi bir uygulamayı açmadan önce desenine ihtiyaç duyuyor. Deseni noktalarının numaralarıyla, satır satır 1'den 9'a kadar yazın: 1 sol üst, 9 sağ alt.
+19604=Kilidi aç
+19605=Android'i kapat
+19606=Denetleniyor…
+19607=Bu değil. Tekrar deneyin.
+19608=Çok fazla hatalı deneme. Android bir sonrakinden önce biraz beklemenizi istiyor.
+19609=Android bunu denetleyemedi. Tekrar deneyin ya da Android'i kapatıp yeniden başlatın.

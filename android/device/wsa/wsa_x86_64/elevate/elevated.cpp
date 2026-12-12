@@ -444,6 +444,47 @@ void ServeInstalls() {
   }
 }
 
+// Android's start with a screen lock (vsock port "WSLK", protocol.h): WSA-Next's host keeps one
+// connection per start of WSA, served by wsa-elevate-exec --lock until either side ends it. A new
+// connection (the host started again) waits until the old one ended. Only the Windows host may
+// connect.
+void ServeLock() {
+  const int listener = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  sockaddr_vm addr{};
+  addr.svm_family = AF_VSOCK;
+  addr.svm_cid = VMADDR_CID_ANY;
+  addr.svm_port = kLockPort;
+  if (listener < 0 || bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(listener, 2) != 0) {
+    ALOGE("Cannot listen on lock vsock port 0x%08x: %s", kLockPort, strerror(errno));
+    return;
+  }
+  for (;;) {
+    sockaddr_vm peer{};
+    socklen_t size = sizeof peer;
+    const int fd = accept4(listener, reinterpret_cast<sockaddr*>(&peer), &size, SOCK_CLOEXEC);
+    if (fd < 0) continue;
+    if (peer.svm_cid != VMADDR_CID_HOST) {
+      ALOGW("Lock connection from CID %u refused", peer.svm_cid);
+      close(fd);
+      continue;
+    }
+    const pid_t child = fork();
+    if (child == 0) {
+      if (dup2(fd, 0) < 0 || dup2(fd, 1) < 0) _exit(126);  // dup2 clears close-on-exec
+      syscall(__NR_close_range, 3, ~0U, 0);
+      char launcher[] = "wsa-elevate-exec", option[sizeof kLockOption];
+      memcpy(option, kLockOption, sizeof option);
+      char* argv[] = {launcher, option, nullptr};
+      char* envp[] = {nullptr};
+      execve(kLauncher, argv, envp);
+      _exit(127);
+    }
+    close(fd);
+    int status = 0;
+    if (child > 0) (void)TEMP_FAILURE_RETRY(waitpid(child, &status, 0));
+  }
+}
+
 // The device's serial number from WSA-Next on Windows (vsock "WSID", protocol.h), kept in
 // persist.wsa.serialno; init sets ro.serialno from it (init.wsa-next.rc). ro.serialno takes one
 // value per start, so a number that replaces another (Android data copied to another PC or user)
@@ -783,6 +824,7 @@ int main() {
   RegistrationHost().Start();
   std::thread(ServeInstalls).detach();
   std::thread(ServeIdentity).detach();
+  std::thread(ServeLock).detach();
   ALOGI("ready");
   for (;;) {
     const int client = TEMP_FAILURE_RETRY(accept4(listener, nullptr, nullptr, SOCK_CLOEXEC));

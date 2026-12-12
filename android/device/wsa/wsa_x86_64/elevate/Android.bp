@@ -51,6 +51,8 @@ cc_binary {
     srcs: ["exec.cpp"],
     shared_libs: [
         "libbase",    // WaitForProperty: an installation waits for the end of the boot
+        "libbinder",  // the lock: waits for Microsoft's SystemApp after the user's unlock
         "libsqlite",  // Google's answer at a check-in, in Play services' gservices.db
+        "libutils",
     ],
 }

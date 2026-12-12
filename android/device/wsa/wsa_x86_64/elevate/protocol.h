@@ -165,6 +165,36 @@ constexpr uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
 // starting: WSA applies its setting itself when it has), kInstallFailed with the message.
 constexpr uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
 
+// Android's start with a screen lock (#172). Until the user's PIN, password or pattern is entered
+// after a start, Android keeps the user locked and starts no app that is not direct-boot aware -
+// Microsoft's SystemApp among them, without which WSA shows no Android window at all. So the
+// credential is asked for on Windows: WSA-Next's host connects to vsock port "WSLK" at every start
+// of WSA (the daemon takes the Windows host only, peer CID 2, and hands the connection to
+// wsa-elevate-exec --lock as its descriptors 0 and 1). At the end of the boot the exec tells
+// kLockUnlocked, or kLockLocked and the kind of credential (one more byte). While locked, the host
+// sends kLockVerify, a uint16 length and the credential as typed (UTF-8; a pattern as the numbers
+// of its dots, 1 to 9 row by row); the exec checks it with LockSettingsService, as Android's own
+// lock screen does (cmd lock_settings verify), and answers kLockVerified, kLockWrong,
+// kLockThrottled (too many wrong ones: Android makes the user wait) or kLockError. Once the user
+// is unlocked, however that happened, it sends kLockUnlocked, and after a locked start
+// kLockBooted once SystemApp is initialized. Until then the host keeps WsaClient from ending the
+// session for SystemApp's missing heartbeat. The connection stays open until the host or WSA ends
+// it: a closed one would be connected again at once.
+constexpr uint32_t kLockPort = 0x57534C4B;  // "WSLK"
+constexpr char kLockOption[] = "--lock";
+constexpr uint8_t kLockUnlocked = 'U';
+constexpr uint8_t kLockLocked = 'L';
+constexpr uint8_t kLockPin = 'P';
+constexpr uint8_t kLockPassword = 'W';
+constexpr uint8_t kLockPattern = 'T';
+constexpr uint8_t kLockVerify = 'V';
+constexpr uint8_t kLockVerified = 'O';
+constexpr uint8_t kLockWrong = 'X';
+constexpr uint8_t kLockThrottled = 'R';
+constexpr uint8_t kLockBooted = 'B';
+constexpr uint8_t kLockError = 'F';
+constexpr uint32_t kLockMaxCredential = 256;
+
 // The device's serial number (ro.serialno), its own for every installation: WSA-Next on Windows
 // keeps a random seed for the Windows user under DPAPI and derives the number from it
 // (src/host/Identity.h). At every start of WSA it connects to vsock port "WSID" and sends

@@ -656,3 +656,15 @@
 19523=Zu WinUSB wechseln
 19524=Ursprünglichen Treiber wiederherstellen
 19525=Damit wird der Windows-Treiber geändert. Das Gerät wird nicht automatisch mit Android verbunden.
+
+# Android's screen lock at its start
+19600=Android ist gesperrt
+19601=Android wurde gestartet und braucht seine PIN, bevor es eine App öffnen kann. Geben Sie die PIN ein, die Sie in Android festgelegt haben.
+19602=Android wurde gestartet und braucht sein Passwort, bevor es eine App öffnen kann. Geben Sie das Passwort ein, das Sie in Android festgelegt haben.
+19603=Android wurde gestartet und braucht sein Muster, bevor es eine App öffnen kann. Geben Sie es als Nummern seiner Punkte ein, 1 bis 9 Zeile für Zeile: 1 ist oben links, 9 unten rechts.
+19604=Entsperren
+19605=Android herunterfahren
+19606=Wird geprüft…
+19607=Das war es nicht. Versuchen Sie es noch einmal.
+19608=Zu viele falsche Versuche. Android lässt Sie vor dem nächsten kurz warten.
+19609=Android konnte es nicht prüfen. Versuchen Sie es noch einmal, oder fahren Sie Android herunter und starten Sie es neu.

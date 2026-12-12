@@ -94,6 +94,7 @@
     <ClCompile Include="src\install\Setup.cpp" />
     <ClCompile Include="src\host\Registration.cpp" />
     <ClCompile Include="src\host\Identity.cpp" />
+    <ClCompile Include="src\host\AndroidLock.cpp" />
     <ClCompile Include="src\host\Folders.cpp" />
     <ClCompile Include="src\usb\UsbBridge.cpp" />
     <ClCompile Include="src\usb\Exporter.cpp" />
@@ -208,6 +209,7 @@
     <ClInclude Include="src\install\Setup.h" />
     <ClInclude Include="src\host\Registration.h" />
     <ClInclude Include="src\host\Identity.h" />
+    <ClInclude Include="src\host\AndroidLock.h" />
     <ClInclude Include="src\host\Folders.h" />
     <ClInclude Include="src\usb\UsbBridge.h" />
     <ClInclude Include="src\usb\Device.h" />

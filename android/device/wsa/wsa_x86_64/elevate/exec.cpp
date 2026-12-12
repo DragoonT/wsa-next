@@ -30,7 +30,13 @@
 //
 // installs the apps WSA-Next on Windows sends on descriptor 0, a vsock connection of port "WSAP"
 // (protocol.h), and answers on it.
+//
+//   wsa-elevate-exec --lock
+//
+// tells WSA-Next on Windows, on descriptor 0 (vsock port "WSLK"), whether Android started locked,
+// and checks the PIN, password or pattern the user types there (protocol.h, kLockPort).
 
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -53,13 +59,19 @@
 #include <algorithm>
 #include <chrono>
 #include <initializer_list>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <android-base/properties.h>
+#include <binder/IServiceManager.h>
+#include <binder/Parcel.h>
+#include <binder/ProcessState.h>
 #include <sqlite3.h>
+#include <utils/String16.h>
 
 #include "protocol.h"
 
@@ -539,6 +551,113 @@ int AnswerDeveloper(bool enabled) {
   return 0;
 }
 
+// --- Android's start with a screen lock (protocol.h, kLockPort) -----------------------------------
+
+constexpr char kCeAvailable[] = "sys.user.0.ce_available";  // vold: user 0 is unlocked
+std::mutex g_lockWrite;  // the watcher's states and the answers share the connection
+
+void SendLock(const uint8_t* bytes, size_t size) {
+  std::lock_guard guard(g_lockWrite);
+  (void)WriteAll(1, bytes, size);
+}
+
+bool UserUnlocked() { return android::base::GetProperty(kCeAvailable, "") == "true"; }
+
+// The kind of user 0's credential from LockSettingsService's dump ("CredentialType: PIN"), read
+// without checking any credential, so it spends no attempt; 0 without one.
+uint8_t CredentialKind() {
+  std::string output;
+  (void)Run({"/system/bin/dumpsys", "lock_settings"}, output, 1 << 20);
+  const size_t user = output.find("User 0");
+  const size_t at = output.find("CredentialType:", user == std::string::npos ? 0 : user);
+  if (at == std::string::npos) return kLockPassword;  // locked all the same: ask for any text
+  std::string kind = output.substr(at + 15, output.find_first_of("\r\n", at) - at - 15);
+  kind.erase(0, kind.find_first_not_of(' '));
+  std::transform(kind.begin(), kind.end(), kind.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
+  if (kind.rfind("none", 0) == 0) return 0;
+  if (kind.rfind("pin", 0) == 0) return kLockPin;
+  if (kind.rfind("pattern", 0) == 0) return kLockPattern;
+  return kLockPassword;
+}
+
+// At the end of the boot: locked (and how) or not; later the unlock, however it came.
+// Microsoft's SystemApp: IWsaSystemApp's second transaction, waitForInitialized, returns once the
+// app is initialized, which is when it starts sending WsaClient its heartbeat.
+constexpr char kSystemApp[] = "com.microsoft.windows.systemapp.IWsaSystemApp";
+constexpr uint32_t kWaitForInitialized = 2;
+
+void WaitForSystemApp() {
+  // waitForService hears of the service through a callback, so it needs binder threads.
+  android::ProcessState::self()->startThreadPool();
+  const android::String16 name(kSystemApp);
+  const android::sp<android::IBinder> service = android::defaultServiceManager()->waitForService(name);
+  if (service == nullptr) return;
+  android::Parcel data, reply;
+  data.writeInterfaceToken(name);
+  (void)service->transact(kWaitForInitialized, data, &reply);
+}
+
+void WatchLock() {
+  (void)android::base::WaitForProperty("sys.boot_completed", "1");
+  bool locked = false;
+  if (!UserUnlocked()) {
+    // A user without a credential is unlocked by Android itself, just now or in a moment.
+    if (const uint8_t kind = CredentialKind(); kind != 0 && !UserUnlocked()) {
+      const uint8_t state[2] = {kLockLocked, kind};
+      SendLock(state, sizeof state);
+      locked = true;
+    }
+    (void)android::base::WaitForProperty(kCeAvailable, "true");
+  }
+  const uint8_t state = kLockUnlocked;
+  SendLock(&state, 1);
+  if (!locked) return;
+  // SystemApp is not direct-boot aware: it starts only now, and WsaClient, which ends a session
+  // without its heartbeat, is told when the heartbeat comes again.
+  WaitForSystemApp();
+  const uint8_t booted = kLockBooted;
+  SendLock(&booted, 1);
+}
+
+// Clears a secret where the compiler cannot drop the stores (bionic has no explicit_bzero).
+void Wipe(std::string& text) {
+  volatile char* p = text.data();
+  for (size_t i = 0; i < text.size(); ++i) p[i] = 0;
+}
+
+// Checks the credential as Android's lock screen does; a right one unlocks the user (WatchLock
+// then reports it). The command's message repeats a wrong credential: it never leaves here.
+uint8_t VerifyCredential(std::string& credential) {
+  if (UserUnlocked()) return kLockVerified;
+  std::vector<std::string> args = {"/system/bin/cmd", "lock_settings", "verify", "--old", credential, "--user", "0"};
+  std::string output;
+  const int code = Run(args, output);
+  uint8_t answer = kLockError;
+  if (code == 0 && output.find("verified successfully") != std::string::npos) answer = kLockVerified;
+  else if (output.find("hrottled") != std::string::npos) answer = kLockThrottled;
+  else if (output.find("didn't match") != std::string::npos) answer = kLockWrong;
+  Wipe(args[4]);
+  Wipe(output);
+  Wipe(credential);
+  return answer;
+}
+
+int LockFromHost() {
+  std::thread(WatchLock).detach();
+  for (;;) {
+    uint8_t request = 0;
+    uint8_t length[2] = {};
+    if (!ReadAll(0, &request, 1)) _exit(0);  // the host or WSA ended the connection
+    if (request != kLockVerify || !ReadAll(0, length, 2)) _exit(1);
+    const size_t size = length[0] | length[1] << 8;
+    if (size == 0 || size > kLockMaxCredential) _exit(1);
+    std::string credential(size, '\0');
+    if (!ReadAll(0, credential.data(), size)) _exit(0);
+    const uint8_t answer = VerifyCredential(credential);
+    SendLock(&answer, 1);
+  }
+}
+
 int InstallFromHost() {
   InstallHeader header;
   if (!ReadAll(0, &header, sizeof header)) return 1;  // the host went away
@@ -705,6 +824,13 @@ int main(int argc, char** argv) {
     umask(077);
     if (chdir("/") != 0) return 126;
     return InstallFromHost();
+  }
+  if (argc == 2 && strcmp(argv[1], kLockOption) == 0) {
+    signal(SIGPIPE, SIG_IGN);
+    const gid_t rootGroup = 0;
+    setgroups(1, &rootGroup);
+    if (chdir("/") != 0) return 126;
+    return LockFromHost();
   }
   if (argc < 8) return 126;
   const int pidfd = ParseInt(argv[1]);
