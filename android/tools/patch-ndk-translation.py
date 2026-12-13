@@ -134,6 +134,17 @@
 #    NativeBridgeGetError stays out: it calls into the bridge's guest loader. Every other address
 #    gets SIGSEGV as before, and only addresses that got it before reach the cave.
 #
+# 9. An old x86_64 sigaction's restorer is not part of the ARM64 action (#188).
+#
+#    GuestSignalAction::Change asks host sigaction for the previous action. If there is no
+#    saved guest action but the guest wants oldact, the translator wraps the old host handler.
+#    It then reads the host restorer's instructions and aborts unless they match one exact
+#    encoding. Blockman GO hits this in its crash reporter when installing the SIGSEGV handler.
+#    The next block already clears SA_RESTORER and writes a null restorer to guest oldact:
+#    that is the translation between the two ABIs, regardless of the previous host code.
+#    Go straight there without reading or calling the host restorer. The check of an incoming
+#    guest restorer, the host sigaction call, and the handler and mask conversions stay intact.
+#
 # Usage: patch-ndk-translation.py <libndk_translation.so>
 #   a translator with some of the patches (the original, or one from an older build) gets the ones
 #   it is missing, a fully patched one is left as it is, anything else is an error
@@ -150,7 +161,8 @@ LINKER_VA_JVM_FPSIMD = "88c80ab1b4e1e74f"  # patches 1 to 4 (WSA-Next 0.2.8 - 0.
 LINKER_VA_JVM_FPSIMD_MAPS = "e242aabd1dcba947"  # patches 1 to 5 (WSA-Next 0.3.0 - 0.3.2)
 LINKER_VA_JVM_FPSIMD_MAPS_SP = "8e2801e2dbe6c6ab"  # patches 1 to 6 (WSA-Next 0.3.3)
 LINKER_VA_JVM_FPSIMD_MAPS_SP_AUXV = "ed4d39f6b6351ed5"  # patches 1 to 7 (WSA-Next 0.3.4 - 0.3.5)
-PATCHED = "eace4fb10bbd804f"         # all eight
+NATIVE_BRIDGE = "eace4fb10bbd804f"   # patches 1 to 8
+PATCHED = "88a14df5a23a3f404d8d3056d9987295d39f7cb4f3bd27b970eaa1436e559838"
 
 
 def rel32(at, target):
@@ -614,10 +626,26 @@ def patch_native_bridge(data):
     data[NO_EXEC:NO_EXEC + len(NO_EXEC_BYTES)] = b"\xe9" + rel32(NO_EXEC, NATIVE_BRIDGE_CAVE) + b"\x90"
 
 
+# --- 9. Normalize the previous host action without inspecting its restorer (#188) ---------------
+HOST_RESTORER_CHECK = 0x3430D0
+HOST_ACTION_TO_GUEST = 0x3430FA
+HOST_RESTORER_CHECK_BYTES = bytes.fromhex(
+    "a9000000047423488b4da84885c9741a48ba48c7c00f0000000f4833110fb649084883f1054809d17550"
+)
+HOST_ACTION_TO_GUEST_BYTES = bytes.fromhex("4825fffffffb4989450849c7451000000000488b45a049894518")
+
+
+def patch_host_restorer(data):
+    expect(data, HOST_RESTORER_CHECK, HOST_RESTORER_CHECK_BYTES, "old host restorer check")
+    expect(data, HOST_ACTION_TO_GUEST, HOST_ACTION_TO_GUEST_BYTES, "old action conversion for ARM64")
+    data[HOST_RESTORER_CHECK:HOST_RESTORER_CHECK + 5] = b"\xe9" + rel32(
+        HOST_RESTORER_CHECK, HOST_ACTION_TO_GUEST)
+
+
 STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, LINKER_VA_JVM, LINKER_VA_JVM_FPSIMD, LINKER_VA_JVM_FPSIMD_MAPS,
-          LINKER_VA_JVM_FPSIMD_MAPS_SP, LINKER_VA_JVM_FPSIMD_MAPS_SP_AUXV, PATCHED)
+          LINKER_VA_JVM_FPSIMD_MAPS_SP, LINKER_VA_JVM_FPSIMD_MAPS_SP_AUXV, NATIVE_BRIDGE, PATCHED)
 PATCHES = (patch_linker, patch_va_list_and_gencode, patch_null_env, patch_signal_fpsimd,
-           patch_maps_linker, patch_guest_sp, patch_auxv, patch_native_bridge)
+           patch_maps_linker, patch_guest_sp, patch_auxv, patch_native_bridge, patch_host_restorer)
 
 
 def main(path):
@@ -640,7 +668,7 @@ def main(path):
           "CheckMachineIR fallback (#29), JNI_ERR for a null JNIEnv**, "
           "fpsimd_context in ARM64 signal ucontext (#88), one linker in /proc/self/maps (#94), "
           "guest calls that change sp (#99), ARM64 /proc/self/auxv (D#117), "
-          "libnativebridge state queries from ARM64 code (#147)")
+          "libnativebridge state queries from ARM64 code (#147), old host sigaction conversion (#188)")
 
 
 if __name__ == "__main__":

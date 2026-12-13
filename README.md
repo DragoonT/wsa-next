@@ -1191,7 +1191,8 @@ android/                      everything that builds the Android images
                               JNI_ERR for a null JNIEnv**, full signal context (#88), one
                               linker in /proc/self/maps (#94), calls that change sp (#99),
                               an ARM64 /proc/self/auxv for Go libraries (D#117),
-                              libnativebridge state queries from ARM64 code (#147)
+                              libnativebridge state queries from ARM64 code (#147), old host
+                              sigaction conversion without reading its x86_64 restorer (#188)
     patch-wsldevicehost.py    WSA's device host no longer ends itself on a virtiofs request it
                               cannot read, which took Android's network down with it
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
