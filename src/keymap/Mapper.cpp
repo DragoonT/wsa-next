@@ -36,6 +36,15 @@ Mapper::Mapper(Profile profile) : m_profile(std::move(profile)), m_controlHeld(m
     }
 }
 
+void Mapper::Gamepad(const PadState& state) {
+    const auto changes = m_pad.buttons ^ state.buttons;
+    for (unsigned i = 0; i < kPadButtonCount; ++i) {
+        const auto mask = std::uint64_t{1} << i;
+        if (changes & mask) Button(kPadKeyBase + i, (state.buttons & mask) != 0);
+    }
+    m_pad = state;
+}
+
 bool Mapper::Looking() const noexcept { return m_enabled && m_camera && !m_free && m_profile.Looks(); }
 
 const Control* Mapper::LookControl() const noexcept {
@@ -301,9 +310,11 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
         if (c.kind == ControlKind::Joystick) {
             double x = (m_right ? 1.0 : 0.0) - (m_left ? 1.0 : 0.0), y = (m_down ? 1.0 : 0.0) - (m_up ? 1.0 : 0.0);
             if (x != 0 && y != 0) x *= std::sqrt(0.5), y *= std::sqrt(0.5);
+            double radius = c.radius;
             if (JoystickKeys()) {
                 m_walkReleased = false;  // the keys walk; a walk button let go meanwhile is forgotten
                 m_walkUntil = 0;
+                if (m_sprintHeld) radius = std::max(radius, c.sprintRadius);
             } else if (c.walk) {
                 if (m_walkReleased) {
                     // A click, or the end of a held walk: on toward that point, as long as the way takes.
@@ -326,7 +337,25 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
                 }
             }
             m_fingers[kJoystick].want = JoystickKeys() || m_walkHeld || m_walkUntil != 0;
-            m_fingers[kJoystick].target = {c.at.x + x * c.radius * height / width, c.at.y + y * c.radius};
+            m_fingers[kJoystick].target = {c.at.x + x * radius * height / width, c.at.y + y * radius};
+        } else if (AnalogStick(c.kind)) {
+            const bool left = c.kind == ControlKind::PadLeft;
+            const int owner = left ? kPadLeft : kPadRight;
+            const PadStick stick = left ? m_pad.left : m_pad.right;
+            const bool moving = m_enabled && (stick.x != 0 || stick.y != 0);
+            Finger* f = TapFinger(owner);
+            if (!f && moving) {
+                f = FreeTapFinger();
+                if (f) {
+                    *f = Finger{};
+                    f->owner = owner;
+                    f->anchor = c.at;
+                }
+            }
+            if (f) {
+                f->want = moving;
+                f->target = {c.at.x + stick.x * c.radius * height / width, c.at.y + stick.y * c.radius};
+            }
         } else if (c.kind == ControlKind::Look) {
             Finger& f = m_fingers[kLook];
             f.want = Looking();
@@ -422,7 +451,10 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             place(f.anchor);
             f.down = true;
             f.latched = false;
-            m_began = true;
+            // The camera is already anchored by this frame. Its first move follows on the
+            // very next tick, just like a re-anchor during a turn. Skills still need a full
+            // display interval between their button and a quick aim/cast.
+            if (s != kLook) m_began = true;
             if (f.timed) {
                 f.startedAt = now;
                 f.arrived = false;
@@ -455,6 +487,8 @@ void Mapper::Reset() {
     for (Finger& f : m_fingers) f.aimed = true;  // a skill that aims lifts in the next frame too
     std::ranges::fill(m_controlHeld, false);
     m_up = m_left = m_down = m_right = false;
+    m_sprintHeld = false;
+    m_pad = {};
     m_walkHeld = m_walkReleased = false;
     m_walkUntil = 0;
     m_free = m_camera = false;

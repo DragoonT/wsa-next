@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include <Windows.h>
 #include "keymap/Profile.h"
+#include "keymap/Pad.h"
 #include "bluetooth/Log.h"
 #include "support/Json.h"
 #include <algorithm>
@@ -48,6 +49,8 @@ const wchar_t* KindName(ControlKind kind) {
     case ControlKind::Joystick: return L"joystick";
     case ControlKind::Look: return L"look";
     case ControlKind::Skill: return L"skill";
+    case ControlKind::PadLeft: return L"padLeft";
+    case ControlKind::PadRight: return L"padRight";
     default: return L"tap";
     }
 }
@@ -102,6 +105,14 @@ bool Profile::Moba() const noexcept {
 std::filesystem::path ProfileFolder() { return Bt::LogFolder() / L"keymaps"; }
 
 unsigned KeyFromName(std::wstring_view name) {
+    if (name.size() >= 4 && name.size() <= 5 && _wcsnicmp(name.data(), L"Pad", 3) == 0) {
+        unsigned n = 0;
+        for (const wchar_t c : name.substr(3)) {
+            if (c < L'0' || c > L'9') return 0;
+            n = n * 10 + static_cast<unsigned>(c - L'0');
+        }
+        return n && n <= kPadButtonCount ? kPadKeyBase + n - 1 : 0;
+    }
     if (name.size() == 1) {
         const wchar_t c = static_cast<wchar_t>(std::towupper(name[0]));
         if ((c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9')) return c;  // VK_A.. and VK_0.. are the characters
@@ -121,6 +132,7 @@ unsigned KeyFromName(std::wstring_view name) {
 }
 
 std::wstring KeyName(unsigned key) {
+    if (PadKey(key)) return std::format(L"Pad{}", key - kPadKeyBase + 1);
     if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9')) return std::wstring(1, static_cast<wchar_t>(key));
     if (key >= VK_F1 && key <= VK_F24) return std::format(L"F{}", key - VK_F1 + 1);
     for (const auto& named : kNamedKeys) {
@@ -147,7 +159,7 @@ Chord ChordFromName(std::wstring_view name) {
     }
     chord.key = KeyFromName(name);
     // A combination is Ctrl or Shift with another key: "Ctrl+Shift" alone is two modifiers.
-    if (chord.mods && ModifierKey(chord.key)) return {};
+    if (chord.mods && (ModifierKey(chord.key) || PadKey(chord.key))) return {};
     return chord;
 }
 
@@ -253,13 +265,27 @@ Result<Profile> ParseProfile(std::string_view utf8) {
                 }
             }
             if (const auto r = item[L"radius"].Double(); r && *r != 0) {  // 0: written before 0.2.8 (see LoadProfile)
-                if (*r < 0 || *r > 0.5) return Fail(std::format(L"control {}: radius above 0, at most 0.5", i + 1));
+                if (*r < 0 || *r > kMaxDragRadius) return Fail(std::format(L"control {}: radius above 0, at most {}", i + 1, kMaxDragRadius));
                 control.radius = *r;
+            }
+            if (item[L"sprintRadius"].kind() != Json::Value::Kind::Null) {
+                const auto r = item[L"sprintRadius"].Double();
+                if (!r || *r < 0 || *r > kMaxDragRadius)
+                    return Fail(std::format(L"control {}: sprintRadius from 0 to {}", i + 1, kMaxDragRadius));
+                control.sprintRadius = *r;
             }
             if (item[L"walk"].kind() != Json::Value::Kind::Null) {
                 auto walk = KeyOf(item[L"walk"], std::format(L"control {}", i + 1));
                 if (!walk) return Fail(walk.error());
                 control.walk = *walk;
+            }
+        } else if (type == L"padLeft" || type == L"padRight") {
+            control.kind = type == L"padLeft" ? ControlKind::PadLeft : ControlKind::PadRight;
+            if (item[L"radius"].kind() != Json::Value::Kind::Null) {
+                const auto radius = item[L"radius"].Double();
+                if (!radius || *radius <= 0 || *radius > kMaxDragRadius)
+                    return Fail(std::format(L"control {}: gamepad radius above 0, at most {}", i + 1, kMaxDragRadius));
+                control.radius = *radius;
             }
         } else if (type == L"skill") {
             control.kind = ControlKind::Skill;
@@ -270,7 +296,8 @@ Result<Profile> ParseProfile(std::string_view utf8) {
             control.radius = kDefaultSkillRadius;
             if (item[L"radius"].kind() != Json::Value::Kind::Null) {
                 const auto r = item[L"radius"].Double();
-                if (!r || *r <= 0 || *r > 0.5) return Fail(std::format(L"control {}: radius above 0, at most 0.5", i + 1));
+                if (!r || *r <= 0 || *r > kMaxDragRadius)
+                    return Fail(std::format(L"control {}: radius above 0, at most {}", i + 1, kMaxDragRadius));
                 control.radius = *r;
             }
             if (item[L"range"].kind() != Json::Value::Kind::Null) {
@@ -292,8 +319,10 @@ Result<Profile> ParseProfile(std::string_view utf8) {
                 control.sensitivity = *s;
             }
         } else {
-            return Fail(std::format(L"control {}: type is tap, swipe, joystick, look or skill", i + 1));
+            return Fail(std::format(L"control {}: unknown type \"{}\"", i + 1, type));
         }
+        if (AnalogStick(control.kind) && std::ranges::any_of(profile.controls, [&](const Control& c) { return c.kind == control.kind; }))
+            return Fail(std::format(L"control {}: a gamepad stick can only have one touch control", i + 1));
         profile.controls.push_back(control);
     }
     if (std::ranges::count_if(profile.controls, [](const Control& c) { return c.kind == ControlKind::Look; }) > 1)
@@ -320,6 +349,7 @@ std::string WriteProfile(const Profile& profile) {
         if (c.kind == ControlKind::Joystick) {
             item[L"keys"] = HasKeys(c) ? Json::Array{KeyName(c.up), KeyName(c.left), KeyName(c.down), KeyName(c.right)} : Json::Array{};
             item[L"radius"] = Json::Value::Real(c.radius);
+            if (c.sprintRadius > 0) item[L"sprintRadius"] = Json::Value::Real(c.sprintRadius);
             if (c.walk) item[L"walk"] = KeyName(c.walk);
         }
         if (c.kind == ControlKind::Skill) {
@@ -327,6 +357,7 @@ std::string WriteProfile(const Profile& profile) {
             item[L"radius"] = Json::Value::Real(c.radius);
             item[L"range"] = Json::Value::Real(c.range);
         }
+        if (AnalogStick(c.kind)) item[L"radius"] = Json::Value::Real(c.radius);
         if (c.kind == ControlKind::Look) {
             item[L"key"] = KeyName(c.key);
             item[L"sensitivity"] = Json::Value::Real(c.sensitivity);

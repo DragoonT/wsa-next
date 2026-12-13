@@ -699,10 +699,27 @@ flowchart LR
   focus (WSA would cover an Android window that is not in front): tap buttons (hold, or a timed
   short press set with the wheel), swipes with a draggable direction and distance, a WASD
   joystick and a mouse-look area, each given its key by pressing it.
+* **Tuning.** Select a control or the MOBA hero, then open **Tuning** in the editor. The sliders
+  adjust camera sensitivity, walking speed, joystick radius, touch duration or skill drag and
+  reach, depending on what you selected. **Joystick radius** is how far WASD drags the game's
+  virtual stick from its centre. If the game sprints when you push its stick farther, set
+  **Sprint drag (Left Shift)** higher than the normal radius (#194). Hold Left Shift with a
+  movement key to reach that distance, then let go of Shift to walk again. Sprint starts off;
+  if a game has a separate sprint button instead, map a tap to it. The MOBA camera tilt is shared by the game's skills
+  and walking. Use the mouse or `Tab` and the arrow keys. **Reset sliders** restores only the
+  values shown in the panel. **Close** returns to the editor; **Save** keeps the changes in that
+  game's profile. The default controls and the wheel shortcuts are unchanged.
 * **Combinations.** A button, a swipe or a skill can take `Ctrl+key` or `Shift+key`: hold the
   modifier while pressing the key in the editor. `Ctrl+Q` and `Q` then do different things; while
   `Ctrl` is held, `Q` is only the combination's. A key with no combination for what is held stays
   the plain one's, so `Shift` held for running stops nothing.
+* **Gamepad to touch.** In games without native pad input, **+ Gamepad** adds two analog
+  touch sticks. Drag them onto the game's virtual sticks. To assign a pad button, select a tap,
+  swipe or skill and press a button on the pad. The profile keeps the stick radius and button
+  numbers. Windows must expose the pad as an event-capable DirectInput controller; it is not a
+  driver or a replacement for native controller support. The first compatible controller is
+  used. The right stick acts as a touch stick, not as mouse-look. Analog triggers are only
+  bindable if the controller reports them as buttons. Unplugging the pad clears its touches.
 * **MOBA games** (Honor of Kings, Wild Rift, Mobile Legends and the like). **+ MOBA** lets a
   mouse button (the right one by default) walk the hero on the joystick: hold it and the hero
   follows the cursor, click and the hero walks to where you clicked. A figure in the editor goes
@@ -718,7 +735,8 @@ flowchart LR
   held.
 * **In play.** `` ` `` toggles the camera look, `LAlt` frees the cursor for a moment. A joystick
   finger touches at its centre first and moves in the next frame, as a thumb does, which floating
-  joysticks need. Everything that is not a mapped game reaches Windows untouched.
+  joysticks need. Windows keeps `Alt+Tab` and `Win+Tab`, even when `Tab` is mapped.
+  Everything that is not a mapped game reaches Windows untouched.
 * **Displays.** WSA gives every monitor an Android display of its own, one to one with its
   physical pixels, and the mapper follows the display the game's window is on.
 * **Key maps.** One JSON file per Android package in `%LOCALAPPDATA%\WSA-Next\keymaps`, removed

@@ -604,6 +604,23 @@
 19426=Halten Sie beim Drücken der Taste Ctrl oder Shift für eine Kombination, etwa Ctrl+Q.
 19427=Tasten für oben, links, unten und rechts sind optional: vier Tasten drücken, um sie hinzuzufügen. Das Mausrad ändert die Größe.
 19428=Weißer Punkt: Neigung der Kamera für alle Fähigkeiten ({}). Oval an den Kreis anpassen, den das Spiel um den Helden zeichnet.
+19429=Feinabstimmung
+19430=Feinabstimmung: {}
+19431=Wähle ein Steuerelement und öffne die Feinabstimmung.
+19432=Regler zurücksetzen
+19433=Kameraempfindlichkeit
+19434=Gehgeschwindigkeit
+19435=Joystick-Radius
+19436=Ziehweg der Fähigkeit
+19437=Reichweite der Fähigkeit
+19438=MOBA-Kameraneigung
+19439=Berührungsdauer
+19440=Sprintweg (linke Umschalttaste)
+19441=Aus
+19442=Gamepad
+19443=Linker Stick
+19444=Rechter Stick
+19445=Lege den Stick auf den Touch-Stick im Spiel. Wähle zum Belegen eines Buttons einen Tipp und drücke die Gamepad-Taste.
 
 # Android's Files app
 11081=Android-Dateien…

@@ -9,6 +9,17 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.4 (2026-12-13)
+
+Windows app update. The Android images are unchanged.
+
+- **Keymapper shortcuts and camera start** - #190. A key mapped to Tab no longer takes over Alt+Tab. Ctrl+Shift+K queues the editor work instead of reading and saving profiles in the input hook. The window watch subscribes before measuring a newly focused WSA window, and the camera's first move no longer waits for the extra frame used by quick MOBA skills.
+
+- **Keymapper tuning** - select a control in the editor (`Ctrl+Shift+K`) and adjust it with sliders. Camera sensitivity, walking speed, joystick radius, touch duration and skill settings stay in each game's profile. Existing defaults are unchanged.
+- **Optional Left Shift sprint** - #194. Set a longer drag for joystick keys while holding Left Shift. It is off by default and does not change MOBA mouse walking.
+- **Live keymapper language** - the editor follows the Windows app's language choice without a restart, and its layout fits translated labels and help.
+- **Gamepad to touch (test)** - use the two analog sticks as touch joysticks and bind pad buttons in the editor for games without native controller support. Needs a DirectInput controller that supports change notifications.
+
 ### 0.4.3 (2026-12-12)
 
 With Android `15.0.20261212.3`.

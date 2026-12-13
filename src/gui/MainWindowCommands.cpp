@@ -1149,6 +1149,7 @@ void MainWindow::SetLanguage(UINT command) {
                               : command - CmdLanguageFirst < m_languages.size() ? m_languages[command - CmdLanguageFirst].code
                                                                                  : std::wstring();
     if (code.empty() || !Text::Use(code, true)) return;
+    Host::Reload();  // the keymapper and tray belong to the separate background process
     ApplyLanguage();
     Log(Level::Info, Text::Format(IDS_LANGUAGE_CHANGED, LanguageName(Text::Current())));
 }

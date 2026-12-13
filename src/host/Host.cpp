@@ -402,6 +402,10 @@ int RunBackground() {
             wait = WaitForMultipleObjects(count, events, FALSE, INFINITE);
         }
         if (wait != WAIT_OBJECT_0 + 1) break;
+        const auto oldLanguage = Text::Current();
+        Text::UseSaved();
+        if (keymapper.joinable() && Text::Current() != oldLanguage)
+            Keymap::NotifyLanguageChanged(GetThreadId(keymapper.native_handle()));
     }
     Bt::Log("host: stopping");
     usb = {};

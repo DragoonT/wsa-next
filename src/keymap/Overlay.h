@@ -4,6 +4,7 @@
 // In play it draws the key map's controls over the game, click-through; while the mouse looks
 // around it also hides the cursor where the session holds it. In the editor, controls are added
 // from a toolbar, dragged onto the game's buttons with the mouse and given keys by pressing them.
+// The editor's tuning panel adjusts the chosen control in the same unsaved draft.
 // The game stays the foreground window all along: the overlay never activates (WSA would cover an
 // Android window that is not in front with its placeholder), and the editor gets its keys and the
 // wheel from the session's hooks. Drawn with Direct2D into a premultiplied DIB shown with
@@ -34,12 +35,14 @@ public:
     // The editor for `profile` over `game`; Follow moves it with the game (or shows it again).
     void Edit(const GameWindow& game, Profile profile);
     void Follow(const GameWindow& game);
+    void RefreshLabels();
     [[nodiscard]] bool Editing() const noexcept;
     [[nodiscard]] std::wstring EditedPackage() const;  // empty when not editing
     // Ends the editor as if Save or Cancel was clicked.
     void Finish(bool save);
     // The editor's keyboard and wheel, from the session's hooks; true when taken.
     bool EditorKey(unsigned key, bool down, unsigned mods = 0);
+    void EditorPad(unsigned key);
     bool EditorWheel(POINT screen, int delta);
 
     struct Impl;

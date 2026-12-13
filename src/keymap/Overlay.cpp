@@ -2,13 +2,16 @@
 #include <Windows.h>
 #include <windowsx.h>
 #include "keymap/Overlay.h"
+#include "keymap/Pad.h"
 #include "gui/Theme.h"
 #include "resources/resource.h"
 #include "support/Text.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <numeric>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace WN::Keymap {
@@ -28,7 +31,72 @@ constexpr D2D1_COLOR_F kButtonOff = Ui::Rgb(0x2C2C2C, 0.55f);
 constexpr D2D1_COLOR_F kSave = Ui::Rgb(0x1F8F55);
 
 enum class Mode { Hidden, Play, Edit };
-enum class Action { AddTap, AddSwipe, AddJoystick, AddLook, AddMoba, AddSkill, Hints, Delete, Cancel, Save };
+enum class Action { AddTap, AddSwipe, AddJoystick, AddLook, AddMoba, AddSkill, AddPad, Tune, Hints, Delete, Cancel, Save };
+
+constexpr double kMinEditorRadius = 0.03;
+constexpr double kMinEditorSensitivity = 0.1, kMaxEditorSensitivity = 20.0;
+
+bool Contains(D2D1_RECT_F r, D2D1_POINT_2F p) noexcept {
+    return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom;
+}
+
+enum class Unit { Ms, Percent, Multiplier, SprintPercent };
+
+// Every slider edits an existing profile field. A wider range can use a logarithmic track:
+// for example 0.1 to 20 for camera look, with room to make fine changes near 1.0.
+struct Slider {
+    UINT label;
+    std::variant<double*, int*> field;
+    double min, max, step, initial;
+    Unit unit;
+    bool logarithmic = false;
+    D2D1_RECT_F rect{};
+    float trackTop = 0;
+
+    double Value() const noexcept { return std::visit([](auto* value) { return static_cast<double>(*value); }, field); }
+    void Set(double value) const noexcept {
+        value = std::clamp(value, min, max);
+        if (auto* real = std::get_if<double*>(&field)) **real = value;
+        else *std::get<int*>(field) = static_cast<int>(value);
+    }
+    double Fraction() const noexcept {
+        const double value = std::clamp(Value(), min, max);
+        const double origin = min > 0 ? min : min + step;
+        return logarithmic ? std::log1p((value - min) / origin) / std::log1p((max - min) / origin) : (value - min) / (max - min);
+    }
+    void Seek(double fraction) const noexcept {
+        if (fraction <= 0) { Set(min); return; }
+        if (fraction >= 1) { Set(max); return; }
+        const double origin = min > 0 ? min : min + step;
+        const double value = logarithmic ? min + origin * std::expm1(fraction * std::log1p((max - min) / origin))
+                                         : std::lerp(min, max, fraction);
+        Set(std::round(value / step) * step);
+    }
+    void Nudge(bool up) const noexcept {
+        const double value = Value() / step;
+        Set((up ? std::floor(value + 1e-8) + 1 : std::ceil(value - 1e-8) - 1) * step);
+    }
+    std::wstring Display() const {
+        switch (unit) {
+        case Unit::Ms: return Value() == 0 ? Text::Get(IDS_KM_HOLD) : std::format(L"{} ms", static_cast<int>(Value()));
+        case Unit::SprintPercent:
+            if (Value() == 0) return Text::Get(IDS_KM_TUNE_OFF);
+            [[fallthrough]];
+        case Unit::Percent: return std::format(L"{:.1f}%", Value() * 100);
+        case Unit::Multiplier: return std::format(L"{:.2f}×", Value() / initial);
+        }
+        return {};
+    }
+};
+
+struct TuningPanel {
+    std::vector<Slider> rows;
+    UINT titleName = IDS_KM_HERO;
+    std::size_t active = 0;
+    bool dragging = false;
+    float dragOffset = 0;
+    D2D1_RECT_F box{}, reset{}, close{};
+};
 
 int StepDurationMs(int current, bool up, bool allowZero) noexcept {
     if (up) {
@@ -55,6 +123,7 @@ bool MouseKey(unsigned key) noexcept {
 
 // The key's name in the keyboard layout's language ("Space", "Leertaste"), as Windows shows it.
 std::wstring KeyLabel(unsigned key) {
+    if (PadKey(key)) return KeyName(key);
     if (key == VK_XBUTTON1) return L"X1";
     if (key == VK_XBUTTON2) return L"X2";
     const UINT scan = MapVirtualKeyW(key, MAPVK_VK_TO_VSC_EX);
@@ -84,7 +153,7 @@ bool MouseIcon(const Control& ctl) noexcept {
 bool SameControl(const Control& a, const Control& b) noexcept {
     return a.kind == b.kind && a.at.x == b.at.x && a.at.y == b.at.y && a.to.x == b.to.x && a.to.y == b.to.y &&
            a.key == b.key && a.mods == b.mods && a.up == b.up && a.left == b.left && a.down == b.down && a.right == b.right &&
-           a.walk == b.walk && a.radius == b.radius && a.range == b.range && a.sensitivity == b.sensitivity &&
+           a.walk == b.walk && a.radius == b.radius && a.sprintRadius == b.sprintRadius && a.range == b.range && a.sensitivity == b.sensitivity &&
            a.durationMs == b.durationMs;
 }
 
@@ -132,6 +201,9 @@ struct Overlay::Impl {
     Point dragOrigin, dragEndOrigin;
     bool dragMoved = false, wasSelected = false;
     std::vector<ToolButton> toolbar;
+    // Slider fields point into the editor's draft. The modal panel blocks adding, deleting and
+    // rebinding controls until closed, so those addresses stay valid.
+    std::optional<TuningPanel> tuning;
 
     explicit Impl(std::function<void(std::optional<Profile>)> onDone) : done(std::move(onDone)) {
         static const bool registered = [] {
@@ -261,6 +333,8 @@ struct Overlay::Impl {
         }
         case ControlKind::Joystick: {
             const float radius = JoyRadius(ctl);
+            if (mode == Mode::Edit && chosen && HasKeys(ctl) && ctl.sprintRadius > ctl.radius)
+                Ring(at, static_cast<float>(ctl.sprintRadius) * H(), Ui::Rgb(0x3DDC84, 0.5f), fonts.F(1.4f));
             c.Circle(at, radius, Ui::Black(0.28f * alpha));
             Ring(at, radius, edge, stroke);
             // The walk button in the middle (MOBA): it walks the hero to the cursor.
@@ -274,6 +348,15 @@ struct Overlay::Impl {
             const unsigned keys[] = {ctl.up, ctl.left, ctl.down, ctl.right};
             const D2D1_POINT_2F spots[] = {{at.x, at.y - radius}, {at.x - radius, at.y}, {at.x, at.y + radius}, {at.x + radius, at.y}};
             for (int i = 0; i < 4; ++i) KeyDisc(c, spots[i], disc, keys[i], alpha, chosen && assign == i);
+            break;
+        }
+        case ControlKind::PadLeft:
+        case ControlKind::PadRight: {
+            const float radius = JoyRadius(ctl);
+            c.Circle(at, radius, Ui::Black(0.28f * alpha));
+            Ring(at, radius, edge, stroke);
+            c.Text(Text::Get(ctl.kind == ControlKind::PadLeft ? IDS_KM_PAD_LEFT : IDS_KM_PAD_RIGHT),
+                   {at.x - radius, at.y - radius, at.x + radius, at.y + radius}, Font::Caption, Ui::White(alpha), Ui::Align::Center);
             break;
         }
         case ControlKind::Look: {
@@ -374,19 +457,16 @@ struct Overlay::Impl {
         const bool walks = std::ranges::any_of(p.controls, [](const Control& x) { return x.kind == ControlKind::Joystick && x.walk != 0; });
         toolbar.push_back({{}, Action::AddMoba, L"+  " + Text::Get(IDS_KM_MOBA), !walks});
         toolbar.push_back({{}, Action::AddSkill, L"+  " + Text::Get(IDS_KM_SKILL)});
+        toolbar.push_back({{}, Action::AddPad, L"+  " + Text::Get(IDS_KM_PAD), !has(ControlKind::PadLeft) || !has(ControlKind::PadRight)});
+        toolbar.push_back({{}, Action::Tune, Text::Get(IDS_KM_TUNE), heroChosen || selected >= 0, tuning.has_value()});
         toolbar.push_back({{}, Action::Hints, Text::Get(IDS_KM_HINTS), true, p.hints, true});
         toolbar.push_back({{}, Action::Delete, Text::Get(IDS_KM_DELETE), selected >= 0});
         toolbar.push_back({{}, Action::Cancel, Text::Get(IDS_CANCEL)});
         toolbar.push_back({{}, Action::Save, Text::Get(IDS_KM_SAVE), true, false, false, true});
         const float pad = fonts.F(14), gap = fonts.F(6), height = fonts.F(34), box = fonts.F(14), margin = fonts.F(8);
-        float total = 0;
         for (auto& b : toolbar) {
-            b.rect.right = c.Width(b.text, Font::Body) + 2 * pad + (b.check ? box + fonts.F(8) : 0);
-            total += b.rect.right;
+            b.rect.right = std::min(std::max(1.0f, W() - 2 * margin), c.Width(b.text, Font::Body) + 2 * pad + (b.check ? box + fonts.F(8) : 0));
         }
-        total += gap * static_cast<float>(toolbar.size() - 1);
-        // One row when it fits the game, otherwise two: what adds controls, then the rest.
-        const std::size_t rowBreak = total <= W() - 2 * margin ? toolbar.size() : 6;
         const auto layRow = [&](std::size_t first, std::size_t last, float y) {
             float width = gap * static_cast<float>(last - first - 1);
             for (std::size_t i = first; i < last; ++i) width += toolbar[i].rect.right;
@@ -397,15 +477,27 @@ struct Overlay::Impl {
                 x += w + gap;
             }
         };
-        layRow(0, rowBreak, fonts.F(14));
-        if (rowBreak < toolbar.size()) layRow(rowBreak, toolbar.size(), fonts.F(14) + height + gap);
+        // Wrap in small or portrait game windows instead of putting actions outside the overlay.
+        float y = fonts.F(14), used = 0;
+        std::size_t first = 0;
+        for (std::size_t i = 0; i < toolbar.size(); ++i) {
+            const float width = toolbar[i].rect.right;
+            if (i > first && used + gap + width > W() - 2 * margin) {
+                layRow(first, i, y);
+                first = i;
+                y += height + gap;
+                used = 0;
+            }
+            used += (i > first ? gap : 0) + width;
+        }
+        layRow(first, toolbar.size(), y);
     }
 
     void DrawToolbar(Canvas& c) {
         const float box = fonts.F(14);
         for (const auto& b : toolbar) {
             c.Fill(b.rect, b.accent ? kSave : b.enabled ? kButton : kButtonOff, fonts.F(6));
-            c.Stroke(b.rect, Ui::White(0.12f), fonts.F(6));
+            c.Stroke(b.rect, b.checked && !b.check ? kGreen : Ui::White(0.12f), fonts.F(6));
             D2D1_RECT_F text = b.rect;
             if (b.check) {
                 const float left = b.rect.left + fonts.F(14), mid = (b.rect.top + b.rect.bottom) / 2;
@@ -437,13 +529,16 @@ struct Overlay::Impl {
             return Text::Get(ctl.walk ? IDS_KM_WALK_HELP : IDS_KM_JOYSTICK_HELP);
         case ControlKind::Look: return Text::Format(IDS_KM_LOOK_HELP, KeyLabel(ctl.key), std::format(L"{:.1f}", ctl.sensitivity));
         case ControlKind::Skill: return Text::Format(IDS_KM_SKILL_HELP, std::format(L"{:.2f}", ctl.radius));
+        case ControlKind::PadLeft:
+        case ControlKind::PadRight: return Text::Get(IDS_KM_PAD_HELP);
         }
         return {};
     }
 
     // More lines of help for the chosen control, under the first.
     std::vector<std::wstring> MoreHelp() const {
-        if (heroChosen || selected < 0) return {};
+        if (heroChosen) return {};
+        if (selected < 0) return {Text::Get(IDS_KM_TUNE_HELP)};
         const Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
         std::vector<std::wstring> more;
         if (ctl.kind == ControlKind::Skill) more.push_back(Text::Format(IDS_KM_SLANT_HELP, std::format(L"{:.2f}", edit->perspective)));
@@ -451,6 +546,165 @@ struct Overlay::Impl {
         else if (ctl.kind == ControlKind::Joystick && ctl.walk && assign < 0)
             more.push_back(Text::Get(HasKeys(ctl) ? IDS_KM_JOYSTICK_HELP : IDS_KM_WALK_KEYS_HELP));
         return more;
+    }
+
+    void OpenTuning() {
+        if (!heroChosen && selected < 0) return;
+        tuning.emplace();
+        auto& panel = *tuning;
+        auto& rows = panel.rows;
+        const auto walk = [&] {
+            rows.push_back({IDS_KM_TUNE_WALK, &edit->walkSpeed, kMinWalkSpeed, kMaxWalkSpeed, 0.01, kDefaultWalkSpeed, Unit::Multiplier, true});
+        };
+        const auto slant = [&] {
+            rows.push_back({IDS_KM_TUNE_SLANT, &edit->perspective, kMinPerspective, kMaxPerspective, 0.01, kDefaultPerspective, Unit::Percent});
+        };
+        UINT name = IDS_KM_HERO;
+        if (heroChosen) {
+            walk();
+            slant();
+        } else {
+            Control& ctl = edit->controls[static_cast<std::size_t>(selected)];
+            const auto radius = [&](UINT label, double initial) {
+                rows.push_back({label, &ctl.radius, kMinEditorRadius, kMaxDragRadius, 0.005, initial, Unit::Percent});
+            };
+            switch (ctl.kind) {
+            case ControlKind::Tap:
+                name = IDS_KM_TAP;
+                rows.push_back({IDS_KM_TUNE_DURATION, &ctl.durationMs, 0, kMaxDurationMs, kMinTapDurationMs, 0, Unit::Ms, true});
+                break;
+            case ControlKind::Swipe:
+                name = IDS_KM_SWIPE;
+                rows.push_back({IDS_KM_TUNE_DURATION, &ctl.durationMs, kMinSwipeDurationMs, kMaxDurationMs, 10, kDefaultSwipeMs, Unit::Ms, true});
+                break;
+            case ControlKind::Joystick:
+                name = ctl.walk ? IDS_KM_MOBA : IDS_KM_JOYSTICK;
+                radius(IDS_KM_TUNE_RADIUS, kDefaultJoystickRadius);
+                if (HasKeys(ctl)) rows.push_back({IDS_KM_TUNE_SPRINT, &ctl.sprintRadius, 0, kMaxDragRadius, 0.005, 0, Unit::SprintPercent});
+                if (ctl.walk) walk();
+                break;
+            case ControlKind::Look:
+                name = IDS_KM_LOOK;
+                rows.push_back({IDS_KM_TUNE_LOOK, &ctl.sensitivity, kMinEditorSensitivity, kMaxEditorSensitivity, 0.05,
+                                kDefaultLookSensitivity, Unit::Multiplier, true});
+                break;
+            case ControlKind::Skill:
+                name = IDS_KM_SKILL;
+                radius(IDS_KM_TUNE_DRAG, kDefaultSkillRadius);
+                rows.push_back({IDS_KM_TUNE_RANGE, &ctl.range, kMinSkillRange, kMaxSkillRange, 0.005, kDefaultSkillRange, Unit::Percent});
+                slant();
+                break;
+            case ControlKind::PadLeft:
+            case ControlKind::PadRight:
+                name = ctl.kind == ControlKind::PadLeft ? IDS_KM_PAD_LEFT : IDS_KM_PAD_RIGHT;
+                radius(IDS_KM_TUNE_RADIUS, kDefaultJoystickRadius);
+                break;
+            }
+        }
+        panel.titleName = name;
+        Render();
+    }
+
+    void StopSliderDrag() {
+        if (!tuning || !tuning->dragging) return;
+        tuning->dragging = false;
+        if (GetCapture() == hwnd) ReleaseCapture();
+    }
+
+    void CloseTuning() {
+        StopSliderDrag();
+        tuning.reset();
+        Render();
+    }
+
+    float TrackLeft(const Slider& row) const noexcept { return row.rect.left + fonts.F(8); }
+    float TrackRight(const Slider& row) const noexcept { return row.rect.right - fonts.F(8); }
+
+    void DrawTuning(Canvas& c) {
+        auto& panel = *tuning;
+        const float margin = fonts.F(8), pad = fonts.F(14);
+        const auto title = Text::Format(IDS_KM_TUNE_TITLE, Text::Get(panel.titleName));
+        const auto reset = Text::Get(IDS_KM_TUNE_RESET), close = Text::Get(IDS_CLOSE);
+        const float buttonGap = fonts.F(8), buttonPad = fonts.F(16);
+        const float resetW = c.Width(reset, Font::Caption) + 2 * buttonPad;
+        const float closeW = c.Width(close, Font::Caption) + 2 * buttonPad;
+        const float valueGap = fonts.F(10), minValueW = fonts.F(55);
+        struct RowText {
+            std::wstring label, value;
+            float valueW, headerH = 0;
+        };
+        std::vector<RowText> texts;
+        texts.reserve(panel.rows.size());
+        float inner = std::max({fonts.F(286), c.Width(title, Font::Strong), resetW + buttonGap + closeW});
+        for (const auto& row : panel.rows) {
+            auto label = Text::Get(row.label), value = row.Display();
+            // Reserve room for words as well as numbers, so the track cannot move during a drag.
+            float valueW = minValueW;
+            if (row.unit == Unit::Ms && row.min == 0)
+                valueW = std::max(valueW, c.Width(Text::Get(IDS_KM_HOLD), Font::Caption) + 2);
+            if (row.unit == Unit::SprintPercent)
+                valueW = std::max(valueW, c.Width(Text::Get(IDS_KM_TUNE_OFF), Font::Caption) + 2);
+            inner = std::max(inner, c.Width(label, Font::Caption) + valueGap + valueW);
+            texts.push_back({std::move(label), std::move(value), valueW});
+        }
+        const float width = std::min(inner + 2 * pad, W() - 2 * margin);
+        if (width <= 2 * pad + fonts.F(16) || H() <= 2 * margin) {
+            panel.box = panel.reset = panel.close = {};
+            for (auto& row : panel.rows) row.rect = {};
+            return;
+        }
+        inner = width - 2 * pad;
+        const float titleH = std::max(fonts.F(32), c.ParagraphHeight(title, inner, Font::Strong) + fonts.F(10));
+        const float footerH = fonts.F(32), trackH = fonts.F(26);
+        float wantedH = titleH + footerH + 2 * pad;
+        for (auto& words : texts) {
+            words.valueW = std::min(words.valueW, inner / 2);
+            words.headerH = std::max(fonts.F(24), c.ParagraphHeight(words.label, inner - words.valueW - valueGap, Font::Caption) + fonts.F(4));
+            wantedH += words.headerH + trackH;
+        }
+        const float scale = std::min(1.0f, (H() - 2 * margin) / wantedH);
+        const float height = wantedH * scale;
+        const float left = (W() - width) / 2, top = (H() - height) / 2, right = left + width;
+        panel.box = {left, top, right, top + height};
+        c.Fill({0, 0, W(), H()}, Ui::Black(0.24f));
+        c.Fill(panel.box, Ui::Rgb(0x252525, 0.97f), fonts.F(12));
+        c.Stroke(panel.box, Ui::White(0.18f), fonts.F(12));
+        const auto caption = [&](std::wstring_view value, D2D1_RECT_F rect, Font font) {
+            const float span = rect.right - rect.left;
+            const float textH = c.ParagraphHeight(value, span, font);
+            if (c.Width(value, font) > span && textH <= rect.bottom - rect.top) {
+                rect.top += (rect.bottom - rect.top - textH) / 2;
+                c.Paragraph(value, rect, font, Ui::White(1));
+            } else c.Text(value, rect, font, Ui::White(1));
+        };
+        float y = top + pad * scale;
+        caption(title, {left + pad, y, right - pad, y + titleH * scale}, Font::Strong);
+        y += titleH * scale;
+        for (std::size_t i = 0; i < panel.rows.size(); ++i) {
+            auto& row = panel.rows[i];
+            const auto& words = texts[i];
+            row.trackTop = y + words.headerH * scale;
+            row.rect = {left + pad, y, right - pad, row.trackTop + trackH * scale};
+            const float x0 = TrackLeft(row), x1 = TrackRight(row);
+            const float line = std::midpoint(row.trackTop, row.rect.bottom);
+            caption(words.label, {row.rect.left, y, row.rect.right - words.valueW - valueGap, row.trackTop}, Font::Caption);
+            c.Text(words.value, {row.rect.right - words.valueW, y, row.rect.right, row.trackTop},
+                   Font::Caption, kGreen, Ui::Align::Right);
+            const float end = std::lerp(x0, x1, static_cast<float>(row.Fraction()));
+            c.Line({x0, line}, {x1, line}, Ui::White(0.24f), fonts.F(3));
+            c.Line({x0, line}, {end, line}, kGreen, fonts.F(3));
+            c.Circle({end, line}, fonts.F(5), kGreen);
+            if (i == panel.active) Ring({end, line}, fonts.F(7.5f), Ui::White(0.85f), fonts.F(1.2f));
+            y = row.rect.bottom;
+        }
+        const float resetEnd = left + pad + (inner - buttonGap) * resetW / (resetW + closeW);
+        panel.reset = {left + pad, y, resetEnd, y + footerH * scale};
+        panel.close = {resetEnd + buttonGap, y, right - pad, y + footerH * scale};
+        c.Fill(panel.reset, kButton, fonts.F(6));
+        c.Stroke(panel.reset, Ui::White(0.18f), fonts.F(6));
+        c.Text(reset, panel.reset, Font::Caption, Ui::White(1), Ui::Align::Center);
+        c.Fill(panel.close, kSave, fonts.F(6));
+        c.Text(close, panel.close, Font::Caption, Ui::White(1), Ui::Align::Center);
     }
 
     void DrawEditor(Canvas& c) {
@@ -467,18 +721,42 @@ struct Overlay::Impl {
         std::vector<std::wstring> lines{HelpText()};
         for (std::wstring& more : MoreHelp()) lines.push_back(std::move(more));
         lines.push_back(Text::Format(IDS_KM_KEYS, KeyLabel(edit->toggle), kEditorKeys));
-        const float lineHeight = fonts.F(22);
+        const float lineHeight = fonts.F(22), inset = fonts.F(12), margin = fonts.F(8);
         float width = 0;
-        for (const auto& line : lines) width = std::max(width, c.Width(line, Font::Body));
-        width = std::min(width + fonts.F(32), W() - fonts.F(16));
-        const float count = static_cast<float>(lines.size());
-        const D2D1_RECT_F pill{(W() - width) / 2, H() - fonts.F(16) - count * lineHeight - fonts.F(12), (W() + width) / 2, H() - fonts.F(16)};
-        c.Fill(pill, kButton, fonts.F(8));
-        for (std::size_t i = 0; i < lines.size(); ++i) {
-            const float top = pill.top + fonts.F(6) + static_cast<float>(i) * lineHeight;
-            c.Text(lines[i], {pill.left + fonts.F(12), top, pill.right - fonts.F(12), top + lineHeight}, i == 0 ? Font::Body : Font::Caption,
-                   Ui::White(i == 0 ? 1.0f : 0.75f), Ui::Align::Center);
+        for (std::size_t i = 0; i < lines.size(); ++i)
+            width = std::max(width, c.Width(lines[i], i == 0 ? Font::Body : Font::Caption));
+        width = std::min(width + 2 * inset + fonts.F(8), W() - 2 * margin);
+        const float bottom = H() - fonts.F(16), span = width - 2 * inset;
+        const float room = bottom - toolbar.back().rect.bottom - fonts.F(24);
+        if (span > 0 && room > 0) {
+            std::vector<float> heights;
+            float total = 0;
+            for (std::size_t i = 0; i < lines.size(); ++i) {
+                const float h = std::max(lineHeight, c.ParagraphHeight(lines[i], span, i == 0 ? Font::Body : Font::Caption) + fonts.F(4));
+                heights.push_back(h);
+                total += h;
+            }
+            if (total > room) {
+                std::ranges::fill(heights, lineHeight);  // compact fallback for very short game windows
+                total = lineHeight * static_cast<float>(heights.size());
+            }
+            if (total <= room) {
+                const D2D1_RECT_F pill{(W() - width) / 2, bottom - total - fonts.F(12), (W() + width) / 2, bottom};
+                c.Fill(pill, kButton, fonts.F(8));
+                float y = pill.top + fonts.F(6);
+                for (std::size_t i = 0; i < lines.size(); ++i) {
+                    const auto font = i == 0 ? Font::Body : Font::Caption;
+                    const auto color = Ui::White(i == 0 ? 1.0f : 0.75f);
+                    D2D1_RECT_F row{pill.left + inset, y, pill.right - inset, y + heights[i]};
+                    if (heights[i] > lineHeight) {
+                        row.top += fonts.F(2);
+                        c.Paragraph(lines[i], row, font, color);
+                    } else c.Text(lines[i], row, font, color, Ui::Align::Center);
+                    y += heights[i];
+                }
+            }
         }
+        if (tuning) DrawTuning(c);
     }
 
     void DrawPlay(Canvas& c) {
@@ -603,7 +881,7 @@ struct Overlay::Impl {
                 const D2D1_RECT_F r = TapRect(canvas, ctl);
                 if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) return {i, false};
             } else {
-                const float reach = ctl.kind == ControlKind::Joystick ? JoyRadius(ctl) + fonts.F(13) : TapRadius();
+                const float reach = ctl.kind == ControlKind::Joystick || AnalogStick(ctl.kind) ? JoyRadius(ctl) + fonts.F(13) : TapRadius();
                 if (dx * dx + dy * dy <= reach * reach) return {i, false};
             }
         }
@@ -670,6 +948,25 @@ struct Overlay::Impl {
             c.radius = kDefaultSkillRadius;
             c.range = kDefaultSkillRange;
             break;
+        case Action::AddPad: {
+            const auto add = [&](ControlKind kind, Point at) {
+                if (std::ranges::any_of(p.controls, [kind](const Control& x) { return x.kind == kind; })) return;
+                Control stick;
+                stick.kind = kind;
+                stick.at = FreeSpot(at);
+                p.controls.push_back(stick);
+                selected = static_cast<int>(p.controls.size()) - 1;
+            };
+            add(ControlKind::PadLeft, {0.19, 0.73});
+            add(ControlKind::PadRight, {0.81, 0.73});
+            heroChosen = false;
+            assign = -1;
+            Render();
+            return;
+        }
+        case Action::Tune:
+            OpenTuning();
+            return;
         case Action::Hints:
             p.hints = !p.hints;
             Render();
@@ -719,6 +1016,8 @@ struct Overlay::Impl {
 
     void Finish(bool save) {
         if (!edit) return;
+        StopSliderDrag();
+        tuning.reset();
         std::optional<Profile> result;
         if (save) {
             std::erase_if(edit->controls, [](const Control& c) {
@@ -733,6 +1032,83 @@ struct Overlay::Impl {
         mode = Mode::Hidden;
         if (hwnd) ShowWindow(hwnd, SW_HIDE);
         done(std::move(result));
+    }
+
+    bool TuningKey(unsigned key, unsigned mods) {
+        auto& panel = *tuning;
+        auto& row = panel.rows[panel.active];
+        switch (key) {
+        case VK_ESCAPE:
+        case VK_RETURN: CloseTuning(); return true;
+        case VK_TAB:
+            StopSliderDrag();
+            panel.active = (panel.active + ((mods & kShift) ? panel.rows.size() - 1 : 1)) % panel.rows.size();
+            break;
+        case VK_LEFT:
+        case VK_DOWN: row.Nudge(false); break;
+        case VK_RIGHT:
+        case VK_UP: row.Nudge(true); break;
+        case VK_HOME: row.Set(row.min); break;
+        case VK_END: row.Set(row.max); break;
+        default: return true;  // never bind keys to a control underneath the panel
+        }
+        Render();
+        return true;
+    }
+
+    bool TuningMouse(UINT message, D2D1_POINT_2F p, LRESULT& result) {
+        auto& panel = *tuning;
+        const auto seek = [&](const Slider& row) {
+            const float length = TrackRight(row) - TrackLeft(row);
+            if (length > 0) row.Seek((p.x - panel.dragOffset - TrackLeft(row)) / length);
+        };
+        switch (message) {
+        case WM_LBUTTONDOWN:
+            if (Contains(panel.close, p)) {
+                CloseTuning();
+            } else if (Contains(panel.reset, p)) {
+                for (const auto& row : panel.rows) row.Set(row.initial);
+                Render();
+            } else {
+                for (std::size_t i = 0; i < panel.rows.size(); ++i) {
+                    const auto& row = panel.rows[i];
+                    if (!Contains(row.rect, p)) continue;
+                    panel.active = i;
+                    // Clicking a label just selects the slider. Grabbing a thumb doesn't jump.
+                    if (p.y >= row.trackTop) {
+                        const float thumb = std::lerp(TrackLeft(row), TrackRight(row), static_cast<float>(row.Fraction()));
+                        panel.dragOffset = std::abs(p.x - thumb) <= fonts.F(8) ? p.x - thumb : 0;
+                        if (std::abs(p.x - thumb) > fonts.F(8)) seek(row);
+                        SetCapture(hwnd);
+                        panel.dragging = GetCapture() == hwnd;
+                    }
+                    Render();
+                    break;
+                }
+            }
+            return true;
+        case WM_MOUSEMOVE:
+            if (panel.dragging) {
+                seek(panel.rows[panel.active]);
+                Render();
+            }
+            return true;
+        case WM_LBUTTONUP:
+        case WM_CANCELMODE:
+            StopSliderDrag();
+            return true;
+        case WM_CAPTURECHANGED:
+            panel.dragging = false;
+            return true;
+        case WM_RBUTTONUP:
+        case WM_MBUTTONUP:
+        case WM_MOUSEHWHEEL:
+            return true;
+        case WM_XBUTTONUP:
+            result = TRUE;
+            return true;
+        default: return false;
+        }
     }
 
     bool OnMessage(UINT message, WPARAM wp, LPARAM lp, LRESULT& result) {
@@ -756,6 +1132,7 @@ struct Overlay::Impl {
         if (mode != Mode::Edit || !edit) return false;
         const POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         const D2D1_POINT_2F p{static_cast<float>(pt.x), static_cast<float>(pt.y)};
+        if (tuning) return TuningMouse(message, p, result);
         switch (message) {
         case WM_LBUTTONDOWN: {
             for (const auto& b : toolbar) {
@@ -925,12 +1302,15 @@ void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled,
 }
 
 void Overlay::Hide() {
+    m->StopSliderDrag();
     m->mode = Mode::Hidden;
     m->looking = false;
     if (m->hwnd && IsWindowVisible(m->hwnd)) ShowWindow(m->hwnd, SW_HIDE);
 }
 
 void Overlay::Edit(const GameWindow& game, Profile profile) {
+    m->StopSliderDrag();
+    m->tuning.reset();
     profile.package = game.package;
     m->edit = std::move(profile);
     m->selected = m->assign = m->dragging = -1;
@@ -949,6 +1329,12 @@ void Overlay::Follow(const GameWindow& game) {
     m->Render();
 }
 
+void Overlay::RefreshLabels() {
+    if (m->mode != Mode::Edit) return;
+    m->StopSliderDrag();
+    m->Render();
+}
+
 bool Overlay::Editing() const noexcept { return m->edit.has_value(); }
 
 std::wstring Overlay::EditedPackage() const { return m->edit ? m->edit->package : std::wstring(); }
@@ -956,8 +1342,9 @@ std::wstring Overlay::EditedPackage() const { return m->edit ? m->edit->package 
 void Overlay::Finish(bool save) { m->Finish(save); }
 
 bool Overlay::EditorKey(unsigned key, bool down, unsigned mods) {
-    if (!m->edit) return false;
+    if (!m->edit || m->mode != Mode::Edit) return false;
     if (!down) return true;
+    if (m->tuning) return m->TuningKey(key, mods);
     switch (key) {
     case VK_ESCAPE: m->Finish(false); break;
     case VK_RETURN: m->Finish(true); break;
@@ -969,8 +1356,27 @@ bool Overlay::EditorKey(unsigned key, bool down, unsigned mods) {
     return true;
 }
 
+void Overlay::EditorPad(unsigned key) {
+    if (m->mode != Mode::Edit || !m->edit || m->tuning || m->selected < 0 || !PadKey(key)) return;
+    if (Keyed(m->edit->controls[static_cast<std::size_t>(m->selected)])) m->Bind(key);
+}
+
 bool Overlay::EditorWheel(POINT screen, int delta) {
     if (!m->edit || m->mode != Mode::Edit || !PtInRect(&m->game.content, screen)) return false;
+    if (m->tuning) {
+        auto& panel = *m->tuning;
+        const D2D1_POINT_2F p{static_cast<float>(screen.x - m->game.content.left), static_cast<float>(screen.y - m->game.content.top)};
+        if (delta && !panel.dragging) {
+            for (std::size_t i = 0; i < panel.rows.size(); ++i) {
+                if (!Contains(panel.rows[i].rect, p)) continue;
+                panel.active = i;
+                panel.rows[i].Nudge(delta > 0);
+                m->Render();
+                break;
+            }
+        }
+        return true;
+    }
     const double step = delta > 0 ? 1.08 : 1 / 1.08;
     if (m->heroChosen) {  // the hero's walking speed: how long a click walks
         m->edit->walkSpeed = std::clamp(m->edit->walkSpeed * step, kMinWalkSpeed, kMaxWalkSpeed);
@@ -980,8 +1386,9 @@ bool Overlay::EditorWheel(POINT screen, int delta) {
         if (ctl.kind == ControlKind::Tap) ctl.durationMs = StepDurationMs(ctl.durationMs, delta > 0, true);
         if (ctl.kind == ControlKind::Swipe)
             ctl.durationMs = StepDurationMs(ctl.durationMs > 0 ? ctl.durationMs : kDefaultSwipeMs, delta > 0, false);
-        if (ctl.kind == ControlKind::Joystick || ctl.kind == ControlKind::Skill) ctl.radius = std::clamp(ctl.radius * step, 0.03, 0.5);
-        if (ctl.kind == ControlKind::Look) ctl.sensitivity = std::clamp(ctl.sensitivity * step, 0.1, 20.0);
+        if (ctl.kind == ControlKind::Joystick || ctl.kind == ControlKind::Skill || AnalogStick(ctl.kind))
+            ctl.radius = std::clamp(ctl.radius * step, kMinEditorRadius, kMaxDragRadius);
+        if (ctl.kind == ControlKind::Look) ctl.sensitivity = std::clamp(ctl.sensitivity * step, kMinEditorSensitivity, kMaxEditorSensitivity);
         m->Render();
     }
     return true;

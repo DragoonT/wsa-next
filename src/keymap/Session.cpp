@@ -9,7 +9,9 @@
 #include "keymap/TouchLink.h"
 #include "support/Handle.h"
 #include <algorithm>
+#include <bit>
 #include <bitset>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -20,6 +22,18 @@
 
 namespace WN::Keymap {
 namespace {
+
+constexpr UINT kOverlayUpdate = WM_APP + 1;
+constexpr UINT kToggleEditor = WM_APP + 2;
+constexpr UINT kEditorKey = WM_APP + 3;
+constexpr UINT kEditorWheel = WM_APP + 4;
+constexpr UINT kLanguageChanged = WM_APP + 5;
+constexpr UINT kPadInput = WM_APP + 6;
+
+struct PadSample {
+    HWND foreground;
+    PadState state;
+};
 
 struct Session {
     std::mutex lock;
@@ -37,11 +51,20 @@ struct Session {
     POINT hold{};
     std::bitset<256> held;  // keys down now, as the hook saw them (Ctrl and Shift make combinations)
     bool modAlone = false;  // the editor: Ctrl or Shift is held and no other key came meanwhile
-    bool alt = false, altAlone = false, win = false;  // the editor leaves Windows its own keys
+    bool altAlone = false;       // the editor binds Alt only if no other key came meanwhile
+    bool editorChord = false;    // K belongs to the editor until its physical release
+    bool overlayPending = false;
+    UINT_PTR editGeneration = 0;
+    HWND frontWindow = nullptr;
     bool pointerDown = false;     // the free cursor's finger is down: its release is ours, wherever it happens
     std::bitset<256> passedDown;  // keys and buttons whose press the game saw: their release is its too
     std::bitset<8> mouseTaken;    // mouse buttons the key map took over the game: their release is its, wherever it happens
     std::wstring front;           // the package in front, empty when none
+    std::mutex padLock;            // controller reader to the watch thread, never the input hooks
+    std::deque<PadSample> padSamples;
+    PadState padSeen;              // watch thread only
+    std::uint64_t padBlocked = 0;
+    bool padLeftBlocked = false, padRightBlocked = false;
 };
 Session* g_session = nullptr;
 
@@ -56,14 +79,22 @@ Point InGame(const RECT& content, POINT pt) {
     return {std::clamp((pt.x - content.left + 0.5) / width, 0.0, 1.0), std::clamp((pt.y - content.top + 0.5) / height, 0.0, 1.0)};
 }
 
-// The release of a Ctrl or Shift is lost while Windows shows its secure desktop (Ctrl+Alt+Del,
-// Win+L), where no hook sees keys, and Q would stay Ctrl+Q. Windows' own state tells for one the
-// game saw too; a modifier the key map took never reached it, so there only the hook knows.
+// Releases can happen on a different foreground window or on the secure desktop. Recover
+// the modifiers Windows actually saw (not the ones the keymap swallowed). In particular,
+// a quick Alt+Tab round-trip can leave the same game in front by the next WinEvent refresh.
 void ForgetReleasedModifiers(Session& s) {
-    for (const unsigned key : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT}) {
+    for (const unsigned key : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {
         if (s.held.test(key) && s.passedDown.test(key) && !(GetAsyncKeyState(static_cast<int>(key)) & 0x8000)) {
             s.held.reset(key);
             s.passedDown.reset(key);
+            s.modAlone = s.altAlone = false;
+            if (KeyMatches(VK_MENU, key) || key == kSprintKey) {
+                const std::lock_guard guard(s.lock);
+                if (s.mapper) {
+                    if (key == kSprintKey) s.mapper->SprintHeld(false);
+                    else s.mapper->Button(key, false);
+                }
+            }
         }
     }
 }
@@ -76,6 +107,64 @@ unsigned Mods(const Session& s) noexcept {
 
 // The editor is open for the app in front.
 bool EditingFront(const Session& s) { return s.overlay->Editing() && !s.front.empty() && s.overlay->EditedPackage() == s.front; }
+
+void BlockHeldPad(Session& s) {
+    s.padBlocked = s.padSeen.buttons;
+    s.padLeftBlocked = s.padSeen.left != PadStick{};
+    s.padRightBlocked = s.padSeen.right != PadStick{};
+}
+
+void QueuePad(Session& s, DWORD thread, const PadState& state) {
+    const PadSample sample{GetForegroundWindow(), state};
+    const std::lock_guard guard(s.padLock);
+    // Keep button edges, even when a short press and its release arrive before the next render.
+    // Analog-only changes can be coalesced, and an overloaded queue fails neutral instead of
+    // retaining a press whose release may have been dropped.
+    if (!s.padSamples.empty() && s.padSamples.back().foreground == sample.foreground && s.padSamples.back().state.buttons == state.buttons) {
+        s.padSamples.back() = sample;
+    } else if (s.padSamples.size() >= 64) {
+        s.padSamples.clear();
+        s.padSamples.push_back({sample.foreground, {}});
+    } else {
+        if (s.padSamples.empty() && !PostThreadMessageW(thread, kPadInput, 0, 0)) return;
+        s.padSamples.push_back(sample);
+    }
+}
+
+void HandlePad(Session& s) {
+    std::deque<PadSample> samples;
+    {
+        const std::lock_guard guard(s.padLock);
+        samples.swap(s.padSamples);
+    }
+    bool wake = false;
+    for (const auto& sample : samples) {
+        const auto pressed = sample.state.buttons & ~s.padSeen.buttons;
+        s.padSeen = sample.state;
+        if (!s.frontWindow || sample.foreground != s.frontWindow || GetForegroundWindow() != s.frontWindow) {
+            BlockHeldPad(s);
+            continue;
+        }
+        s.padBlocked &= sample.state.buttons;
+        s.padLeftBlocked = s.padLeftBlocked && sample.state.left != PadStick{};
+        s.padRightBlocked = s.padRightBlocked && sample.state.right != PadStick{};
+        if (EditingFront(s)) {
+            if (const auto fresh = pressed & ~s.padBlocked; fresh)
+                s.overlay->EditorPad(kPadKeyBase + static_cast<unsigned>(std::countr_zero(fresh)));
+            continue;
+        }
+        PadState effective = sample.state;
+        effective.buttons &= ~s.padBlocked;
+        if (s.padLeftBlocked) effective.left = {};
+        if (s.padRightBlocked) effective.right = {};
+        const std::lock_guard guard(s.lock);
+        if (s.mapper && s.game) {
+            s.mapper->Gamepad(effective);
+            wake = true;
+        }
+    }
+    if (wake) SetEvent(s.input.get());
+}
 
 // What the overlay shows: the editor, the key map in play, or nothing.
 void ShowOverlay(Session& s) {
@@ -101,6 +190,16 @@ void ShowOverlay(Session& s) {
     else s.overlay->Hide();
 }
 
+void QueueOverlay(Session& s) {
+    if (!s.overlayPending)
+        s.overlayPending = PostThreadMessageW(GetCurrentThreadId(), kOverlayUpdate, 0, 0) != FALSE;
+}
+
+void QueueEditorKey(Session& s, unsigned key, unsigned mods = 0) {
+    PostThreadMessageW(GetCurrentThreadId(), kEditorKey, key | (static_cast<WPARAM>(mods) << 16),
+                       static_cast<LPARAM>(s.editGeneration));
+}
+
 // The cursor stays in the middle of the game while the mouse looks around: the hook takes every
 // movement, so the cursor does not move and each one is the distance from there. The overlay
 // owns the pixel it rests on, which hides it.
@@ -116,7 +215,6 @@ void HoldCursor(Session& s) {
     if (looking == s.holding) return;
     s.holding = looking;
     if (looking) s.hold = {content.left + (content.right - content.left) / 2, content.top + (content.bottom - content.top) / 2};
-    ShowOverlay(s);
     if (looking) SetCursorPos(s.hold.x, s.hold.y);
 }
 
@@ -143,14 +241,18 @@ void ToggleEditor(Session& s) {
     Profile edited = profile ? std::move(*profile) : Profile{};
     edited.package = game->package;
     Bt::Log("keymapper: editing the key map of {}", ToUtf8(game->package));
+    ++s.editGeneration;
     s.overlay->Edit(*game, std::move(edited));
     HoldCursor(s);
+    ShowOverlay(s);
     Hook(s);
     SetEvent(s.input.get());
 }
 
 // The editor closed: a saved key map is in play at once.
 void EditorDone(Session& s, std::optional<Profile> saved) {
+    ++s.editGeneration;
+    BlockHeldPad(s);
     if (saved) {
         if (auto r = SaveProfile(*saved); !r) {
             Bt::Log("keymapper: the key map was not saved: {}", ToUtf8(r.error()));
@@ -176,24 +278,17 @@ void EditorDone(Session& s, std::optional<Profile> saved) {
 // release, when no other key came while it was held. Ctrl and Shift do the same, as a key pressed
 // while they are held binds the combination (Ctrl+Q, #155). True when Windows must not see the key.
 bool EditorTakes(Session& s, unsigned key, bool down, bool repeat) {
-    if (key == VK_LMENU || key == VK_RMENU || key == VK_MENU) {
+    if (KeyMatches(VK_MENU, key)) {
         if (down) {
-            if (!s.alt) s.altAlone = true;
-            s.alt = true;
+            if (!repeat) s.altAlone = true;
             s.modAlone = false;  // AltGr is LCtrl with RAlt: it binds RAlt, not the Ctrl
         } else {
-            const bool bind = s.alt && s.altAlone;
-            s.alt = s.altAlone = false;
-            if (bind) s.overlay->EditorKey(key, true);
+            if (s.altAlone) QueueEditorKey(s, key);
+            s.altAlone = false;
         }
         return false;
     }
     if (down) s.altAlone = false;
-    if (key == VK_LWIN || key == VK_RWIN) {
-        s.win = down;
-        return false;
-    }
-    if (s.win || (s.alt && (key == VK_TAB || key == VK_ESCAPE || key == VK_F4))) return false;
     if (ModifierKey(key)) {
         if (down && !repeat) {  // alone when no other Ctrl or Shift is down (two together bind nothing)
             constexpr unsigned kModifiers[] = {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT};
@@ -201,26 +296,51 @@ bool EditorTakes(Session& s, unsigned key, bool down, bool repeat) {
         } else if (!down) {
             const bool bind = s.modAlone;
             s.modAlone = false;
-            if (bind) s.overlay->EditorKey(key, true, 0);
+            if (bind) QueueEditorKey(s, key);
         }
         return true;
     }
-    if (down) s.modAlone = false;
-    return s.overlay->EditorKey(key, down, Mods(s));
+    if (down) {
+        s.modAlone = false;
+        if (!repeat) QueueEditorKey(s, key, Mods(s));
+    }
+    return true;
 }
 
 // A key or button through the editor or the mapper; true when the game must not see it.
-bool Through(Session& s, unsigned key, bool down) {
+bool Through(Session& s, unsigned key, bool down, bool altContext = false) {
     ForgetReleasedModifiers(s);
     const bool repeat = down && key < s.held.size() && s.held.test(key);  // the keyboard's auto-repeat
     if (key < s.held.size()) s.held.set(key, down);
     bool taken = false;
+    const bool altKey = KeyMatches(VK_MENU, key);
+    const bool winKey = key == VK_LWIN || key == VK_RWIN;
+    const bool shell = !MouseKey(key) && (winKey || s.held[VK_LWIN] || s.held[VK_RWIN] ||
+        (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000) ||
+        ((altContext || s.held[VK_LMENU] || s.held[VK_RMENU] || s.held[VK_MENU]) &&
+         (key == VK_TAB || key == VK_ESCAPE || key == VK_F4)) ||
+        (key == VK_ESCAPE && (Mods(s) & kCtrl)));
     // Only the first press toggles; the keyboard's auto-repeat is swallowed. K held a little longer
     // toggled the editor some 30 times a second, so it flashed and ended open or closed by chance
     // (#177, #179), and its repeats must not bind Ctrl+Shift+K in the editor either.
-    if (down && key == 'K' && Mods(s) == (kCtrl | kShift) && !s.front.empty()) {
-        if (!repeat) ToggleEditor(s);
+    if (key == 'K' && s.editorChord) {
+        s.editorChord = down;
         taken = true;
+    } else if (shell) {
+        // Windows combinations win over a profile binding, even in the editor and even if Tab
+        // is mapped. LLKHF_ALTDOWN also covers Alt pressed before the hook was installed.
+        s.modAlone = s.altAlone = false;
+        if (!down && !winKey && key < s.passedDown.size() && !s.passedDown.test(key) && !EditingFront(s)) {
+            // A plain mapped key can be held when Alt goes down. Its release still lifts
+            // the mapped finger even though the shortcut itself belongs to Windows.
+            const std::lock_guard guard(s.lock);
+            if (s.mapper) s.mapper->Button(key, false, Mods(s));
+        }
+    } else if (down && key == 'K' && Mods(s) == (kCtrl | kShift) &&
+               !altContext && !s.held[VK_LMENU] && !s.held[VK_RMENU] && !s.held[VK_MENU] && s.frontWindow) {
+        if (!repeat) s.editorChord = PostThreadMessageW(GetCurrentThreadId(), kToggleEditor,
+                                                      reinterpret_cast<WPARAM>(s.frontWindow), 0) != FALSE;
+        taken = s.editorChord;
     } else if (EditingFront(s)) {
         if (!MouseKey(key)) {
             taken = EditorTakes(s, key, down, repeat);
@@ -233,7 +353,10 @@ bool Through(Session& s, unsigned key, bool down) {
             // Walking and skills aim at the cursor (the hook's thread is per-monitor aware: physical pixels).
             if (POINT pt{}; GetCursorPos(&pt)) s.mapper->Cursor(InGame(s.game->content, pt));
         }
-        taken = s.mapper && s.mapper->Button(key, down, Mods(s));
+        if (s.mapper) {
+            s.mapper->SprintHeld(s.held[kSprintKey]);
+            taken = s.mapper->Button(key, down, Mods(s)) && !altKey;
+        }
     }
     if (key < s.passedDown.size()) {
         if (down && !taken) s.passedDown.set(key);
@@ -244,7 +367,7 @@ bool Through(Session& s, unsigned key, bool down) {
     }
     SetEvent(s.input.get());
     HoldCursor(s);
-    ShowOverlay(s);  // the key map turned on or off (nothing is drawn when nothing changed)
+    QueueOverlay(s);  // rendering and profile I/O must never run inside the input hook
     return taken;
 }
 
@@ -252,7 +375,8 @@ LRESULT CALLBACK OnKeyboard(int code, WPARAM message, LPARAM data) {
     const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
     if (code == HC_ACTION && g_session && !(k->flags & LLKHF_INJECTED)) {
         const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
-        if (Through(*g_session, k->vkCode, down)) return 1;
+        if (g_session->frontWindow && g_session->frontWindow == GetForegroundWindow() &&
+            Through(*g_session, k->vkCode, down, (k->flags & LLKHF_ALTDOWN) != 0)) return 1;
     }
     return CallNextHookEx(nullptr, code, message, data);
 }
@@ -261,6 +385,7 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
     const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
     if (code != HC_ACTION || !g_session || (m->flags & LLMHF_INJECTED)) return CallNextHookEx(nullptr, code, message, data);
     Session& s = *g_session;
+    if (s.frontWindow != GetForegroundWindow()) return CallNextHookEx(nullptr, code, message, data);
     if (message == WM_MOUSEMOVE) {
         bool changed = false;
         {
@@ -286,7 +411,13 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
         return 1;
     }
     if (message == WM_MOUSEWHEEL) {
-        if (EditingFront(s) && s.overlay->EditorWheel(m->pt, GET_WHEEL_DELTA_WPARAM(m->mouseData))) return 1;
+        if (EditingFront(s)) {
+            const std::lock_guard guard(s.lock);
+            if (s.game && PtInRect(&s.game->content, m->pt) &&
+                PostThreadMessageW(GetCurrentThreadId(), kEditorWheel,
+                                   (s.editGeneration << 16) | HIWORD(m->mouseData),
+                                   std::bit_cast<LPARAM>(m->pt))) return 1;
+        }
         return CallNextHookEx(nullptr, code, message, data);  // otherwise the game's
     }
     unsigned key = 0;
@@ -353,6 +484,12 @@ void Hook(Session& s) {
     const bool keyboard = !s.front.empty();
     const bool mouse = keyboard && (mapped || EditingFront(s));
     if (keyboard && !s.keyboard) {
+        // Ctrl or Shift may have gone down before this window became foreground.
+        for (const unsigned key : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU}) {
+            const bool down = (GetAsyncKeyState(static_cast<int>(key)) & 0x8000) != 0;
+            s.held.set(key, down);
+            s.passedDown.set(key, down);
+        }
         s.keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, OnKeyboard, GetModuleHandleW(nullptr), 0);
         if (!s.keyboard) Bt::Log("keymapper: cannot hook the keyboard (error {})", GetLastError());
     } else if (!keyboard && s.keyboard) {
@@ -360,7 +497,7 @@ void Hook(Session& s) {
         s.keyboard = nullptr;
         s.passedDown.reset();
         s.held.reset();
-        s.modAlone = s.alt = s.altAlone = s.win = false;
+        s.modAlone = s.altAlone = s.editorChord = false;
     }
     if (mouse && !s.mouse) {
         s.mouse = SetWindowsHookExW(WH_MOUSE_LL, OnMouse, GetModuleHandleW(nullptr), 0);
@@ -377,6 +514,9 @@ void Hook(Session& s) {
 // time it comes to the front, so an edited file counts from the next time.
 void OnGame(Session& s, const std::optional<GameWindow>& game) {
     const bool arrived = game && game->package != s.front;  // not only moved or resized
+    const bool switched = s.frontWindow != (game ? game->window : nullptr);
+    if (switched) BlockHeldPad(s);
+    s.frontWindow = game ? game->window : nullptr;
     s.front = game ? game->package : std::wstring();
     {
         const std::lock_guard guard(s.lock);
@@ -385,7 +525,7 @@ void OnGame(Session& s, const std::optional<GameWindow>& game) {
             s.mapper.reset();
             s.link->ReleaseAll();
             s.pointerDown = false;
-        }
+        } else if (switched && s.mapper) s.mapper->Gamepad({});
     }
     if (arrived) {
         auto profile = LoadProfile(game->package);
@@ -416,7 +556,7 @@ using CompositorClockWait = DWORD(WINAPI*)(UINT count, const HANDLE* handles, DW
 // clock while fingers are down (the mouse moves a thousand times a second; Android takes one
 // frame per display frame). After a frame that changed nothing, the next change goes out at once
 // too: a turn of the camera starts without waiting for the display's next frame (#143). After a
-// frame that put a finger down, the next waits a whole display frame: a tick can come a moment
+// frame that put a non-camera finger down, the next waits a whole display frame: a tick can come a moment
 // after that frame, and the game would see the touch begin and move in one of its frames, so a
 // skill's quick press would begin beside the skill's button.
 void RunFrames(Session& s) {
@@ -439,6 +579,12 @@ void RunFrames(Session& s) {
             // for as long as a key was held. DWM's next frame paces this one.
             if (!clockFailed) Bt::Log("keymapper: the compositor clock failed (0x{:X}), frames follow DWM", waited);
             clockFailed = true;
+        }
+        if (takeInput) {
+            const HANDLE handles[] = {stopped, s.input.get()};
+            const DWORD ready = WaitForMultipleObjects(2, handles, FALSE, 0);
+            if (ready == WAIT_OBJECT_0) return false;
+            if (ready == WAIT_OBJECT_0 + 1) return true;
         }
         DwmFlush();
         return WaitForSingleObject(stopped, 0) != WAIT_OBJECT_0;
@@ -482,16 +628,44 @@ void RunFrames(Session& s) {
 
 }  // namespace
 
+void NotifyLanguageChanged(unsigned long threadId) {
+    if (threadId) PostThreadMessageW(threadId, kLanguageChanged, 0, 0);
+}
+
 void RunKeymapper(std::stop_token stop) {
     // Physical pixels everywhere: the overlay's window, the cursor, the hooks' points.
     const DPI_AWARENESS_CONTEXT awareness = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     Session s;
+    Bt::Log("keymapper: watching Android windows");
     s.overlay = std::make_unique<Overlay>([&s](std::optional<Profile> saved) { EditorDone(s, std::move(saved)); });
     g_session = &s;
     std::jthread frames([&s] { RunFrames(s); });
+    const DWORD watchThread = GetCurrentThreadId();
+    MSG queued;
+    PeekMessageW(&queued, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    std::jthread pad([&](std::stop_token done) { RunPad(done, [&](const PadState& state) { QueuePad(s, watchThread, state); }); });
     {
         const std::stop_callback onStop(stop, [&s] { SetEvent(s.stopped.get()); });
-        RunGameWindowWatch(stop, [&s](const std::optional<GameWindow>& game) { OnGame(s, game); });
+        RunGameWindowWatch(stop, [&s](const std::optional<GameWindow>& game) { OnGame(s, game); },
+                           [&s](const MSG& msg) {
+            if (msg.message == kOverlayUpdate) {
+                s.overlayPending = false;
+                ShowOverlay(s);
+            } else if (msg.message == kLanguageChanged) {
+                s.overlay->RefreshLabels();
+            } else if (msg.message == kPadInput) {
+                HandlePad(s);
+            } else if (msg.message == kToggleEditor && s.frontWindow == reinterpret_cast<HWND>(msg.wParam) &&
+                       s.frontWindow == GetForegroundWindow()) {
+                ToggleEditor(s);
+            } else if (msg.message == kEditorKey && static_cast<UINT_PTR>(msg.lParam) == s.editGeneration &&
+                       s.frontWindow == GetForegroundWindow() && EditingFront(s)) {
+                s.overlay->EditorKey(LOWORD(msg.wParam), true, HIWORD(msg.wParam));
+            } else if (msg.message == kEditorWheel && (msg.wParam >> 16) == s.editGeneration &&
+                       s.frontWindow == GetForegroundWindow() && EditingFront(s)) {
+                s.overlay->EditorWheel(std::bit_cast<POINT>(msg.lParam), static_cast<short>(LOWORD(msg.wParam)));
+            }
+        });
     }
     s.front.clear();
     Hook(s);  // unhooks

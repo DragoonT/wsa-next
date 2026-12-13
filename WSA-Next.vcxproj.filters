@@ -142,6 +142,7 @@
     <ClCompile Include="src\keymap\GameWindow.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Mapper.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Overlay.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\Pad.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Profile.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Session.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\TouchLink.cpp"><Filter>Keymapper</Filter></ClCompile>
@@ -218,6 +219,7 @@
     <ClInclude Include="src\keymap\GameWindow.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Mapper.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Overlay.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\Pad.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Profile.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Session.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\TouchLink.h"><Filter>Keymapper</Filter></ClInclude>

@@ -604,6 +604,23 @@
 19426=Segure Ctrl ou Shift ao pressionar a tecla para uma combinação, como Ctrl+Q.
 19427=As teclas para cima, esquerda, baixo e direita são opcionais: pressione quatro para adicioná-las. Use a roda para mudar o tamanho.
 19428=O ponto branco ajusta a inclinação da câmera para todas as habilidades ({}): encaixe o oval no círculo que o jogo desenha ao redor do seu herói.
+19429=Ajuste fino
+19430=Ajuste fino: {}
+19431=Selecione um controle e abra Ajuste fino.
+19432=Redefinir ajustes
+19433=Sensibilidade da câmera
+19434=Velocidade de caminhada
+19435=Raio do joystick
+19436=Arrasto da habilidade
+19437=Alcance da habilidade
+19438=Inclinação da câmera MOBA
+19439=Duração do toque
+19440=Arrasto de corrida (Shift esquerdo)
+19441=Desativado
+19442=Controle
+19443=Analógico esquerdo
+19444=Analógico direito
+19445=Coloque o analógico sobre o controle de toque do jogo. Para associar um botão, selecione um toque e pressione o botão do controle.
 
 # Android's Files app
 11081=Arquivos do Android…

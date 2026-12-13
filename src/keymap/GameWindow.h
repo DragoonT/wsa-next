@@ -40,6 +40,7 @@ struct GameWindow {
 // minimized or restored (std::nullopt: no Android app in the foreground). The caption is asked without waiting
 // for WsaClient: a window that has not told it yet is the game already, with the caption it had
 // before it was resized (or none), and `changed` runs again once the answer comes.
-void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std::optional<GameWindow>&)>& changed);
+void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std::optional<GameWindow>&)>& changed,
+                        const std::function<void(const MSG&)>& posted = {});
 
 }  // namespace WN::Keymap

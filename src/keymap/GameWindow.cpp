@@ -71,7 +71,7 @@ struct Measure {
 struct Watch {
     std::optional<GameWindow> current;
     HWND front = nullptr;  // the foreground window, a game or not, as the last refresh saw it
-    HWINEVENTHOOK moves = nullptr, shows = nullptr;  // in WsaClient's process, while one of its windows is in front
+    HWINEVENTHOOK moves = nullptr, visibility = nullptr, focus = nullptr;  // of WsaClient, while one of its windows is in front
     DWORD followed = 0;
     bool pending = false;  // a refresh is posted
     Caption caption;       // the last one measured
@@ -83,8 +83,7 @@ thread_local Watch* t_watch = nullptr;
 void QueueRefresh(Watch& watch) {
     // A drag brings a burst of notices: one refresh after everything queued so far.
     if (watch.pending) return;
-    watch.pending = true;
-    PostThreadMessageW(GetCurrentThreadId(), WM_APP, 0, 0);
+    watch.pending = PostThreadMessageW(GetCurrentThreadId(), WM_APP, 0, 0) != FALSE;
 }
 
 void CALLBACK OnHit(HWND, UINT, ULONG_PTR id, LRESULT hit);
@@ -157,9 +156,10 @@ void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, L
     // Of the foreground window only: its moves, and its showing. WsaClient can make an app's new
     // window the foreground one before it shows it, and that window, still hidden, was no game
     // until something else came to the front (#177).
-    if ((event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_OBJECT_SHOW) &&
+    if ((event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_HIDE) &&
         (object != OBJID_WINDOW || child != CHILDID_SELF || window != t_watch->front))
         return;
+    if (event == EVENT_OBJECT_FOCUS && window != t_watch->front && GetAncestor(window, GA_ROOT) != t_watch->front) return;
     QueueRefresh(*t_watch);
 }
 
@@ -170,18 +170,23 @@ void FollowFront(Watch& watch, HWND window) {
     if (window && Host::OfWsaClient(window)) GetWindowThreadProcessId(window, &process);
     if (process == watch.followed) return;
     if (watch.moves) UnhookWinEvent(watch.moves);
-    if (watch.shows) UnhookWinEvent(watch.shows);
-    watch.moves = watch.shows = nullptr;
+    if (watch.visibility) UnhookWinEvent(watch.visibility);
+    if (watch.focus) UnhookWinEvent(watch.focus);
+    watch.moves = watch.visibility = watch.focus = nullptr;
     watch.followed = process;
     if (!process) return;
     watch.moves = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnWinEvent, process, 0,
                                   WINEVENT_OUTOFCONTEXT);
-    watch.shows = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, OnWinEvent, process, 0, WINEVENT_OUTOFCONTEXT);
+    watch.visibility = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr, OnWinEvent, process, 0, WINEVENT_OUTOFCONTEXT);
+    watch.focus = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, nullptr, OnWinEvent, process, 0, WINEVENT_OUTOFCONTEXT);
+    if (!watch.moves || !watch.visibility || !watch.focus)
+        Bt::Log("keymapper: cannot follow all WsaClient window events (error {})", GetLastError());
 }
 
 }  // namespace
 
-void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std::optional<GameWindow>&)>& changed) {
+void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std::optional<GameWindow>&)>& changed,
+                        const std::function<void(const MSG&)>& posted) {
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // this thread's queue, before anyone posts to it
     const DWORD thread = GetCurrentThreadId();
@@ -199,6 +204,9 @@ void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std
     } else {
         const auto refresh = [&](bool first) {
             watch.front = GetForegroundWindow();
+            // Subscribe before checking visibility and size. Otherwise the window can be shown
+            // after Describe rejects it but before the show callback is registered.
+            FollowFront(watch, watch.front);
             auto now = Describe(watch.front);
             if (now) {
                 if (watch.caption.Of(*now)) {
@@ -211,7 +219,6 @@ void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std
                     StartMeasure(watch, *now);
                 }
             }
-            FollowFront(watch, watch.front);
             if (!first && now == watch.current) return;
             watch.current = std::move(now);
             changed(watch.current);  // the first time also when there is no game window
@@ -223,6 +230,7 @@ void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std
                 refresh(false);
                 continue;
             }
+            if (!msg.hwnd && posted) posted(msg);
             DispatchMessageW(&msg);
         }
     }

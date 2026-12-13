@@ -4,7 +4,7 @@
 //
 //   { "package": "com.example.game", "toggle": "F12", "freeCursor": "LAlt", "hints": true,
 //     "controls": [
-//       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "keys": ["W", "A", "S", "D"] },
+//       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "sprintRadius": 0.18, "keys": ["W", "A", "S", "D"] },
 //       { "type": "look", "x": 0.65, "y": 0.45, "sensitivity": 1.0 },
 //       { "type": "tap", "key": "Space", "x": 0.92, "y": 0.80 },
 //       { "type": "tap", "key": "A", "x": 0.20, "y": 0.80, "duration": 50 },
@@ -26,6 +26,8 @@
 // Positions are fractions of the game's part of the window (0 to 1 across and down), so they
 // follow it when the window is moved or resized; a joystick's or a skill's radius and a skill's
 // range are fractions of its height, the walking speed is in game heights a second.
+// Optional sprintRadius extends the joystick's key-driven drag while Left Shift is held (#194).
+// Absent or 0 leaves sprint off. It never shortens the normal radius or changes mouse walking.
 //
 // A MOBA's camera looks at the ground at a slant, so a circle on the ground is an oval on screen:
 // "perspective" is its height over its width (1: seen from straight above). Skills and walking aim
@@ -49,7 +51,11 @@ enum class ControlKind {
     Joystick,  // four keys move a finger around a centre (diagonals with two keys)
     Look,      // the mouse drags a finger (camera); the cursor is captured meanwhile
     Skill,     // a key holds a skill's button and drags it from the hero toward the cursor; the release casts
+    PadLeft,   // the gamepad's left analog stick drives a touch joystick
+    PadRight,  // the gamepad's right analog stick drives a second touch joystick
 };
+
+inline constexpr bool AnalogStick(ControlKind kind) noexcept { return kind == ControlKind::PadLeft || kind == ControlKind::PadRight; }
 
 // The look control's key until the player picks another: the key left of 1 on most keyboards.
 constexpr unsigned kCameraKey = 0xC0;  // VK_OEM_3
@@ -58,6 +64,9 @@ constexpr int kMinTapDurationMs = 10;
 constexpr int kMinSwipeDurationMs = 20;
 constexpr int kMaxDurationMs = 2000;
 constexpr double kDefaultJoystickRadius = 0.09;
+constexpr double kMaxDragRadius = 0.5;
+constexpr unsigned kSprintKey = 0xA0;  // VK_LSHIFT
+constexpr double kDefaultLookSensitivity = 1.0;  // the finger moves as far as the mouse would move the cursor
 constexpr double kDefaultSkillRadius = 0.1;  // how far a skill's finger drags at most
 constexpr double kDefaultSkillRange = 0.4;   // how far from the hero the cursor drags a skill all the way
 constexpr double kDefaultWalkSpeed = 0.5;    // game heights a second: how long a click walks the hero
@@ -79,8 +88,9 @@ struct Control {
     unsigned up = 'W', left = 'A', down = 'S', right = 'D';  // joystick (0: no key)
     unsigned walk = 0;                            // joystick: a mouse button that walks the hero to the cursor (0: none)
     double radius = kDefaultJoystickRadius;       // joystick; skill: how far its finger drags at most
+    double sprintRadius = 0;                     // joystick keys with Left Shift held (0: disabled)
     double range = kDefaultSkillRange;            // skill: the cursor this far from the hero drags it all the way
-    double sensitivity = 1.0;                     // look: 1 = the finger moves as far as the mouse would move the cursor
+    double sensitivity = kDefaultLookSensitivity;  // look: finger speed relative to the mouse
     int durationMs = 0;                           // tap: 0 = hold while key down, >0 = short press ms; swipe: gesture duration ms
 };
 

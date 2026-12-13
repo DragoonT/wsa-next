@@ -604,6 +604,23 @@
 19426=Maintenez Ctrl ou Shift en appuyant sur la touche pour une combinaison, comme Ctrl+Q.
 19427=Les touches haut, gauche, bas et droite sont facultatives : appuyez sur quatre pour les ajouter. La molette change sa taille.
 19428=Le point blanc règle l’inclinaison de la caméra pour toutes les compétences ({}) : ajustez l’ovale au cercle que le jeu dessine autour de votre héros.
+19429=Réglages fins
+19430=Réglages fins : {}
+19431=Sélectionnez une commande, puis ouvrez Réglages fins.
+19432=Réinitialiser les curseurs
+19433=Sensibilité de la caméra
+19434=Vitesse de marche
+19435=Rayon du joystick
+19436=Glissement de la capacité
+19437=Portée de la capacité
+19438=Inclinaison caméra MOBA
+19439=Durée du toucher
+19440=Course : distance (Maj gauche)
+19441=Désactivé
+19442=Manette
+19443=Stick gauche
+19444=Stick droit
+19445=Placez le stick sur le joystick tactile du jeu. Pour associer un bouton, sélectionnez un appui puis pressez le bouton de la manette.
 
 # Android's Files app
 11081=Fichiers Android…

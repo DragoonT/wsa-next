@@ -632,6 +632,23 @@
 #define IDS_KM_CHORD_HELP                19426
 #define IDS_KM_WALK_KEYS_HELP            19427
 #define IDS_KM_SLANT_HELP                19428
+#define IDS_KM_TUNE                      19429
+#define IDS_KM_TUNE_TITLE                19430
+#define IDS_KM_TUNE_HELP                 19431
+#define IDS_KM_TUNE_RESET                19432
+#define IDS_KM_TUNE_LOOK                 19433
+#define IDS_KM_TUNE_WALK                 19434
+#define IDS_KM_TUNE_RADIUS               19435
+#define IDS_KM_TUNE_DRAG                 19436
+#define IDS_KM_TUNE_RANGE                19437
+#define IDS_KM_TUNE_SLANT                19438
+#define IDS_KM_TUNE_DURATION             19439
+#define IDS_KM_TUNE_SPRINT               19440
+#define IDS_KM_TUNE_OFF                  19441
+#define IDS_KM_PAD                       19442
+#define IDS_KM_PAD_LEFT                  19443
+#define IDS_KM_PAD_RIGHT                 19444
+#define IDS_KM_PAD_HELP                  19445
 
 // USB devices (gui/UsbDialog)
 #define IDC_USB_LIST                     4203

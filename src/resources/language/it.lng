@@ -604,6 +604,23 @@
 19426=Tieni premuto Ctrl o Shift mentre premi il tasto per una combinazione, come Ctrl+Q.
 19427=I tasti per su, sinistra, giù e destra sono facoltativi: premine quattro per aggiungerli. Usa la rotella per cambiarne la dimensione.
 19428=Il punto bianco regola l’inclinazione della telecamera per tutte le abilità ({}): adatta l’ovale al cerchio che il gioco disegna attorno al tuo eroe.
+19429=Regolazione
+19430=Regolazione: {}
+19431=Seleziona un controllo e apri Regolazione.
+19432=Ripristina cursori
+19433=Sensibilità della visuale
+19434=Velocità di camminata
+19435=Raggio del joystick
+19436=Trascinamento abilità
+19437=Portata abilità
+19438=Inclinazione visuale MOBA
+19439=Durata del tocco
+19440=Trascinamento corsa (Maiusc sinistro)
+19441=Disattivato
+19442=Gamepad
+19443=Levetta sinistra
+19444=Levetta destra
+19445=Sposta la levetta su quella tattile del gioco. Per associare un pulsante, seleziona un tocco e premi il pulsante del gamepad.
 
 # Android's Files app
 11081=File di Android…

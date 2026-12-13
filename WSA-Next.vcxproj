@@ -127,6 +127,7 @@
     <ClCompile Include="src\keymap\GameWindow.cpp" />
     <ClCompile Include="src\keymap\Mapper.cpp" />
     <ClCompile Include="src\keymap\Overlay.cpp" />
+    <ClCompile Include="src\keymap\Pad.cpp" />
     <ClCompile Include="src\keymap\Profile.cpp" />
     <ClCompile Include="src\keymap\Session.cpp" />
     <ClCompile Include="src\keymap\TouchLink.cpp" />
@@ -247,6 +248,7 @@
     <ClInclude Include="src\keymap\GameWindow.h" />
     <ClInclude Include="src\keymap\Mapper.h" />
     <ClInclude Include="src\keymap\Overlay.h" />
+    <ClInclude Include="src\keymap\Pad.h" />
     <ClInclude Include="src\keymap\Profile.h" />
     <ClInclude Include="src\keymap\Session.h" />
     <ClInclude Include="src\keymap\TouchLink.h" />

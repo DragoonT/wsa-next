@@ -604,6 +604,23 @@
 19426=Ctrl+Q gibi bir kombinasyon için tuşa basarken Ctrl veya Shift'i basılı tutun.
 19427=Yukarı, sol, aşağı ve sağ tuşları isteğe bağlıdır: eklemek için dördüne basın. Boyutu değiştirmek için kaydırın.
 19428=Beyaz nokta tüm yetenekler için kameranın eğimini ayarlar ({}): ovali, oyunun kahramanınızın çevresine çizdiği daireye uydurun.
+19429=İnce ayar
+19430=İnce ayar: {}
+19431=Bir kontrol seçin, ardından İnce ayar'ı açın.
+19432=Kaydırıcıları sıfırla
+19433=Kamera hassasiyeti
+19434=Yürüme hızı
+19435=Joystick yarıçapı
+19436=Beceri sürükleme mesafesi
+19437=Beceri menzili
+19438=MOBA kamera eğimi
+19439=Dokunma süresi
+19440=Koşu mesafesi (sol Shift)
+19441=Kapalı
+19442=Oyun kumandası
+19443=Sol çubuk
+19444=Sağ çubuk
+19445=Çubuğu oyunun dokunmatik çubuğunun üzerine koyun. Düğme atamak için bir dokunuş seçip kumandadaki düğmeye basın.
 
 # Android's Files app
 11081=Android dosyaları…

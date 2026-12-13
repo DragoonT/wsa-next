@@ -24,6 +24,7 @@
 // the press went to, whichever modifier was let go first.
 #pragma once
 #include <Windows.h>
+#include "keymap/Pad.h"
 #include "keymap/Profile.h"
 #include "keymap/TouchProtocol.h"
 #include <array>
@@ -41,6 +42,9 @@ public:
     // kShift, counting this key); true when the game must not see it. The toggle key turns the key
     // map on and off; while off, only the toggle key is taken.
     bool Button(unsigned key, bool down, unsigned mods = 0);
+    // The session tracks Left Shift separately from chord modifiers; this never takes the key.
+    void SprintHeld(bool held) noexcept { m_sprintHeld = held; }
+    void Gamepad(const PadState& state);
     // Mouse movement in physical pixels; used while Looking().
     void Move(int dx, int dy);
     // The free cursor's left button over the game: a finger where it points (`at` from 0 to 1
@@ -66,7 +70,7 @@ public:
     std::vector<Touch::Contact> Frame(const RECT& content, SIZE display);
     // A finger is down, or a change waits for a frame: frames must keep coming.
     bool Busy() const noexcept;
-    // The last frame put a finger down: its move must wait a whole display frame, so the game
+    // The last frame put a non-camera finger down: its move must wait a whole display frame, so the game
     // sees the touch begin where it should (a skill's button) before it moves.
     bool Began() const noexcept { return m_began; }
     // Lifts every finger in the next frames (the key map is turned off).
@@ -90,6 +94,7 @@ private:
     };
     static constexpr std::size_t kJoystick = 0, kLook = 1, kFirstTap = 2;
     static constexpr int kPointer = -2;  // the owner of the cursor's finger
+    static constexpr int kPadLeft = -3, kPadRight = -4;
 
     Finger* TapFinger(int control);
     Finger* FreeTapFinger();
@@ -106,6 +111,7 @@ private:
     Point Aim(const Control& skill, double width, double height) const noexcept;
 
     Profile m_profile;
+    PadState m_pad;
     std::array<Finger, Touch::kSlots> m_fingers{};
     std::vector<bool> m_controlHeld;  // per control: its key went down for it and is not up yet (auto-repeat is no new press)
     bool m_enabled = true;
@@ -114,6 +120,7 @@ private:
     bool m_camera = false;      // the look control's key turned the camera on
     bool m_cameraHeld = false;  // that key is down (its auto-repeat does not toggle again)
     bool m_up = false, m_left = false, m_down = false, m_right = false;
+    bool m_sprintHeld = false;
     double m_lookX = 0, m_lookY = 0;      // mouse motion the look finger has not made yet, physical pixels
     double m_lookAtX = 0, m_lookAtY = 0;  // the look finger's offset from its start, physical pixels
     bool m_lookEdge = false;              // it reached the edge of its reach: lift it in the next frame
@@ -123,7 +130,7 @@ private:
     Point m_walkTo;
     double m_walkX = 0, m_walkY = 0;      // the walk's direction (a unit vector in physical pixels)
     std::uint64_t m_walkUntil = 0;        // the walk after a release lasts until then (GetTickCount64); 0: none
-    bool m_began = false;                 // the last frame put a finger down
+    bool m_began = false;                 // the last frame put a non-camera finger down
 };
 
 }  // namespace WN::Keymap

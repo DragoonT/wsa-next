@@ -11,5 +11,7 @@ namespace WN::Keymap {
 
 // Runs on the calling thread until `stop`. Administrator (the Hyper-V socket to Android).
 void RunKeymapper(std::stop_token stop);
+// Repaint and remeasure any visible editor after the host reloads its language.
+void NotifyLanguageChanged(unsigned long threadId);
 
 }  // namespace WN::Keymap
