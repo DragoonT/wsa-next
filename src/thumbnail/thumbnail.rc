@@ -1,0 +1,36 @@
+// Resources of WsaApkThumb.dll: its version only. UTF-8 (code page 65001).
+#pragma code_page(65001)
+#include <winres.h>
+#include "version.h"
+
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION WSA_NEXT_VERSION
+ PRODUCTVERSION WSA_NEXT_VERSION
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Marek Wesołowski - wesmar"
+            VALUE "FileDescription", "WSA-Next thumbnails of Android app files"
+            VALUE "FileVersion", WSA_NEXT_VERSION_TEXT
+            VALUE "InternalName", "WsaApkThumb"
+            VALUE "LegalCopyright", "© 2026 Marek Wesołowski - wesmar"
+            VALUE "OriginalFilename", "WsaApkThumb.dll"
+            VALUE "ProductName", "WSA-Next"
+            VALUE "ProductVersion", WSA_NEXT_VERSION_TEXT
+            VALUE "Comments", "https://github.com/wesmar/wsa-next"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

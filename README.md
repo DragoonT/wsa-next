@@ -34,7 +34,8 @@ baseline with Android 15 ACK ports), while keeping Microsoft's Windows host and 
 
 New to WSA? These are the steps and the commands, as they are typed. Run `WSA-Next.msi` (or
 unpack `WSA-Next.zip`); it installs `WSA-Next.exe` and its 20 language files into
-`C:\Program Files\WSA-Next`, and `WSA-Next.exe` fetches the Android 15 images on its own.
+`C:\Program Files\WSA-Next` (Setup also shows Android app files in Explorer with their apps'
+icons), and `WSA-Next.exe` fetches the Android 15 images on its own.
 
 It needs 64-bit Windows 11, version 21H2 or newer: 26H2 is the current release it is tested on,
 and current Windows Insider builds work as well. Still on Windows 10 (version 2004 or newer)? A
@@ -580,6 +581,35 @@ key is refused by Android, which says so in the dialog. `install-apk` does the s
 command line (elevated it reaches Android without the host), and `apk-info` shows what a file
 holds without installing it.
 
+#### App icons in Explorer
+
+Setup also registers a thumbnail handler, `WsaApkThumb.dll`, so every `.apk`, `.apks`, `.apkm` and
+`.xapk` file shows its own app's icon in Explorer before it is installed (#199, #200). Use
+**Medium icons** or bigger, **Tiles** or **Content**: in **Small icons**, **List** and **Details**
+Explorer draws the file type's icon for every file, as it does for photos and videos.
+
+The icon is drawn the way Android draws it, from the files in the package, with nothing sent
+anywhere:
+
+- the manifest's `android:icon` (or `android:roundIcon` when there is no other), looked up in
+  `resources.arsc` for the best configuration: `anydpi` adaptive icons first, then the highest
+  density, the default language and the day theme;
+- adaptive icons: background and foreground layers 1.5 times the icon, the middle 72/108 shown,
+  cut by AOSP's own icon mask (`config_icon_mask`, a square with 8 % corners: the shape WSA uses
+  for its Start menu tiles); older raster icons are shown whole, as WSA shows them;
+- vector drawables (paths, groups, clip paths, gradients, `@android:color/...` values), shapes,
+  layer lists, insets and bitmaps, rendered with Direct2D; PNG, JPEG and WebP through WIC (WebP
+  needs Microsoft's WebP Image Extensions, part of Windows 11);
+- split packages: the base APK; `.xapk`: its `icon.png` when the APK has no usable icon.
+
+Explorer runs the handler in an isolated process (`dllhost.exe`), so a damaged file can't take
+Explorer down, and keeps each icon in its thumbnail cache, so a file is read once. The parser
+takes any file from the internet: every offset and size is checked, an entry is unpacked only up
+to fixed limits (16 MB a drawable, 64 MB for `resources.arsc`), and a drawing that uses something
+it doesn't know falls back to the next candidate instead of showing half an icon. When Setup
+updates or removes WSA-Next it ends those `dllhost.exe` processes first (only the ones holding
+the handler), so no restart is needed.
+
 ### Files and drives in both directions
 
 Three ways, all in **Android › Files and drives**. They go over vsock or virtiofs whatever WSA's
@@ -676,6 +706,18 @@ patch: native buffers use the allocator's plane layout, and the output port can 
 the coded size without restarting the decoder and losing the first picture at the new size.
 Packaging checks the supported binaries and preserves the library's SELinux label. ARM64
 does not use this OMX service.
+
+A video whose size changes in the middle of the stream, or that does not match the size the app
+configured, kept only part of its picture: a 720x1280 stream turning into 1280x720 was squeezed
+into the left 720 columns and the rest of the frame stayed green (#189). The decoder itself was
+right; the fault was on the Windows side. Microsoft's `WSACodecs.dll` draws each decoded frame
+into Android's buffer with the Media Foundation video processor, and the output type it gives
+that processor keeps the aperture of the size the app first asked for. On a size change only
+the frame size is replaced, so the processor clips its target to the old aperture. The Windows
+part of WSA-Next's releases now carries that DLL with the new output type taking the decoder's
+own display area (`android/tools/patch-wsacodecs.py`, x64, checked by SHA-256 before and after).
+This covers H.264, HEVC and VP9 alike, up, down and rotated, also at 1920x1080 with its
+1088-line coded height; a steady video is drawn exactly as before.
 
 ### Keys and mouse in games (keymapper)
 
@@ -1161,7 +1203,8 @@ or `services.jar`.
 ```
 src/                          WSA-Next.exe, the Windows installer (C++23, see below)
   resources/language/         translations (*.lng); the build copies them to bin\language
-build.ps1                     builds WSA-Next.exe (/W4 /WX /sdl /guard:cf, CET, /Brepro)
+  thumbnail/                  WsaApkThumb.dll, Explorer's app icons for Android app files
+build.ps1                     builds WSA-Next.exe and WsaApkThumb.dll (/W4 /WX /sdl /guard:cf, CET, /Brepro)
 build_msi.ps1                 builds WSA-Next.msi (20-language Setup Wizard) and WSA-Next.zip
 installer/msi-strings.json    localized strings for the 20-language Windows Installer wizard
 third_party/zstd/             zstd decoder (BSD), from AOSP's external/zstd
@@ -1214,6 +1257,7 @@ android/                      everything that builds the Android images
     patch-wsldevicehost.py    WSA's device host no longer ends itself on a virtiofs request it
                               cannot read, which took Android's network down with it
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
+    patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189)
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -1388,6 +1432,7 @@ where possible.
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
+| `frameworks/av` 0003 ACodec: stage hardware video for apps drawing with Vulkan on Dozen, with `frameworks/native` 0009 | Stick War's menus and loading screens turned green when it drew with Vulkan on Dozen (#205): the game decodes its videos with Microsoft's hardware decoder into a texture it samples itself, and the frame the decoder writes into a native D3D11 texture reached Vulkan as zeros. In a process that created a Dozen device (0009: libvulkan notes it in `GraphicsEnv`, only on `wsa_x86_64`), a non-protected video going to a surface the app samples, not to a window SurfaceFlinger composes, now keeps the hardware decoder but takes its linear output, and ACodec's own per-frame renderer copies each frame into the app's buffer. Windows, protected video and apps on OpenGL ES keep the native path. |
 | `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 
 ## Device configuration notes

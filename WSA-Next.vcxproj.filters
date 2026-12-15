@@ -41,6 +41,8 @@
     <ClCompile Include="src\core\Backup.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\apk\Zip.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppManifest.cpp"><Filter>Android apps</Filter></ClCompile>
+    <ClCompile Include="src\apk\BinaryXml.cpp"><Filter>Android apps</Filter></ClCompile>
+    <ClCompile Include="src\apk\Resources.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\Bundle.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppsInWindows.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\Transfer.cpp"><Filter>Android apps</Filter></ClCompile>
@@ -90,6 +92,8 @@
     <ClInclude Include="src\core\Backup.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\apk\Zip.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppManifest.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\apk\BinaryXml.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\apk\Resources.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\Bundle.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppsInWindows.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\Transfer.h"><Filter>Android apps</Filter></ClInclude>
@@ -105,6 +109,7 @@
     <ClInclude Include="src\install\Unpack.h"><Filter>Install</Filter></ClInclude>
     <ClInclude Include="src\net\Downloader.h"><Filter>Network</Filter></ClInclude>
     <ClInclude Include="src\resources\resource.h"><Filter>Resources</Filter></ClInclude>
+    <ClInclude Include="src\resources\version.h"><Filter>Resources</Filter></ClInclude>
     <ClInclude Include="src\support\Browser.h"><Filter>Support</Filter></ClInclude>
     <ClInclude Include="src\support\Common.h"><Filter>Support</Filter></ClInclude>
     <ClInclude Include="src\support\Config.h"><Filter>Support</Filter></ClInclude>

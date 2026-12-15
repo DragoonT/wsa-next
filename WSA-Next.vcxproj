@@ -160,6 +160,8 @@
     <ClCompile Include="src\core\Backup.cpp" />
     <ClCompile Include="src\apk\Zip.cpp" />
     <ClCompile Include="src\apk\AppManifest.cpp" />
+    <ClCompile Include="src\apk\BinaryXml.cpp" />
+    <ClCompile Include="src\apk\Resources.cpp" />
     <ClCompile Include="src\apk\Bundle.cpp" />
     <ClCompile Include="src\apk\AppsInWindows.cpp" />
     <ClCompile Include="src\apk\Transfer.cpp" />
@@ -280,6 +282,9 @@
     <ClInclude Include="src\core\Backup.h" />
     <ClInclude Include="src\apk\Zip.h" />
     <ClInclude Include="src\apk\AppManifest.h" />
+    <ClInclude Include="src\apk\BinaryXml.h" />
+    <ClInclude Include="src\apk\Resources.h" />
+    <ClInclude Include="src\resources\version.h" />
     <ClInclude Include="src\apk\Bundle.h" />
     <ClInclude Include="src\apk\AppsInWindows.h" />
     <ClInclude Include="src\apk\Transfer.h" />

@@ -1,0 +1,6 @@
+; WSA-Next © 2026 Marek Wesołowski - wesmar
+; The COM entry points of WsaApkThumb.dll (src/thumbnail/Provider.cpp).
+LIBRARY WsaApkThumb
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

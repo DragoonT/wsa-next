@@ -5,4 +5,5 @@
     <Platform Name="x64" />
   </Configurations>
   <Project Path="WSA-Next.vcxproj" Id="f8604f98-93cf-499d-924c-72cc9370e5c3" />
+  <Project Path="WsaApkThumb.vcxproj" Id="5b0e7c3a-2f64-4c1d-9a8e-7d3b6e1f0a42" />
 </Solution>

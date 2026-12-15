@@ -23,17 +23,24 @@
         started again after an update, and removing WSA-Next runs "WSA-Next.exe uninstall" first,
         so the Windows Subsystem for Android, its disks, its registration and the host's logon
         task go too (WSA-Next.exe elevates itself for that when needed);
+      * Android apps (.apk, .apks, .apkm, .xapk) open with WSA-Next, and Explorer shows each one
+        with the app's own icon: WsaApkThumb.dll, a thumbnail handler Explorer runs in its isolated
+        surrogate (dllhost.exe); the surrogates that hold it end before files change;
       * major upgrades (one UpgradeCode, component IDs derived from the file names), no downgrade,
         an Apps & Features entry with the icon and the project's links.
+
+    WSA-Next.zip has WSA-Next.exe and its language files: the app icons in Explorer need Setup,
+    which registers the thumbnail handler.
 
 .PARAMETER SignScript
     Signs WSA-Next.msi with the publisher's certificate (a private script, not in this repository).
 
 .PARAMETER AllowUnsigned
-    Test builds: accept an unsigned bin\WSA-Next.exe. Official packages carry a signed executable.
+    Test builds: accept an unsigned bin\WSA-Next.exe and bin\WsaApkThumb.dll. Official packages
+    carry signed binaries.
 
 .EXAMPLE
-    .\build.ps1; <sign bin\WSA-Next.exe>; .\build_msi.ps1 -SignScript C:\path\to\sign.ps1
+    .\build.ps1; <sign bin\WSA-Next.exe and bin\WsaApkThumb.dll>; .\build_msi.ps1 -SignScript C:\path\to\sign.ps1
 #>
 [CmdletBinding()]
 param(
@@ -49,6 +56,7 @@ $root = $PSScriptRoot
 $arm64 = $Platform -eq 'ARM64'
 $bin = if ($arm64) { Join-Path $root 'bin\arm64' } else { Join-Path $root 'bin' }
 $exePath = Join-Path $bin 'WSA-Next.exe'
+$thumbPath = Join-Path $bin 'WsaApkThumb.dll'
 $langDir = Join-Path $bin 'language'
 $iconPath = Join-Path $root 'src\resources\icon.ico'
 $licensePath = Join-Path $root 'LICENSE.md'
@@ -65,17 +73,23 @@ $machine = if ($arm64) { 0xAA64 } else { 0x8664 }
 $upgradeCode = '{8F4A9E21-6C3D-4B7A-9E12-5D8A1C3F4E90}'
 
 # --- Inputs -------------------------------------------------------------------------------------
-foreach ($p in $exePath, $iconPath, $licensePath, $stringsPath) {
+foreach ($p in $exePath, $thumbPath, $iconPath, $licensePath, $stringsPath) {
     if (-not (Test-Path -LiteralPath $p)) { throw "Missing: $p (run .\build.ps1 first for bin\)." }
 }
-$bytes = [IO.File]::ReadAllBytes($exePath)
-$pe = [BitConverter]::ToInt32($bytes, 0x3C)
-if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine) { throw "$exePath is not an $Platform executable." }
-$exeSignature = Get-AuthenticodeSignature -LiteralPath $exePath
-if ($exeSignature.Status -ne 'Valid' -and -not $AllowUnsigned) {
-    throw "$exePath is not signed ($($exeSignature.Status)). Sign it first, or pass -AllowUnsigned for a test build."
+# Both binaries: built for this platform, signed (or a test build), one version.
+foreach ($p in $exePath, $thumbPath) {
+    $bytes = [IO.File]::ReadAllBytes($p)
+    $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+    if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine) { throw "$p is not an $Platform binary." }
+    $status = (Get-AuthenticodeSignature -LiteralPath $p).Status
+    if ($status -ne 'Valid' -and -not $AllowUnsigned) {
+        throw "$p is not signed ($status). Sign it first, or pass -AllowUnsigned for a test build."
+    }
 }
+$exeSignature = Get-AuthenticodeSignature -LiteralPath $exePath
 $fileVersion = [version](Get-Item -LiteralPath $exePath).VersionInfo.FileVersion
+$thumbVersion = [version](Get-Item -LiteralPath $thumbPath).VersionInfo.FileVersion
+if ($thumbVersion -ne $fileVersion) { throw "WsaApkThumb.dll $thumbVersion and WSA-Next.exe $fileVersion differ: build both with .\build.ps1." }
 $productVersion = '{0}.{1}.{2}' -f $fileVersion.Major, $fileVersion.Minor, $fileVersion.Build  # MSI compares three fields
 $lngFiles = @(Get-ChildItem -LiteralPath $langDir -Filter '*.lng' -File -ErrorAction SilentlyContinue | Sort-Object Name)
 $text = Get-Content -LiteralPath $stringsPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
@@ -171,9 +185,10 @@ function ForCodePage([string]$value, [int]$codePage, $replace, [string]$what) {
 $stage = Join-Path ([IO.Path]::GetTempPath()) "wsa-next-msi-$PID"
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
-    # Files: WSA-Next.exe and every language file, one component each (its key path).
+    # Files: WSA-Next.exe, the thumbnail handler and every language file, one component each (its key path).
     $files = [Collections.Generic.List[object]]::new()
     $files.Add([pscustomobject]@{ Key = 'WsaNextExe'; Component = 'CompExe'; Directory = 'INSTALLDIR'; Name = 'WSA-Next.exe'; Source = $exePath; Version = $fileVersion.ToString() })
+    $files.Add([pscustomobject]@{ Key = 'WsaApkThumbDll'; Component = 'CompThumbnails'; Directory = 'INSTALLDIR'; Name = 'WsaApkThumb.dll'; Source = $thumbPath; Version = $thumbVersion.ToString() })
     foreach ($lng in $lngFiles) {
         $id = ($lng.BaseName -replace '[^A-Za-z0-9]', '_')
         $files.Add([pscustomobject]@{ Key = "Lng_$id"; Component = "CompLng_$id"; Directory = 'LANGDIR'; Name = $lng.Name; Source = $lng.FullName; Version = $null })
@@ -360,6 +375,27 @@ try {
         $typeRows += , @("RegExtCap_$ext", "$capabilities\FileAssociations", ".$ext", $progId)
     }
     foreach ($r in $typeRows) { Insert $db 'Registry' $registryColumns @($r[0], 2, $r[1], $r[2], $r[3], 'CompFileTypes') }
+    # Explorer shows each Android app with its own icon: WsaApkThumb.dll is an IThumbnailProvider
+    # (in-process COM server, run by Explorer in its isolated surrogate), registered under each
+    # extension, so it serves the files whichever app opens them. On WSA-Next's own file type the
+    # thumbnail carries no overlay (it is the app's icon) and has the smallest cutoff, 16 x 16
+    # (ThumbnailCutoff 1, as Windows sets for videos); the small icons, list and details views still
+    # draw the type icon, as for photos and videos. In the DLL's component: they come and go with it.
+    # The CLSID is fixed in src\thumbnail\Provider.cpp; never change it.
+    $thumbClsid = '{CA11E3D6-E5D2-4BE0-9016-48CC0FAC7624}'
+    $thumbName = 'WSA-Next thumbnails of Android apps'
+    $thumbRows = @(
+        @('RegThumbClass', "Software\Classes\CLSID\$thumbClsid", $null, $thumbName),
+        @('RegThumbServer', "Software\Classes\CLSID\$thumbClsid\InprocServer32", $null, '[#WsaApkThumbDll]'),
+        @('RegThumbThreading', "Software\Classes\CLSID\$thumbClsid\InprocServer32", 'ThreadingModel', 'Apartment'),
+        @('RegThumbApproved', 'Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved', $thumbClsid, $thumbName),
+        @('RegThumbOverlay', "Software\Classes\$progId", 'TypeOverlay', $null),
+        @('RegThumbCutoff', "Software\Classes\$progId", 'ThumbnailCutoff', '#1')
+    )
+    foreach ($ext in 'apk', 'apks', 'apkm', 'xapk') {
+        $thumbRows += , @("RegThumb_$ext", "Software\Classes\.$ext\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}", $null, $thumbClsid)
+    }
+    foreach ($r in $thumbRows) { Insert $db 'Registry' $registryColumns @($r[0], 2, $r[1], $r[2], $r[3], 'CompThumbnails') }
 
     $shortcutColumns = @('Shortcut', 'Directory_', 'Name', 'Component_', 'Target', 'Arguments', 'Description', 'Hotkey', 'Icon_', 'IconIndex', 'ShowCmd', 'WkDir')
     Insert $db 'Shortcut' $shortcutColumns @('StartMenuShortcut', 'ProgramMenuFolder', 'WSA-Next', 'CompStartMenu', '[#WsaNextExe]', $null, $en.ShortcutDesc, $null, 'WsaNextIcon.ico', 0, 1, 'INSTALLDIR')
@@ -404,6 +440,11 @@ try {
     # After an install, repair or update: the host's logon task (made by WSA-Next) starts it again.
     Insert $db 'CustomAction' $caColumns @('StartHost', (34 + 64 + 512 + 1024 + 2048), 'INSTALLDIR', '"[System64Folder]schtasks.exe" /Run /TN "WSA-Next"', $null)
     Insert $db 'CustomAction' $caColumns @('LaunchApp', (34 + 192), 'INSTALLDIR', '"[INSTALLDIR]WSA-Next.exe"', $null)
+    # Explorer reads the file types again (the thumbnail handler came or went): as the user (no
+    # 2048), in the user's session, once the registry is written - or removed, while WSA-Next.exe is
+    # still there.
+    Insert $db 'CustomAction' $caColumns @('AssociationsChanged', (34 + 64 + 1024), 'INSTALLDIR', '"[INSTALLDIR]WSA-Next.exe" msi associations-changed', $null)
+    Insert $db 'CustomAction' $caColumns @('AssociationsRemoved', (34 + 64 + 1024), 'INSTALLDIR', '"[INSTALLDIR]WSA-Next.exe" msi associations-changed', $null)
     # What the progress page says while they run.
     $actionTexts = [ordered]@{ StopHosts = 'ActionStopHosts'; RemoveWsaNext = 'ActionRemoveWsa'; RemoveWsaNextAll = 'ActionRemoveWsa' }
     foreach ($kv in $actionTexts.GetEnumerator()) { Insert $db 'ActionText' @('Action', 'Description', 'Template') @($kv.Key, $en[$kv.Value], $null) }
@@ -420,8 +461,10 @@ try {
         @('RemoveWsaNext', "$removing AND NOT REMOVEDATA", 1520),
         @('RemoveWsaNextAll', "$removing AND REMOVEDATA", 1521),
         @('ProcessComponents', $null, 1600), @('UnpublishFeatures', $null, 1800), @('RemoveRegistryValues', $null, 2600),
-        @('RemoveShortcuts', $null, 3200), @('RemoveFiles', $null, 3500), @('RemoveFolders', $null, 3600), @('CreateFolders', $null, 3700),
+        @('RemoveShortcuts', $null, 3200), @('AssociationsRemoved', 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE', 3400),
+        @('RemoveFiles', $null, 3500), @('RemoveFolders', $null, 3600), @('CreateFolders', $null, 3700),
         @('InstallFiles', $null, 4000), @('CreateShortcuts', $null, 4500), @('WriteRegistryValues', $null, 5000),
+        @('AssociationsChanged', 'NOT REMOVE~="ALL"', 5010),
         @('RegisterUser', $null, 6000), @('RegisterProduct', $null, 6100), @('PublishFeatures', $null, 6300), @('PublishProduct', $null, 6400),
         @('StartHost', 'NOT REMOVE~="ALL"', 6590), @('InstallFinalize', $null, 6600)
     )

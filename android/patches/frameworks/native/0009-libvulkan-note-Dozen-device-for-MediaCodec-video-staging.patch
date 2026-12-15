@@ -1,0 +1,65 @@
+diff --git a/libs/graphicsenv/GraphicsEnv.cpp b/libs/graphicsenv/GraphicsEnv.cpp
+index a8d5fe7..6f81ddd 100644
+--- a/libs/graphicsenv/GraphicsEnv.cpp
++++ b/libs/graphicsenv/GraphicsEnv.cpp
+@@ -70,6 +70,8 @@ static bool isVndkEnabled() {
+ }
+ } // namespace
+ 
++#include <atomic>
++
+ namespace android {
+ 
+ enum NativeLibrary {
+@@ -206,6 +208,16 @@ static sp<IGpuService> getGpuService() {
+     return env;
+ }
+ 
++static std::atomic<bool> gWsaDozenDevice{false};
++
++void GraphicsEnv::noteWsaDozenDevice() {
++    gWsaDozenDevice.store(true, std::memory_order_relaxed);
++}
++
++bool GraphicsEnv::hasWsaDozenDevice() const {
++    return gWsaDozenDevice.load(std::memory_order_relaxed);
++}
++
+ bool GraphicsEnv::isDebuggable() {
+     // This flag determines if the application is marked debuggable
+     bool appDebuggable = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) > 0;
+diff --git a/libs/graphicsenv/include/graphicsenv/GraphicsEnv.h b/libs/graphicsenv/include/graphicsenv/GraphicsEnv.h
+index b0ab0b9..833425d 100644
+--- a/libs/graphicsenv/include/graphicsenv/GraphicsEnv.h
++++ b/libs/graphicsenv/include/graphicsenv/GraphicsEnv.h
+@@ -92,6 +92,11 @@ public:
+     // Add the engine name passed in VkApplicationInfo during CreateInstance
+     void addVulkanEngineName(const char* engineName);
+ 
++    // Process-local: the WSA host Vulkan driver and Latte's native video textures do not share
++    // storage. MediaCodec can use its regular byte-buffer renderer for app-sampled surfaces.
++    void noteWsaDozenDevice();
++    bool hasWsaDozenDevice() const;
++
+     /*
+      * Api for Vk/GL layer injection.  Presently, drivers enable certain
+      * profiling features when prctl(PR_GET_DUMPABLE) returns true.
+diff --git a/vulkan/libvulkan/driver.cpp b/vulkan/libvulkan/driver.cpp
+index cd0df16..39de8c3 100644
+--- a/vulkan/libvulkan/driver.cpp
++++ b/vulkan/libvulkan/driver.cpp
+@@ -1547,6 +1547,14 @@ VkResult CreateDevice(VkPhysicalDevice physicalDevice,
+ 
+     *pDevice = dev;
+ 
++    // Only the WSA x64 image uses the Latte hardware video codecs. A successful Dozen device
++    // creation, rather than a Vulkan library load or GPU enumeration, opts this process in.
++    constexpr char kDozenName[] = "Microsoft Direct3D12 (";
++    if (strncmp(properties.deviceName, kDozenName, sizeof(kDozenName) - 1) == 0 &&
++        android::base::GetProperty("ro.product.device", "") == "wsa_x86_64") {
++        android::GraphicsEnv::getInstance().noteWsaDozenDevice();
++    }
++
+     // TODO(b/259516419) avoid getting stats from hwui
+     const bool reportStats = true;
+     if (reportStats) {

@@ -1,7 +1,8 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 #Requires -Version 7.0
-# Builds WSA-Next.vcxproj - GUI and command line in one executable, C++23 - for x64 (bin\), or for
-# Windows on ARM with -Platform ARM64 (bin\arm64\). Releases are x64 unless ARM64 is asked for.
+# Builds WSA-Next.vcxproj - GUI and command line in one executable, C++23 - and WsaApkThumb.vcxproj -
+# Explorer's thumbnails of Android app files - for x64 (bin\), or for Windows on ARM with
+# -Platform ARM64 (bin\arm64\). Releases are x64 unless ARM64 is asked for.
 #
 # Nothing is hard-coded: the toolchain is chosen by evidence on this machine.
 #   * Visual Studio: every instance vswhere reports (-all -products *: SQL Server Management Studio is
@@ -23,13 +24,14 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $project = Join-Path $PSScriptRoot 'WSA-Next.vcxproj'
+$projects = @($project, (Join-Path $PSScriptRoot 'WsaApkThumb.vcxproj'))
 $target = $Platform.ToLowerInvariant()  # x64, arm64: MSVC bin\Host*\<target>, SDK Lib\um\<target>
 $bin = if ($Platform -eq 'ARM64') { Join-Path $PSScriptRoot 'bin\arm64' } else { Join-Path $PSScriptRoot 'bin' }
 $obj = Join-Path $PSScriptRoot "obj\$Platform"
 
 if ($Clean) {
     Remove-Item -LiteralPath $obj -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $bin 'WSA-Next*'), (Join-Path $bin 'build-receipt.json') -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $bin 'WSA-Next*'), (Join-Path $bin 'WsaApkThumb*'), (Join-Path $bin 'build-receipt.json') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $bin 'language') -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Cleaned obj\$Platform\ and the build output in $([IO.Path]::GetRelativePath($PSScriptRoot, $bin))\." -ForegroundColor Green
     return
@@ -37,7 +39,7 @@ if ($Clean) {
 
 function Get-Inputs {
     $paths = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'third_party') -Recurse -File | Select-Object -ExpandProperty FullName)
-    $paths += $project, "$project.filters", $PSCommandPath
+    $paths += @($projects) + @($projects | ForEach-Object { "$_.filters" } | Where-Object { Test-Path -LiteralPath $_ }) + $PSCommandPath
     # The NFC controller supplies both the Windows bridge and Android's idle HAL.
     $nfc = Join-Path $PSScriptRoot 'android/device/wsa/wsa_x86_64/nfc'
     $paths += (Join-Path $nfc 'NciController.cpp'), (Join-Path $nfc 'NciController.h')
@@ -94,21 +96,23 @@ Write-Host "MSVC $($toolchain.msvc)  |  Windows SDK $($sdk.Name)  |  toolset $to
 
 # --- Build ------------------------------------------------------------------------
 $inputs = Get-Inputs
-$arguments = @(
-    $project, "/p:Configuration=$Configuration", "/p:Platform=$Platform", "/p:PlatformToolset=$toolset",
-    "/p:VCToolsVersion=$($toolchain.msvc)", "/p:WindowsTargetPlatformVersion=$($sdk.Name)",
-    "/p:PreferredToolArchitecture=$($toolchain.host)",
-    "/t:$(if ($Rebuild) { 'Rebuild' } else { 'Build' })", '/m', '/nologo', '/v:minimal', '/clp:Summary'
-)
-& $toolchain.msbuild @arguments
-if ($LASTEXITCODE) { throw "Build failed ($LASTEXITCODE)." }
+foreach ($p in $projects) {
+    $arguments = @(
+        $p, "/p:Configuration=$Configuration", "/p:Platform=$Platform", "/p:PlatformToolset=$toolset",
+        "/p:VCToolsVersion=$($toolchain.msvc)", "/p:WindowsTargetPlatformVersion=$($sdk.Name)",
+        "/p:PreferredToolArchitecture=$($toolchain.host)",
+        "/t:$(if ($Rebuild) { 'Rebuild' } else { 'Build' })", '/m', '/nologo', '/v:minimal', '/clp:Summary'
+    )
+    & $toolchain.msbuild @arguments
+    if ($LASTEXITCODE) { throw "Build of $(Split-Path -Leaf $p) failed ($LASTEXITCODE)." }
+}
 if ((ConvertTo-Json $inputs -Compress) -ne (ConvertTo-Json (Get-Inputs) -Compress)) {
     throw 'Sources changed while compiling - build again.'
 }
 
 # --- Result -----------------------------------------------------------------------
-$name = if ($Configuration -eq 'Debug') { 'WSA-Next_debug.exe' } else { 'WSA-Next.exe' }
-$outputs = @(Get-Item -LiteralPath (Join-Path $bin $name)) + @(Get-ChildItem -LiteralPath (Join-Path $bin 'language') -Filter *.lng -ErrorAction SilentlyContinue)
+$names = if ($Configuration -eq 'Debug') { 'WSA-Next_debug.exe', 'WsaApkThumb_debug.dll' } else { 'WSA-Next.exe', 'WsaApkThumb.dll' }
+$outputs = @($names | ForEach-Object { Get-Item -LiteralPath (Join-Path $bin $_) }) + @(Get-ChildItem -LiteralPath (Join-Path $bin 'language') -Filter *.lng -ErrorAction SilentlyContinue)
 $outputs = @($outputs | ForEach-Object {
     [pscustomobject]@{ path = [IO.Path]::GetRelativePath($bin, $_.FullName); length = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash }
 })

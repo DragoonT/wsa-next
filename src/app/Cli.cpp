@@ -1086,9 +1086,9 @@ std::vector<HelpRow> HelpRows() {
         heading(L"Translations and Setup"),
         command(L"lng-export <file>", L"write the English strings (start of a translation)"),
         command(L"lng-check [file]", L"coverage and placeholder check of language files"),
-        command(L"msi stop-hosts | msi uninstall <SID> [--all]",
-                L"used by WSA-Next Setup (LocalSystem): stop the background host in every session; remove WSA-Next as the "
-                L"user who removes Setup, without a second UAC prompt"),
+        command(L"msi stop-hosts | msi uninstall <SID> [--all] | msi associations-changed",
+                L"used by WSA-Next Setup: stop the background host in every session and release the thumbnail handler; remove "
+                L"WSA-Next as the user who removes Setup, without a second UAC prompt; tell Explorer the file types changed"),
 
         heading(L"Options"),
         command(L"--source <s>", L"local (http://localhost/wsa-next), mirror (kvc.pl), github, or the URL of a manifest.json"),

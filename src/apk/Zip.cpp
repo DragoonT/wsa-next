@@ -40,12 +40,21 @@ Result<Zip> Zip::Open(const std::filesystem::path& file) {
     return zip;
 }
 
+Result<Zip> Zip::Open(Reader reader, std::uint64_t length) {
+    Zip zip;
+    zip.m_reader = std::make_shared<Reader>(std::move(reader));
+    zip.m_length = length;
+    if (auto r = zip.Load(); !r) return std::unexpected(r.error());
+    return zip;
+}
+
 Result<Zip> Zip::OpenInside(const Zip& outer, const ZipEntry& entry) {
     Zip zip;
     if (entry.method == 0) {
         auto offset = outer.DataOffset(entry);
         if (!offset) return std::unexpected(offset.error());
         zip.m_file = outer.m_file;
+        zip.m_reader = outer.m_reader;
         zip.m_memory = outer.m_memory;
         zip.m_base = outer.m_base + *offset;
         zip.m_length = entry.size;
@@ -67,6 +76,10 @@ const ZipEntry* Zip::Find(std::string_view name) const noexcept {
 
 Result<> Zip::ReadAt(std::uint64_t offset, void* data, std::size_t size) const {
     if (offset > m_length || size > m_length - offset) return Fail(Damaged());
+    if (m_reader && !m_memory) {
+        if (!(*m_reader)(m_base + offset, data, size)) return Fail(Damaged());
+        return {};
+    }
     if (m_file && !m_memory) {
         auto* out = static_cast<std::uint8_t*>(data);
         std::uint64_t at = m_base + offset;

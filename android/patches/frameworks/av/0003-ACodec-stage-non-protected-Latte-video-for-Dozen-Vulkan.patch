@@ -1,0 +1,88 @@
+diff --git a/media/libstagefright/ACodec.cpp b/media/libstagefright/ACodec.cpp
+index 8ff7d92..621b03e 100644
+--- a/media/libstagefright/ACodec.cpp
++++ b/media/libstagefright/ACodec.cpp
+@@ -30,6 +30,7 @@
+ #include <android/hardware/media/omx/1.0/IGraphicBufferSource.h>
+ 
+ #include <gui/Surface.h>
++#include <graphicsenv/GraphicsEnv.h>
+ 
+ #include <media/stagefright/ACodec.h>
+ 
+@@ -1976,6 +1977,7 @@ status_t ACodec::configureCodec(
+     sp<RefBase> obj;
+     bool haveNativeWindow = msg->findObject("native-window", &obj)
+             && obj != NULL && mIsVideo && !encoder;
++    bool wsaStagedVideo = false;
+     mUsingNativeWindow = haveNativeWindow;
+     if (mIsVideo && !encoder) {
+         inputFormat->setInt32("adaptive-playback", false);
+@@ -2082,8 +2084,38 @@ status_t ACodec::configureCodec(
+                 return err;
+             }
+ 
+-            err = setPortMode(kPortIndexOutput, IOMX::kPortModeDynamicANWBuffer);
+-            if (err != OK) {
++            // Latte's hardware decoder writes into a native D3D11 texture that the WSA
++            // Vulkan driver cannot sample directly. Keep the hardware decoder but use its
++            // linear output and the existing per-frame renderer for Vulkan app textures.
++            // Windows shown by SurfaceFlinger and protected content keep the native path.
++            if (mComponentName.startsWith("OMX.android.latte.") &&
++                !(mFlags & (kFlagIsSecure | kFlagIsGrallocUsageProtected)) &&
++                GraphicsEnv::getInstance().hasWsaDozenDevice()) {
++                int consumerUsage = 0;
++                int composer = 1;
++                if (nativeWindow->query(nativeWindow.get(), NATIVE_WINDOW_CONSUMER_USAGE_BITS,
++                                        &consumerUsage) == OK &&
++                    (consumerUsage & GRALLOC_USAGE_HW_TEXTURE) &&
++                    !(consumerUsage & GRALLOC_USAGE_PROTECTED) &&
++                    nativeWindow->query(nativeWindow.get(), NATIVE_WINDOW_QUEUES_TO_WINDOW_COMPOSER,
++                                        &composer) == OK &&
++                    !composer) {
++                    wsaStagedVideo =
++                            setPortMode(kPortIndexOutput, IOMX::kPortModePresetByteBuffer) == OK;
++                    if (wsaStagedVideo) {
++                        ALOGI("[%s] Presenting WSA Vulkan video from linear decoder output",
++                              mComponentName.c_str());
++                    }
++                }
++            }
++
++            if (!wsaStagedVideo) {
++                err = setPortMode(kPortIndexOutput, IOMX::kPortModeDynamicANWBuffer);
++            }
++            if (wsaStagedVideo) {
++                // Byte-buffer output is already configured and adaptive playback is off.
++                err = OK;
++            } else if (err != OK) {
+                 // if adaptive playback has been requested, try JB fallback
+                 // NOTE: THIS FALLBACK MECHANISM WILL BE REMOVED DUE TO ITS
+                 // LARGE MEMORY REQUIREMENT
+@@ -2170,10 +2202,12 @@ status_t ACodec::configureCodec(
+                 requiresSwRenderer = true;
+             }
+ 
+-            if (mComponentName.startsWith("OMX.google.") || requiresSwRenderer) {
++            if (wsaStagedVideo || mComponentName.startsWith("OMX.google.") || requiresSwRenderer) {
+                 usingSwRenderer = true;
+                 haveNativeWindow = false;
+-                (void)setPortMode(kPortIndexOutput, IOMX::kPortModePresetByteBuffer);
++                if (!wsaStagedVideo) {
++                    (void)setPortMode(kPortIndexOutput, IOMX::kPortModePresetByteBuffer);
++                }
+             } else if (!storingMetadataInDecodedBuffers()) {
+                 err = setPortMode(kPortIndexOutput, IOMX::kPortModePresetANWBuffer);
+                 if (err != OK) {
+diff --git a/media/libstagefright/Android.bp b/media/libstagefright/Android.bp
+index 92ac451..da9a1e0 100644
+--- a/media/libstagefright/Android.bp
++++ b/media/libstagefright/Android.bp
+@@ -298,6 +298,7 @@ cc_library {
+         "libdatasource",
+         "libdl",
+         "libdl_android",
++        "libgraphicsenv",
+         "libgui",
+         "libhidlallocatorutils",
+         "libhidlbase",

@@ -28,8 +28,13 @@ inline constexpr std::uint64_t kMaxInflated = 1ULL << 30;
 
 class Zip {
 public:
+    // Reads `size` bytes at `offset` of an archive that is not a file of its own (the stream the
+    // thumbnail handler gets); false when it cannot.
+    using Reader = std::function<bool(std::uint64_t offset, void* data, std::size_t size)>;
+
     // A file (an APK, .apks, .xapk), or an archive stored in an entry of one (an APK inside an .xapk).
     static Result<Zip> Open(const std::filesystem::path& file);
+    static Result<Zip> Open(Reader reader, std::uint64_t length);
     static Result<Zip> OpenInside(const Zip& outer, const ZipEntry& entry);
 
     [[nodiscard]] const std::vector<ZipEntry>& Entries() const noexcept { return m_entries; }
@@ -48,6 +53,7 @@ private:
     Result<std::uint64_t> DataOffset(const ZipEntry& entry) const;
 
     std::shared_ptr<FileHandle> m_file;                    // the file, or
+    std::shared_ptr<Reader> m_reader;                      // what reads the archive, or
     std::shared_ptr<std::vector<std::uint8_t>> m_memory;  // an archive unpacked in memory
     std::uint64_t m_base = 0;                              // where this archive starts in the file
     std::uint64_t m_length = 0;

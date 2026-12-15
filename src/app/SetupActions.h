@@ -5,10 +5,14 @@
 // and the removal of WSA need administrator rights - a second UAC prompt would be the alternative.
 //
 //   WSA-Next.exe msi stop-hosts              stop the background host in every Windows session
-//                                            (each one holds WSA-Next.exe open)
+//                                            (each one holds WSA-Next.exe open), and end the
+//                                            surrogates that hold the thumbnail handler
+//                                            (WsaApkThumb.dll)
 //   WSA-Next.exe msi uninstall <SID> [--all] run "WSA-Next.exe uninstall --yes --from-setup [--all]"
 //                                            as the user with that SID, in that user's session,
 //                                            with the user's full (elevated) token, and wait
+//   WSA-Next.exe msi associations-changed    as the user, after an install: Explorer reads the
+//                                            file types again (SHCNE_ASSOCCHANGED)
 #pragma once
 
 namespace WN::SetupActions {

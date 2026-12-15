@@ -9,6 +9,12 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.5 (2026-12-15)
+
+With Android `15.0.20261215`.
+
+- **App icons for Android app files in Explorer** - issues #199 and #200, asked for by @muhammadyunus16052. `.apk`, `.apks`, `.apkm` and `.xapk` files now show their own app's icon in Explorer before they are installed, drawn the way Android draws it: adaptive icons cut by AOSP's icon mask, vector drawables, gradients and bitmaps, PNG, JPEG and WebP. Use **Medium icons** or bigger, **Tiles** or **Content**; in **Small icons**, **List** and **Details** Explorer keeps the file type's icon, as it does for photos and videos. The new `WsaApkThumb.dll` runs in Explorer's isolated thumbnail process, so a damaged file can't affect Explorer, and Setup ends that process before an update, so no restart is needed. Setup only: the zip doesn't register it.
+
 ### 0.4.4 (2026-12-13)
 
 Windows app update. The Android images are unchanged.
@@ -162,6 +168,15 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261215 (2026-12-15, x64)
+
+With WSA-Next `0.4.5`. Needs WSA-Next `0.4.1` or newer.
+
+- **Hardware video keeps its full picture when its size changes** - #189, from the work of @gua835 on #186. A video whose size changed in the middle of the stream, or didn't match the size the app configured, was squeezed into part of the frame and the rest stayed green. The decoder was right; Microsoft's `WSACodecs.dll` on Windows kept the video processor's output aperture at the first size. The Windows part of the release now carries that DLL with the output following the decoder's display area. H.264, HEVC and VP9, up, down and rotated.
+- **No more green video in Stick War** - #205, reported by @maartix1. Games that draw with Vulkan on WSA's Direct3D 12 driver (Dozen) and play their videos into a texture of their own got an empty green frame: the hardware decoder writes into a Direct3D 11 texture that never reached Vulkan. Such videos keep the hardware decoder and go through its linear output now; windows, protected video and OpenGL ES apps keep the native path. The green frames are gone; whether the loading-screen flicker in the report is gone too isn't confirmed yet, so please tell us in #205.
+
+The ARM64 image is unchanged (it decodes video in Android, without `WSACodecs.dll`).
 
 ### 15.0.20261213.2 (2026-12-13, x64)
 
