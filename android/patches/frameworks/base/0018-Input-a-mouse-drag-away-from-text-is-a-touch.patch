@@ -1,0 +1,124 @@
+Input: a mouse drag that starts away from text is a touch.
+
+WSA's input bridge, com.microsoft.windows.userapp, sends the mouse's left button as a finger, but
+while a text field has the input focus it sends a mouse (source MOUSE), wherever the pointer is.
+Many scrolling views do not scroll for a mouse drag. In Instagram's notes the song selector opens
+over the note's text field; minimizing the app and bringing it back focuses that field again, and
+from then on the selector did not scroll left or right (#131). The same swipe injected as a touch
+scrolled it, as a mouse it did not.
+
+A left button gesture of the bridge now goes to the app as the touch screen's finger, from its
+ACTION_DOWN to its end, unless the pointer is over text. The app says so itself: TextView and the
+others ask for PointerIcon.TYPE_TEXT while a mouse hovers over text that can be edited or
+selected, and for another icon elsewhere. Over text the gesture stays a mouse's and selects. The
+other buttons, hover and the wheel are unchanged. Needs patch 0014.
+
+diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
+index abacc50..a2113fb 100644
+--- a/services/core/java/com/android/server/input/InputManagerService.java
++++ b/services/core/java/com/android/server/input/InputManagerService.java
+@@ -1061,6 +1061,12 @@ public class InputManagerService extends IInputManager.Stub
+         if (deviceId < 0) {
+             return null;
+         }
++        if (wsaMouseDragIsTouch(motion)) {
++            final MotionEvent finger = wsaMouseAsFinger(motion, deviceId);
++            if (finger != null) {
++                return finger;
++            }
++        }
+         final Parcel parcel = Parcel.obtain();
+         try {
+             motion.writeToParcel(parcel, 0);
+@@ -1082,6 +1088,83 @@ public class InputManagerService extends IInputManager.Stub
+         }
+     }
+ 
++    // WSA-Next: the bridge sends the mouse's left button as a finger, except while a text field has
++    // the input focus: then as a mouse, wherever the pointer is. Many scrolling views do not scroll
++    // for a mouse drag (#131: the song selector of Instagram's notes, with the note's text field
++    // focused behind it). A left button gesture that starts away from text is a finger's again;
++    // over text it stays a mouse's, which selects the text. The app under the pointer tells which:
++    // it asks for the text pointer icon while a mouse hovers over text, for another one elsewhere.
++    private volatile boolean mWsaPointerOverText;
++    // From the gesture's ACTION_DOWN to its end: a gesture never changes its source halfway.
++    private volatile boolean mWsaMouseGestureIsTouch;
++
++    /** Whether the bridge's event belongs to a mouse gesture that apps get as a finger's. */
++    private boolean wsaMouseDragIsTouch(MotionEvent motion) {
++        if (!motion.isFromSource(InputDevice.SOURCE_MOUSE)) {
++            return false;
++        }
++        switch (motion.getActionMasked()) {
++            case MotionEvent.ACTION_DOWN:
++                mWsaMouseGestureIsTouch = motion.getButtonState() == MotionEvent.BUTTON_PRIMARY
++                        && !mWsaPointerOverText;
++                return mWsaMouseGestureIsTouch;
++            case MotionEvent.ACTION_MOVE:
++            case MotionEvent.ACTION_BUTTON_PRESS:
++            case MotionEvent.ACTION_BUTTON_RELEASE:
++                return mWsaMouseGestureIsTouch;
++            case MotionEvent.ACTION_UP:
++            case MotionEvent.ACTION_CANCEL:
++                final boolean touch = mWsaMouseGestureIsTouch;
++                mWsaMouseGestureIsTouch = false;
++                return touch;
++            default:
++                return false;  // hover and the wheel stay the mouse's
++        }
++    }
++
++    /** A copy of a mouse event as the touch screen's finger, or null when it cannot be made. */
++    private static MotionEvent wsaMouseAsFinger(MotionEvent motion, int deviceId) {
++        final int count = motion.getPointerCount();
++        final int history = motion.getHistorySize();
++        final MotionEvent.PointerProperties[] properties =
++                new MotionEvent.PointerProperties[count];
++        final MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[count];
++        for (int i = 0; i < count; i++) {
++            properties[i] = new MotionEvent.PointerProperties();
++            motion.getPointerProperties(i, properties[i]);
++            properties[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
++            coords[i] = new MotionEvent.PointerCoords();
++        }
++        MotionEvent finger = null;
++        // The samples from the oldest to the current one, which comes after the history.
++        for (int sample = 0; sample <= history; sample++) {
++            final boolean current = sample == history;
++            for (int i = 0; i < count; i++) {
++                if (current) {
++                    motion.getPointerCoords(i, coords[i]);
++                } else {
++                    motion.getHistoricalPointerCoords(i, sample, coords[i]);
++                }
++            }
++            final long time = current
++                    ? motion.getEventTime() : motion.getHistoricalEventTime(sample);
++            if (finger != null) {
++                finger.addBatch(time, coords, motion.getMetaState());
++                continue;
++            }
++            finger = MotionEvent.obtain(motion.getDownTime(), time, motion.getAction(), count,
++                    properties, coords, motion.getMetaState(), motion.getButtonState(),
++                    motion.getXPrecision(), motion.getYPrecision(), deviceId,
++                    motion.getEdgeFlags(), InputDevice.SOURCE_TOUCHSCREEN, motion.getDisplayId(),
++                    motion.getFlags(), motion.getClassification());
++            if (finger == null) {
++                return null;
++            }
++            finger.setActionButton(motion.getActionButton());
++        }
++        return finger;
++    }
++
+     @Override // Binder call
+     public VerifiedInputEvent verifyInputEvent(InputEvent event) {
+         Objects.requireNonNull(event, "event must not be null");
+@@ -1762,6 +1845,7 @@ public class InputManagerService extends IInputManager.Stub
+     public boolean setPointerIcon(PointerIcon icon, int displayId, int deviceId, int pointerId,
+             IBinder inputToken) {
+         Objects.requireNonNull(icon);
++        mWsaPointerOverText = icon.getType() == PointerIcon.TYPE_TEXT;
+         return mNative.setPointerIcon(icon, displayId, deviceId, pointerId, inputToken);
+     }
+ 
