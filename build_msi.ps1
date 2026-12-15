@@ -448,6 +448,19 @@ try {
     Insert $db 'CustomAction' $caColumns @('AssociationsRemoved', (34 + 64 + 1024), 'INSTALLDIR', '"[INSTALLDIR]WSA-Next.exe" msi associations-changed', $null)
     # What the progress page says while they run.
     $actionTexts = [ordered]@{ StopHosts = 'ActionStopHosts'; RemoveWsaNext = 'ActionRemoveWsa'; RemoveWsaNextAll = 'ActionRemoveWsa' }
+    # Windows Installer's own text for an action missing here is its description with the raw
+    # template glued on ("Copying new files File: [1], Directory: [9], Size: [6]"), and it shows on
+    # the progress page as is. Every action that can run under that page gets a text of ours.
+    foreach ($kv in ([ordered]@{
+            ActionPrepare     = 'LaunchConditions', 'FindRelatedProducts', 'AppSearch', 'CostInitialize', 'FileCost', 'CostFinalize', 'InstallValidate', 'GenerateScript'
+            ActionRemoveOld   = 'RemoveExistingProducts'
+            ActionRegister    = 'ProcessComponents', 'UnpublishFeatures', 'RegisterUser', 'RegisterProduct', 'PublishFeatures', 'PublishProduct'
+            ActionCopyFiles   = 'InstallFiles', 'CreateFolders', 'CreateShortcuts'
+            ActionRemoveFiles = 'RemoveFiles', 'RemoveFolders', 'RemoveShortcuts'
+            ActionRegistry    = 'WriteRegistryValues', 'RemoveRegistryValues'
+            ActionCleanup     = 'RollbackCleanup'
+            ActionRollback    = 'Rollback'
+        }).GetEnumerator()) { foreach ($action in $kv.Value) { $actionTexts[$action] = $kv.Key } }
     foreach ($kv in $actionTexts.GetEnumerator()) { Insert $db 'ActionText' @('Action', 'Description', 'Template') @($kv.Key, $en[$kv.Value], $null) }
 
     $removing = 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE AND EXISTINGEXE'
@@ -551,8 +564,9 @@ try {
     Ctl 'ProgressDlg' 'TitleInstall' 'Text' 15 8 290 15 $hiddenLabel $null 'ProgressInstall' '{\FontTitle}' $null $null
     Ctl 'ProgressDlg' 'TitleRepair' 'Text' 15 8 290 15 $hiddenLabel $null 'ProgressRepair' '{\FontTitle}' $null $null
     Ctl 'ProgressDlg' 'TitleRemove' 'Text' 15 8 290 15 $hiddenLabel $null 'ProgressRemove' '{\FontTitle}' $null $null
-    Ctl 'ProgressDlg' 'StatusLabel' 'Text' 25 68 60 10 ($V + $E + $NoPrefix) $null 'StatusLabel' $null $null $null
-    Ctl 'ProgressDlg' 'ActionText' 'Text' 85 68 265 10 ($V + $E + $NoPrefix) $null $null $null $null $null
+    # 13 units: Segoe UI 9 pt needs it for descenders (10 cut off the "g" in "Validating install").
+    Ctl 'ProgressDlg' 'StatusLabel' 'Text' 25 68 60 13 ($V + $E + $NoPrefix) $null 'StatusLabel' $null $null $null
+    Ctl 'ProgressDlg' 'ActionText' 'Text' 85 68 265 13 ($V + $E + $NoPrefix) $null $null $null $null $null
     Ctl 'ProgressDlg' 'ProgressBar' 'ProgressBar' 25 84 325 12 ($V + $Progress95) $null $null $null 'Progress' $null
     Bottom 'ProgressDlg'
     Ctl 'ProgressDlg' 'Back' 'PushButton' 180 243 56 17 $V $null 'Back' $null $null $null

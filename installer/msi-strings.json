@@ -62,7 +62,15 @@
       "NewerInstalled": "A newer version of WSA-Next is already installed.",
       "ShortcutDesc": "Android 15 for Windows",
       "ActionStopHosts": "Stopping the WSA-Next background host",
-      "ActionRemoveWsa": "Removing the Windows Subsystem for Android"
+      "ActionRemoveWsa": "Removing the Windows Subsystem for Android",
+      "ActionPrepare": "Preparing",
+      "ActionRemoveOld": "Removing the previous version",
+      "ActionRegister": "Updating the setup information",
+      "ActionCopyFiles": "Copying files",
+      "ActionRemoveFiles": "Removing files",
+      "ActionRegistry": "Updating the registry",
+      "ActionCleanup": "Removing backup files",
+      "ActionRollback": "Undoing the changes"
     },
     "pl": {
       "SetupTitle": "Instalator [ProductName]",
@@ -104,7 +112,15 @@
       "NewerInstalled": "Nowsza wersja WSA-Next jest już zainstalowana.",
       "ShortcutDesc": "Android 15 dla Windows",
       "ActionStopHosts": "Zatrzymywanie usług WSA-Next w tle",
-      "ActionRemoveWsa": "Usuwanie Podsystemu Windows dla systemu Android"
+      "ActionRemoveWsa": "Usuwanie Podsystemu Windows dla systemu Android",
+      "ActionPrepare": "Przygotowywanie",
+      "ActionRemoveOld": "Usuwanie poprzedniej wersji",
+      "ActionRegister": "Aktualizowanie informacji o instalacji",
+      "ActionCopyFiles": "Kopiowanie plików",
+      "ActionRemoveFiles": "Usuwanie plików",
+      "ActionRegistry": "Aktualizowanie rejestru",
+      "ActionCleanup": "Usuwanie kopii zapasowych",
+      "ActionRollback": "Cofanie zmian"
     },
     "de": {
       "SetupTitle": "[ProductName]-Setup",
@@ -146,7 +162,15 @@
       "NewerInstalled": "Eine neuere Version von WSA-Next ist bereits installiert.",
       "ShortcutDesc": "Android 15 für Windows",
       "ActionStopHosts": "Hintergrunddienste von WSA-Next werden beendet",
-      "ActionRemoveWsa": "Windows-Subsystem für Android wird entfernt"
+      "ActionRemoveWsa": "Windows-Subsystem für Android wird entfernt",
+      "ActionPrepare": "Wird vorbereitet",
+      "ActionRemoveOld": "Vorherige Version wird entfernt",
+      "ActionRegister": "Installationsinformationen werden aktualisiert",
+      "ActionCopyFiles": "Dateien werden kopiert",
+      "ActionRemoveFiles": "Dateien werden entfernt",
+      "ActionRegistry": "Registrierung wird aktualisiert",
+      "ActionCleanup": "Sicherungsdateien werden entfernt",
+      "ActionRollback": "Änderungen werden rückgängig gemacht"
     },
     "fr": {
       "SetupTitle": "Installation de [ProductName]",
@@ -188,7 +212,15 @@
       "NewerInstalled": "Une version plus récente de WSA-Next est déjà installée.",
       "ShortcutDesc": "Android 15 pour Windows",
       "ActionStopHosts": "Arrêt des services d’arrière-plan de WSA-Next",
-      "ActionRemoveWsa": "Suppression du Sous-système Windows pour Android"
+      "ActionRemoveWsa": "Suppression du Sous-système Windows pour Android",
+      "ActionPrepare": "Préparation",
+      "ActionRemoveOld": "Suppression de la version précédente",
+      "ActionRegister": "Mise à jour des informations d’installation",
+      "ActionCopyFiles": "Copie des fichiers",
+      "ActionRemoveFiles": "Suppression des fichiers",
+      "ActionRegistry": "Mise à jour du Registre",
+      "ActionCleanup": "Suppression des fichiers de sauvegarde",
+      "ActionRollback": "Annulation des modifications"
     },
     "es": {
       "SetupTitle": "Instalación de [ProductName]",
@@ -230,7 +262,15 @@
       "NewerInstalled": "Ya hay instalada una versión más reciente de WSA-Next.",
       "ShortcutDesc": "Android 15 para Windows",
       "ActionStopHosts": "Deteniendo los servicios de WSA-Next",
-      "ActionRemoveWsa": "Quitando el Subsistema de Windows para Android"
+      "ActionRemoveWsa": "Quitando el Subsistema de Windows para Android",
+      "ActionPrepare": "Preparando",
+      "ActionRemoveOld": "Quitando la versión anterior",
+      "ActionRegister": "Actualizando la información de instalación",
+      "ActionCopyFiles": "Copiando archivos",
+      "ActionRemoveFiles": "Quitando archivos",
+      "ActionRegistry": "Actualizando el Registro",
+      "ActionCleanup": "Quitando los archivos de copia de seguridad",
+      "ActionRollback": "Deshaciendo los cambios"
     },
     "it": {
       "SetupTitle": "Installazione di [ProductName]",
@@ -272,7 +312,15 @@
       "NewerInstalled": "È già installata una versione più recente di WSA-Next.",
       "ShortcutDesc": "Android 15 per Windows",
       "ActionStopHosts": "Arresto dei servizi in background di WSA-Next",
-      "ActionRemoveWsa": "Rimozione del Sottosistema Windows per Android"
+      "ActionRemoveWsa": "Rimozione del Sottosistema Windows per Android",
+      "ActionPrepare": "Preparazione",
+      "ActionRemoveOld": "Rimozione della versione precedente",
+      "ActionRegister": "Aggiornamento delle informazioni di installazione",
+      "ActionCopyFiles": "Copia dei file",
+      "ActionRemoveFiles": "Rimozione dei file",
+      "ActionRegistry": "Aggiornamento del Registro di sistema",
+      "ActionCleanup": "Rimozione dei file di backup",
+      "ActionRollback": "Annullamento delle modifiche"
     },
     "pt": {
       "SetupTitle": "Instalação do [ProductName]",
@@ -314,7 +362,15 @@
       "NewerInstalled": "Uma versão mais recente do WSA-Next já está instalada.",
       "ShortcutDesc": "Android 15 para Windows",
       "ActionStopHosts": "Parando os serviços do WSA-Next",
-      "ActionRemoveWsa": "Removendo o Subsistema do Windows para Android"
+      "ActionRemoveWsa": "Removendo o Subsistema do Windows para Android",
+      "ActionPrepare": "Preparando",
+      "ActionRemoveOld": "Removendo a versão anterior",
+      "ActionRegister": "Atualizando as informações de instalação",
+      "ActionCopyFiles": "Copiando arquivos",
+      "ActionRemoveFiles": "Removendo arquivos",
+      "ActionRegistry": "Atualizando o Registro",
+      "ActionCleanup": "Removendo os arquivos de backup",
+      "ActionRollback": "Desfazendo as alterações"
     },
     "nl": {
       "SetupTitle": "[ProductName] Setup",
@@ -356,7 +412,15 @@
       "NewerInstalled": "Er is al een nieuwere versie van WSA-Next geïnstalleerd.",
       "ShortcutDesc": "Android 15 voor Windows",
       "ActionStopHosts": "Achtergrondservices van WSA-Next stoppen",
-      "ActionRemoveWsa": "Windows-subsysteem voor Android verwijderen"
+      "ActionRemoveWsa": "Windows-subsysteem voor Android verwijderen",
+      "ActionPrepare": "Voorbereiden",
+      "ActionRemoveOld": "Vorige versie verwijderen",
+      "ActionRegister": "Installatiegegevens bijwerken",
+      "ActionCopyFiles": "Bestanden kopiëren",
+      "ActionRemoveFiles": "Bestanden verwijderen",
+      "ActionRegistry": "Register bijwerken",
+      "ActionCleanup": "Back-upbestanden verwijderen",
+      "ActionRollback": "Wijzigingen ongedaan maken"
     },
     "cs": {
       "SetupTitle": "Instalace [ProductName]",
@@ -398,7 +462,15 @@
       "NewerInstalled": "Novější verze WSA-Next je už nainstalována.",
       "ShortcutDesc": "Android 15 pro Windows",
       "ActionStopHosts": "Zastavování služeb WSA-Next na pozadí",
-      "ActionRemoveWsa": "Odebírání Subsystému Windows pro Android"
+      "ActionRemoveWsa": "Odebírání Subsystému Windows pro Android",
+      "ActionPrepare": "Příprava",
+      "ActionRemoveOld": "Odebírání předchozí verze",
+      "ActionRegister": "Aktualizace informací o instalaci",
+      "ActionCopyFiles": "Kopírování souborů",
+      "ActionRemoveFiles": "Odebírání souborů",
+      "ActionRegistry": "Aktualizace registru",
+      "ActionCleanup": "Odebírání záložních souborů",
+      "ActionRollback": "Vracení změn"
     },
     "ru": {
       "SetupTitle": "Установка [ProductName]",
@@ -440,7 +512,15 @@
       "NewerInstalled": "Уже установлена более новая версия WSA-Next.",
       "ShortcutDesc": "Android 15 для Windows",
       "ActionStopHosts": "Остановка фоновых служб WSA-Next",
-      "ActionRemoveWsa": "Удаление Подсистемы Windows для Android"
+      "ActionRemoveWsa": "Удаление Подсистемы Windows для Android",
+      "ActionPrepare": "Подготовка",
+      "ActionRemoveOld": "Удаление предыдущей версии",
+      "ActionRegister": "Обновление сведений об установке",
+      "ActionCopyFiles": "Копирование файлов",
+      "ActionRemoveFiles": "Удаление файлов",
+      "ActionRegistry": "Обновление реестра",
+      "ActionCleanup": "Удаление резервных копий файлов",
+      "ActionRollback": "Отмена изменений"
     },
     "uk": {
       "SetupTitle": "Встановлення [ProductName]",
@@ -482,7 +562,15 @@
       "NewerInstalled": "Уже встановлено новішу версію WSA-Next.",
       "ShortcutDesc": "Android 15 для Windows",
       "ActionStopHosts": "Зупинка фонових служб WSA-Next",
-      "ActionRemoveWsa": "Видалення Підсистеми Windows для Android"
+      "ActionRemoveWsa": "Видалення Підсистеми Windows для Android",
+      "ActionPrepare": "Підготовка",
+      "ActionRemoveOld": "Видалення попередньої версії",
+      "ActionRegister": "Оновлення відомостей про встановлення",
+      "ActionCopyFiles": "Копіювання файлів",
+      "ActionRemoveFiles": "Видалення файлів",
+      "ActionRegistry": "Оновлення реєстру",
+      "ActionCleanup": "Видалення резервних копій файлів",
+      "ActionRollback": "Скасування змін"
     },
     "tr": {
       "SetupTitle": "[ProductName] Kurulumu",
@@ -524,7 +612,15 @@
       "NewerInstalled": "WSA-Next'in daha yeni bir sürümü zaten yüklü.",
       "ShortcutDesc": "Windows için Android 15",
       "ActionStopHosts": "WSA-Next arka plan hizmetleri durduruluyor",
-      "ActionRemoveWsa": "Android için Windows Alt Sistemi kaldırılıyor"
+      "ActionRemoveWsa": "Android için Windows Alt Sistemi kaldırılıyor",
+      "ActionPrepare": "Hazırlanıyor",
+      "ActionRemoveOld": "Önceki sürüm kaldırılıyor",
+      "ActionRegister": "Kurulum bilgileri güncelleniyor",
+      "ActionCopyFiles": "Dosyalar kopyalanıyor",
+      "ActionRemoveFiles": "Dosyalar kaldırılıyor",
+      "ActionRegistry": "Kayıt defteri güncelleniyor",
+      "ActionCleanup": "Yedek dosyalar kaldırılıyor",
+      "ActionRollback": "Değişiklikler geri alınıyor"
     },
     "ja": {
       "SetupTitle": "[ProductName] セットアップ",
@@ -566,7 +662,15 @@
       "NewerInstalled": "より新しいバージョンの WSA-Next が既にインストールされています。",
       "ShortcutDesc": "Windows 用 Android 15",
       "ActionStopHosts": "WSA-Next のバックグラウンド サービスを停止しています",
-      "ActionRemoveWsa": "Windows Subsystem for Android を削除しています"
+      "ActionRemoveWsa": "Windows Subsystem for Android を削除しています",
+      "ActionPrepare": "準備しています",
+      "ActionRemoveOld": "以前のバージョンを削除しています",
+      "ActionRegister": "セットアップ情報を更新しています",
+      "ActionCopyFiles": "ファイルをコピーしています",
+      "ActionRemoveFiles": "ファイルを削除しています",
+      "ActionRegistry": "レジストリを更新しています",
+      "ActionCleanup": "バックアップ ファイルを削除しています",
+      "ActionRollback": "変更を元に戻しています"
     },
     "ko": {
       "SetupTitle": "[ProductName] 설치",
@@ -608,7 +712,15 @@
       "NewerInstalled": "최신 버전의 WSA-Next가 이미 설치되어 있습니다.",
       "ShortcutDesc": "Windows용 Android 15",
       "ActionStopHosts": "WSA-Next 백그라운드 서비스를 중지하는 중",
-      "ActionRemoveWsa": "Android용 Windows 하위 시스템을 제거하는 중"
+      "ActionRemoveWsa": "Android용 Windows 하위 시스템을 제거하는 중",
+      "ActionPrepare": "준비하는 중",
+      "ActionRemoveOld": "이전 버전을 제거하는 중",
+      "ActionRegister": "설치 정보를 업데이트하는 중",
+      "ActionCopyFiles": "파일을 복사하는 중",
+      "ActionRemoveFiles": "파일을 제거하는 중",
+      "ActionRegistry": "레지스트리를 업데이트하는 중",
+      "ActionCleanup": "백업 파일을 제거하는 중",
+      "ActionRollback": "변경 내용을 되돌리는 중"
     },
     "zh-cn": {
       "SetupTitle": "[ProductName] 安装程序",
@@ -650,7 +762,15 @@
       "NewerInstalled": "已安装更新版本的 WSA-Next。",
       "ShortcutDesc": "适用于 Windows 的 Android 15",
       "ActionStopHosts": "正在停止 WSA-Next 后台服务",
-      "ActionRemoveWsa": "正在删除适用于 Android 的 Windows 子系统"
+      "ActionRemoveWsa": "正在删除适用于 Android 的 Windows 子系统",
+      "ActionPrepare": "正在准备",
+      "ActionRemoveOld": "正在删除以前的版本",
+      "ActionRegister": "正在更新安装信息",
+      "ActionCopyFiles": "正在复制文件",
+      "ActionRemoveFiles": "正在删除文件",
+      "ActionRegistry": "正在更新注册表",
+      "ActionCleanup": "正在删除备份文件",
+      "ActionRollback": "正在撤消更改"
     },
     "zh-tw": {
       "SetupTitle": "[ProductName] 安裝程式",
@@ -692,7 +812,15 @@
       "NewerInstalled": "已安裝較新版本的 WSA-Next。",
       "ShortcutDesc": "適用於 Windows 的 Android 15",
       "ActionStopHosts": "正在停止 WSA-Next 背景服務",
-      "ActionRemoveWsa": "正在移除 Windows 子系統 Android 版"
+      "ActionRemoveWsa": "正在移除 Windows 子系統 Android 版",
+      "ActionPrepare": "正在準備",
+      "ActionRemoveOld": "正在移除舊版",
+      "ActionRegister": "正在更新安裝資訊",
+      "ActionCopyFiles": "正在複製檔案",
+      "ActionRemoveFiles": "正在移除檔案",
+      "ActionRegistry": "正在更新登錄",
+      "ActionCleanup": "正在移除備份檔案",
+      "ActionRollback": "正在復原變更"
     },
     "vi": {
       "SetupTitle": "Cài đặt [ProductName]",
@@ -734,7 +862,15 @@
       "NewerInstalled": "Một phiên bản WSA-Next mới hơn đã được cài đặt.",
       "ShortcutDesc": "Android 15 cho Windows",
       "ActionStopHosts": "Đang dừng các dịch vụ nền của WSA-Next",
-      "ActionRemoveWsa": "Đang gỡ bỏ Hệ thống con Windows dành cho Android"
+      "ActionRemoveWsa": "Đang gỡ bỏ Hệ thống con Windows dành cho Android",
+      "ActionPrepare": "Đang chuẩn bị",
+      "ActionRemoveOld": "Đang gỡ bỏ phiên bản trước",
+      "ActionRegister": "Đang cập nhật thông tin cài đặt",
+      "ActionCopyFiles": "Đang sao chép tệp",
+      "ActionRemoveFiles": "Đang gỡ bỏ tệp",
+      "ActionRegistry": "Đang cập nhật sổ đăng ký",
+      "ActionCleanup": "Đang gỡ bỏ các tệp sao lưu",
+      "ActionRollback": "Đang hoàn tác các thay đổi"
     },
     "id": {
       "SetupTitle": "Penyiapan [ProductName]",
@@ -776,7 +912,15 @@
       "NewerInstalled": "Versi WSA-Next yang lebih baru sudah terinstal.",
       "ShortcutDesc": "Android 15 untuk Windows",
       "ActionStopHosts": "Menghentikan layanan latar belakang WSA-Next",
-      "ActionRemoveWsa": "Menghapus Subsistem Windows untuk Android"
+      "ActionRemoveWsa": "Menghapus Subsistem Windows untuk Android",
+      "ActionPrepare": "Menyiapkan",
+      "ActionRemoveOld": "Menghapus versi sebelumnya",
+      "ActionRegister": "Memperbarui informasi instalasi",
+      "ActionCopyFiles": "Menyalin file",
+      "ActionRemoveFiles": "Menghapus file",
+      "ActionRegistry": "Memperbarui registri",
+      "ActionCleanup": "Menghapus file cadangan",
+      "ActionRollback": "Membatalkan perubahan"
     },
     "ar": {
       "SetupTitle": "إعداد [ProductName]",
@@ -818,7 +962,15 @@
       "NewerInstalled": "إصدار أحدث من WSA-Next مثبّت بالفعل.",
       "ShortcutDesc": "Android 15 لنظام Windows",
       "ActionStopHosts": "إيقاف خدمات الخلفية لـ WSA-Next",
-      "ActionRemoveWsa": "إزالة نظام Windows الفرعي لنظام Android"
+      "ActionRemoveWsa": "إزالة نظام Windows الفرعي لنظام Android",
+      "ActionPrepare": "جارٍ التحضير",
+      "ActionRemoveOld": "إزالة الإصدار السابق",
+      "ActionRegister": "تحديث معلومات التثبيت",
+      "ActionCopyFiles": "نسخ الملفات",
+      "ActionRemoveFiles": "إزالة الملفات",
+      "ActionRegistry": "تحديث السجل",
+      "ActionCleanup": "إزالة ملفات النسخ الاحتياطي",
+      "ActionRollback": "التراجع عن التغييرات"
     },
     "fa": {
       "SetupTitle": "نصب [ProductName]",
@@ -860,7 +1012,15 @@
       "NewerInstalled": "نسخه جدیدتری از WSA-Next از قبل نصب شده است.",
       "ShortcutDesc": "Android 15 برای Windows",
       "ActionStopHosts": "توقف سرویس‌های پس‌زمینه WSA-Next",
-      "ActionRemoveWsa": "حذف زیرسیستم Windows برای Android"
+      "ActionRemoveWsa": "حذف زیرسیستم Windows برای Android",
+      "ActionPrepare": "در حال آماده‌سازی",
+      "ActionRemoveOld": "حذف نسخه قبلی",
+      "ActionRegister": "به‌روزرسانی اطلاعات نصب",
+      "ActionCopyFiles": "کپی فایل‌ها",
+      "ActionRemoveFiles": "حذف فایل‌ها",
+      "ActionRegistry": "به‌روزرسانی رجیستری",
+      "ActionCleanup": "حذف فایل‌های پشتیبان",
+      "ActionRollback": "بازگرداندن تغییرات"
     }
   }
 }

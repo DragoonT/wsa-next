@@ -17,6 +17,7 @@ With Android `15.0.20261215.2`.
 - **The app's own icon in the install dialog** - #210, asked for by @camotim. The "Install Android app" window shows the icon of the app being installed, drawn the way Explorer draws it, instead of WSA-Next's.
 - **App icons in Explorer with the zip too** - installing Android from `WSA-Next.zip` copies `WsaApkThumb.dll` with `WSA-Next.exe` into `C:\Program Files\WSA-Next` and registers it the way Setup does (an official build only takes the DLL with the same signature); removing WSA-Next takes it away again.
 - **Readable unpacking errors** - an image that fails to unpack names the problem (for example "corruption detected") instead of "Error strings stripped", and running out of memory has its own message.
+- **A tidier Setup progress page** - the status line no longer cuts off the bottom of letters (more visible at high DPI), and it no longer flashes Windows Installer's raw templates such as "File: [1], Directory: [9]": every step has a plain text, in all 20 setup languages.
 
 ### 0.4.5 (2026-12-15)
 
