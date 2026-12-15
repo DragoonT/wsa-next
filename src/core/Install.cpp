@@ -3,6 +3,7 @@
 #include "core/Update.h"
 #include "install/Package.h"
 #include "install/Setup.h"
+#include "install/Thumbnails.h"
 #include "install/Traces.h"
 #include "install/Unpack.h"
 #include "net/Downloader.h"
@@ -155,6 +156,23 @@ Result<> ReplaceFile(const fs::path& source, const fs::path& target) {
     return {};
 }
 
+// Explorer's app icons without WSA-Next Setup (install/Thumbnails.h): WsaApkThumb.dll from beside
+// this exe (WSA-Next.zip) next to the host's copy, and registered. It runs in every user's Explorer:
+// an official WSA-Next keeps only an official DLL, checked where no user can change it any more.
+// Without the DLL there are no icons, as before; a failure costs the icons only.
+bool InstallThumbnails(const fs::path& source, const fs::path& host) {
+    std::error_code ec;
+    if (!fs::exists(source, ec)) return false;
+    const fs::path target = host / Install::kThumbnailDll;
+    if (!ReplaceFile(source, target)) return false;
+    if (Signature::Official() && Signature::CheckFile(target.c_str()) != Signature::Origin::Official) {
+        Install::UnregisterThumbnails(target);
+        DeleteFileW(target.c_str());
+        return false;
+    }
+    return Install::RegisterThumbnails(target);
+}
+
 // WSA-Next.exe and its language files into %ProgramFiles%\WSA-Next, wherever Android is: the
 // host's logon task runs with the highest privileges, so its executable must be in a folder only
 // administrators may change. Then the task pointing there and the host restarted from there -
@@ -176,10 +194,12 @@ Result<> InstallHost(const fs::path& folder, InstalledState& state, bool thisUse
             for (fs::directory_iterator it(languages, ec), end; !ec && it != end; it.increment(ec))
                 if (it->path().extension() == L".lng") (void)ReplaceFile(it->path(), host / L"language" / it->path().filename());
         }
+        InstallThumbnails(self.parent_path() / Install::kThumbnailDll, host);
     }
     Install::CancelPendingDeletions(host);  // left by an older WSA-Next removed before this installation
     if (fs::equivalent(folder, host, ec)) {
         state.entries[L"host"] = {Config::kExeName, L"language"};
+        if (!Install::SetupProduct() && fs::exists(host / Install::kThumbnailDll, ec)) state.entries[L"host"].push_back(Install::kThumbnailDll);
         if (auto w = WriteState(folder, state); !w) return w;
     }
     if (!thisUser) return {};

@@ -10,6 +10,7 @@
 #include "host/Host.h"
 #include "install/Package.h"
 #include "install/Setup.h"
+#include "install/Thumbnails.h"
 #include "install/Traces.h"
 #include "support/Config.h"
 #include "support/Handle.h"
@@ -98,7 +99,7 @@ void RemoveFolder(const fs::path& folder, const InstalledState& state, const Cal
         all.insert(name + L".new");  // left by an interrupted unpacking
     }
     if (setupOwnsProgram) {
-        for (const wchar_t* program : {Config::kExeName, L"language"}) {
+        for (const wchar_t* program : {Config::kExeName, L"language", Install::kThumbnailDll}) {
             all.erase(program);
             all.erase(std::wstring(program) + L".new");
         }
@@ -140,6 +141,7 @@ void RemoveHostCopy(const fs::path& folder, const Callbacks& cb, RemovalOutcome&
             cb.log(Level::Warning, r.error());
         }
     }
+    (void)Install::DeleteWithRetry(host / Install::kThumbnailDll);  // unregistered before
     const fs::path languages = host / L"language";
     for (fs::directory_iterator it(languages, ec), end; !ec && it != end; it.increment(ec))
         if (it->path().extension() == L".lng") DeleteFileW(it->path().c_str());
@@ -256,6 +258,9 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
             warn(r.error());
         }
     }
+    // Explorer's app icons (install/Thumbnails.h), when this program registered them: the DLL is
+    // released before it goes. Setup's registration is Windows Installer's.
+    if (!setupOwnsProgram && !other) Install::UnregisterThumbnails(HostFolder() / Install::kThumbnailDll);
     if (!other) RemoveFolder(folder, state, cb, outcome, setupOwnsProgram);
     if (!setupOwnsProgram && !other) RemoveHostCopy(folder, cb, outcome);
     // WSA-Next's own Start menu entries for Android's Settings and Files go in both kinds of removal:

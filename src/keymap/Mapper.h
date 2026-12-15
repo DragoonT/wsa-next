@@ -124,6 +124,7 @@ private:
     double m_lookX = 0, m_lookY = 0;      // mouse motion the look finger has not made yet, physical pixels
     double m_lookAtX = 0, m_lookAtY = 0;  // the look finger's offset from its start, physical pixels
     bool m_lookEdge = false;              // it reached the edge of its reach: lift it in the next frame
+    LONGLONG m_lookTime = 0;              // QueryPerformanceCounter of its last step; 0: it has not moved yet
     Point m_cursor{0.5, 0.5};             // over the game, 0 to 1
     bool m_walkHeld = false;              // the walk button is down: the hero follows the cursor
     bool m_walkReleased = false;          // it was let go at m_walkTo: the next frame starts the walk there

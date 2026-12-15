@@ -34,8 +34,8 @@ baseline with Android 15 ACK ports), while keeping Microsoft's Windows host and 
 
 New to WSA? These are the steps and the commands, as they are typed. Run `WSA-Next.msi` (or
 unpack `WSA-Next.zip`); it installs `WSA-Next.exe` and its 20 language files into
-`C:\Program Files\WSA-Next` (Setup also shows Android app files in Explorer with their apps'
-icons), and `WSA-Next.exe` fetches the Android 15 images on its own.
+`C:\Program Files\WSA-Next` (and shows Android app files in Explorer with their apps' icons),
+and `WSA-Next.exe` fetches the Android 15 images on its own.
 
 It needs 64-bit Windows 11, version 21H2 or newer: 26H2 is the current release it is tested on,
 and current Windows Insider builds work as well. Still on Windows 10 (version 2004 or newer)? A
@@ -523,8 +523,8 @@ through Explorer: the browser runs with the user's rights, not elevated like WSA
 ### Android apps from Windows
 
 WSA-Next Setup makes WSA-Next the program for `.apk`, `.apks`, `.apkm` and `.xapk` files (also listed in
-**Settings › Apps › Default apps › WSA-Next**). A double click shows the app's name, package,
-version and size; **Install** sends it to Android with a progress bar, and **Open** starts it
+**Settings › Apps › Default apps › WSA-Next**). A double click shows the app's icon (drawn as in Explorer), name,
+package, version and size; **Install** sends it to Android with a progress bar, and **Open** starts it
 afterwards. No developer mode, no adb, no network port: the file goes the way Windows Hello and
 Bluetooth go, over a Hyper-V socket.
 
@@ -587,6 +587,12 @@ Setup also registers a thumbnail handler, `WsaApkThumb.dll`, so every `.apk`, `.
 `.xapk` file shows its own app's icon in Explorer before it is installed (#199, #200). Use
 **Medium icons** or bigger, **Tiles** or **Content**: in **Small icons**, **List** and **Details**
 Explorer draws the file type's icon for every file, as it does for photos and videos.
+
+Without Setup, `WSA-Next.zip` carries the same DLL next to `WSA-Next.exe`: installing Android from
+the zip copies it with `WSA-Next.exe` into `C:\Program Files\WSA-Next` (a folder only
+administrators can change, since every user's Explorer loads it) and registers it the way Setup
+does. An official `WSA-Next.exe` registers only a DLL with the same signature. Removing WSA-Next
+unregisters and deletes it.
 
 The icon is drawn the way Android draws it, from the files in the package, with nothing sent
 anywhere:
@@ -740,13 +746,17 @@ flowchart LR
 * **Editor.** `Ctrl+Shift+K` over the game opens the editor in an overlay that never takes the
   focus (WSA would cover an Android window that is not in front): tap buttons (hold, or a timed
   short press set with the wheel), swipes with a draggable direction and distance, a WASD
-  joystick and a mouse-look area, each given its key by pressing it.
+  joystick and a mouse-look area, each given its key by pressing it. The camera's key and the
+  free-cursor key go to the camera first, so no other control can take them, and the camera
+  cannot take a key another control has. A joystick direction given a key another direction has
+  swaps keys with it.
 * **Tuning.** Select a control or the MOBA hero, then open **Tuning** in the editor. The sliders
   adjust camera sensitivity, walking speed, joystick radius, touch duration or skill drag and
   reach, depending on what you selected. **Joystick radius** is how far WASD drags the game's
   virtual stick from its centre. If the game sprints when you push its stick farther, set
   **Sprint drag (Left Shift)** higher than the normal radius (#194). Hold Left Shift with a
-  movement key to reach that distance, then let go of Shift to walk again. Sprint starts off;
+  movement key to reach that distance, then let go of Shift to walk again. Sprint starts off, and
+  the slider shows off until it passes the normal radius;
   if a game has a separate sprint button instead, map a tap to it. The MOBA camera tilt is shared by the game's skills
   and walking. Use the mouse or `Tab` and the arrow keys. **Reset sliders** restores only the
   values shown in the panel. **Close** returns to the editor; **Save** keeps the changes in that
@@ -760,8 +770,11 @@ flowchart LR
   swipe or skill and press a button on the pad. The profile keeps the stick radius and button
   numbers. Windows must expose the pad as an event-capable DirectInput controller; it is not a
   driver or a replacement for native controller support. The first compatible controller is
-  used. The right stick acts as a touch stick, not as mouse-look. Analog triggers are only
-  bindable if the controller reports them as buttons. Unplugging the pad clears its touches.
+  used. The right stick acts as a touch stick, not as mouse-look. On Xbox-style pads LT and RT
+  share one axis in DirectInput; they are bound as two buttons, and both pulled at once cancel
+  out. On PlayStation pads the right stick is read from Z/Rz, not from the triggers' axes.
+  Other analog triggers are only bindable if the controller reports them as buttons. Unplugging
+  the pad clears its touches.
 * **MOBA games** (Honor of Kings, Wild Rift, Mobile Legends and the like). **+ MOBA** lets a
   mouse button (the right one by default) walk the hero on the joystick: hold it and the hero
   follows the cursor, click and the hero walks to where you clicked. A figure in the editor goes
@@ -777,8 +790,11 @@ flowchart LR
   held.
 * **In play.** `` ` `` toggles the camera look, `LAlt` frees the cursor for a moment. A joystick
   finger touches at its centre first and moves in the next frame, as a thumb does, which floating
-  joysticks need. Windows keeps `Alt+Tab` and `Win+Tab`, even when `Tab` is mapped.
-  Everything that is not a mapped game reaches Windows untouched.
+  joysticks need. The look finger travels at most 2.6 game heights per second: games read a
+  touch's travel per frame, and some turn the camera less for a long jump, so a fast flick of the
+  mouse finishes in the next frames instead of being cut short. Windows keeps `Alt+Tab` and
+  `Win+Tab`, even when `Tab` is mapped. Everything that is not a mapped game reaches Windows
+  untouched.
 * **Displays.** WSA gives every monitor an Android display of its own, one to one with its
   physical pixels, and the mapper follows the display the game's window is on.
 * **Key maps.** One JSON file per Android package in `%LOCALAPPDATA%\WSA-Next\keymaps`, removed

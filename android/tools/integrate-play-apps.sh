@@ -166,7 +166,10 @@ for app in collected["apps"]:
     m = re.fullmatch(r"/(system|system_ext|product|vendor)/(app|priv-app)/([^/]+)", image_dir)
     if not m:
         fail("%s: unexpected place in the image: %s" % (package, image_dir))
-    partition, kind, folder = m.groups()
+    partition, kind, raw_folder = m.groups()
+    # A second-generation image already carries modules named "<folder>Play"; strip the suffix so
+    # repeated collections still match the base module in vendor/ without producing "<folder>PlayPlay".
+    folder = raw_folder[:-4] if raw_folder.endswith("Play") and len(raw_folder) > 4 else raw_folder
     # The base APK goes through android_app_import: Make honours "overrides" only for app
     # modules (PACKAGES.<name>.OVERRIDES), and an overridden module installed anyway would put
     # its own base APK next to this one. It installs <kind>/<name>/<name>.apk; the splits and

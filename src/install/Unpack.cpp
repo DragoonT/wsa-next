@@ -5,6 +5,7 @@
 #include "support/Text.h"
 #include <Windows.h>
 #include <zstd.h>
+#include <zstd_errors.h>
 #include <algorithm>
 #include <cstring>
 #include <cwctype>
@@ -20,6 +21,27 @@ namespace {
 struct DStreamFree {
     void operator()(ZSTD_DStream* d) const noexcept { ZSTD_freeDStream(d); }
 };
+
+// Maps zstd error codes cleanly: third_party/zstd/zstddeclib.c defines
+// ZSTD_STRIP_ERROR_STRINGS, so ZSTD_getErrorName() always yields "Error strings stripped".
+std::wstring DecompressError(std::size_t ret) {
+    const ZSTD_ErrorCode code = ZSTD_getErrorCode(ret);
+    if (code == ZSTD_error_memory_allocation) return Text::Get(IDS_ZSTD_MEMORY);
+    const wchar_t* detail = nullptr;
+    switch (code) {
+    case ZSTD_error_prefix_unknown:                detail = L"unknown frame prefix, code 10"; break;
+    case ZSTD_error_version_unsupported:           detail = L"unsupported format version, code 12"; break;
+    case ZSTD_error_frameParameter_unsupported:    detail = L"unsupported frame parameter, code 14"; break;
+    case ZSTD_error_frameParameter_windowTooLarge: detail = L"window too large, code 16"; break;
+    case ZSTD_error_corruption_detected:           detail = L"corruption detected, code 20"; break;
+    case ZSTD_error_checksum_wrong:                detail = L"checksum mismatch, code 22"; break;
+    case ZSTD_error_literals_headerWrong:          detail = L"invalid literals header, code 24"; break;
+    case ZSTD_error_tableLog_tooLarge:             detail = L"tableLog too large, code 44"; break;
+    default: break;
+    }
+    if (detail) return Text::Format(IDS_ZSTD_ERROR, detail);
+    return Text::Format(IDS_ZSTD_ERROR, L"code " + std::to_wstring(static_cast<int>(code)));
+}
 
 // Streams the decompressed bytes of `zst` to `sink`; progress follows the compressed input.
 Result<> Decompress(const fs::path& zst, const ProgressFn& progress, std::stop_token stop,
@@ -53,7 +75,7 @@ Result<> Decompress(const fs::path& zst, const ProgressFn& progress, std::stop_t
         do {
             ZSTD_outBuffer dst{output.data(), output.size(), 0};
             ret = ZSTD_decompressStream(ds.get(), &dst, &src);
-            if (ZSTD_isError(ret)) return Fail(Text::Format(IDS_ZSTD_ERROR, FromUtf8(ZSTD_getErrorName(ret))));
+            if (ZSTD_isError(ret)) return Fail(DecompressError(ret));
             if (dst.pos)
                 if (auto r = sink(output.data(), dst.pos); !r) return r;
             outputFull = dst.pos == dst.size;

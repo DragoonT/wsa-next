@@ -15,7 +15,8 @@ PRODUCT_PACKAGES += WsaNextRegistration
 
 # Google apps preinstalled on a stock Android 15 phone that make sense on a PC: Chrome and
 # Google WebView with their shared Trichrome library (one version, with the 32-bit libraries
-# 32-bit apps need), Gmail and YouTube (GOOGLE_APPS_DIR, prepared by tools/fetch_gms.sh from
+# 32-bit apps need; ARM64's set has stand-alone ones and no library, so it is listed only when
+# the set has it), Gmail and YouTube (GOOGLE_APPS_DIR, prepared by tools/fetch_gms.sh from
 # Google Play emulator images, not part of this repository), and the Google app, which
 # MindTheGapps adds only together with its setup wizard. Google Play updates them all, WebView
 # included - which is why Google's WebView replaces AOSP's (that one is never updated). Links
@@ -25,7 +26,7 @@ ifneq ($(wildcard $(GOOGLE_APPS_DIR)/Android.bp),)
 PRODUCT_SOONG_NAMESPACES += $(GOOGLE_APPS_DIR)
 PRODUCT_PACKAGES += \
     Chrome \
-    TrichromeLibrary \
+    $(if $(wildcard $(GOOGLE_APPS_DIR)/app/TrichromeLibrary/TrichromeLibrary.apk),TrichromeLibrary) \
     WebViewGoogle \
     PrebuiltGmail \
     YouTube \

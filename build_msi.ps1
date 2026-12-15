@@ -29,8 +29,9 @@
       * major upgrades (one UpgradeCode, component IDs derived from the file names), no downgrade,
         an Apps & Features entry with the icon and the project's links.
 
-    WSA-Next.zip has WSA-Next.exe and its language files: the app icons in Explorer need Setup,
-    which registers the thumbnail handler.
+    WSA-Next.zip has WSA-Next.exe, WsaApkThumb.dll and the language files: installing Android from
+    the zip copies the thumbnail handler next to WSA-Next.exe in %ProgramFiles%\WSA-Next and
+    registers it as Setup does (src\install\Thumbnails.h).
 
 .PARAMETER SignScript
     Signs WSA-Next.msi with the publisher's certificate (a private script, not in this repository).
@@ -736,7 +737,7 @@ try {
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
     $zipStage = Join-Path $stage 'zip'
     New-Item -ItemType Directory -Path (Join-Path $zipStage 'language') -Force | Out-Null
-    Copy-Item -LiteralPath $exePath, $licensePath -Destination $zipStage
+    Copy-Item -LiteralPath $exePath, $thumbPath, $licensePath -Destination $zipStage
     foreach ($lng in $lngFiles) { Copy-Item -LiteralPath $lng.FullName -Destination (Join-Path $zipStage 'language') }
     Compress-Archive -Path (Join-Path $zipStage '*') -DestinationPath $zipPath -CompressionLevel Optimal
 

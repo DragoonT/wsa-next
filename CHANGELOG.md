@@ -9,6 +9,15 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.6 (2026-12-15)
+
+With Android `15.0.20261215.2`.
+
+- **Keymapper** - small improvements from #207 (the camera with a fast mouse, gamepad layouts, the editor). Gamepads are not tested on real hardware: we don't have any.
+- **The app's own icon in the install dialog** - #210, asked for by @camotim. The "Install Android app" window shows the icon of the app being installed, drawn the way Explorer draws it, instead of WSA-Next's.
+- **App icons in Explorer with the zip too** - installing Android from `WSA-Next.zip` copies `WsaApkThumb.dll` with `WSA-Next.exe` into `C:\Program Files\WSA-Next` and registers it the way Setup does (an official build only takes the DLL with the same signature); removing WSA-Next takes it away again.
+- **Readable unpacking errors** - an image that fails to unpack names the problem (for example "corruption detected") instead of "Error strings stripped", and running out of memory has its own message.
+
 ### 0.4.5 (2026-12-15)
 
 With Android `15.0.20261215`.
@@ -168,6 +177,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261215.2 (2026-12-15)
+
+With WSA-Next `0.4.6`. Needs WSA-Next `0.4.1` or newer.
+
+- **Google apps updated** - the preinstalled Google apps are this month's Google Play versions: Chrome and Google WebView 159, Gmail, YouTube 21.49, Play services 26.49, the Play Store 55.0 and the Google app 17.82, so a new installation doesn't download them first.
+- **ARM64 preview, `15.0.20261215`** - its Google apps come from Google's newest arm64-v8a image now: Chrome and WebView 154 (both stand-alone, so the separate Trichrome library is gone), YouTube 21.25, Gmail and the Google app 17.58. Play services and the Play Store are unchanged.
 
 ### 15.0.20261215 (2026-12-15, x64)
 

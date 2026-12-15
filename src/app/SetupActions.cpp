@@ -1,20 +1,18 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "app/SetupActions.h"
+#include "install/Thumbnails.h"
 #include "support/Common.h"
 #include "support/Handle.h"
 #include <Windows.h>
-#include <RestartManager.h>
 #include <ShlObj.h>
 #include <WtsApi32.h>
 #include <sddl.h>
 #include <UserEnv.h>
 #include <filesystem>
 #include <format>
-#include <iterator>
 #include <string>
 #include <vector>
 
-#pragma comment(lib, "rstrtmgr.lib")
 #pragma comment(lib, "wtsapi32.lib")
 #pragma comment(lib, "userenv.lib")
 #pragma comment(lib, "advapi32.lib")
@@ -33,41 +31,6 @@ std::vector<DWORD> Sessions() {
     for (DWORD i = 0; i < count; ++i) ids.push_back(list[i].SessionId);
     WTSFreeMemory(list);
     return ids;
-}
-
-// Explorer's thumbnail handler (WsaApkThumb.dll next to this exe) runs in dllhost surrogates that
-// keep it loaded for minutes. They end, so Windows Installer replaces or removes the DLL without
-// asking for a restart; Explorer starts new ones when it needs them. Other programs that load the
-// DLL themselves (file managers) are left alone.
-void ReleaseThumbnailHandler() {
-    const std::filesystem::path dll = std::filesystem::path(ModulePath()).parent_path() / L"WsaApkThumb.dll";
-    DWORD session = 0;
-    WCHAR key[CCH_RM_SESSION_KEY + 1]{};
-    if (RmStartSession(&session, 0, key) != ERROR_SUCCESS) return;
-    std::vector<RM_PROCESS_INFO> users;
-    LPCWSTR files[] = {dll.c_str()};
-    if (RmRegisterResources(session, 1, files, 0, nullptr, 0, nullptr) == ERROR_SUCCESS) {
-        UINT needed = 0, count = 0;
-        DWORD reasons = 0;
-        if (RmGetList(session, &needed, &count, nullptr, &reasons) == ERROR_MORE_DATA && needed) {
-            users.resize(needed);
-            count = needed;
-            users.resize(RmGetList(session, &needed, &count, users.data(), &reasons) == ERROR_SUCCESS ? count : 0);
-        }
-    }
-    RmEndSession(session);
-    for (const RM_PROCESS_INFO& user : users) {
-        const KernelHandle process(OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, user.Process.dwProcessId));
-        FILETIME created{}, exited{}, kernel{}, usermode{};
-        wchar_t image[1024];
-        DWORD length = static_cast<DWORD>(std::size(image));
-        // The process Restart Manager saw (not a new one with its id), and a surrogate.
-        if (!process || !GetProcessTimes(process.get(), &created, &exited, &kernel, &usermode) ||
-            CompareFileTime(&created, &user.Process.ProcessStartTime) != 0 || !QueryFullProcessImageNameW(process.get(), 0, image, &length) ||
-            _wcsicmp(std::filesystem::path(image).filename().c_str(), L"dllhost.exe") != 0)
-            continue;
-        if (TerminateProcess(process.get(), 0)) WaitForSingleObject(process.get(), 5000);
-    }
 }
 
 // After Setup changed the file types (the thumbnail handler): Explorer reads them again. Runs as
@@ -102,7 +65,9 @@ int StopHosts() {
         if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) ReleaseMutex(host.mutex.get());
         else result = kFailed;  // still running: Windows Installer replaces the file at the next restart
     }
-    ReleaseThumbnailHandler();
+    // Explorer's surrogates keep the thumbnail handler loaded for minutes: they end, so Windows
+    // Installer replaces or removes the DLL without asking for a restart.
+    Install::ReleaseThumbnailHandler(std::filesystem::path(ModulePath()).parent_path() / Install::kThumbnailDll);
     return result;
 }
 

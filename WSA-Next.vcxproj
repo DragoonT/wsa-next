@@ -92,6 +92,7 @@
     <ClCompile Include="src\app\Console.cpp" />
     <ClCompile Include="src\app\SetupActions.cpp" />
     <ClCompile Include="src\install\Setup.cpp" />
+    <ClCompile Include="src\install\Thumbnails.cpp" />
     <ClCompile Include="src\host\Registration.cpp" />
     <ClCompile Include="src\host\Identity.cpp" />
     <ClCompile Include="src\host\AndroidLock.cpp" />
@@ -127,6 +128,9 @@
     <ClCompile Include="src\keymap\GameWindow.cpp" />
     <ClCompile Include="src\keymap\Mapper.cpp" />
     <ClCompile Include="src\keymap\Overlay.cpp" />
+    <ClCompile Include="src\keymap\OverlayDraw.cpp" />
+    <ClCompile Include="src\keymap\OverlayEdit.cpp" />
+    <ClCompile Include="src\keymap\OverlayTuning.cpp" />
     <ClCompile Include="src\keymap\Pad.cpp" />
     <ClCompile Include="src\keymap\Profile.cpp" />
     <ClCompile Include="src\keymap\Session.cpp" />
@@ -165,6 +169,9 @@
     <ClCompile Include="src\apk\Bundle.cpp" />
     <ClCompile Include="src\apk\AppsInWindows.cpp" />
     <ClCompile Include="src\apk\Transfer.cpp" />
+    <ClCompile Include="src\thumbnail\ApkIcon.cpp" />
+    <ClCompile Include="src\thumbnail\Drawable.cpp" />
+    <ClCompile Include="src\thumbnail\PathData.cpp" />
     <ClCompile Include="src\gui\MainWindow.cpp" />
     <ClCompile Include="src\gui\MainWindowAccess.cpp" />
     <ClCompile Include="src\gui\MainWindowCommands.cpp" />
@@ -210,6 +217,7 @@
     <ClInclude Include="src\app\Console.h" />
     <ClInclude Include="src\app\SetupActions.h" />
     <ClInclude Include="src\install\Setup.h" />
+    <ClInclude Include="src\install\Thumbnails.h" />
     <ClInclude Include="src\host\Registration.h" />
     <ClInclude Include="src\host\Identity.h" />
     <ClInclude Include="src\host\AndroidLock.h" />
@@ -250,6 +258,7 @@
     <ClInclude Include="src\keymap\GameWindow.h" />
     <ClInclude Include="src\keymap\Mapper.h" />
     <ClInclude Include="src\keymap\Overlay.h" />
+    <ClInclude Include="src\keymap\OverlayDetail.h" />
     <ClInclude Include="src\keymap\Pad.h" />
     <ClInclude Include="src\keymap\Profile.h" />
     <ClInclude Include="src\keymap\Session.h" />
@@ -288,6 +297,10 @@
     <ClInclude Include="src\apk\Bundle.h" />
     <ClInclude Include="src\apk\AppsInWindows.h" />
     <ClInclude Include="src\apk\Transfer.h" />
+    <ClInclude Include="src\thumbnail\ApkIcon.h" />
+    <ClInclude Include="src\thumbnail\Drawable.h" />
+    <ClInclude Include="src\thumbnail\PathData.h" />
+    <ClInclude Include="src\thumbnail\FrameworkColors.h" />
     <ClInclude Include="src\gui\MainWindow.h" />
     <ClInclude Include="src\gui\MainWindowDetail.h" />
     <ClInclude Include="src\gui\Menus.h" />

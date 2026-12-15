@@ -35,7 +35,13 @@ APPS_ZIP=$ABI-37.0_r08.zip
 # The browser set (Chrome, its Trichrome library and WebView, one version) comes from the newest
 # image whose WebView still carries 32-bit x86 libraries next to x86_64 (see step 5).
 BROWSER_ZIP=$ABI-36.1_r04.zip
-APPS_SET=4  # bump when step 5 changes, so it runs again
+if [[ $ARCH == arm64 ]]; then
+    # ARM64 needs no 32-bit libraries: every app comes from Google's newest arm64-v8a image (its
+    # 16 KB page build, the one Google updates), whose apps still run on Android 15 (step 5).
+    APPS_ZIP=arm64-v8a-playstore-ps16k-canary-20261104_r18.zip
+    BROWSER_ZIP=$APPS_ZIP
+fi
+APPS_SET=5  # bump when step 5 changes, so it runs again
 IMG_URL=https://dl.google.com/android/repository/sys-img/google_apis_playstore
 HOST=$AOSP/out/host/linux-x86/bin
 log() { printf '[gms] %s\n' "$*" >&2; }
@@ -70,9 +76,20 @@ extract_image() {
     dd if="$ABI/system.img" of=super.img bs=512 skip="$start" count=$((end - start + 1)) status=none
     rm -rf parts && mkdir parts
     "$HOST/lpunpack" $(printf -- '-p %s ' "$@") super.img parts/ >/dev/null
+    # Most images carry EROFS partitions; the arm64 canary image's product is ext4. Tell them by
+    # the superblock's magic: EROFS at 1024, ext4 at 1080.
     for p in "$@"; do
         rm -rf "x/$p" && mkdir -p "x/$p"
-        "$HOST/fsck.erofs" --extract="x/$p" "parts/$p.img" >/dev/null
+        if [[ $(od -An -tx4 -j1024 -N4 "parts/$p.img" | tr -d ' ') == e0f5e1e2 ]]; then
+            "$HOST/fsck.erofs" --extract="x/$p" "parts/$p.img" >/dev/null
+        elif [[ $(od -An -tx2 -j1080 -N2 "parts/$p.img" | tr -d ' ') == ef53 ]]; then
+            command -v debugfs >/dev/null || { log "$p is ext4: install e2fsprogs (debugfs)"; exit 1; }
+            # Without root, debugfs cannot give the files their owners and says so; the files are complete.
+            debugfs -R "rdump / x/$p" "parts/$p.img" >/dev/null 2>&1
+            rm -rf "x/$p/lost+found"
+        else
+            log "$p in $zip is neither EROFS nor ext4"; exit 1
+        fi
     done
     rm -rf super.img parts "$ABI" "$zip"
 }
@@ -162,10 +179,13 @@ fi  # x86_64 steps 1-4
 #    exactly their own version. WSA runs 32-bit apps too (x86, and 32-bit ARM through Houdini),
 #    which load WebView in their own process, so WebView needs x86 next to x86_64 libraries; from
 #    API 37 on, the images carry a stand-alone 64-bit-only WebView. Google WebView replaces AOSP's
-#    (overrides): AOSP's is never updated, Google's is kept current by Google Play.
+#    (overrides): AOSP's is never updated, Google's is kept current by Google Play. An image whose
+#    Chrome and WebView stand alone carries no Trichrome library: the set then has none, and the
+#    product leaves it out (wsa_gapps_common.mk).
 #
-#    arm64 (vendor/google_apps_arm64): the same images for arm64-v8a. WSA on ARM runs 64-bit
-#    apps only (Snapdragon X has no 32-bit ARM), so the set needs arm64-v8a libraries.
+#    arm64 (vendor/google_apps_arm64): Google's arm64-v8a images. WSA on ARM runs 64-bit apps only
+#    (Snapdragon X has no 32-bit ARM), so the set needs arm64-v8a libraries and nothing else: the
+#    newest image serves it whole, its stand-alone 64-bit Chrome and WebView included.
 A=$AOSP/vendor/$SET
 APPS="app/PrebuiltGmail app/YouTube priv-app/Velvet"
 BROWSER="app/Chrome app/TrichromeLibrary app/WebViewGoogle"
@@ -177,7 +197,9 @@ if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]
     P=$WORK/apps$WORKSET/x/product
     [[ -d $P/app ]] || extract_image "$APPS_ZIP" "$WORK/apps$WORKSET" product
     B=$WORK/browser$WORKSET/x/product
-    [[ -d $B/app ]] || extract_image "$BROWSER_ZIP" "$WORK/browser$WORKSET" product
+    if [[ $BROWSER_ZIP == "$APPS_ZIP" ]]; then B=$P  # one image for both
+    else [[ -d $B/app ]] || extract_image "$BROWSER_ZIP" "$WORK/browser$WORKSET" product
+    fi
     rm -rf "$A" && mkdir -p "$A"
     # The browser set: from its image only, checked before anything else is taken.
     for entry in $BROWSER; do
@@ -185,6 +207,7 @@ if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]
         mkdir -p "$A/$entry"
         if [[ -f $src.gz ]]; then gunzip -c "$src.gz" > "$dst"
         elif [[ -f $src ]]; then cp "$src" "$dst"
+        elif [[ $name == TrichromeLibrary ]]; then rmdir "$A/$entry"; log "no Trichrome library in $BROWSER_ZIP"; continue
         else log "$name is not in $BROWSER_ZIP"; exit 1
         fi
         sdk=$(min_sdk "$dst")
@@ -198,12 +221,14 @@ if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]
         fi
         log "$name $(badging "$dst" | sed -nE "s/.*versionName='([^']*)'.*/\1/p" | head -1)"
     done
-    trichrome=$(badging "$A/app/TrichromeLibrary/TrichromeLibrary.apk" | sed -nE "s/^static-library: .* version='([0-9]+)'.*/\1/p")
+    trichrome=
+    [[ -f $A/app/TrichromeLibrary/TrichromeLibrary.apk ]] &&
+        trichrome=$(badging "$A/app/TrichromeLibrary/TrichromeLibrary.apk" | sed -nE "s/^static-library: .* version='([0-9]+)'.*/\1/p")
     for user in Chrome WebViewGoogle; do
         wants=$(badging "$A/app/$user/$user.apk" | sed -nE "s/^uses-static-library: name='com.google.android.trichromelibrary' version='([0-9]+)'.*/\1/p")
-        [[ $wants == "$trichrome" ]] || { log "$user wants Trichrome $wants, the set has $trichrome"; exit 1; }
+        [[ $wants == "$trichrome" ]] || { log "$user wants Trichrome ${wants:-none}, the set has ${trichrome:-none}"; exit 1; }
     done
-    PRIV=()  # "package|image root" of the privileged apps
+    PRIV=()  # "package|image root|APK" of the privileged apps
     for entry in $APPS; do
         name=${entry#*/} dst=$A/$entry/${entry#*/}.apk
         mkdir -p "$A/$entry"
@@ -225,19 +250,29 @@ if [[ $(cat "$A/source.txt" 2>/dev/null) != "$APPS_ZIP $BROWSER_ZIP $APPS_SET" ]
         [[ -f $dst ]] || { log "no Android 15 build of $name found"; exit 1; }
         log "$name $("$HOST/aapt2" dump badging "$dst" | sed -nE "s/.*versionName='([^']*)'.*/\1/p" | head -1)"
         [[ $entry == priv-app/* ]] &&
-            PRIV+=("$("$HOST/aapt2" dump badging "$dst" | sed -nE "s/^package: name='([^']*)'.*/\1/p")|$root")
+            PRIV+=("$("$HOST/aapt2" dump badging "$dst" | sed -nE "s/^package: name='([^']*)'.*/\1/p")|$root|$dst")
     done
     # A privileged app from a newer image may hold privileged permissions that the Android 15
     # allowlist (privapp-permissions-google-p.xml) does not name, and Android 15 stops the
     # system server at boot for that. Its allowlist entries come from the image the app came from.
+    # A newer image may also leave out one that Android 15 still calls privileged (the Google app
+    # 17.58 and USE_ON_DEVICE_INTELLIGENCE): what the APK requests, Android 15's framework defines
+    # as privileged and no allowlist of the product partition names, allowed or denied, is allowed
+    # too - the rule tools/collect-play-apps.ps1 applies to the Google Play versions.
     mkdir -p "$A/etc/permissions"
-    python3 - "$A/etc/permissions/privapp-permissions-google-apps.xml" "${PRIV[@]}" <<'PY'
-import glob, os, sys
+    python3 - "$A/etc/permissions/privapp-permissions-google-apps.xml" "$AOSP" "$G" "$ARCH" "$HOST/aapt2" "${PRIV[@]}" <<'PY'
+import glob, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
-out, pairs = sys.argv[1], sys.argv[2:]
+out, aosp, gapps, arch, aapt2, entries = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+framework = ET.parse(os.path.join(aosp, "frameworks/base/core/res/AndroidManifest.xml")).getroot()
+privileged = {p.get(ANDROID + "name") for p in framework.iter("permission")
+              if "privileged" in (p.get(ANDROID + "protectionLevel") or "").split("|")}
+others = sorted(glob.glob(os.path.join(gapps, "common/proprietary/product/etc/permissions/*.xml")) +
+                glob.glob(os.path.join(gapps, arch, "proprietary/product/etc/permissions/*.xml")))
 root = ET.Element("permissions")
-for pair in pairs:
-    package, image = pair.split("|", 1)
+for entry in entries:
+    package, image, apk = entry.split("|", 2)
     merged = ET.SubElement(root, "privapp-permissions", package=package)
     seen = set()
     for path in sorted(glob.glob(os.path.join(image, "etc", "permissions", "*.xml"))):
@@ -250,6 +285,18 @@ for pair in pairs:
                     seen.add(key)
                     ET.SubElement(merged, child.tag, name=child.get("name"))
     print("[gms] %s: %d allowlist entries" % (package, len(seen)), file=sys.stderr)
+    listed = {name for _, name in seen}
+    for path in others:
+        for block in ET.parse(path).getroot().iter("privapp-permissions"):
+            if block.get("package") == package:
+                listed.update(child.get("name") for child in block)
+    dump = subprocess.run([aapt2, "dump", "permissions", apk], capture_output=True, text=True, check=True).stdout
+    requested = set(re.findall(r"^uses-permission(?:-sdk-23)?: name='([^']+)'", dump, re.M))
+    missing = sorted((requested & privileged) - listed)
+    for name in missing:
+        ET.SubElement(merged, "permission", name=name)
+    if missing:
+        print("[gms] %s: privileged in Android 15, not in Google's allowlist, allowed: %s" % (package, ", ".join(missing)), file=sys.stderr)
 ET.indent(root)
 comment = "<!-- Generated by tools/fetch_gms.sh from the images the privileged Google apps come from. -->"
 with open(out, "w") as f:
@@ -265,6 +312,7 @@ PY
             # The Google app is a module of vendor/gapps; only its APK is replaced below.
             [[ $entry == priv-app/Velvet ]] && continue
             name=${entry#*/}
+            [[ -f $A/$entry/$name.apk ]] || continue  # no Trichrome library in the set
             echo
             echo "android_app_import {"
             echo "    name: \"$name\","

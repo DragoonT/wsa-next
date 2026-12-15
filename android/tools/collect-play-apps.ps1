@@ -1,4 +1,4 @@
-# WSA-Next © 2026 Marek Wesołowski - wesmar
+﻿# WSA-Next © 2026 Marek Wesołowski - wesmar
 <#
 .SYNOPSIS
     Collects the Google apps that Google Play has updated on a running WSA-Next, to integrate
@@ -39,12 +39,17 @@
 
 .PARAMETER MinLanguages
     Fewest languages the device must list (default 70).
+
+.PARAMETER Exclude
+    Packages to ignore even if updated in /data/app (user/non-Play system apps like
+    pl.kvc.minesweeper, or unused stubs like com.google.android.projection.gearhead).
 #>
 param(
     [string]$Serial = '127.0.0.1:58526',
     [string]$Out = 'F:\WSA\android-15\inputs\play-apps',
     [switch]$DryRun,
-    [int]$MinLanguages = 70
+    [int]$MinLanguages = 70,
+    [string[]]$Exclude = @('pl.kvc.minesweeper', 'com.google.android.projection.gearhead')
 )
 $ErrorActionPreference = 'Stop'
 
@@ -100,10 +105,12 @@ $packages = Read-Packages $currentLines
 $hidden = @{}
 foreach ($p in (Read-Packages $hiddenLines)) { $hidden[$p.Name] = $p }
 
+$excludeSet = [System.Collections.Generic.HashSet[string]]::new([string[]]$Exclude, [System.StringComparer]::OrdinalIgnoreCase)
 $partitions = '^/(system|system_ext|product|vendor)/(app|priv-app)/[^/]+$'
 $targets = @()
 foreach ($p in $packages) {
     if (-not $p.CodePath.StartsWith('/data/app/')) { continue }
+    if ($excludeSet.Contains($p.Name)) { continue }
     if ($p.Flags -match '\bUPDATED_SYSTEM_APP\b' -and $hidden.ContainsKey($p.Name)) {
         $targets += [pscustomobject]@{ Package = $p.Name; Current = $p; ImageDir = $hidden[$p.Name].CodePath; ImageVersion = $hidden[$p.Name].VersionCode }
         continue
@@ -140,7 +147,7 @@ function Get-Allowlisted([string]$partition, [string]$package) {
     $listed = @{}
     $files = Invoke-Shell "ls /$partition/etc/permissions/*.xml 2>/dev/null"
     foreach ($file in $files) {
-        if (-not $file) { continue }
+        if (-not $file -or $file -match '/privapp-permissions-wsa-next-play-[^/]+\.xml$') { continue }
         $xml = [xml]((Invoke-Shell "cat '$file'") -join "`n")
         foreach ($block in $xml.SelectNodes("//privapp-permissions[@package='$package']")) {
             foreach ($child in $block.ChildNodes) { if ($child.name) { $listed[$child.name] = $child.LocalName } }

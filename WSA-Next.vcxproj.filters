@@ -23,6 +23,7 @@
     <ClCompile Include="src\app\Console.cpp"><Filter>Application</Filter></ClCompile>
     <ClCompile Include="src\app\SetupActions.cpp"><Filter>Application</Filter></ClCompile>
     <ClCompile Include="src\install\Setup.cpp"><Filter>Install</Filter></ClCompile>
+    <ClCompile Include="src\install\Thumbnails.cpp"><Filter>Install</Filter></ClCompile>
     <ClCompile Include="src\app\main.cpp"><Filter>Application</Filter></ClCompile>
     <ClCompile Include="src\core\Install.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\Manifest.cpp"><Filter>Core</Filter></ClCompile>
@@ -46,6 +47,9 @@
     <ClCompile Include="src\apk\Bundle.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppsInWindows.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\Transfer.cpp"><Filter>Android apps</Filter></ClCompile>
+    <ClCompile Include="src\thumbnail\ApkIcon.cpp"><Filter>Android apps</Filter></ClCompile>
+    <ClCompile Include="src\thumbnail\Drawable.cpp"><Filter>Android apps</Filter></ClCompile>
+    <ClCompile Include="src\thumbnail\PathData.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="third_party\puff\puff.c"><Filter>Third party</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindow.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\MainWindowAccess.cpp"><Filter>GUI</Filter></ClCompile>
@@ -74,6 +78,7 @@
     <ClInclude Include="src\app\Cli.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="src\app\SetupActions.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="src\install\Setup.h"><Filter>Install</Filter></ClInclude>
+    <ClInclude Include="src\install\Thumbnails.h"><Filter>Install</Filter></ClInclude>
     <ClInclude Include="src\app\Console.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="src\core\Install.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\Manifest.h"><Filter>Core</Filter></ClInclude>
@@ -97,6 +102,10 @@
     <ClInclude Include="src\apk\Bundle.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppsInWindows.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\Transfer.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\thumbnail\ApkIcon.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\thumbnail\Drawable.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\thumbnail\PathData.h"><Filter>Android apps</Filter></ClInclude>
+    <ClInclude Include="src\thumbnail\FrameworkColors.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="third_party\puff\puff.h"><Filter>Third party</Filter></ClInclude>
     <ClInclude Include="src\gui\MainWindow.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\MainWindowDetail.h"><Filter>GUI</Filter></ClInclude>
@@ -147,6 +156,9 @@
     <ClCompile Include="src\keymap\GameWindow.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Mapper.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Overlay.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\OverlayDraw.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\OverlayEdit.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\OverlayTuning.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Pad.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Profile.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Session.cpp"><Filter>Keymapper</Filter></ClCompile>
@@ -224,6 +236,7 @@
     <ClInclude Include="src\keymap\GameWindow.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Mapper.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Overlay.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\OverlayDetail.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Pad.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Profile.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Session.h"><Filter>Keymapper</Filter></ClInclude>

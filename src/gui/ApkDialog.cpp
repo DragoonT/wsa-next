@@ -3,6 +3,8 @@
 #include <CommCtrl.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <Shlwapi.h>
+#include <wrl/client.h>
 #include "gui/ApkDialog.h"
 #include "apk/Bundle.h"
 #include "apk/Transfer.h"
@@ -10,13 +12,17 @@
 #include "resources/resource.h"
 #include "support/Config.h"
 #include "support/Text.h"
+#include "thumbnail/ApkIcon.h"
 #include <atomic>
+#include <cstring>
 #include <format>
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <vector>
 
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 namespace WN::Ui {
 namespace {
@@ -215,6 +221,34 @@ void ShowError(const std::wstring& title, const std::wstring& instruction, const
     TaskDialogIndirect(&page, nullptr, nullptr, nullptr);
 }
 
+// The app's own icon, drawn as Explorer's thumbnail of the file (thumbnail/ApkIcon.h) and as WSA
+// shows the app once installed; nullptr when the file has none that can be drawn.
+HICON AppIcon(const std::wstring& file, int size) {
+    Microsoft::WRL::ComPtr<IStream> stream;
+    if (size <= 0 || FAILED(SHCreateStreamOnFileEx(file.c_str(), STGM_READ | STGM_SHARE_DENY_NONE, FILE_ATTRIBUTE_NORMAL, FALSE,
+                                                   nullptr, stream.GetAddressOf())))
+        return nullptr;
+    const std::vector<std::uint8_t> pixels = Thumbnail::RenderIcon(stream.Get(), static_cast<UINT>(size));
+    if (pixels.empty()) return nullptr;
+    // An icon with an alpha channel: the colours top row first, as RenderIcon gives them (straight
+    // alpha), and an empty mask, which an icon with alpha does not use.
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    const HBITMAP color = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    const std::vector<BYTE> empty(static_cast<std::size_t>((size + 15) / 16 * 2) * static_cast<std::size_t>(size));
+    const HBITMAP mask = CreateBitmap(size, size, 1, 1, empty.data());
+    HICON icon = nullptr;
+    if (color && mask && bits) {
+        std::memcpy(bits, pixels.data(), pixels.size());
+        ICONINFO parts{TRUE, 0, 0, mask, color};
+        icon = CreateIconIndirect(&parts);
+    }
+    if (color) DeleteObject(color);
+    if (mask) DeleteObject(mask);
+    return icon;
+}
+
 // Without the background host, Android is reached only as administrator (an unsigned build runs
 // no host): this file again, after a UAC prompt.
 bool RelaunchElevated(const std::wstring& file) {
@@ -244,7 +278,9 @@ int InstallApkDialog(const std::wstring& file) {
     s.title = title;
     s.installText = Text::Get(IDS_APK_INSTALL);
     s.openText = Text::Get(IDS_APK_OPEN);
-    LoadIconWithScaleDown(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), &s.icon);
+    // The app's icon; WSA-Next's when the file has none.
+    s.icon = AppIcon(file, GetSystemMetrics(SM_CXICON));
+    if (!s.icon) LoadIconWithScaleDown(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), &s.icon);
     s.content = Text::Format(IDS_APK_DETAILS, s.bundle.package, VersionText(s.bundle.versionName, s.bundle.versionCode), FormatBytes(s.bundle.TotalBytes()));
     if (s.bundle.ApkCount() > 1) s.content += L"\n" + Text::Format(IDS_APK_SPLITS, s.bundle.ApkCount() - 1);  // beside the base APK
     if (s.bundle.ObbCount() > 0) s.content += L"\n" + Text::Format(IDS_APK_OBB, s.bundle.ObbCount());

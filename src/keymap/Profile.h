@@ -7,7 +7,7 @@
 //       { "type": "joystick", "x": 0.15, "y": 0.75, "radius": 0.09, "sprintRadius": 0.18, "keys": ["W", "A", "S", "D"] },
 //       { "type": "look", "x": 0.65, "y": 0.45, "sensitivity": 1.0 },
 //       { "type": "tap", "key": "Space", "x": 0.92, "y": 0.80 },
-//       { "type": "tap", "key": "A", "x": 0.20, "y": 0.80, "duration": 50 },
+//       { "type": "tap", "key": "F", "x": 0.20, "y": 0.80, "duration": 50 },
 //       { "type": "swipe", "key": "E", "x": 0.50, "y": 0.70, "toX": 0.50, "toY": 0.35, "duration": 120 } ] }
 //
 // A tap's, a swipe's or a skill's key can be a combination with Ctrl, Shift or both (#155):

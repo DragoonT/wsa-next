@@ -15,12 +15,15 @@ struct PadStick {
 struct PadState {
     PadStick left, right;
     // Bits 0 to 31 are the device's first 32 buttons. Bits 32 to 35 are the first hat's
-    // up, right, down and left directions; a diagonal presses both adjacent directions.
+    // up, right, down and left directions; a diagonal presses both adjacent directions. Bits 36
+    // and 37 are the left and right trigger of an Xbox-style pad, which DirectInput reports on one
+    // shared axis rather than as buttons.
     std::uint64_t buttons = 0;
     bool operator==(const PadState&) const = default;
 };
 
-inline constexpr unsigned kPadButtonCount = 36;
+inline constexpr unsigned kPadLeftTrigger = 36, kPadRightTrigger = 37;
+inline constexpr unsigned kPadButtonCount = 38;
 // Outside the virtual-key range: these IDs never pass through a Windows keyboard hook.
 inline constexpr unsigned kPadKeyBase = 256;
 inline constexpr bool PadKey(unsigned key) noexcept { return key >= kPadKeyBase && key < kPadKeyBase + kPadButtonCount; }

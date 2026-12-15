@@ -1,5 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "keymap/Pad.h"
+#include "bluetooth/Log.h"
+#include "support/Common.h"
 #include "support/Handle.h"
 #include <Windows.h>
 #include <dbt.h>
@@ -24,11 +26,48 @@ constexpr LONG kAxisMax = 32767;
 constexpr float kDeadZone = 0.18f;
 constexpr DWORD kBuffer = 128;
 constexpr auto kHatMask = std::uint64_t{15} << 32;
+constexpr auto kLeftTriggerBit = std::uint64_t{1} << kPadLeftTrigger;
+constexpr auto kRightTriggerBit = std::uint64_t{1} << kPadRightTrigger;
+// A trigger counts as pressed past half its travel and as released below a third of it; the gap
+// keeps a trigger held halfway from chattering.
+constexpr float kTriggerPress = 0.5f, kTriggerRelease = 0.33f;
+// An axis further than this from its centre when the pad is opened rests at an end: a trigger,
+// not half of a stick.
+constexpr float kRestingEnd = 0.5f;
 
 struct Axes {
     DWORD x = 0, y = 0;
     bool present = false;
 };
+
+// Which axes are which. The HID usages do not tell: Xbox pads, through XInput's DirectInput
+// mapping, put the right stick on Rx/Ry and both triggers on Z (the left one pulls it up, the
+// right one down); Sony's DualShock 4 and DualSense put the right stick on Z/Rz and the triggers
+// on Rx/Ry, which rest at one end. Taking Rx/Ry as the right stick on those pinned it up and to
+// the left (#207).
+enum class Layout { Other, Xbox, Sony };
+
+Layout LayoutOf(IDirectInputDevice8W& device, const DIDEVICEINSTANCEW& info) {
+    // XInput devices have "IG_" in their device path; Microsoft's own detection looks for it too.
+    DIPROPGUIDANDPATH path{{sizeof path, sizeof(DIPROPHEADER), 0, DIPH_DEVICE}};
+    if (SUCCEEDED(device.GetProperty(DIPROP_GUIDANDPATH, &path.diph))) {
+        for (const wchar_t* at = path.wszPath; at[0] && at[1] && at[2]; ++at) {
+            if ((at[0] == L'I' || at[0] == L'i') && (at[1] == L'G' || at[1] == L'g') && at[2] == L'_') return Layout::Xbox;
+        }
+    }
+    // A HID product GUID is {PIDVID-0000-0000-0000-"PIDVID"}: the vendor is the first field's low word.
+    static constexpr BYTE kPidVid[8] = {0, 0, 'P', 'I', 'D', 'V', 'I', 'D'};
+    constexpr WORD kSony = 0x054C;
+    if (std::memcmp(info.guidProduct.Data4, kPidVid, sizeof kPidVid) == 0 && LOWORD(info.guidProduct.Data1) == kSony)
+        return Layout::Sony;
+    return Layout::Other;
+}
+
+float AxisValue(const DIJOYSTATE2& state, DWORD offset) {
+    LONG value = 0;
+    std::memcpy(&value, reinterpret_cast<const char*>(&state) + offset, sizeof value);
+    return static_cast<float>(std::clamp(value, -kAxisMax, kAxisMax)) / static_cast<float>(kAxisMax);
+}
 
 struct Reader {
     const std::function<void(const PadState&)>& changed;
@@ -41,6 +80,7 @@ struct Reader {
     PadState last;
     bool devicesChanged = true;
     bool hasHat = false;
+    bool triggers = false;  // Z carries both triggers (Xbox): bits kPadLeftTrigger and kPadRightTrigger
 
     void Publish(PadState state) {
         if (state == last) return;
@@ -71,11 +111,14 @@ struct Reader {
             DIPROPRANGE range{{sizeof range, sizeof(DIPROPHEADER), offset, DIPH_BYOFFSET}, -kAxisMax, kAxisMax};
             return SUCCEEDED(next->SetProperty(DIPROP_RANGE, &range.diph));
         };
-        left = {DIJOFS_X, DIJOFS_Y, configure(DIJOFS_X) && configure(DIJOFS_Y)};
-        right = {DIJOFS_RX, DIJOFS_RY, configure(DIJOFS_RX) && configure(DIJOFS_RY)};
-        // Different HID descriptors use different names for their second stick.
-        if (!right.present) right = {DIJOFS_Z, DIJOFS_RZ, configure(DIJOFS_Z) && configure(DIJOFS_RZ)};
-        if (!left.present && !right.present && caps.dwButtons == 0 && caps.dwPOVs == 0) return false;
+        const bool x = configure(DIJOFS_X), y = configure(DIJOFS_Y), z = configure(DIJOFS_Z);
+        const bool rx = configure(DIJOFS_RX), ry = configure(DIJOFS_RY), rz = configure(DIJOFS_RZ);
+        const Axes rxry{DIJOFS_RX, DIJOFS_RY, rx && ry}, zrz{DIJOFS_Z, DIJOFS_RZ, z && rz};
+        const Layout layout = LayoutOf(*next.Get(), info);
+        left = {DIJOFS_X, DIJOFS_Y, x && y};
+        right = layout == Layout::Xbox ? rxry : layout == Layout::Sony ? zrz : Axes{};
+        triggers = layout == Layout::Xbox && z;
+        if (!left.present && !rxry.present && !zrz.present && caps.dwButtons == 0 && caps.dwPOVs == 0) return false;
         // The event may stand for several reports. Buffer them to keep short button presses.
         DIPROPDWORD buffer{{sizeof buffer, sizeof(DIPROPHEADER), 0, DIPH_DEVICE}, kBuffer};
         if (FAILED(next->SetProperty(DIPROP_BUFFERSIZE, &buffer.diph))) return false;
@@ -85,8 +128,25 @@ struct Reader {
             next->SetEventNotification(nullptr);
             return false;
         }
+        if (layout == Layout::Other) {
+            // Another pad: its right stick is the first pair that rests near its centre. A pair
+            // resting at an end is a pair of triggers. Unreadable: the first pair, as before.
+            DIJOYSTATE2 rest{};
+            const bool known = SUCCEEDED(next->GetDeviceState(sizeof rest, &rest));
+            const auto centred = [&](DWORD offset) { return !known || std::abs(AxisValue(rest, offset)) < kRestingEnd; };
+            for (const Axes& pair : {rxry, zrz}) {
+                if (pair.present && centred(pair.x) && centred(pair.y)) {
+                    right = pair;
+                    break;
+                }
+            }
+        }
         id = info.guidInstance;
         device = std::move(next);
+        const auto pairName = [](const Axes& pair) { return !pair.present ? "none" : pair.x == DIJOFS_RX ? "Rx/Ry" : "Z/Rz"; };
+        Bt::Log("keymapper: pad \"{}\", {} layout, right stick {}{}", ToUtf8(info.tszProductName),
+                layout == Layout::Xbox ? "Xbox" : layout == Layout::Sony ? "Sony" : "other", pairName(right),
+                triggers ? ", triggers on Z" : "");
         return true;
     }
 
@@ -128,17 +188,20 @@ struct Reader {
                 Publish(state);
             }
         }
-        const auto get = [&](DWORD offset) {
-            LONG value = 0;
-            std::memcpy(&value, reinterpret_cast<const char*>(&raw) + offset, sizeof value);
-            return static_cast<float>(std::clamp(value, -kAxisMax, kAxisMax)) / static_cast<float>(kAxisMax);
-        };
         PadState state;
-        if (left.present) state.left = PadOffset(get(left.x), get(left.y), kDeadZone);
-        if (right.present) state.right = PadOffset(get(right.x), get(right.y), kDeadZone);
+        if (left.present) state.left = PadOffset(AxisValue(raw, left.x), AxisValue(raw, left.y), kDeadZone);
+        if (right.present) state.right = PadOffset(AxisValue(raw, right.x), AxisValue(raw, right.y), kDeadZone);
         for (unsigned i = 0; i < 32; ++i)
             if (raw.rgbButtons[i] & 0x80) state.buttons |= std::uint64_t{1} << i;
         if (hasHat) state.buttons |= PadHat(raw.rgdwPOV[0]);
+        if (triggers) {
+            // The left trigger pulls Z up, the right one down; both pulled at once cancel out.
+            const float pull = AxisValue(raw, DIJOFS_Z);
+            const auto pressed = [&](float travel, std::uint64_t bit) {
+                return travel > ((last.buttons & bit) ? kTriggerRelease : kTriggerPress) ? bit : std::uint64_t{0};
+            };
+            state.buttons |= pressed(pull, kLeftTriggerBit) | pressed(-pull, kRightTriggerBit);
+        }
         Publish(state);
     }
 };

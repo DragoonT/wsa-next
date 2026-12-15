@@ -13,9 +13,27 @@ namespace {
 // width or height), where its position would be cut and the motion lost.
 constexpr double kLookReach = 0.35;
 constexpr double kLookEdgeMargin = 0.01;
+// The look finger travels at most this far per second (game heights); faster mouse motion waits
+// for the next frames. Games read a touch's travel per frame, and some turn less for a long jump:
+// Evil Lands lost a quarter of a turn when the finger crossed its whole reach in a frame or two,
+// and about 5 % (the error of the measurement) at this limit (#207). In time, not per frame:
+// displays run at 60 to 240 Hz. The longest step allowed is that of a 20 Hz frame, so a late
+// frame does not jump.
+constexpr double kLookSpeed = 2.6;
+constexpr double kLookLongestStep = 0.05;  // seconds
 // The cursor this close to the hero (a fraction of the game's height) gives no direction: the hero
 // stands while the walk button is held there, and a click there walks nowhere.
 constexpr double kWalkDeadZone = 0.02;
+
+// Seconds in a QueryPerformanceCounter span.
+double Seconds(LONGLONG span) noexcept {
+    static const double frequency = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(f.QuadPart);
+    }();
+    return static_cast<double>(span) / frequency;
+}
 
 bool Mouse(unsigned key) noexcept {
     return key == VK_LBUTTON || key == VK_RBUTTON || key == VK_MBUTTON || key == VK_XBUTTON1 || key == VK_XBUTTON2;
@@ -130,8 +148,11 @@ bool Mapper::Button(unsigned key, bool down, unsigned mods) {
         return true;
     }
     // While the cursor is free in a game with a camera, the mouse buttons are the cursor's: menus
-    // need clicks. Without a camera, a button given to a control is that control's.
-    if (Mouse(key) && look && !Looking()) return false;
+    // need clicks. Without a camera, a button given to a control is that control's. Only presses:
+    // a button pressed while the camera looked and let go after the cursor was freed (Alt, the
+    // camera's key) still lifts its finger. Ignored, the finger stayed down and the control's next
+    // press was taken for the old one. A free click's release reaches no control (none holds it).
+    if (Mouse(key) && look && !Looking() && down) return false;
 
     // The bindings a press goes to: those of the key with the most of the held modifiers (Ctrl+Q
     // over Q while Ctrl is down; Q alone when there is no Ctrl+Q). -1: none.
@@ -359,6 +380,10 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
         } else if (c.kind == ControlKind::Look) {
             Finger& f = m_fingers[kLook];
             f.want = Looking();
+            LARGE_INTEGER tick;
+            QueryPerformanceCounter(&tick);
+            const double elapsed = m_lookTime ? std::clamp(Seconds(tick.QuadPart - m_lookTime), 0.0, kLookLongestStep) : kLookLongestStep;
+            m_lookTime = f.want ? tick.QuadPart : 0;
             if (!f.want) {
                 m_lookX = m_lookY = 0;  // nothing waits once the mouse stops looking around
                 m_lookAtX = m_lookAtY = 0;
@@ -384,12 +409,15 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
                 const auto room = [](double at, double step, double low, double high) {
                     return step > 0 ? (high - at) / step : step < 0 ? (low - at) / step : 1.0;
                 };
-                const double part = std::clamp(std::min(room(m_lookAtX, m_lookX, left, right), room(m_lookAtY, m_lookY, top, bottom)), 0.0, 1.0);
+                const double edge = std::clamp(std::min(room(m_lookAtX, m_lookX, left, right), room(m_lookAtY, m_lookY, top, bottom)), 0.0, 1.0);
+                // No faster than the limit: the rest of a fast turn waits for the next frames.
+                const double pace = std::min(1.0, kLookSpeed * height * elapsed / std::hypot(m_lookX, m_lookY));
+                const double part = std::min(edge, pace);
                 m_lookAtX += m_lookX * part;
                 m_lookAtY += m_lookY * part;
                 m_lookX -= m_lookX * part;
                 m_lookY -= m_lookY * part;
-                m_lookEdge = part < 1.0;
+                m_lookEdge = edge < 1.0 && edge <= pace;
                 // At most one drag's worth waits. More piled up during a long fast turn, and the
                 // camera kept turning after the mouse had stopped (#143).
                 if (const double most = std::max(std::abs(m_lookX), std::abs(m_lookY)); most > reach) {
@@ -495,6 +523,7 @@ void Mapper::Reset() {
     m_lookX = m_lookY = 0;
     m_lookAtX = m_lookAtY = 0;
     m_lookEdge = false;
+    m_lookTime = 0;
 }
 
 }  // namespace WN::Keymap
