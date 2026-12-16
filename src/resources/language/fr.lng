@@ -549,7 +549,7 @@
 11075=Stockage Android comme lecteur dans Windows
 11076=Application Android
 15049=Clavier et souris dans les jeux
-15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, des glissements, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Faites glisser la pointe de la flèche d’un glissement pour l’orienter. La molette de la souris modifie l’élément sélectionné : la durée de l’appui d’un bouton ou le maintien tant que la touche est enfoncée, la durée d’un glissement, la taille du joystick et la vitesse de la caméra. Entrée enregistre, Échap annule.\n\nRéglages fins, avec un élément sélectionné, ajuste ses valeurs fines. Pour la caméra, on y trouve aussi Limite de rotation de la caméra : désactivée par défaut, pour les jeux qui tournent moins quand la souris bouge vite (environ 2.6 dans Evil Lands).\n\nCombinaisons : maintenez Ctrl ou Shift en appuyant sur une touche ; ainsi Ctrl+Q peut toucher un bouton et Q un autre.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nJeux MOBA : + MOBA fait marcher votre héros vers le curseur avec le bouton droit de la souris (maintenu, il suit le curseur, un clic l’y envoie) et affiche une figurine à poser sur votre héros. + Compétence se place sur le bouton d’une compétence : sa touche vise du héros vers le curseur et la lance au relâchement. Le joystick ajouté par + MOBA n’a pas de touches, vos lettres restent donc libres pour les objets et les sorts ; sélectionnez-le et appuyez sur quatre touches pour ajouter haut, gauche, bas et droite. L’ovale vert autour du héros est la portée d’une compétence : s’il ne correspond pas au cercle que le jeu dessine quand vous maintenez la compétence, faites glisser le point vert de l’ovale sur le côté du cercle et le point blanc en haut. La compétence tombe alors sous le curseur.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).
+15050=Ouvrez un jeu et appuyez sur Ctrl+Shift+K : l’éditeur du mappage des touches s’ouvre par-dessus. Ajoutez des boutons, des glissements, un joystick et une caméra, faites-les glisser sur les commandes du jeu et appuyez sur une touche pour chacun. Faites glisser la pointe de la flèche d’un glissement pour l’orienter. La molette de la souris modifie l’élément sélectionné : la durée de l’appui d’un bouton ou le maintien tant que la touche est enfoncée, la durée d’un glissement, la taille du joystick et la vitesse de la caméra. Entrée enregistre, Échap annule.\n\nRéglages fins, avec un élément sélectionné, ajuste ses valeurs fines. Pour la caméra, on y trouve aussi Limite de rotation de la caméra : désactivée par défaut, pour les jeux qui tournent moins quand la souris bouge vite (environ 2.6 dans Evil Lands).\n\nCombinaisons : maintenez Ctrl ou Shift en appuyant sur une touche ; ainsi Ctrl+Q peut toucher un bouton et Q un autre.\n\nEn jeu :\nF12 active et désactive le mappage des touches.\nLa touche de la caméra (affichée dans son coin) active et désactive la caméra : la souris tourne alors la vue.\nMaintenez Alt pour avoir le curseur quand la caméra est activée.\nLe bouton gauche de la souris touche là où pointe le curseur.\n\nJeux MOBA : + MOBA fait marcher votre héros vers le curseur avec le bouton droit de la souris (maintenu, il suit le curseur, un clic l’y envoie) et affiche une figurine à poser sur votre héros. + Compétence se place sur le bouton d’une compétence : sa touche vise du héros vers le curseur et la lance au relâchement. Le joystick ajouté par + MOBA n’a pas de touches, vos lettres restent donc libres pour les objets et les sorts ; sélectionnez-le et appuyez sur quatre touches pour ajouter haut, gauche, bas et droite. L’ovale vert autour du héros est la portée d’une compétence : s’il ne correspond pas au cercle que le jeu dessine quand vous maintenez la compétence, faites glisser le point vert de l’ovale sur le côté du cercle et le point blanc en haut. La compétence tombe alors sous le curseur.\n\nChaque jeu a son propre mappage des touches dans le dossier des mappages. Un mappage venant de quelqu’un d’autre s’ajoute depuis ce menu (Importer un mappage des touches).\n\nDeux autres touches fonctionnent sur toute fenêtre Android, avec ou sans mappage des touches : Ctrl+Shift+S enregistre une capture d’écran de l’app à la résolution propre d’Android (dans Images\\Captures d’écran), et Ctrl+Shift+M coupe et rétablit le son de WSA dans Windows. Ce menu change les deux touches et le dossier.\n\nSouris pour les jeux qui capturent le curseur (ce menu, désactivé par défaut) : Android reçoit sa propre souris. Quand un jeu demande le curseur, comme les jeux de tir jouables à la souris et les bureaux à distance, Windows garde le curseur dans la fenêtre du jeu et la souris arrive au jeu comme une souris, pas comme des touchers. Maintenez Alt gauche pour récupérer le curseur un instant ; Alt+Tab et la touche Windows fonctionnent comme toujours.
 15051=Importer un mappage des touches
 15052=Mappages des touches
 15053=Remplacer le mappage des touches ?
@@ -692,3 +692,45 @@
 19607=Ce n'est pas ça. Réessayez.
 19608=Trop de tentatives incorrectes. Android vous fait patienter un peu avant la suivante.
 19609=Android n'a pas pu le vérifier. Réessayez, ou arrêtez Android et redémarrez-le.
+
+# Screenshot and mute keys (D#216)
+11096=Touche de capture d’écran…
+11097=Touche de sourdine…
+11098=Dossier des captures d’écran…
+11099=Ouvrir le dossier des captures d’écran
+15073=Touche de capture d’écran
+15074=Appuyez sur la touche qui enregistre une image de l’app Android au premier plan, seule ou avec Ctrl et Shift. L’image a la résolution propre d’Android, sans la barre de titre de WSA, et va dans le dossier des captures d’écran sous forme de fichier PNG. Retour arrière supprime la touche.\n\nLa touche ne fonctionne que lorsqu’une fenêtre Android est au premier plan, même sans mappage des touches, et l’app ne la reçoit pas.
+15075=Touche de sourdine
+15076=Appuyez sur la touche qui coupe le son de WSA dans Windows et le rétablit, seule ou avec Ctrl et Shift. Retour arrière supprime la touche.\n\nLa touche ne fonctionne que lorsqu’une fenêtre Android est au premier plan, même sans mappage des touches, et l’app ne la reçoit pas. Le volume d’Android lui-même ne change pas.
+15077=Touche
+15078=aucune
+15079=Dossier des captures d’écran des apps Android
+15080=Par défaut
+17100=Touche de capture d’écran : {}
+17101=Touche de sourdine : {}
+17102=Les captures d’écran vont dans {}
+18051={} ne peut pas servir de touche : utilisez une touche seule ou avec Ctrl et Shift (ni Alt, ni la touche Windows, ni un bouton de la souris, ni Ctrl+Shift+K).
+18052={} est déjà l’autre touche.
+18053=Aucune fenêtre Android n’est ouverte.
+18054=La fenêtre Android s’est fermée avant que son image soit prise.
+18055=Windows n’a pas fourni l’image de la fenêtre Android
+18056=Impossible d’enregistrer {}
+18057=WSA n’a pas encore de son dans Windows : Android n’a rien joué depuis son démarrage.
+18058={} ne peut pas recevoir les captures d’écran : ce n’est pas un dossier qui peut être créé ou modifié.
+19026=Capture d’écran enregistrée
+19027={}\nCliquez pour l’ouvrir.
+19028=Pas de capture d’écran
+19029=WSA est en sourdine
+19030={} rétablit le son.
+19031=Le son de WSA est activé
+19032={} le coupe de nouveau.
+
+# Unused memory back to Windows
+11100=Rendre à Windows la mémoire inutilisée
+17103=Android rend à Windows la mémoire qu’il n’utilise pas chaque fois qu’aucune fenêtre Android ne reste à l’écran (toutes fermées ou réduites).
+17104=Android garde sa mémoire : vmmemWSA conserve ce qu’Android a utilisé une fois, jusqu’à l’arrêt de WSA.
+
+# Mouse for games that capture it (#140)
+11101=Souris pour les jeux qui capturent le curseur
+17105=Android a sa propre souris : un jeu qui demande le curseur reçoit directement les mouvements et les boutons de la souris. Maintenez Alt gauche pour récupérer le curseur un instant.
+17106=Android n’a plus de souris à lui : la souris de Windows arrive aux applis sous forme de touchers.

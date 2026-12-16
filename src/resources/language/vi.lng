@@ -549,7 +549,7 @@
 11075=Bộ nhớ Android làm ổ đĩa trong Windows
 11076=Ứng dụng Android
 15049=Bàn phím và chuột trong trò chơi
-15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTinh chỉnh, khi đã chọn một điều khiển, đặt các giá trị chi tiết hơn của nó. Với camera còn có Giới hạn xoay camera: mặc định tắt, dành cho các game xoay ít hơn khi chuột di chuyển nhanh (khoảng 2.6 trong Evil Lands).\n\nTổ hợp phím: giữ Ctrl hoặc Shift khi nhấn một phím, nhờ vậy Ctrl+Q có thể chạm một nút còn Q chạm nút khác.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nGame MOBA: + MOBA cho nút chuột phải đưa tướng của bạn tới con trỏ (giữ để đi theo con trỏ, nhấp để đi tới đó) và hiện một hình người để kéo lên tướng. + Kỹ năng đặt lên nút của một kỹ năng: phím của nó ngắm từ tướng về con trỏ và tung ra khi thả. Cần điều khiển do + MOBA thêm vào không có phím, nên các chữ cái vẫn trống cho trang bị và phép; chọn nó rồi nhấn bốn phím để thêm lên, trái, xuống và phải. Hình bầu dục xanh quanh tướng là tầm của kỹ năng: nếu nó không khớp với vòng tròn trò chơi vẽ khi bạn giữ kỹ năng, hãy kéo chấm xanh của hình bầu dục tới cạnh vòng tròn và chấm trắng tới đỉnh của nó. Khi đó kỹ năng sẽ rơi đúng dưới con trỏ.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).
+15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTinh chỉnh, khi đã chọn một điều khiển, đặt các giá trị chi tiết hơn của nó. Với camera còn có Giới hạn xoay camera: mặc định tắt, dành cho các game xoay ít hơn khi chuột di chuyển nhanh (khoảng 2.6 trong Evil Lands).\n\nTổ hợp phím: giữ Ctrl hoặc Shift khi nhấn một phím, nhờ vậy Ctrl+Q có thể chạm một nút còn Q chạm nút khác.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nGame MOBA: + MOBA cho nút chuột phải đưa tướng của bạn tới con trỏ (giữ để đi theo con trỏ, nhấp để đi tới đó) và hiện một hình người để kéo lên tướng. + Kỹ năng đặt lên nút của một kỹ năng: phím của nó ngắm từ tướng về con trỏ và tung ra khi thả. Cần điều khiển do + MOBA thêm vào không có phím, nên các chữ cái vẫn trống cho trang bị và phép; chọn nó rồi nhấn bốn phím để thêm lên, trái, xuống và phải. Hình bầu dục xanh quanh tướng là tầm của kỹ năng: nếu nó không khớp với vòng tròn trò chơi vẽ khi bạn giữ kỹ năng, hãy kéo chấm xanh của hình bầu dục tới cạnh vòng tròn và chấm trắng tới đỉnh của nó. Khi đó kỹ năng sẽ rơi đúng dưới con trỏ.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).\n\nHai phím nữa hoạt động trên mọi cửa sổ Android, có hoặc không có ánh xạ phím: Ctrl+Shift+S lưu ảnh chụp màn hình của ứng dụng ở độ phân giải riêng của Android (trong Pictures\\Screenshots), và Ctrl+Shift+M tắt và bật âm thanh của WSA trong Windows. Menu này đổi cả hai phím và thư mục.\n\nChuột cho trò chơi chiếm con trỏ (menu này, mặc định tắt): Android có chuột riêng. Khi một trò chơi yêu cầu con trỏ, như game bắn súng điều khiển bằng chuột và máy tính từ xa, Windows giữ con trỏ trong cửa sổ trò chơi và chuột đi vào trò chơi dưới dạng chuột, không phải chạm. Giữ Alt trái để lấy lại con trỏ trong chốc lát; Alt+Tab và phím Windows hoạt động như thường lệ.
 15051=Nhập ánh xạ phím
 15052=Ánh xạ phím
 15053=Thay thế ánh xạ phím?
@@ -692,3 +692,45 @@
 19607=Không đúng. Hãy thử lại.
 19608=Quá nhiều lần thử sai. Android yêu cầu bạn chờ một chút trước lần tiếp theo.
 19609=Android không thể kiểm tra. Hãy thử lại, hoặc tắt Android rồi khởi động lại.
+
+# Screenshot and mute keys (D#216)
+11096=Phím chụp màn hình…
+11097=Phím tắt tiếng…
+11098=Thư mục ảnh chụp màn hình…
+11099=Mở thư mục ảnh chụp màn hình
+15073=Phím chụp màn hình
+15074=Nhấn phím sẽ lưu ảnh của ứng dụng Android ở phía trước, riêng phím đó hoặc cùng Ctrl và Shift. Ảnh có độ phân giải riêng của Android, không có thanh tiêu đề của WSA, và được lưu vào thư mục ảnh chụp màn hình dưới dạng tệp PNG. Backspace xóa phím.\n\nPhím chỉ hoạt động khi một cửa sổ Android ở phía trước, kể cả khi không có ánh xạ phím, và ứng dụng không nhận được phím đó.
+15075=Phím tắt tiếng
+15076=Nhấn phím sẽ tắt âm thanh của WSA trong Windows và bật lại, riêng phím đó hoặc cùng Ctrl và Shift. Backspace xóa phím.\n\nPhím chỉ hoạt động khi một cửa sổ Android ở phía trước, kể cả khi không có ánh xạ phím, và ứng dụng không nhận được phím đó. Âm lượng của chính Android vẫn giữ nguyên.
+15077=Phím
+15078=không có
+15079=Thư mục lưu ảnh chụp màn hình của ứng dụng Android
+15080=Mặc định
+17100=Phím chụp màn hình: {}
+17101=Phím tắt tiếng: {}
+17102=Ảnh chụp màn hình được lưu vào {}
+18051={} không thể là phím này: hãy dùng một phím riêng hoặc cùng Ctrl và Shift (không phải Alt, phím Windows, nút chuột hay Ctrl+Shift+K).
+18052={} đã là phím còn lại.
+18053=Không có cửa sổ Android nào đang mở.
+18054=Cửa sổ Android đã đóng trước khi chụp được ảnh.
+18055=Windows không trả về ảnh của cửa sổ Android
+18056=Không thể lưu {}
+18057=WSA chưa có âm thanh trong Windows: Android chưa phát gì từ khi khởi động.
+18058={} không dùng được cho ảnh chụp màn hình: đây không phải thư mục có thể tạo hoặc ghi vào.
+19026=Đã lưu ảnh chụp màn hình
+19027={}\nBấm để mở.
+19028=Không có ảnh chụp màn hình
+19029=WSA đã tắt tiếng
+19030={} bật lại âm thanh.
+19031=Âm thanh WSA đang bật
+19032={} tắt tiếng lại.
+
+# Unused memory back to Windows
+11100=Trả bộ nhớ không dùng cho Windows
+17103=Android trả cho Windows bộ nhớ mà nó không dùng mỗi khi không còn cửa sổ Android nào trên màn hình (tất cả đã đóng hoặc thu nhỏ).
+17104=Android giữ bộ nhớ của nó: vmmemWSA giữ những gì Android đã dùng cho đến khi WSA dừng.
+
+# Mouse for games that capture it (#140)
+11101=Chuột cho trò chơi chiếm con trỏ
+17105=Android có chuột riêng: trò chơi yêu cầu con trỏ sẽ nhận trực tiếp chuyển động và các nút của chuột. Giữ Alt trái để lấy lại con trỏ trong chốc lát.
+17106=Android lại không có chuột riêng: chuột Windows đến ứng dụng dưới dạng chạm.

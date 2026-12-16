@@ -3,9 +3,11 @@
 #include <dwmapi.h>
 #include "keymap/Session.h"
 #include "bluetooth/Log.h"
+#include "host/Host.h"
 #include "keymap/GameWindow.h"
 #include "keymap/Mapper.h"
 #include "keymap/Overlay.h"
+#include "keymap/Shortcuts.h"
 #include "keymap/TouchLink.h"
 #include "support/Handle.h"
 #include <algorithm>
@@ -17,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 
 #pragma comment(lib, "dwmapi.lib")
 
@@ -29,6 +32,14 @@ constexpr UINT kEditorKey = WM_APP + 3;
 constexpr UINT kEditorWheel = WM_APP + 4;
 constexpr UINT kLanguageChanged = WM_APP + 5;
 constexpr UINT kPadInput = WM_APP + 6;
+constexpr UINT kScreenshot = WM_APP + 7;   // the screenshot key over the window in wParam
+constexpr UINT kMute = WM_APP + 8;         // the mute key
+constexpr UINT kKeysChanged = WM_APP + 9;  // the settings of the two keys (and the mouse's) changed
+constexpr UINT kCaptureChanged = WM_APP + 10;  // Android's pointer capture began (wParam 1) or ended (0)
+constexpr UINT kCaptureUpdate = WM_APP + 11;   // the free cursor's key went down or up
+
+// Held, it gives the cursor back while an app has the mouse (the key map's default free cursor).
+constexpr unsigned kCaptureFreeKey = VK_LMENU;
 
 struct PadSample {
     HWND foreground;
@@ -65,6 +76,21 @@ struct Session {
     PadState padSeen;              // watch thread only
     std::uint64_t padBlocked = 0;
     bool padLeftBlocked = false, padRightBlocked = false;
+    bool mapping = true;           // the keymapper is on (off: only the two keys below)
+    DWORD watchThread = 0;         // the thread of the hooks and the overlay
+    // The relative mouse (#140, setting "NativeMouse"): while an app in Android has pointer
+    // capture and its window is in front, the cursor is held and hidden like for the look finger,
+    // and the mouse goes to Android as a mouse (TouchLink::SendMouse), not to WsaClient.
+    bool nativeMouse = false;      // the setting
+    bool androidCapture = false;   // an app in Android has pointer capture (the link says)
+    bool capturing = false;        // the mouse is Android's now
+    bool captureFreed = false;     // the free cursor's key is held
+    std::uint8_t captureButtons = 0;
+    std::uint8_t captureHeldBefore = 0;  // buttons held when it began: their press went to WsaClient, so does their release
+    int wheelRest = 0, hwheelRest = 0;  // parts of a notch (high-resolution wheels)
+    Chord screenshotKey, muteKey;  // keymap/Shortcuts.h; the watch thread's own (the hook runs on it)
+    unsigned shortcutHeld = 0;     // a shortcut's key, swallowed until its physical release
+    std::unique_ptr<Shortcuts> shortcuts;
 };
 Session* g_session = nullptr;
 
@@ -107,6 +133,23 @@ unsigned Mods(const Session& s) noexcept {
 
 // The editor is open for the app in front.
 bool EditingFront(const Session& s) { return s.overlay->Editing() && !s.front.empty() && s.overlay->EditedPackage() == s.front; }
+
+// The screenshot and mute keys as the settings have them now (keymap/Shortcuts.h).
+void ReadKeys(Session& s) {
+    s.screenshotKey = ShortcutChord(Host::ScreenshotKey());
+    s.muteKey = ShortcutChord(Host::MuteKey());
+}
+
+// The user's shortcut pressed now over the app in front: its message, 0 for none. With exactly its
+// Ctrl and Shift, and never with Alt (Windows' combinations and the free cursor's key).
+UINT ShortcutPressed(const Session& s, unsigned key, bool altContext) {
+    if (altContext || s.held[VK_LMENU] || s.held[VK_RMENU] || s.held[VK_MENU]) return 0;
+    const unsigned mods = Mods(s);
+    const auto is = [&](const Chord& chord) { return chord.key && KeyMatches(chord.key, key) && chord.mods == mods; };
+    if (is(s.screenshotKey)) return kScreenshot;
+    if (is(s.muteKey)) return kMute;
+    return 0;
+}
 
 void BlockHeldPad(Session& s) {
     s.padBlocked = s.padSeen.buttons;
@@ -186,8 +229,17 @@ void ShowOverlay(Session& s) {
         else s.overlay->Hide();
         return;
     }
-    if (game && profile) s.overlay->Play(*game, *profile, enabled, s.holding, s.hold, aiming);
-    else s.overlay->Hide();
+    if (game && s.capturing) {
+        // Over the whole game, drawing nothing: the cursor rests on it, hidden (Overlay::Play).
+        Profile cover;
+        cover.package = game->package;
+        cover.hints = false;
+        s.overlay->Play(*game, cover, true, true, s.hold, -1);
+    } else if (game && profile) {
+        s.overlay->Play(*game, *profile, enabled, s.holding, s.hold, aiming);
+    } else {
+        s.overlay->Hide();
+    }
 }
 
 void QueueOverlay(Session& s) {
@@ -208,7 +260,7 @@ void HoldCursor(Session& s) {
     RECT content{};
     {
         const std::lock_guard guard(s.lock);
-        looking = s.mapper && s.game && s.mapper->Looking();
+        looking = (s.mapper && s.game && s.mapper->Looking()) || (s.capturing && s.game);
         if (s.game) content = s.game->content;
     }
     looking = looking && !EditingFront(s);
@@ -219,6 +271,110 @@ void HoldCursor(Session& s) {
 }
 
 void Hook(Session& s);
+
+// The link to Android's touchscreen, made on first need (under s.lock). Pointer capture's changes
+// come to the watch thread as messages.
+void EnsureLinkLocked(Session& s) {
+    if (s.link) return;
+    s.link = std::make_unique<TouchLink>([thread = s.watchThread](bool captured) {
+        PostThreadMessageW(thread, kCaptureChanged, captured ? 1 : 0, 0);
+    });
+    s.link->SetMouseDevice(s.nativeMouse);
+}
+
+// Whether the mouse is Android's now: an app there has pointer capture, its window is in front, the
+// editor is closed and the free cursor's key is not held. True when that changed.
+bool CaptureChanged(Session& s) {
+    if (s.captureFreed && !(GetAsyncKeyState(kCaptureFreeKey) & 0x8000)) s.captureFreed = false;  // let go elsewhere
+    bool want = s.nativeMouse && s.androidCapture && !s.captureFreed && s.frontWindow &&
+                s.frontWindow == GetForegroundWindow() && !EditingFront(s);
+    {
+        const std::lock_guard guard(s.lock);
+        want = want && s.game && s.link;
+        if (want == s.capturing) return false;
+        if (!want && s.captureButtons && s.link) s.link->SendMouse({});  // no button stays held in Android
+    }
+    s.capturing = want;
+    s.captureButtons = 0;
+    s.captureHeldBefore = 0;
+    if (want) {
+        // An app may ask for the mouse when a button goes down (a click into the game): WsaClient
+        // has that press as a finger, and only its release lifts it.
+        constexpr std::pair<int, std::uint8_t> kButtons[] = {{VK_LBUTTON, Touch::kMouseLeft}, {VK_RBUTTON, Touch::kMouseRight},
+                                                             {VK_MBUTTON, Touch::kMouseMiddle}, {VK_XBUTTON1, Touch::kMouseBack},
+                                                             {VK_XBUTTON2, Touch::kMouseForward}};
+        for (const auto& [key, bit] : kButtons) {
+            if (GetAsyncKeyState(key) & 0x8000) s.captureHeldBefore |= bit;
+        }
+    }
+    s.wheelRest = s.hwheelRest = 0;
+    return true;
+}
+
+void UpdateCapture(Session& s) {
+    if (!CaptureChanged(s)) return;
+    Hook(s);
+    HoldCursor(s);
+    ShowOverlay(s);
+}
+
+// The setting, applied: Android gets its mouse (or loses it) through the link.
+void ReadMouse(Session& s) {
+    const bool on = Host::NativeMouseEnabled();
+    if (on != s.nativeMouse) Bt::Log("keymapper: Android's mouse for games that capture it {}", on ? "on" : "off");
+    s.nativeMouse = on;
+    {
+        const std::lock_guard guard(s.lock);
+        if (on) EnsureLinkLocked(s);
+        if (s.link) s.link->SetMouseDevice(on);
+    }
+    UpdateCapture(s);
+}
+
+// The mouse while an app in Android has it: the movement from the held cursor, the wheels in whole
+// notches and the buttons go to Android's mouse; WsaClient gets nothing but the release of a button
+// it saw go down. True when taken.
+bool CaptureMouse(Session& s, WPARAM message, const MSLLHOOKSTRUCT& m) {
+    Touch::MouseReport report;
+    std::uint8_t bit = 0;
+    bool down = false;
+    switch (message) {
+    case WM_MOUSEMOVE:
+        report.dx = static_cast<std::int16_t>(std::clamp<LONG>(m.pt.x - s.hold.x, -32767, 32767));  // physical pixels
+        report.dy = static_cast<std::int16_t>(std::clamp<LONG>(m.pt.y - s.hold.y, -32767, 32767));
+        if (!report.dx && !report.dy) return true;
+        break;
+    case WM_MOUSEWHEEL:
+    case WM_MOUSEHWHEEL: {
+        int& rest = message == WM_MOUSEWHEEL ? s.wheelRest : s.hwheelRest;
+        rest += static_cast<short>(HIWORD(m.mouseData));
+        const int notches = rest / WHEEL_DELTA;
+        if (!notches) return true;
+        rest -= notches * WHEEL_DELTA;
+        (message == WM_MOUSEWHEEL ? report.wheel : report.hwheel) = static_cast<std::int8_t>(std::clamp(notches, -127, 127));
+        break;
+    }
+    case WM_LBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_LBUTTONUP: bit = Touch::kMouseLeft; break;
+    case WM_RBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_RBUTTONUP: bit = Touch::kMouseRight; break;
+    case WM_MBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_MBUTTONUP: bit = Touch::kMouseMiddle; break;
+    case WM_XBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_XBUTTONUP: bit = HIWORD(m.mouseData) == XBUTTON2 ? Touch::kMouseForward : Touch::kMouseBack; break;
+    default: return true;
+    }
+    if (bit && !down && (s.captureHeldBefore & bit)) {
+        s.captureHeldBefore = static_cast<std::uint8_t>(s.captureHeldBefore & ~bit);
+        return false;
+    }
+    if (bit && down) s.captureHeldBefore = static_cast<std::uint8_t>(s.captureHeldBefore & ~bit);
+    if (bit) s.captureButtons = static_cast<std::uint8_t>(down ? (s.captureButtons | bit) : (s.captureButtons & ~bit));
+    report.buttons = s.captureButtons;
+    const std::lock_guard guard(s.lock);
+    if (s.link) s.link->SendMouse(report);
+    return true;
+}
 
 // Ctrl+Shift+K: the editor for the app in front opens, or closes saving.
 void ToggleEditor(Session& s) {
@@ -260,7 +416,7 @@ void EditorDone(Session& s, std::optional<Profile> saved) {
             Bt::Log("keymapper: key map of {} saved ({} controls)", ToUtf8(saved->package), saved->controls.size());
             const std::lock_guard guard(s.lock);
             if (s.game && s.game->package == saved->package) {
-                if (!s.link) s.link = std::make_unique<TouchLink>();
+                EnsureLinkLocked(s);
                 s.link->SetTarget(s.game->package);
                 s.mapper = std::make_unique<Mapper>(std::move(*saved));
             }
@@ -312,6 +468,12 @@ bool Through(Session& s, unsigned key, bool down, bool altContext = false) {
     ForgetReleasedModifiers(s);
     const bool repeat = down && key < s.held.size() && s.held.test(key);  // the keyboard's auto-repeat
     if (key < s.held.size()) s.held.set(key, down);
+    if (key == kCaptureFreeKey && s.nativeMouse && s.androidCapture && down != s.captureFreed) {
+        // The cursor comes back while the key is held (it still reaches the game); not here: the
+        // hook must not move the cursor or draw.
+        s.captureFreed = down;
+        PostThreadMessageW(GetCurrentThreadId(), kCaptureUpdate, 0, 0);
+    }
     bool taken = false;
     const bool altKey = KeyMatches(VK_MENU, key);
     const bool winKey = key == VK_LWIN || key == VK_RWIN;
@@ -326,6 +488,9 @@ bool Through(Session& s, unsigned key, bool down, bool altContext = false) {
     if (key == 'K' && s.editorChord) {
         s.editorChord = down;
         taken = true;
+    } else if (s.shortcutHeld && key == s.shortcutHeld) {  // its auto-repeat and its release are the shortcut's too
+        if (!down) s.shortcutHeld = 0;
+        taken = true;
     } else if (shell) {
         // Windows combinations win over a profile binding, even in the editor and even if Tab
         // is mapped. LLKHF_ALTDOWN also covers Alt pressed before the hook was installed.
@@ -336,11 +501,17 @@ bool Through(Session& s, unsigned key, bool down, bool altContext = false) {
             const std::lock_guard guard(s.lock);
             if (s.mapper) s.mapper->Button(key, false, Mods(s));
         }
-    } else if (down && key == 'K' && Mods(s) == (kCtrl | kShift) &&
+    } else if (down && s.mapping && key == 'K' && Mods(s) == (kCtrl | kShift) &&
                !altContext && !s.held[VK_LMENU] && !s.held[VK_RMENU] && !s.held[VK_MENU] && s.frontWindow) {
         if (!repeat) s.editorChord = PostThreadMessageW(GetCurrentThreadId(), kToggleEditor,
                                                       reinterpret_cast<WPARAM>(s.frontWindow), 0) != FALSE;
         taken = s.editorChord;
+    } else if (const UINT shortcut = down && !repeat && !EditingFront(s) ? ShortcutPressed(s, key, altContext) : 0) {
+        // The game never sees the key (the editor binds it like any other key while it is open).
+        // The picture and the sound are the shortcuts' thread's work, never the hook's.
+        PostThreadMessageW(GetCurrentThreadId(), shortcut, reinterpret_cast<WPARAM>(s.frontWindow), 0);
+        s.shortcutHeld = key;
+        taken = true;
     } else if (EditingFront(s)) {
         if (!MouseKey(key)) {
             taken = EditorTakes(s, key, down, repeat);
@@ -386,6 +557,7 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
     if (code != HC_ACTION || !g_session || (m->flags & LLMHF_INJECTED)) return CallNextHookEx(nullptr, code, message, data);
     Session& s = *g_session;
     if (s.frontWindow != GetForegroundWindow()) return CallNextHookEx(nullptr, code, message, data);
+    if (s.capturing) return CaptureMouse(s, message, *m) ? 1 : CallNextHookEx(nullptr, code, message, data);
     if (message == WM_MOUSEMOVE) {
         bool changed = false;
         {
@@ -482,7 +654,7 @@ void Hook(Session& s) {
         mapped = s.mapper != nullptr;
     }
     const bool keyboard = !s.front.empty();
-    const bool mouse = keyboard && (mapped || EditingFront(s));
+    const bool mouse = keyboard && (mapped || EditingFront(s) || s.capturing);
     if (keyboard && !s.keyboard) {
         // Ctrl or Shift may have gone down before this window became foreground.
         for (const unsigned key : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU}) {
@@ -497,7 +669,8 @@ void Hook(Session& s) {
         s.keyboard = nullptr;
         s.passedDown.reset();
         s.held.reset();
-        s.modAlone = s.altAlone = s.editorChord = false;
+        s.modAlone = s.altAlone = s.editorChord = s.captureFreed = false;
+        s.shortcutHeld = 0;
     }
     if (mouse && !s.mouse) {
         s.mouse = SetWindowsHookExW(WH_MOUSE_LL, OnMouse, GetModuleHandleW(nullptr), 0);
@@ -527,13 +700,13 @@ void OnGame(Session& s, const std::optional<GameWindow>& game) {
             s.pointerDown = false;
         } else if (switched && s.mapper) s.mapper->Gamepad({});
     }
-    if (arrived) {
+    if (arrived && s.mapping) {
         auto profile = LoadProfile(game->package);
         if (profile) {
             Bt::Log("keymapper: {} in front, {} controls (toggle {})", ToUtf8(game->package), profile->controls.size(),
                     ToUtf8(KeyName(profile->toggle)));
             const std::lock_guard guard(s.lock);
-            if (!s.link) s.link = std::make_unique<TouchLink>();
+            EnsureLinkLocked(s);
             if (s.game && s.game->package == game->package) s.mapper = std::make_unique<Mapper>(std::move(*profile));
         } else if (GetFileAttributesW((ProfileFolder() / (game->package + L".json")).c_str()) != INVALID_FILE_ATTRIBUTES) {
             Bt::Log("keymapper: {}", ToUtf8(profile.error()));  // there is a file, and it is wrong
@@ -544,6 +717,7 @@ void OnGame(Session& s, const std::optional<GameWindow>& game) {
         const std::lock_guard guard(s.lock);
         if (s.link) s.link->SetTarget(game->package);
     }
+    CaptureChanged(s);  // the window in front decides whose the mouse is
     Hook(s);
     HoldCursor(s);
     ShowOverlay(s);
@@ -632,17 +806,28 @@ void NotifyLanguageChanged(unsigned long threadId) {
     if (threadId) PostThreadMessageW(threadId, kLanguageChanged, 0, 0);
 }
 
-void RunKeymapper(std::stop_token stop) {
+void NotifyKeysChanged(unsigned long threadId) {
+    if (threadId) PostThreadMessageW(threadId, kKeysChanged, 0, 0);
+}
+
+void RunKeymapper(std::stop_token stop, bool mapping) {
     // Physical pixels everywhere: the overlay's window, the cursor, the hooks' points.
     const DPI_AWARENESS_CONTEXT awareness = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     Session s;
-    Bt::Log("keymapper: watching Android windows");
+    s.mapping = mapping;
+    ReadKeys(s);
+    s.shortcuts = std::make_unique<Shortcuts>();
+    const auto name = [](const Chord& chord) { return chord.key ? ToUtf8(ChordName(chord.key, chord.mods)) : std::string("none"); };
+    Bt::Log("keymapper: watching Android windows ({}screenshot key {}, mute key {})", mapping ? "" : "key maps off, ",
+            name(s.screenshotKey), name(s.muteKey));
     s.overlay = std::make_unique<Overlay>([&s](std::optional<Profile> saved) { EditorDone(s, std::move(saved)); });
     g_session = &s;
     std::jthread frames([&s] { RunFrames(s); });
     const DWORD watchThread = GetCurrentThreadId();
+    s.watchThread = watchThread;
     MSG queued;
     PeekMessageW(&queued, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    ReadMouse(s);  // with the queue in place: the link posts pointer capture's changes to it
     std::jthread pad([&](std::stop_token done) { RunPad(done, [&](const PadState& state) { QueuePad(s, watchThread, state); }); });
     {
         const std::stop_callback onStop(stop, [&s] { SetEvent(s.stopped.get()); });
@@ -655,6 +840,24 @@ void RunKeymapper(std::stop_token stop) {
                 s.overlay->RefreshLabels();
             } else if (msg.message == kPadInput) {
                 HandlePad(s);
+            } else if (msg.message == kKeysChanged) {
+                ReadKeys(s);
+                ReadMouse(s);
+            } else if (msg.message == kCaptureChanged) {
+                s.androidCapture = msg.wParam != 0;
+                Bt::Log("keymapper: an app in Android {} the mouse", s.androidCapture ? "captured" : "let go of");
+                UpdateCapture(s);
+            } else if (msg.message == kCaptureUpdate) {
+                UpdateCapture(s);
+            } else if (msg.message == kMute) {
+                s.shortcuts->ToggleMute();
+            } else if (msg.message == kScreenshot && s.frontWindow == reinterpret_cast<HWND>(msg.wParam)) {
+                std::optional<GameWindow> game;
+                {
+                    const std::lock_guard guard(s.lock);
+                    game = s.game;
+                }
+                if (game && game->window == s.frontWindow) s.shortcuts->Screenshot(*game);
             } else if (msg.message == kToggleEditor && s.frontWindow == reinterpret_cast<HWND>(msg.wParam) &&
                        s.frontWindow == GetForegroundWindow()) {
                 ToggleEditor(s);
@@ -672,6 +875,7 @@ void RunKeymapper(std::stop_token stop) {
     g_session = nullptr;
     SetEvent(s.stopped.get());
     frames.join();
+    s.shortcuts.reset();  // a picture or the mute under way is finished first
     s.overlay.reset();
     if (s.link) s.link->ReleaseAll();
     if (awareness) SetThreadDpiAwarenessContext(awareness);

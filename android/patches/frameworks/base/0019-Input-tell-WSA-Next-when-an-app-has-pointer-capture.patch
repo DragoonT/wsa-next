@@ -1,0 +1,35 @@
+Input: tell WSA-Next when an app has pointer capture.
+
+An app that wants the raw mouse (a shooter's camera, a remote desktop, a 3D view) asks for pointer
+capture, and InputDispatcher grants it to the focused window. In WSA the request goes nowhere:
+WsaClient sends the Windows mouse as touches, Android has no mouse to capture, and the Windows
+cursor keeps moving over the window (#140).
+
+NativeInputManager::setPointerCapture is where every grant and every end of one arrives (a request,
+a release, the window losing focus). It now also sets sys.wsa.mouse.capture to 1 or 0. wsa-touch
+(device/wsa/wsa_x86_64/touch) waits for the property and tells WSA-Next.exe, which keeps the Windows
+cursor in the app's window and sends the mouse through wsa-touch's relative mouse device, whose
+events Android then hands to the app as captured pointer events.
+
+--- a/services/core/jni/com_android_server_input_InputManagerService.cpp
++++ b/services/core/jni/com_android_server_input_InputManagerService.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include <android-base/logging.h>
+ #include <android-base/parseint.h>
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android/os/IInputConstants.h>
+ #include <android/sysprop/InputProperties.sysprop.h>
+@@ -1917,6 +1918,11 @@
+         mLocked.pointerCaptureRequest = request;
+     } // release lock
+ 
++    // WSA-Next: Windows keeps its cursor in WsaClient's window while an app has pointer capture,
++    // and sends the mouse as a relative device (device/wsa/wsa_x86_64/touch, wsa-touch waits for
++    // this property).
++    android::base::SetProperty("sys.wsa.mouse.capture", request.isEnable() ? "1" : "0");
++
+     mInputManager->getReader().requestRefreshConfiguration(
+             InputReaderConfiguration::Change::POINTER_CAPTURE);
+ }

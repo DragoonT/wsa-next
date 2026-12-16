@@ -122,6 +122,12 @@
 #define IDS_MI_NFC                       11093
 #define IDS_MI_SCREEN_LOCK               11094
 #define IDS_MI_APP_FOR_LAUNCH            11095
+#define IDS_MI_SCREENSHOT_KEY            11096
+#define IDS_MI_MUTE_KEY                  11097
+#define IDS_MI_SCREENSHOT_FOLDER         11098
+#define IDS_MI_OPEN_SCREENSHOTS          11099
+#define IDS_MI_RETURN_MEMORY             11100
+#define IDS_MI_NATIVE_MOUSE              11101
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -317,6 +323,14 @@
 #define IDS_SCREEN_LOCK_HEADING          15070
 #define IDS_SCREEN_LOCK_TEXT             15071
 #define IDS_SCREEN_LOCK_OK               15072
+#define IDS_SCREENSHOT_KEY_HEADING       15073
+#define IDS_SCREENSHOT_KEY_TEXT          15074
+#define IDS_MUTE_KEY_HEADING             15075
+#define IDS_MUTE_KEY_TEXT                15076
+#define IDS_SHORTCUT_KEY_FIELD           15077
+#define IDS_SHORTCUT_KEY_NONE            15078
+#define IDS_SCREENSHOT_FOLDER_PICK       15079
+#define IDS_SHORTCUT_DEFAULT             15080
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -453,6 +467,13 @@
 #define IDS_LOG_KERNELSU_ON              17097
 #define IDS_LOG_KERNELSU_OFF             17098
 #define IDS_LOG_KERNELSU_RESTART         17099
+#define IDS_LOG_SCREENSHOT_KEY           17100
+#define IDS_LOG_MUTE_KEY                 17101
+#define IDS_LOG_SCREENSHOT_FOLDER        17102
+#define IDS_LOG_RETURN_MEMORY_ON         17103
+#define IDS_LOG_RETURN_MEMORY_OFF        17104
+#define IDS_LOG_NATIVE_MOUSE_ON          17105
+#define IDS_LOG_NATIVE_MOUSE_OFF         17106
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -496,6 +517,14 @@
 #define IDS_BACKUP_NO_SPACE              18048
 #define IDS_BACKUP_NOT_ONE               18049
 #define IDS_KERNELSU_NO_RELEASE          18050
+#define IDS_ERR_SHORTCUT_KEY             18051
+#define IDS_ERR_SHORTCUT_TAKEN           18052
+#define IDS_SCREENSHOT_NO_WINDOW         18053
+#define IDS_SCREENSHOT_GONE              18054
+#define IDS_SCREENSHOT_CAPTURE           18055
+#define IDS_SCREENSHOT_WRITE             18056
+#define IDS_MUTE_NO_SESSION              18057
+#define IDS_ERR_SCREENSHOT_FOLDER        18058
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001
@@ -523,6 +552,13 @@
 #define IDS_TRAY_MIC_BLOCKED_TEXT        19023
 #define IDS_TRAY_CAMERA_BLOCKED          19024
 #define IDS_TRAY_CAMERA_BLOCKED_TEXT     19025
+#define IDS_TRAY_SCREENSHOT              19026
+#define IDS_TRAY_SCREENSHOT_TEXT         19027
+#define IDS_TRAY_SCREENSHOT_FAILED       19028
+#define IDS_TRAY_MUTED                   19029
+#define IDS_TRAY_MUTED_TEXT              19030
+#define IDS_TRAY_UNMUTED                 19031
+#define IDS_TRAY_UNMUTED_TEXT            19032
 
 // Installing Android apps from Windows (open-apk, install-apk)
 #define IDS_APK_TITLE                    19100

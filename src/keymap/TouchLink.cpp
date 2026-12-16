@@ -21,6 +21,13 @@ struct TouchLink::State {
     std::atomic<bool> connected{false};
     std::uint32_t version = 0;  // the daemon's protocol; under `lock`
     std::string target;         // the app in front; under `lock`
+    bool mouseDevice = false;   // Android should have the relative mouse; under `lock`
+    std::function<void(bool)> onCapture;
+    std::atomic<bool> captured{false};  // an app in Android has pointer capture
+
+    void SetCaptured(bool now) {
+        if (captured.exchange(now) != now && onCapture) onCapture(now);
+    }
 
     void Push(std::vector<std::uint8_t> message) {
         {
@@ -77,6 +84,11 @@ std::vector<std::uint8_t> TargetMessage(const std::string& package) {
     return Message(Touch::kOpTarget, 0, package.data(), package.size());
 }
 
+std::vector<std::uint8_t> MouseDeviceMessage(bool on) {
+    const std::uint8_t value = on ? 1 : 0;
+    return Message(Touch::kOpMouseDevice, 0, &value, sizeof value);
+}
+
 void RunSession(TouchLink::State& state, SOCKET s, std::stop_token stop) {
     const std::uint32_t version = Touch::kVersion;
     const auto hello = Message(Touch::kOpHello, 0, &version, sizeof version);
@@ -93,14 +105,19 @@ void RunSession(TouchLink::State& state, SOCKET s, std::stop_token stop) {
     }
     Bt::Log("keymapper: Android's touchscreen is ready (protocol {}, {} fingers)", info.version, info.slots);
 
-    // Android sends nothing more: a read that ends tells that it went away. Our own end of the
-    // session cancels the read (a Hyper-V socket's shutdown alone does not end it).
+    // From here Android sends only pointer capture's changes (protocol 3); a read that ends tells
+    // that it went away. Our own end of the session cancels the read (a Hyper-V socket's shutdown
+    // alone does not end it).
     const KernelHandle closed(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const KernelHandle stopped(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const std::stop_callback onStop(stop, [event = stopped.get()] { SetEvent(event); });
-    std::jthread reader([s, event = closed.get()] {
-        char buffer[64];
-        while (recv(s, buffer, sizeof buffer, 0) > 0) {
+    std::jthread reader([s, event = closed.get(), &state] {
+        for (;;) {
+            Touch::Frame frame;
+            std::uint8_t payload[Touch::kMaxPayload];
+            if (!RecvExact(s, &frame, sizeof frame) || frame.magic != Touch::kMagic || frame.length > sizeof payload) break;
+            if (frame.length && !RecvExact(s, payload, frame.length)) break;
+            if (frame.op == Touch::kOpCapture && frame.length >= 1) state.SetCaptured(payload[0] != 0);
         }
         SetEvent(event);
     });
@@ -109,6 +126,7 @@ void RunSession(TouchLink::State& state, SOCKET s, std::stop_token stop) {
         state.queue.clear();
         state.version = info.version;
         if (info.version >= 2 && !state.target.empty()) state.PushLocked(TargetMessage(state.target));
+        if (info.version >= 3 && state.mouseDevice) state.PushLocked(MouseDeviceMessage(true));
         state.connected = true;
     }
     SetEvent(state.ready.get());
@@ -136,12 +154,14 @@ void RunSession(TouchLink::State& state, SOCKET s, std::stop_token stop) {
     shutdown(s, SD_BOTH);
     CancelIoEx(reinterpret_cast<HANDLE>(s), nullptr);
     reader.join();
+    state.SetCaptured(false);  // the daemon took its mouse away with the connection
     Bt::Log("keymapper: Android's touchscreen disconnected");
 }
 
 }  // namespace
 
-TouchLink::TouchLink() : m_state(std::make_shared<State>()) {
+TouchLink::TouchLink(std::function<void(bool captured)> onCapture) : m_state(std::make_shared<State>()) {
+    m_state->onCapture = std::move(onCapture);
     m_thread = std::jthread([state = m_state](std::stop_token stop) {
         Guest::Serve(
             Touch::kPort, "Android touchscreen (keymapper)",
@@ -183,6 +203,26 @@ void TouchLink::SetTarget(std::wstring_view package) {
         state.PushLocked(TargetMessage(state.target));
     }
     SetEvent(state.wake.get());
+}
+
+void TouchLink::SetMouseDevice(bool on) {
+    State& state = *m_state;
+    {
+        const std::lock_guard guard(state.lock);
+        if (on == state.mouseDevice) return;
+        state.mouseDevice = on;
+        if (!state.connected || state.version < 3) return;
+        state.PushLocked(MouseDeviceMessage(on));
+    }
+    SetEvent(state.wake.get());
+}
+
+void TouchLink::SendMouse(const Touch::MouseReport& report) {
+    {
+        const std::lock_guard guard(m_state->lock);
+        if (m_state->version < 3) return;
+    }
+    m_state->Push(Message(Touch::kOpMouse, 0, &report, sizeof report));
 }
 
 bool TouchLink::Connected() const noexcept { return m_state->connected; }

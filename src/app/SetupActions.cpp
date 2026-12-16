@@ -2,12 +2,16 @@
 #include "app/SetupActions.h"
 #include "install/Thumbnails.h"
 #include "support/Common.h"
+#include "support/Config.h"
 #include "support/Handle.h"
+#include "support/HostEvents.h"
 #include <Windows.h>
 #include <ShlObj.h>
+#include <TlHelp32.h>
 #include <WtsApi32.h>
 #include <sddl.h>
 #include <UserEnv.h>
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <string>
@@ -40,30 +44,60 @@ int AssociationsChanged() {
     return kOk;
 }
 
-// The host keeps "Local\WSA-Next.Host" (a mutex it owns while it runs) and "Local\WSA-Next.Host.Stop"
-// in its session; from session 0 they are "Global\Session\<id>\...". Each host is told to stop, then
-// waited for: its mutex is abandoned when it has ended. The hosts stop together, 10 s at most.
+// The other processes that run this WSA-Next.exe - the installed one, which Setup replaces or removes
+// next: background hosts, a window, a command still running. Copies elsewhere (a zip's) do not hold
+// the file and are left alone, also one that waits for this Setup (`uninstall` from such a copy).
+struct Copy {
+    DWORD id = 0;
+    DWORD session = 0;
+    KernelHandle process;  // to wait for it and, when it comes to that, to end it
+};
+
+std::vector<Copy> RunningCopies() {
+    std::vector<Copy> copies;
+    const std::wstring self = ModulePath();
+    const FileHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));  // INVALID_HANDLE_VALUE on failure
+    if (!snapshot) return copies;
+    PROCESSENTRY32W entry{sizeof entry};
+    for (BOOL more = Process32FirstW(snapshot.get(), &entry); more; more = Process32NextW(snapshot.get(), &entry)) {
+        if (entry.th32ProcessID == GetCurrentProcessId() || _wcsicmp(entry.szExeFile, Config::kExeName) != 0) continue;
+        Copy copy{entry.th32ProcessID};
+        copy.process.reset(OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, copy.id));
+        wchar_t image[1024];
+        DWORD length = static_cast<DWORD>(std::size(image));
+        if (!copy.process || !QueryFullProcessImageNameW(copy.process.get(), 0, image, &length) || _wcsicmp(image, self.c_str()) != 0 ||
+            !ProcessIdToSessionId(copy.id, &copy.session))
+            continue;
+        copies.push_back(std::move(copy));
+    }
+    return copies;
+}
+
+// Nothing may run WSA-Next.exe when Windows Installer replaces or removes it: it would rename the
+// file in use and ask for a restart. Each copy that listens for Setup (the host, the window: their
+// close event, support/HostEvents.h - "Global\Session\<id>\..." from session 0, where Setup runs) is
+// asked to end and waited for, 10 s at most; one that does not listen is ended at once, one that is
+// still running after the 10 s too.
 int StopHosts() {
-    struct Running {
-        DWORD session;
-        KernelHandle mutex;
+    std::vector<Copy> copies = RunningCopies();
+    std::vector<HANDLE> asked;
+    int result = kOk;
+    const auto end = [&result](const Copy& copy) {
+        if (!TerminateProcess(copy.process.get(), ERROR_PROCESS_ABORTED) || WaitForSingleObject(copy.process.get(), 5000) != WAIT_OBJECT_0)
+            result = kFailed;  // Windows Installer replaces the file at the next restart
     };
-    std::vector<Running> hosts;
-    for (const DWORD id : Sessions()) {
-        const std::wstring prefix = std::format(L"Global\\Session\\{}\\WSA-Next.Host", id);
-        KernelHandle mutex(OpenMutexW(SYNCHRONIZE, FALSE, prefix.c_str()));
-        if (!mutex) continue;
-        const KernelHandle stop(OpenEventW(EVENT_MODIFY_STATE, FALSE, (prefix + L".Stop").c_str()));
-        if (!stop || !SetEvent(stop.get())) continue;
-        hosts.push_back({id, std::move(mutex)});
+    for (const Copy& copy : copies) {
+        const std::wstring name = copy.session == 0 ? L"Global\\" + CloseEventName(copy.id)
+                                                    : std::format(L"Global\\Session\\{}\\{}", copy.session, CloseEventName(copy.id));
+        const KernelHandle close(OpenEventW(EVENT_MODIFY_STATE, FALSE, name.c_str()));
+        if (close && SetEvent(close.get())) asked.push_back(copy.process.get());
+        else end(copy);
     }
     const ULONGLONG deadline = GetTickCount64() + 10000;
-    int result = kOk;
-    for (Running& host : hosts) {
+    for (const Copy& copy : copies) {
+        if (std::ranges::find(asked, copy.process.get()) == asked.end()) continue;
         const ULONGLONG now = GetTickCount64();
-        const DWORD wait = WaitForSingleObject(host.mutex.get(), now < deadline ? static_cast<DWORD>(deadline - now) : 0);
-        if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) ReleaseMutex(host.mutex.get());
-        else result = kFailed;  // still running: Windows Installer replaces the file at the next restart
+        if (WaitForSingleObject(copy.process.get(), now < deadline ? static_cast<DWORD>(deadline - now) : 0) != WAIT_OBJECT_0) end(copy);
     }
     // Explorer's surrogates keep the thumbnail handler loaded for minutes: they end, so Windows
     // Installer replaces or removes the DLL without asking for a restart.

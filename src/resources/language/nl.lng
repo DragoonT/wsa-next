@@ -549,7 +549,7 @@
 11075=Android-opslag als station in Windows
 11076=Android-app
 15049=Toetsenbord en muis in games
-15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, veegbewegingen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Sleep de pijlpunt van een veegbeweging om die te richten. Het muiswiel wijzigt het geselecteerde element: de tikduur van een knop of vasthouden zolang de toets is ingedrukt, de duur van een veegbeweging, de grootte van de joystick en de snelheid van de camera. Enter slaat op, Esc annuleert.\n\nAfstellen, met een element geselecteerd, stelt de fijnere waarden in. Voor de camera staat daar ook Draaigrens van de camera: standaard uit, voor games die minder draaien als de muis snel beweegt (in Evil Lands ongeveer 2.6).\n\nCombinaties: houd Ctrl of Shift ingedrukt terwijl je een toets indrukt; zo tikt Ctrl+Q op de ene knop en Q op een andere.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nMOBA-games: + MOBA laat de rechtermuisknop je held naar de cursor lopen (ingedrukt volgt hij de cursor, een klik stuurt hem erheen) en toont een figuur die je op je held sleept. + Vaardigheid komt op de knop van een vaardigheid: de toets mikt van de held naar de cursor en gebruikt hem bij loslaten. De joystick die + MOBA toevoegt heeft geen toetsen, zodat je letters vrij blijven voor items en spreuken; kies hem en druk vier toetsen om omhoog, links, omlaag en rechts toe te voegen. Het groene ovaal rond de held is het bereik van een vaardigheid: past het niet op de cirkel die het spel tekent terwijl je de vaardigheid vasthoudt, sleep dan de groene stip van het ovaal naar de zijkant van de cirkel en de witte naar de bovenkant. Dan landt de vaardigheid onder de cursor.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).
+15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, veegbewegingen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Sleep de pijlpunt van een veegbeweging om die te richten. Het muiswiel wijzigt het geselecteerde element: de tikduur van een knop of vasthouden zolang de toets is ingedrukt, de duur van een veegbeweging, de grootte van de joystick en de snelheid van de camera. Enter slaat op, Esc annuleert.\n\nAfstellen, met een element geselecteerd, stelt de fijnere waarden in. Voor de camera staat daar ook Draaigrens van de camera: standaard uit, voor games die minder draaien als de muis snel beweegt (in Evil Lands ongeveer 2.6).\n\nCombinaties: houd Ctrl of Shift ingedrukt terwijl je een toets indrukt; zo tikt Ctrl+Q op de ene knop en Q op een andere.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nMOBA-games: + MOBA laat de rechtermuisknop je held naar de cursor lopen (ingedrukt volgt hij de cursor, een klik stuurt hem erheen) en toont een figuur die je op je held sleept. + Vaardigheid komt op de knop van een vaardigheid: de toets mikt van de held naar de cursor en gebruikt hem bij loslaten. De joystick die + MOBA toevoegt heeft geen toetsen, zodat je letters vrij blijven voor items en spreuken; kies hem en druk vier toetsen om omhoog, links, omlaag en rechts toe te voegen. Het groene ovaal rond de held is het bereik van een vaardigheid: past het niet op de cirkel die het spel tekent terwijl je de vaardigheid vasthoudt, sleep dan de groene stip van het ovaal naar de zijkant van de cirkel en de witte naar de bovenkant. Dan landt de vaardigheid onder de cursor.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).\n\nNog twee toetsen werken boven elk Android-venster, met of zonder toetstoewijzing: Ctrl+Shift+S slaat een schermafbeelding van de app op in de eigen resolutie van Android (in Afbeeldingen\\Schermafbeeldingen), en Ctrl+Shift+M zet het geluid van WSA in Windows uit en aan. In dit menu verander je beide toetsen en de map.\n\nMuis voor games die de cursor vangen (dit menu, standaard uit): Android krijgt een eigen muis. Als een game om de cursor vraagt, zoals shooters met muisbesturing en externe bureaubladen doen, houdt Windows de cursor in het venster van de game en gaat de muis als muis naar de game, niet als aanraking. Houd linker-Alt ingedrukt om de cursor even terug te krijgen; Alt+Tab en de Windows-toets werken zoals altijd.
 15051=Een toetstoewijzing importeren
 15052=Toetstoewijzingen
 15053=Toetstoewijzing vervangen?
@@ -692,3 +692,45 @@
 19607=Dat klopt niet. Probeer het opnieuw.
 19608=Te veel onjuiste pogingen. Android laat u even wachten voor de volgende.
 19609=Android kon het niet controleren. Probeer het opnieuw, of sluit Android af en start het opnieuw.
+
+# Screenshot and mute keys (D#216)
+11096=Toets voor schermafbeelding…
+11097=Toets voor dempen…
+11098=Map voor schermafbeeldingen…
+11099=Map met schermafbeeldingen openen
+15073=Toets voor schermafbeelding
+15074=Druk op de toets die een afbeelding van de Android-app op de voorgrond opslaat, alleen of met Ctrl en Shift. De afbeelding heeft de eigen resolutie van Android, zonder de titelbalk van WSA, en komt als PNG-bestand in de map voor schermafbeeldingen. Backspace verwijdert de toets.\n\nDe toets werkt alleen zolang een Android-venster op de voorgrond staat, ook zonder toetstoewijzing, en de app krijgt hem niet.
+15075=Toets voor dempen
+15076=Druk op de toets die het geluid van WSA in Windows uit- en weer aanzet, alleen of met Ctrl en Shift. Backspace verwijdert de toets.\n\nDe toets werkt alleen zolang een Android-venster op de voorgrond staat, ook zonder toetstoewijzing, en de app krijgt hem niet. Het volume in Android zelf blijft zoals het is.
+15077=Toets
+15078=geen
+15079=Map voor schermafbeeldingen van Android-apps
+15080=Standaard
+17100=Toets voor schermafbeelding: {}
+17101=Toets voor dempen: {}
+17102=Schermafbeeldingen gaan naar {}
+18051={} kan zo'n toets niet zijn: gebruik een toets alleen of met Ctrl en Shift (niet Alt, de Windows-toets, een muisknop of Ctrl+Shift+K).
+18052={} is al de andere toets.
+18053=Er is geen Android-venster open.
+18054=Het Android-venster ging dicht voordat de afbeelding ervan gemaakt was.
+18055=Windows heeft de afbeelding van het Android-venster niet geleverd
+18056=Kan {} niet opslaan
+18057=WSA heeft nog geen geluid in Windows: Android heeft sinds de start niets afgespeeld.
+18058={} is ongeschikt voor schermafbeeldingen: het is geen map die gemaakt of beschreven kan worden.
+19026=Schermafbeelding opgeslagen
+19027={}\nKlik om te openen.
+19028=Geen schermafbeelding
+19029=WSA is gedempt
+19030={} zet het geluid weer aan.
+19031=Het geluid van WSA staat aan
+19032={} dempt het weer.
+
+# Unused memory back to Windows
+11100=Ongebruikt geheugen teruggeven aan Windows
+17103=Android geeft het geheugen dat het niet gebruikt terug aan Windows telkens wanneer er geen Android-venster meer op het scherm staat (alle gesloten of geminimaliseerd).
+17104=Android houdt zijn geheugen: vmmemWSA houdt vast wat Android eenmaal gebruikte, totdat WSA stopt.
+
+# Mouse for games that capture it (#140)
+11101=Muis voor games die de cursor vangen
+17105=Android heeft een eigen muis: een game die om de cursor vraagt, krijgt de beweging en knoppen van de muis rechtstreeks. Houd linker-Alt ingedrukt om de cursor even terug te krijgen.
+17106=Android heeft weer geen eigen muis: de Windows-muis bereikt apps als aanraking.

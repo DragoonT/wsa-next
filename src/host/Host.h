@@ -11,7 +11,8 @@
 //   the last-window watch      while "Stop WSA when the last Android window closes" is on
 //                              (setting "StopWithLastWindow", host/LastWindow.h)
 //   the keymapper              while it is on (setting "Keymapper", on by default; src/keymap): keys
-//                              and the mouse as fingers for games that have a key map
+//                              and the mouse as fingers for games that have a key map; and while
+//                              a screenshot or mute key is set, those keys (keymap/Shortcuts.h)
 //   Android apps out of Windows while "AppsInWindows" is off (on by default; apk/AppsInWindows.h):
 //                              WsaClient's Start menu shortcuts and Settings > Apps entries hidden;
 //                              or, with "AppsFolder" set, the shortcuts kept in that Start menu folder
@@ -103,6 +104,11 @@ void SetHelloRememberMinutes(std::uint32_t minutes);
 [[nodiscard]] bool StopWithLastWindowEnabled();
 Result<> SetStopWithLastWindow(bool enabled);
 
+// Unused memory back to Windows (setting "ReturnMemory", on by default; host/MemoryReturn.h):
+// applied to the running host like Bluetooth.
+[[nodiscard]] bool ReturnMemoryEnabled();
+Result<> SetReturnMemory(bool enabled);
+
 // Keep Android running in the background (D#117, WSA's "Continuous" resources,
 // Install::KeepAndroidRunning). It and stopping WSA with the last window exclude each other:
 // turning one on turns the other off.
@@ -113,6 +119,29 @@ Result<> SetKeepAndroidRunning(bool enabled);
 // the running host like Bluetooth. It does nothing for an app without a key map.
 [[nodiscard]] bool KeymapperEnabled();
 Result<> SetKeymapper(bool enabled);
+
+// Android's own mouse for games that capture it (#140, setting "NativeMouse", off by default;
+// keymap/Session.cpp): Android gets a relative mouse device, and while an app there has pointer
+// capture the Windows cursor is held in its window and the mouse goes to Android as a mouse.
+// Off by default: games that see a mouse can switch their controls. Applied to the running host.
+[[nodiscard]] bool NativeMouseEnabled();
+Result<> SetNativeMouse(bool enabled);
+
+// Two keys over the Android app in front (D#216, keymap/Shortcuts.h), with the keymapper on or off:
+// a screenshot of the app (setting "ScreenshotKey", Ctrl+Shift+S by default) and WSA's sound off
+// and on in Windows ("MuteKey", Ctrl+Shift+M). A key is named as key maps name it, alone or with
+// Ctrl and Shift; empty: no key. Applied to the running host like Bluetooth. Setting one checks
+// it can be such a key and is not the other one's.
+inline constexpr wchar_t kDefaultScreenshotKey[] = L"Ctrl+Shift+S";
+inline constexpr wchar_t kDefaultMuteKey[] = L"Ctrl+Shift+M";
+[[nodiscard]] std::wstring ScreenshotKey();
+Result<> SetScreenshotKey(const std::wstring& key);
+[[nodiscard]] std::wstring MuteKey();
+Result<> SetMuteKey(const std::wstring& key);
+// Where the screenshots go (setting "ScreenshotFolder"; by default Windows' Screenshots folder,
+// Pictures\Screenshots). Empty sets the default again; another folder is made if missing.
+[[nodiscard]] std::wstring ScreenshotFolder();
+Result<> SetScreenshotFolder(const std::wstring& folder);
 
 // Android's storage as a drive in Windows (setting "AndroidDrive", off by default; host/Share.h):
 // applied to the running host like Bluetooth. Needs Windows 11 24H2 (Host::AndroidDriveSupported).

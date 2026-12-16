@@ -9,6 +9,15 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.8 (2026-12-16)
+
+With Android `15.0.20261216.2`.
+
+- **Screenshot and mute keys** - discussion #216, asked for by @Mandrake158. Over any Android window, with the keymapper on or off, `Ctrl+Shift+S` saves a PNG of the app at Android's own resolution, without WSA's title bar, in `Pictures\Screenshots` (the notification opens it), and `Ctrl+Shift+M` turns WSA's sound off and on in Windows; Android's own volume stays as it is. Both keys and the folder are yours to change under **Android › Keys and mouse in games**, and the app in front never gets them. Command line: `screenshot`, `mute [on|off]`, `screenshot-key`, `mute-key`, `screenshot-folder`.
+- **Mouse for games that capture it** - #140, asked for by @WoozyDev. A game that wants the raw mouse (a shooter with mouse controls, a remote desktop) found no mouse in WSA, because WsaClient sends the Windows mouse as touches. Turn on **Android › Keys and mouse in games › Mouse for games that capture it** (or `native-mouse on`) and Android gets a mouse of its own: when a game asks for the cursor, WSA-Next holds it in the game's window and sends the movement, the buttons and the wheel to the game as a mouse. Hold Left Alt to get the cursor back for a moment. Off by default, as a game that sees a mouse may switch its controls. Needs Android `15.0.20261216.2` or newer.
+- **Memory back to Windows** - `vmmemWSA` no longer holds the whole VM once Android has filled it with file cache. Each time no Android window is left on the screen (all closed or minimized), Android drops the clean file cache no app maps and compacts its memory, and Hyper-V hands the free memory back to Windows: on a 6 GB VM `vmmemWSA` went from 6.1 GB to 2.4 GB half a minute after the window was minimized, and the app went on where it was when it came back. On by default; **Android › Performance and graphics › Give unused memory back to Windows**, or `return-memory on|off`. It gives back the most when Android keeps running in the background (**Android › Running in the background › Keep Android running in the background**, `keep-running on`): with every window closed, Android goes on and `vmmemWSA` stays small. How much comes back depends on the apps that run: the file cache does, the memory apps really use does not. Needs Android `15.0.20261216.2` or newer.
+- **Setup closes WSA-Next before it replaces it** - the window and the background host are asked to close first, and only what still runs after 10 seconds is ended, so an update or removal no longer finds `WSA-Next.exe` in use.
+
 ### 0.4.7 (2026-12-16)
 
 With Android `15.0.20261216`.
@@ -186,6 +195,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261216.2 (2026-12-16)
+
+With WSA-Next `0.4.8`. Needs WSA-Next `0.4.1` or newer; giving memory back and the mouse need WSA-Next `0.4.8`. The ARM64 preview gets the same changes under the same number.
+
+- **Android gives unused memory back to Windows** - `wsa-elevated` listens on vsock port `WSMR` for WSA-Next: on its request it drops the clean file cache that no process maps and compacts memory, so the balloon driver can report whole free blocks to Hyper-V (WSA already turns on the cold discard hint; Android simply kept nothing free). Requests that queue up are answered once, and nothing happens before the end of the boot, when Android reads its apps back in anyway.
+- **Android's own mouse for games that capture it** - #140. `wsa-touch` makes a relative mouse (`/dev/uinput`, `EV_REL`, five buttons, both wheels) while WSA-Next asks for it, and tells WSA-Next when an app has pointer capture: `NativeInputManager::setPointerCapture` sets `sys.wsa.mouse.capture` (AOSP patch `frameworks/base/0019`). The touch protocol is version 3; older WSA-Next versions keep working as before.
 
 ### 15.0.20261216 (2026-12-16)
 

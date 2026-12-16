@@ -549,7 +549,7 @@
 11075=Almacenamiento de Android como unidad en Windows
 11076=Aplicación de Android
 15049=Teclado y ratón en juegos
-15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nAjuste fino, con un control seleccionado, ajusta sus valores más precisos. Para la cámara también incluye Límite de giro de cámara: desactivado por defecto, para juegos que giran menos cuando el ratón se mueve rápido (unos 2.6 en Evil Lands).\n\nCombinaciones: mantenga Ctrl o Shift mientras pulsa una tecla; así Ctrl+Q puede tocar un botón y Q otro.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla. El joystick que añade + MOBA no tiene teclas, así las letras quedan libres para objetos y hechizos; selecciónelo y pulse cuatro teclas para añadir arriba, izquierda, abajo y derecha. El óvalo verde alrededor del héroe es el alcance de una habilidad: si no coincide con el círculo que dibuja el juego mientras mantiene la habilidad, lleve el punto verde del óvalo al lado del círculo y el blanco a su parte superior. Así la habilidad cae bajo el cursor.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).
+15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nAjuste fino, con un control seleccionado, ajusta sus valores más precisos. Para la cámara también incluye Límite de giro de cámara: desactivado por defecto, para juegos que giran menos cuando el ratón se mueve rápido (unos 2.6 en Evil Lands).\n\nCombinaciones: mantenga Ctrl o Shift mientras pulsa una tecla; así Ctrl+Q puede tocar un botón y Q otro.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla. El joystick que añade + MOBA no tiene teclas, así las letras quedan libres para objetos y hechizos; selecciónelo y pulse cuatro teclas para añadir arriba, izquierda, abajo y derecha. El óvalo verde alrededor del héroe es el alcance de una habilidad: si no coincide con el círculo que dibuja el juego mientras mantiene la habilidad, lleve el punto verde del óvalo al lado del círculo y el blanco a su parte superior. Así la habilidad cae bajo el cursor.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).\n\nDos teclas más funcionan sobre cualquier ventana de Android, con o sin mapeo de teclas: Ctrl+Shift+S guarda una captura de pantalla de la app con la resolución propia de Android (en Imágenes\\Capturas de pantalla) y Ctrl+Shift+M apaga y enciende el sonido de WSA en Windows. En este menú se cambian ambas teclas y la carpeta.\n\nRatón para juegos que capturan el cursor (este menú, desactivado de forma predeterminada): Android recibe su propio ratón. Cuando un juego pide el cursor, como hacen los shooters con control por ratón y los escritorios remotos, Windows retiene el cursor en la ventana del juego y el ratón llega al juego como ratón, no como toques. Mantén pulsado Alt izquierdo para recuperar el cursor un momento; Alt+Tab y la tecla Windows funcionan como siempre.
 15051=Importar un mapeo de teclas
 15052=Mapeos de teclas
 15053=¿Reemplazar el mapeo de teclas?
@@ -692,3 +692,45 @@
 19607=No es correcto. Inténtalo de nuevo.
 19608=Demasiados intentos fallidos. Android te hace esperar un poco antes del siguiente.
 19609=Android no pudo comprobarlo. Inténtalo de nuevo, o apaga Android y vuelve a iniciarlo.
+
+# Screenshot and mute keys (D#216)
+11096=Tecla de captura de pantalla…
+11097=Tecla de silencio…
+11098=Carpeta de capturas de pantalla…
+11099=Abrir la carpeta de capturas de pantalla
+15073=Tecla de captura de pantalla
+15074=Pulse la tecla que guarda una imagen de la app de Android en primer plano, sola o con Ctrl y Shift. La imagen tiene la resolución propia de Android, sin la barra de título de WSA, y va a la carpeta de capturas de pantalla como archivo PNG. Retroceso quita la tecla.\n\nLa tecla solo funciona mientras una ventana de Android está en primer plano, también sin mapeo de teclas, y la app no la recibe.
+15075=Tecla de silencio
+15076=Pulse la tecla que apaga el sonido de WSA en Windows y lo vuelve a encender, sola o con Ctrl y Shift. Retroceso quita la tecla.\n\nLa tecla solo funciona mientras una ventana de Android está en primer plano, también sin mapeo de teclas, y la app no la recibe. El volumen del propio Android no cambia.
+15077=Tecla
+15078=ninguna
+15079=Carpeta para las capturas de pantalla de apps de Android
+15080=Predeterminada
+17100=Tecla de captura de pantalla: {}
+17101=Tecla de silencio: {}
+17102=Las capturas de pantalla van a {}
+18051={} no puede ser esa tecla: use una tecla sola o con Ctrl y Shift (no Alt, la tecla Windows, un botón del ratón ni Ctrl+Shift+K).
+18052={} ya es la otra tecla.
+18053=No hay ninguna ventana de Android abierta.
+18054=La ventana de Android se cerró antes de tomar su imagen.
+18055=Windows no entregó la imagen de la ventana de Android
+18056=No se puede guardar {}
+18057=WSA aún no tiene sonido en Windows: Android no ha reproducido nada desde que se inició.
+18058={} no sirve para las capturas de pantalla: no es una carpeta que se pueda crear o en la que se pueda escribir.
+19026=Captura de pantalla guardada
+19027={}\nHaga clic para abrirla.
+19028=Sin captura de pantalla
+19029=WSA está silenciado
+19030={} vuelve a activar el sonido.
+19031=El sonido de WSA está activado
+19032={} lo vuelve a silenciar.
+
+# Unused memory back to Windows
+11100=Devolver a Windows la memoria sin usar
+17103=Android devuelve a Windows la memoria que no usa cada vez que no queda ninguna ventana de Android en la pantalla (todas cerradas o minimizadas).
+17104=Android conserva su memoria: vmmemWSA retiene lo que Android usó una vez hasta que WSA se detiene.
+
+# Mouse for games that capture it (#140)
+11101=Ratón para juegos que capturan el cursor
+17105=Android tiene su propio ratón: un juego que pide el cursor recibe directamente el movimiento y los botones del ratón. Mantén pulsado Alt izquierdo para recuperar el cursor un momento.
+17106=Android vuelve a no tener ratón propio: el ratón de Windows llega a las apps como toques.

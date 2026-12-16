@@ -241,4 +241,35 @@ void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std
     if (awareness) SetThreadDpiAwarenessContext(awareness);
 }
 
+std::optional<GameWindow> MeasureGameWindow(HWND window) {
+    auto game = Describe(window);
+    if (!game) return std::nullopt;
+    const int height = game->client.bottom - game->client.top;
+    const int x = game->client.left + (game->client.right - game->client.left) / 2;  // clear of the caption buttons
+    // nullopt: no answer in time.
+    const auto client = [&](int row) -> std::optional<bool> {
+        DWORD_PTR hit = 0;
+        if (!SendMessageTimeoutW(window, WM_NCHITTEST, 0, MAKELPARAM(x, game->client.top + row), SMTO_ABORTIFHUNG, 1000, &hit))
+            return std::nullopt;
+        return hit == HTCLIENT;
+    };
+    // As Measure: client at the top is full screen, not client half way down is no caption at all.
+    int low = 0, high = height / 2;
+    const auto first = client(0);
+    if (!first) return std::nullopt;
+    if (!*first) {
+        const auto middle = client(high);
+        if (!middle) return std::nullopt;
+        if (!*middle) high = 0;
+        while (high - low > 1) {
+            const int row = low + (high - low) / 2;
+            const auto answer = client(row);
+            if (!answer) return std::nullopt;
+            (*answer ? high : low) = row;
+        }
+        game->content.top += high;
+    }
+    return game;
+}
+
 }  // namespace WN::Keymap

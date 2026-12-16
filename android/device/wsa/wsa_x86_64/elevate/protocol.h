@@ -207,4 +207,22 @@ constexpr uint32_t kIdentityMagic = 0x4F4E5253;  // 'S','R','N','O'
 constexpr uint8_t kIdentityStored = 'K';
 constexpr uint8_t kIdentityRefused = 'E';
 
+// Memory back to Windows. WSA's VM hands Windows the memory Android leaves free (WSA turns on
+// Hyper-V's cold discard hint; the kernel's balloon driver reports free pages), but only free
+// blocks of page_reporting_order pages and more, and Android keeps what it read in its file cache:
+// soon after a start almost nothing is free, and what the cache gives back on its own is scattered
+// in single pages. WSA-Next's host keeps one connection to vsock port "WSMR" per start of WSA (the
+// daemon takes the Windows host only, peer CID 2, and hands the connection to wsa-elevate-exec
+// --memory as its descriptors 0 and 1). For each kMemoryReturn the host sends (when no Android
+// window is left on the screen) the exec drops the clean file cache that no process maps (the code
+// of running apps stays) and compacts memory, then answers as Answer does: kMemoryReturned, a
+// uint16 length and "free_kb_before=<n>\nfree_kb_after=<n>\n", or kInstallFailed and a message.
+// Requests that queued up meanwhile get one answer; requests before sys.boot_completed none (the
+// boot reads the cache straight back). The connection stays open until the host or WSA ends it; a
+// new one waits until the old one ended.
+constexpr uint32_t kMemoryPort = 0x57534D52;  // "WSMR"
+constexpr char kMemoryOption[] = "--memory";
+constexpr uint8_t kMemoryReturn = 'R';
+constexpr uint8_t kMemoryReturned = 'O';
+
 }  // namespace wsa::elevate

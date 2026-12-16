@@ -162,6 +162,7 @@
     <ClCompile Include="src\keymap\Pad.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Profile.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Session.cpp"><Filter>Keymapper</Filter></ClCompile>
+    <ClCompile Include="src\keymap\Shortcuts.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\TouchLink.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\bluetooth\ClassicLink.cpp"><Filter>Bluetooth</Filter></ClCompile>
     <ClInclude Include="src\bluetooth\ClassicLink.h"><Filter>Bluetooth</Filter></ClInclude>
@@ -204,7 +205,9 @@
     <ClInclude Include="src\host\Registration.h"><Filter>Host</Filter></ClInclude>
     <ClInclude Include="src\host\Tray.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\host\LastWindow.cpp"><Filter>Host</Filter></ClCompile>
+    <ClCompile Include="src\host\MemoryReturn.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\host\LastWindow.h"><Filter>Host</Filter></ClInclude>
+    <ClInclude Include="src\host\MemoryReturn.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\biometrics\ElevationBridge.cpp"><Filter>Biometrics</Filter></ClCompile>
     <ClCompile Include="src\biometrics\HelloBridge.cpp"><Filter>Biometrics</Filter></ClCompile>
     <ClCompile Include="src\biometrics\WindowsHello.cpp"><Filter>Biometrics</Filter></ClCompile>
@@ -240,6 +243,7 @@
     <ClInclude Include="src\keymap\Pad.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Profile.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\Session.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\keymap\Shortcuts.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\TouchLink.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\TouchProtocol.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\support\HostEvents.h"><Filter>Support</Filter></ClInclude>

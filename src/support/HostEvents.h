@@ -18,9 +18,16 @@ namespace WN {
 // Auto-reset; created by the window (the only waiter). Signaling it without a window is a no-op.
 inline constexpr wchar_t kHostChangedEvent[] = L"Local\\WSA-Next.Host.Changed";
 
+// Manual-reset; each long-running WSA-Next process (the background host, the window) creates the one
+// for its own process id, as "Local\" + this name. WSA-Next Setup sets it before Windows Installer
+// replaces or removes WSA-Next.exe (app/SetupActions.cpp): the host stops as on its Stop event, the
+// window closes without questions. Setup ends at once a copy without it (a command still running),
+// and after 10 s one that has not ended.
+inline std::wstring CloseEventName(DWORD process) { return std::format(L"WSA-Next.Close.{}", process); }
+
 // In-process listeners of the background host (its icon): set while it exists.
 inline std::atomic<void (*)()> g_hostChangedListener{nullptr};
-inline std::atomic<void (*)(const std::wstring& title, const std::wstring& text)> g_hostNoticeListener{nullptr};
+inline std::atomic<void (*)(const std::wstring& title, const std::wstring& text, const std::wstring& open)> g_hostNoticeListener{nullptr};
 
 inline void NotifyHostChanged() {
     if (const HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, kHostChangedEvent)) {
@@ -32,9 +39,10 @@ inline void NotifyHostChanged() {
 
 inline std::atomic<bool (*)()> g_hostRegistrationListener{nullptr};
 
-// Something the user should see happen (a root grant): a notification from the host's icon.
-inline void HostNotice(const std::wstring& title, const std::wstring& text) {
-    if (const auto listener = g_hostNoticeListener.load()) listener(title, text);
+// Something the user should see happen (a root grant, a screenshot saved): a notification from the
+// host's icon. `open`: a file or page a click on it opens (with the desktop's rights).
+inline void HostNotice(const std::wstring& title, const std::wstring& text, const std::wstring& open = {}) {
+    if (const auto listener = g_hostNoticeListener.load()) listener(title, text, open);
 }
 
 // "Register this PC with Google Play" from the host's icon (host/Registration.h); false without

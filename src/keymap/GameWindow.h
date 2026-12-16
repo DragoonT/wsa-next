@@ -43,4 +43,10 @@ struct GameWindow {
 void RunGameWindowWatch(std::stop_token stop, const std::function<void(const std::optional<GameWindow>&)>& changed,
                         const std::function<void(const MSG&)>& posted = {});
 
+// `window` as a game window, its caption measured at once: the same questions as the watch asks,
+// but waiting for each answer (at most a second). For a command, never for the watch's thread.
+// The calling thread must be per-monitor DPI aware. nullopt: not an Android app's window, minimized,
+// or WsaClient did not answer.
+std::optional<GameWindow> MeasureGameWindow(HWND window);
+
 }  // namespace WN::Keymap

@@ -39,7 +39,7 @@ constexpr UINT kRegistration = WM_APP + 4; // from the registration helper: offe
 enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdAndroidFiles, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdKeepRunning, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdAndroidProxy, CmdLog, CmdHide, CmdExit };
 
 struct Notice {
-    std::wstring title, text;
+    std::wstring title, text, open;
 };
 
 // The one icon of the process; the listeners reach its window through this.
@@ -49,10 +49,10 @@ void OnHostChanged() {
     if (const HWND hwnd = g_window.load()) PostMessageW(hwnd, kRefresh, 0, 0);
 }
 
-void OnNotice(const std::wstring& title, const std::wstring& text) {
+void OnNotice(const std::wstring& title, const std::wstring& text, const std::wstring& open) {
     const HWND hwnd = g_window.load();
     if (!hwnd) return;
-    auto notice = std::make_unique<Notice>(Notice{title, text});
+    auto notice = std::make_unique<Notice>(Notice{title, text, open});
     if (PostMessageW(hwnd, kNotice, 0, reinterpret_cast<LPARAM>(notice.get()))) notice.release();
 }
 
@@ -195,7 +195,7 @@ LRESULT Tray::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         const std::unique_ptr<Notice> notice(reinterpret_cast<Notice*>(lParam));
         ShowBalloon(notice->title, notice->text);
         m_registrationShown = false;
-        m_clickPage.clear();
+        m_clickPage = notice->open;  // a screenshot opens in the user's picture viewer
         return 0;
     }
     case kRegistration:

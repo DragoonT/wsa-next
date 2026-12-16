@@ -28,6 +28,7 @@ enum : UINT {
     WM_APP_HOST_CHANGED,      // the background host signaled a change (support/HostEvents.h)
     WM_APP_SCREENS_CHANGED,   // posted on a display change, once Windows has moved its windows
     WM_APP_ANDROID_SHOWN,     // an Android app's window appeared while a Launch was watched
+    WM_APP_SETUP_CLOSE,       // WSA-Next Setup replaces or removes WSA-Next.exe (support/HostEvents.h)
 };
 
 // Android > Memory for Android: the sizes offered, in GB, in the order of CmdMemory4 ... CmdMemory16.
@@ -80,12 +81,18 @@ enum Command : UINT {
     CmdAndroidProxy,        // Android > Android uses the Windows proxy (Host::SetAndroidProxy, D#112)
     CmdUsbDevices,         // Android > USB devices
     CmdScreenLock,         // Android > Root and Windows Hello > Screen lock for Android (#172): help, then Android settings
+    CmdScreenshotKey,      // Android > Keys and mouse in games > Screenshot key (D#216, keymap/Shortcuts.h)
+    CmdMuteKey,            // ... > Mute key
+    CmdScreenshotFolder,   // ... > Screenshot folder
+    CmdOpenScreenshots,    // ... > Open the screenshot folder
+    CmdReturnMemory,       // Android > Performance > Give unused memory back to Windows (host/MemoryReturn.h)
+    CmdNativeMouse,        // Android > Keys and mouse in games > Mouse for games that capture it (#140)
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
     CmdWindowsFolderFirst = 1200,  // ... > Windows folders in Android: one per folder shared (a click removes it)
     CmdWindowsFolderLast = 1263,
 };
-static_assert(CmdScreenLock < CmdLanguageAuto);
+static_assert(CmdNativeMouse < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
 inline constexpr int kIdApps = 2002;
 

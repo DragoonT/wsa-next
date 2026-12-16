@@ -35,7 +35,7 @@ private:
     HWND m_hwnd = nullptr;
     UINT m_taskbarCreated = 0;
     bool m_registrationShown = false;  // the last notification offers Google Play registration
-    std::wstring m_clickPage;          // the last notification opens this page on a click (empty: none)
+    std::wstring m_clickPage;          // the last notification opens this page or file on a click (empty: none)
     bool m_dot = false;                // the icon shows that an update is available
     std::jthread m_thread;
 };

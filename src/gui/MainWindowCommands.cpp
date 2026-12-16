@@ -19,12 +19,14 @@
 #include "install/Setup.h"
 #include "install/Traces.h"
 #include "keymap/Profile.h"
+#include "keymap/Shortcuts.h"
 #include "support/Browser.h"
 #include "support/Config.h"
 #include "support/HostEvents.h"
 #include "support/Settings.h"
 #include "support/Text.h"
 #include <ShObjIdl.h>
+#include <CommCtrl.h>
 #include <objbase.h>
 #include <shellapi.h>
 #include <algorithm>
@@ -109,6 +111,12 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdStopWithLastWindow:
         if (auto r = Host::SetStopWithLastWindow(!Host::StopWithLastWindowEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdReturnMemory: {
+        const bool on = !Host::ReturnMemoryEnabled();
+        if (auto r = Host::SetReturnMemory(on); !r) Log(Level::Error, r.error());
+        else Log(Level::Success, Text::Get(on ? IDS_LOG_RETURN_MEMORY_ON : IDS_LOG_RETURN_MEMORY_OFF));
+        break;
+    }
     case CmdKeepRunning: {
         const bool on = !Host::KeepAndroidRunningEnabled();
         if (auto r = Host::SetKeepAndroidRunning(on); !r) Log(Level::Error, r.error());
@@ -118,6 +126,12 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdKeymapper:
         if (auto r = Host::SetKeymapper(!Host::KeymapperEnabled()); !r) Log(Level::Error, r.error());
         break;
+    case CmdNativeMouse: {
+        const bool on = !Host::NativeMouseEnabled();
+        if (auto r = Host::SetNativeMouse(on); !r) Log(Level::Error, r.error());
+        else Log(Level::Success, Text::Get(on ? IDS_LOG_NATIVE_MOUSE_ON : IDS_LOG_NATIVE_MOUSE_OFF));
+        break;
+    }
     case CmdAndroidDrive:
         if (auto r = Host::SetAndroidDrive(!Host::AndroidDriveEnabled()); !r) Log(Level::Error, r.error());
         break;
@@ -140,6 +154,15 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdAppsFolder: EditAppsFolder(); break;
     case CmdKeymapperHelp: Inform(m_hwnd, Text::Get(IDS_KEYMAPPER_HELP_HEADING), Text::Get(IDS_KEYMAPPER_HELP_TEXT)); break;
     case CmdKeymapImport: ImportKeymap(); break;
+    case CmdScreenshotKey: EditShortcutKey(true); break;
+    case CmdMuteKey: EditShortcutKey(false); break;
+    case CmdScreenshotFolder: PickScreenshotFolder(); break;
+    case CmdOpenScreenshots: {
+        std::error_code ec;
+        std::filesystem::create_directories(Host::ScreenshotFolder(), ec);
+        ShellExecuteW(m_hwnd, L"open", Host::ScreenshotFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        break;
+    }
     case CmdKeymapFolder: {
         std::error_code ec;
         std::filesystem::create_directories(Keymap::ProfileFolder(), ec);
@@ -837,6 +860,95 @@ void MainWindow::AddWindowsFolder() {
     for (const Host::WindowsShare& share : Host::WindowsShares())
         if (_wcsicmp(share.path.c_str(), folder->c_str()) == 0) where += L"/" + share.name;
     Log(Level::Success, Text::Format(IDS_LOG_WINDOWS_FOLDER_ADDED, folder->wstring(), where));
+}
+
+namespace {
+
+// The key field of the shortcut dialogs takes the key pressed, not text typed (D#216): alone or
+// with Ctrl and Shift, named as key maps name keys; Backspace empties it. Tab, Enter and Esc stay
+// the dialog's (IsDialogMessage takes them first), Alt combinations Windows'.
+struct KeyField final : DialogBody {
+    void Build(HWND dialog) override {
+        if (const HWND edit = FindWindowExW(dialog, nullptr, L"EDIT", nullptr)) SetWindowSubclass(edit, Proc, 1, 0);
+    }
+    void Layout(RECT, HFONT) override {}
+    std::optional<LRESULT> Handle(UINT, WPARAM, LPARAM) override { return std::nullopt; }
+
+    static LRESULT CALLBACK Proc(HWND edit, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR) {
+        switch (message) {
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN: {
+            const auto key = static_cast<unsigned>(wParam);
+            if (message == WM_SYSKEYDOWN && key != VK_F10) break;  // with Alt: the dialog's and Windows'
+            if (key == VK_BACK) {
+                SetWindowTextW(edit, L"");
+                return 0;
+            }
+            const unsigned mods = ((GetKeyState(VK_CONTROL) & 0x8000) ? Keymap::kCtrl : 0u) |
+                                  ((GetKeyState(VK_SHIFT) & 0x8000) ? Keymap::kShift : 0u);
+            const std::wstring name = Keymap::ChordName(key, mods);
+            if (!name.empty() && Keymap::ShortcutChord(name).key) {  // Ctrl or Shift alone waits for the key
+                SetWindowTextW(edit, name.c_str());
+                SendMessageW(edit, EM_SETSEL, name.size(), name.size());
+            }
+            return 0;
+        }
+        case WM_CHAR:
+        case WM_PASTE:
+            return 0;  // the name comes from the key, never from typing or the clipboard
+        case WM_NCDESTROY:
+            RemoveWindowSubclass(edit, Proc, id);
+            break;
+        default: break;
+        }
+        return DefSubclassProc(edit, message, wParam, lParam);
+    }
+};
+
+}  // namespace
+
+// Keys and mouse in games > Screenshot key / Mute key (D#216, keymap/Shortcuts.h).
+void MainWindow::EditShortcutKey(bool screenshot) {
+    KeyField field;
+    DialogSpec spec;
+    spec.heading = Text::Get(screenshot ? IDS_SCREENSHOT_KEY_HEADING : IDS_MUTE_KEY_HEADING);
+    spec.message = Text::Get(screenshot ? IDS_SCREENSHOT_KEY_TEXT : IDS_MUTE_KEY_TEXT);
+    spec.fields = {{Text::Get(IDS_SHORTCUT_KEY_FIELD), screenshot ? Host::ScreenshotKey() : Host::MuteKey(), Text::Get(IDS_SHORTCUT_KEY_NONE)}};
+    spec.extra = Text::Get(IDS_SHORTCUT_DEFAULT);
+    spec.body = &field;
+    spec.validate = [screenshot](const std::vector<std::wstring>& values) -> std::optional<std::wstring> {
+        const std::wstring& key = values[0];
+        if (key.empty()) return std::nullopt;
+        if (!Keymap::ShortcutChord(key).key) return Text::Format(IDS_ERR_SHORTCUT_KEY, key);
+        if (_wcsicmp(key.c_str(), (screenshot ? Host::MuteKey() : Host::ScreenshotKey()).c_str()) == 0)
+            return Text::Format(IDS_ERR_SHORTCUT_TAKEN, key);
+        return std::nullopt;
+    };
+    const auto result = RunDialog(m_hwnd, spec);
+    if (result.button == 0) return;
+    const std::wstring key = result.button == 2 ? std::wstring(screenshot ? Host::kDefaultScreenshotKey : Host::kDefaultMuteKey)
+                                                : result.values[0];
+    if (auto r = screenshot ? Host::SetScreenshotKey(key) : Host::SetMuteKey(key); !r) {
+        Log(Level::Error, r.error());
+        return;
+    }
+    const std::wstring now = screenshot ? Host::ScreenshotKey() : Host::MuteKey();
+    Log(Level::Success, Text::Format(screenshot ? IDS_LOG_SCREENSHOT_KEY : IDS_LOG_MUTE_KEY, now.empty() ? Text::Get(IDS_SHORTCUT_KEY_NONE) : now));
+    // The menu shows the key beside its item.
+    m_menu.Reset();
+    BuildMenus();
+    Layout();
+    RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
+void MainWindow::PickScreenshotFolder() {
+    const auto folder = PickFolder(m_hwnd, Text::Get(IDS_SCREENSHOT_FOLDER_PICK));
+    if (!folder) return;
+    if (auto r = Host::SetScreenshotFolder(folder->wstring()); !r) {
+        Log(Level::Error, r.error());
+        return;
+    }
+    Log(Level::Success, Text::Format(IDS_LOG_SCREENSHOT_FOLDER, Host::ScreenshotFolder()));
 }
 
 // Android's data (core/Backup.h): WSA stops, its disks are copied with the progress bar.

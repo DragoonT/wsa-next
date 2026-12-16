@@ -549,7 +549,7 @@
 11075=Penyimpanan Android sebagai drive di Windows
 11076=Aplikasi Android
 15049=Keyboard dan mouse di game
-15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nPenyetelan, dengan kontrol terpilih, mengatur nilai yang lebih halus. Untuk kamera ada juga Batas putaran kamera: mati secara bawaan, untuk game yang berputar lebih sedikit saat mouse bergerak cepat (sekitar 2.6 di Evil Lands).\n\nKombinasi: tahan Ctrl atau Shift sambil menekan tombol keyboard, sehingga Ctrl+Q dapat mengetuk satu tombol dan Q tombol lain.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas. Joystick yang ditambahkan + MOBA tidak punya tombol keyboard, jadi huruf tetap bebas untuk item dan spell; pilih joystick itu lalu tekan empat tombol keyboard untuk menambahkan atas, kiri, bawah, dan kanan. Oval hijau di sekitar hero adalah jangkauan skill: jika tidak pas dengan lingkaran yang digambar game saat Anda menahan skill, seret titik hijau oval ke sisi lingkaran dan titik putih ke bagian atasnya. Dengan begitu skill jatuh tepat di bawah kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).
+15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nPenyetelan, dengan kontrol terpilih, mengatur nilai yang lebih halus. Untuk kamera ada juga Batas putaran kamera: mati secara bawaan, untuk game yang berputar lebih sedikit saat mouse bergerak cepat (sekitar 2.6 di Evil Lands).\n\nKombinasi: tahan Ctrl atau Shift sambil menekan tombol keyboard, sehingga Ctrl+Q dapat mengetuk satu tombol dan Q tombol lain.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas. Joystick yang ditambahkan + MOBA tidak punya tombol keyboard, jadi huruf tetap bebas untuk item dan spell; pilih joystick itu lalu tekan empat tombol keyboard untuk menambahkan atas, kiri, bawah, dan kanan. Oval hijau di sekitar hero adalah jangkauan skill: jika tidak pas dengan lingkaran yang digambar game saat Anda menahan skill, seret titik hijau oval ke sisi lingkaran dan titik putih ke bagian atasnya. Dengan begitu skill jatuh tepat di bawah kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).\n\nDua tombol lagi bekerja di atas setiap jendela Android, dengan atau tanpa pemetaan tombol: Ctrl+Shift+S menyimpan tangkapan layar aplikasi dengan resolusi Android sendiri (di Pictures\\Screenshots), dan Ctrl+Shift+M mematikan dan menyalakan suara WSA di Windows. Kedua tombol dan foldernya diubah di menu ini.\n\nMouse untuk game yang menangkap kursor (menu ini, mati secara default): Android mendapat mouse sendiri. Saat game meminta kursor, seperti game tembak-tembakan dengan kontrol mouse dan desktop jarak jauh, Windows menahan kursor di jendela game dan mouse masuk ke game sebagai mouse, bukan sentuhan. Tahan Alt kiri untuk mendapatkan kursor kembali sejenak; Alt+Tab dan tombol Windows berfungsi seperti biasa.
 15051=Impor pemetaan tombol
 15052=Pemetaan tombol
 15053=Ganti pemetaan tombol?
@@ -692,3 +692,45 @@
 19607=Bukan itu. Coba lagi.
 19608=Terlalu banyak percobaan yang salah. Android meminta Anda menunggu sebentar sebelum percobaan berikutnya.
 19609=Android tidak dapat memeriksanya. Coba lagi, atau matikan Android lalu mulai lagi.
+
+# Screenshot and mute keys (D#216)
+11096=Tombol tangkapan layar…
+11097=Tombol bisu…
+11098=Folder tangkapan layar…
+11099=Buka folder tangkapan layar
+15073=Tombol tangkapan layar
+15074=Tekan tombol yang menyimpan gambar aplikasi Android di depan, sendiri atau dengan Ctrl dan Shift. Gambar memakai resolusi Android sendiri, tanpa bilah judul WSA, dan masuk ke folder tangkapan layar sebagai file PNG. Backspace menghapus tombolnya.\n\nTombol hanya bekerja saat jendela Android ada di depan, juga tanpa pemetaan tombol, dan aplikasi tidak menerimanya.
+15075=Tombol bisu
+15076=Tekan tombol yang mematikan suara WSA di Windows dan menyalakannya lagi, sendiri atau dengan Ctrl dan Shift. Backspace menghapus tombolnya.\n\nTombol hanya bekerja saat jendela Android ada di depan, juga tanpa pemetaan tombol, dan aplikasi tidak menerimanya. Volume Android sendiri tetap seperti semula.
+15077=Tombol
+15078=tidak ada
+15079=Folder untuk tangkapan layar aplikasi Android
+15080=Bawaan
+17100=Tombol tangkapan layar: {}
+17101=Tombol bisu: {}
+17102=Tangkapan layar disimpan ke {}
+18051={} tidak bisa menjadi tombol ini: gunakan tombol sendiri atau dengan Ctrl dan Shift (bukan Alt, tombol Windows, tombol mouse, atau Ctrl+Shift+K).
+18052={} sudah menjadi tombol yang lain.
+18053=Tidak ada jendela Android yang terbuka.
+18054=Jendela Android tertutup sebelum gambarnya diambil.
+18055=Windows tidak memberikan gambar jendela Android
+18056=Tidak dapat menyimpan {}
+18057=WSA belum punya suara di Windows: Android belum memutar apa pun sejak dimulai.
+18058={} tidak bisa menampung tangkapan layar: bukan folder yang bisa dibuat atau ditulisi.
+19026=Tangkapan layar disimpan
+19027={}\nKlik untuk membukanya.
+19028=Tidak ada tangkapan layar
+19029=Suara WSA dibisukan
+19030={} menyalakan suara lagi.
+19031=Suara WSA menyala
+19032={} membisukannya lagi.
+
+# Unused memory back to Windows
+11100=Kembalikan memori yang tidak dipakai ke Windows
+17103=Android mengembalikan memori yang tidak dipakainya ke Windows setiap kali tidak ada jendela Android yang tersisa di layar (semua ditutup atau diminimalkan).
+17104=Android menyimpan memorinya: vmmemWSA menahan apa yang pernah dipakai Android sampai WSA berhenti.
+
+# Mouse for games that capture it (#140)
+11101=Mouse untuk game yang menangkap kursor
+17105=Android punya mouse sendiri: game yang meminta kursor menerima gerakan dan tombol mouse secara langsung. Tahan Alt kiri untuk mendapatkan kursor kembali sejenak.
+17106=Android tidak punya mouse sendiri lagi: mouse Windows sampai ke aplikasi sebagai sentuhan.

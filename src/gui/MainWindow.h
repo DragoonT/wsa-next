@@ -130,6 +130,8 @@ private:
     void ImportKeymap();            // Android > Keys and mouse in games > Import a key map
     void EditAppsFolder();          // Android > Start menu folder for Android apps (#53)
     void AddWindowsFolder();        // Android > Windows folders in Android > Add a folder
+    void EditShortcutKey(bool screenshot);  // ... > Keys and mouse in games > Screenshot key, Mute key (D#216)
+    void PickScreenshotFolder();            // ... > Screenshot folder
     void FillWindowsFolders();      // that submenu, filled as it opens: one item per folder
     void OpenApk(const std::wstring& file);  // "WSA-Next.exe open-apk <file>" as a process of its own
     void DroppedFiles(HDROP drop);  // files dropped on the window
@@ -231,6 +233,8 @@ private:
     HWINEVENTHOOK m_launchWatch = nullptr;  // EVENT_OBJECT_SHOW while a Launch is watched
     KernelHandle m_hostChanged;  // kHostChangedEvent
     HANDLE m_hostWait = nullptr;  // its thread-pool wait
+    KernelHandle m_setupClose;    // CloseEventName(this process): WSA-Next Setup asks the window to close
+    HANDLE m_setupWait = nullptr; // its thread-pool wait
 
     bool m_removing = false;        // the running job is an uninstallation
     bool m_forgetSettings = false;  // "Remove everything" deleted the settings: do not write them again

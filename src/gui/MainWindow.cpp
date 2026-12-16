@@ -121,6 +121,14 @@ void MainWindow::OnCreate() {
             &m_hostWait, m_hostChanged.get(),
             [](void* hwnd, BOOLEAN) { PostMessageW(static_cast<HWND>(hwnd), WM_APP_HOST_CHANGED, 0, 0); }, m_hwnd, INFINITE,
             WT_EXECUTEDEFAULT);
+    // WSA-Next Setup is about to replace or remove WSA-Next.exe: the window closes, so that Windows
+    // Installer finds the file free (otherwise it renames it and asks for a restart).
+    m_setupClose.reset(CreateEventW(nullptr, TRUE, FALSE, (L"Local\\" + CloseEventName(GetCurrentProcessId())).c_str()));
+    if (m_setupClose)
+        RegisterWaitForSingleObject(
+            &m_setupWait, m_setupClose.get(),
+            [](void* hwnd, BOOLEAN) { PostMessageW(static_cast<HWND>(hwnd), WM_APP_SETUP_CLOSE, 0, 0); }, m_hwnd, INFINITE,
+            WT_EXECUTEONLYONCE);
     UpdateBluetoothRunning();
     // Windows Hello (and Bluetooth when it is on) for Android: the background host keeps serving
     // them after this window closes.
@@ -379,13 +387,23 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (!m_forgetSettings) SavePlacement();  // after "Remove everything" nothing is written again
         DestroyWindow(m_hwnd);
         return 0;
+    case WM_APP_SETUP_CLOSE:
+        // As WM_CLOSE, without the question about a running job: Setup replaces the program under
+        // it either way. The job is asked to stop; Setup ends the process if it does not in time.
+        if (m_closing) return 0;
+        m_closing = true;
+        m_worker.request_stop();
+        if (!m_forgetSettings) SavePlacement();
+        DestroyWindow(m_hwnd);
+        return 0;
     case WM_DESTROY:
         KillTimer(m_hwnd, kAnimationTimer);
         EndLaunchWatch();
         m_access.Detach();
-        if (m_hostWait) {
-            UnregisterWaitEx(m_hostWait, INVALID_HANDLE_VALUE);  // waits for a callback in flight
-            m_hostWait = nullptr;
+        for (HANDLE* wait : {&m_hostWait, &m_setupWait}) {
+            if (!*wait) continue;
+            UnregisterWaitEx(*wait, INVALID_HANDLE_VALUE);  // waits for a callback in flight
+            *wait = nullptr;
         }
         PostQuitMessage(0);
         return 0;

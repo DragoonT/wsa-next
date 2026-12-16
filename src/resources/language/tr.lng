@@ -549,7 +549,7 @@
 11075=Android depolama alanı Windows'ta sürücü olarak
 11076=Android uygulaması
 15049=Oyunlarda klavye ve fare
-15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nİnce ayar, seçili kontrolün daha hassas değerlerini ayarlar. Kamera için orada Kamera dönüş sınırı da var: varsayılan olarak kapalı, fare hızlı hareket ettiğinde daha az dönen oyunlar için (Evil Lands'te yaklaşık 2.6).\n\nKombinasyonlar: bir tuşa basarken Ctrl veya Shift'i basılı tutun; böylece Ctrl+Q bir düğmeye, Q başka birine dokunabilir.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır. + MOBA'nın eklediği joystick'in tuşu yoktur, böylece harfler eşyalar ve büyüler için boş kalır; onu seçin ve yukarı, sol, aşağı ve sağ eklemek için dört tuşa basın. Kahramanın çevresindeki yeşil oval bir yeteneğin menzilidir: yeteneği basılı tutarken oyunun çizdiği daireyle örtüşmüyorsa ovalin yeşil noktasını dairenin yanına, beyaz noktasını da üstüne sürükleyin. Böylece yetenek imlecin altına düşer.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).
+15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nİnce ayar, seçili kontrolün daha hassas değerlerini ayarlar. Kamera için orada Kamera dönüş sınırı da var: varsayılan olarak kapalı, fare hızlı hareket ettiğinde daha az dönen oyunlar için (Evil Lands'te yaklaşık 2.6).\n\nKombinasyonlar: bir tuşa basarken Ctrl veya Shift'i basılı tutun; böylece Ctrl+Q bir düğmeye, Q başka birine dokunabilir.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır. + MOBA'nın eklediği joystick'in tuşu yoktur, böylece harfler eşyalar ve büyüler için boş kalır; onu seçin ve yukarı, sol, aşağı ve sağ eklemek için dört tuşa basın. Kahramanın çevresindeki yeşil oval bir yeteneğin menzilidir: yeteneği basılı tutarken oyunun çizdiği daireyle örtüşmüyorsa ovalin yeşil noktasını dairenin yanına, beyaz noktasını da üstüne sürükleyin. Böylece yetenek imlecin altına düşer.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).\n\nİki tuş daha, tuş eşlemesi olsun ya da olmasın her Android penceresinin üzerinde çalışır: Ctrl+Shift+S uygulamanın ekran görüntüsünü Android'in kendi çözünürlüğünde kaydeder (Resimler\\Ekran Görüntüleri içine), Ctrl+Shift+M ise WSA'nın sesini Windows'ta kapatıp açar. İki tuşu ve klasörü bu menüden değiştirirsiniz.\n\nİmleci yakalayan oyunlar için fare (bu menü, varsayılan olarak kapalı): Android kendi faresini alır. Fare kontrollü nişancı oyunları ve uzak masaüstleri gibi bir oyun imleci istediğinde Windows imleci oyunun penceresinde tutar ve fare oyuna dokunma olarak değil, fare olarak gider. İmleci kısa süreliğine geri almak için sol Alt'ı basılı tutun; Alt+Tab ve Windows tuşu her zamanki gibi çalışır.
 15051=Tuş eşleme içe aktar
 15052=Tuş eşlemeleri
 15053=Tuş eşleme değiştirilsin mi?
@@ -692,3 +692,45 @@
 19607=Bu değil. Tekrar deneyin.
 19608=Çok fazla hatalı deneme. Android bir sonrakinden önce biraz beklemenizi istiyor.
 19609=Android bunu denetleyemedi. Tekrar deneyin ya da Android'i kapatıp yeniden başlatın.
+
+# Screenshot and mute keys (D#216)
+11096=Ekran görüntüsü tuşu…
+11097=Sessiz tuşu…
+11098=Ekran görüntüsü klasörü…
+11099=Ekran görüntüsü klasörünü aç
+15073=Ekran görüntüsü tuşu
+15074=Öndeki Android uygulamasının görüntüsünü kaydeden tuşa basın, tek başına ya da Ctrl ve Shift ile. Görüntü Android'in kendi çözünürlüğündedir, WSA'nın başlık çubuğu olmadan, ve ekran görüntüsü klasörüne PNG dosyası olarak kaydedilir. Backspace tuşu kaldırır.\n\nTuş yalnızca bir Android penceresi öndeyken çalışır, tuş eşlemesi olmasa da, ve uygulama tuşu almaz.
+15075=Sessiz tuşu
+15076=WSA'nın sesini Windows'ta kapatıp yeniden açan tuşa basın, tek başına ya da Ctrl ve Shift ile. Backspace tuşu kaldırır.\n\nTuş yalnızca bir Android penceresi öndeyken çalışır, tuş eşlemesi olmasa da, ve uygulama tuşu almaz. Android'in kendi ses düzeyi değişmez.
+15077=Tuş
+15078=yok
+15079=Android uygulamalarının ekran görüntüleri için klasör
+15080=Varsayılan
+17100=Ekran görüntüsü tuşu: {}
+17101=Sessiz tuşu: {}
+17102=Ekran görüntüleri şuraya kaydedilir: {}
+18051={} böyle bir tuş olamaz: tek başına ya da Ctrl ve Shift ile bir tuş kullanın (Alt, Windows tuşu, fare düğmesi ya da Ctrl+Shift+K olmaz).
+18052={} zaten diğer tuş.
+18053=Açık Android penceresi yok.
+18054=Android penceresi, görüntüsü alınmadan kapandı.
+18055=Windows, Android penceresinin görüntüsünü vermedi
+18056={} kaydedilemiyor
+18057=WSA'nın Windows'ta henüz sesi yok: Android başladığından beri hiçbir şey çalmadı.
+18058={} ekran görüntüleri için kullanılamaz: oluşturulabilen ya da yazılabilen bir klasör değil.
+19026=Ekran görüntüsü kaydedildi
+19027={}\nAçmak için tıklayın.
+19028=Ekran görüntüsü yok
+19029=WSA'nın sesi kapalı
+19030={} sesi yeniden açar.
+19031=WSA'nın sesi açık
+19032={} sesi yeniden kapatır.
+
+# Unused memory back to Windows
+11100=Kullanılmayan belleği Windows'a geri ver
+17103=Android, ekranda hiçbir Android penceresi kalmadığında (hepsi kapatıldığında veya simge durumuna küçültüldüğünde) kullanmadığı belleği Windows'a geri verir.
+17104=Android belleğini tutar: vmmemWSA, Android'in bir kez kullandığını WSA durana kadar tutar.
+
+# Mouse for games that capture it (#140)
+11101=İmleci yakalayan oyunlar için fare
+17105=Android'in kendi faresi var: imleci isteyen bir oyun farenin hareketini ve düğmelerini doğrudan alır. İmleci kısa süreliğine geri almak için sol Alt'ı basılı tutun.
+17106=Android'in artık kendi faresi yok: Windows faresi uygulamalara dokunma olarak ulaşır.

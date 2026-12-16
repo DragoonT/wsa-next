@@ -13,6 +13,14 @@
 //                                (ASCII, no terminator, at most kMaxPackage bytes); since version 2.
 //                                WSA gives every monitor an Android display of its own: Android ties
 //                                the touchscreen to the display that shows this app.
+//   host -> daemon  kOpMouseDevice  payload: uint8, 1 for the relative mouse device, 0 for none;
+//                                since version 3. Android sees a mouse only while the host wants one
+//                                (the user's setting): games that see a mouse can change their controls.
+//   host -> daemon  kOpMouse     payload: MouseReport, one frame of the relative mouse; since
+//                                version 3, only while an app has pointer capture.
+//   daemon -> host  kOpCapture   payload: uint8, 1 while an app has pointer capture, 0 otherwise
+//                                (sys.wsa.mouse.capture, frameworks/base 0019); to hosts of version 3
+//                                and later, after the hello answer and at each change.
 #pragma once
 #include <cstdint>
 
@@ -20,9 +28,10 @@ namespace WN::Keymap::Touch {
 
 inline constexpr std::uint32_t kPort = 0x57534B4D;   // "WSKM"
 inline constexpr std::uint32_t kMagic = 0x4D4B5357;  // 'W','S','K','M' in memory
-inline constexpr std::uint32_t kVersion = 2;
+inline constexpr std::uint32_t kVersion = 3;
 
-inline constexpr std::uint8_t kOpHello = 1, kOpContacts = 2, kOpRelease = 3, kOpTarget = 4;
+inline constexpr std::uint8_t kOpHello = 1, kOpContacts = 2, kOpRelease = 3, kOpTarget = 4, kOpMouseDevice = 5,
+                               kOpMouse = 6, kOpCapture = 7;
 
 inline constexpr std::uint8_t kSlots = 10;                // fingers at once
 inline constexpr std::uint16_t kMaxCoordinate = 0xFFFF;  // x and y: 0..65535 across the touchscreen's display
@@ -52,6 +61,20 @@ struct HelloAnswer {
     std::uint8_t reserved[3] = {};
 };
 static_assert(sizeof(HelloAnswer) == 8);
+
+// One frame of the relative mouse: the movement in mouse counts, the wheels in notches (positive:
+// away from the user, and right), and the buttons held now.
+inline constexpr std::uint8_t kMouseLeft = 0x01, kMouseRight = 0x02, kMouseMiddle = 0x04, kMouseBack = 0x08,
+                              kMouseForward = 0x10;
+struct MouseReport {
+    std::int16_t dx = 0;
+    std::int16_t dy = 0;
+    std::int8_t wheel = 0;
+    std::int8_t hwheel = 0;
+    std::uint8_t buttons = 0;
+    std::uint8_t reserved = 0;
+};
+static_assert(sizeof(MouseReport) == 8);
 
 // A system property's value at most (PROP_VALUE_MAX - 1): the daemon publishes the package in one.
 inline constexpr std::uint16_t kMaxPackage = 91;

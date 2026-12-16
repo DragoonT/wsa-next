@@ -91,13 +91,22 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(performance);
     item(performance, CmdGles31, IDS_MI_GLES31);  // built on WSA-Next's own host graphics libraries
     item(performance, CmdVulkanApps, IDS_MI_VULKAN_APPS);
+    m.AddSeparator(performance);
+    item(performance, CmdReturnMemory, IDS_MI_RETURN_MEMORY);
 
     HMENU keymapper = m.AddSubmenu(android, Text::Get(IDS_MI_KEYMAPPER));
     item(keymapper, CmdKeymapper, IDS_MI_KEYMAPPER_ON);
     item(keymapper, CmdKeymapperHelp, IDS_MI_KEYMAPPER_HELP);
+    item(keymapper, CmdNativeMouse, IDS_MI_NATIVE_MOUSE);
     m.AddSeparator(keymapper);
     item(keymapper, CmdKeymapImport, IDS_MI_KEYMAP_IMPORT);
     item(keymapper, CmdKeymapFolder, IDS_MI_KEYMAP_FOLDER);
+    m.AddSeparator(keymapper);
+    // The keys in the shortcut column; the menus are built anew when one changes (EditShortcutKey).
+    item(keymapper, CmdScreenshotKey, IDS_MI_SCREENSHOT_KEY, Host::ScreenshotKey().c_str());
+    item(keymapper, CmdMuteKey, IDS_MI_MUTE_KEY, Host::MuteKey().c_str());
+    item(keymapper, CmdScreenshotFolder, IDS_MI_SCREENSHOT_FOLDER);
+    item(keymapper, CmdOpenScreenshots, IDS_MI_OPEN_SCREENSHOTS);
 
     HMENU background = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_BACKGROUND));
     item(background, CmdKeepRunning, IDS_MI_KEEP_RUNNING);
@@ -268,8 +277,10 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
                 break;
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdStopWithLastWindow: checked = Host::StopWithLastWindowEnabled(); break;
+            case CmdReturnMemory: checked = Host::ReturnMemoryEnabled(); break;
             case CmdKeepRunning: checked = Host::KeepAndroidRunningEnabled(); break;
             case CmdKeymapper: checked = Host::KeymapperEnabled(); break;
+            case CmdNativeMouse: checked = Host::NativeMouseEnabled(); break;
             case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;
             case CmdAppsFolder: checked = !Host::AppsFolder().empty(); break;
             case CmdAndroidDrive: checked = Host::AndroidDriveEnabled(); break;

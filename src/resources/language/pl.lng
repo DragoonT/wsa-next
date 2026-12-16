@@ -549,7 +549,7 @@
 11075=Pamięć Androida jako dysk w Windows
 11076=Aplikacja Androida
 15049=Klawiatura i mysz w grach
-15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nDostrojenie zaznaczonego elementu ustawia jego dokładniejsze wartości. Dla kamery jest tam też Limit obrotu kamery: domyślnie wyłączony, dla gier, które przy szybkim ruchu myszy obracają widok mniej (w Evil Lands około 2.6).\n\nKombinacje: naciśnij klawisz z przytrzymanym Ctrl albo Shift. Wtedy Ctrl+Q stuka w jeden przycisk, a samo Q w inny.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nGry MOBA: + MOBA sprawia, że prawy przycisk myszy prowadzi bohatera do kursora (przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce), i pokazuje postać, którą przeciągasz na swojego bohatera. + Umiejętność kładziesz na przycisku umiejętności: jej klawisz celuje od bohatera w kursor i rzuca ją po puszczeniu. Joystick dodany przez + MOBA nie ma klawiszy, więc litery zostają wolne na przedmioty i zaklęcia; zaznacz go i naciśnij cztery klawisze, by dodać górę, lewo, dół i prawo. Zielony owal wokół bohatera to zasięg umiejętności: jeśli nie pokrywa się z kołem, które gra rysuje, gdy trzymasz umiejętność, przeciągnij zieloną kropkę owalu na bok koła, a białą na jego górę. Wtedy umiejętność trafia pod kursor.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).
+15050=Otwórz grę i naciśnij Ctrl+Shift+K: nad grą otworzy się edytor mapowania klawiszy. Dodaj przyciski, przesunięcia, joystick i kamerę, przeciągnij je na przyciski gry i każdemu przypisz klawisz. Kierunek przesunięcia ustawisz, przeciągając grot jego strzałki. Kółko myszy zmienia zaznaczony element: długość dotknięcia przycisku albo przytrzymanie, dopóki trzymasz klawisz, czas przesunięcia, rozmiar joysticka i szybkość kamery. Enter zapisuje, Esc anuluje.\n\nDostrojenie zaznaczonego elementu ustawia jego dokładniejsze wartości. Dla kamery jest tam też Limit obrotu kamery: domyślnie wyłączony, dla gier, które przy szybkim ruchu myszy obracają widok mniej (w Evil Lands około 2.6).\n\nKombinacje: naciśnij klawisz z przytrzymanym Ctrl albo Shift. Wtedy Ctrl+Q stuka w jeden przycisk, a samo Q w inny.\n\nW grze:\nF12 włącza i wyłącza mapowanie klawiszy.\nKlawisz kamery (widać go w jej rogu) włącza i wyłącza kamerę: wtedy mysz obraca widok.\nPrzytrzymaj Alt, żeby mieć kursor przy włączonej kamerze.\nLewy przycisk myszy dotyka tam, gdzie wskazuje kursor.\n\nGry MOBA: + MOBA sprawia, że prawy przycisk myszy prowadzi bohatera do kursora (przytrzymany prowadzi za kursorem, kliknięcie wysyła go w to miejsce), i pokazuje postać, którą przeciągasz na swojego bohatera. + Umiejętność kładziesz na przycisku umiejętności: jej klawisz celuje od bohatera w kursor i rzuca ją po puszczeniu. Joystick dodany przez + MOBA nie ma klawiszy, więc litery zostają wolne na przedmioty i zaklęcia; zaznacz go i naciśnij cztery klawisze, by dodać górę, lewo, dół i prawo. Zielony owal wokół bohatera to zasięg umiejętności: jeśli nie pokrywa się z kołem, które gra rysuje, gdy trzymasz umiejętność, przeciągnij zieloną kropkę owalu na bok koła, a białą na jego górę. Wtedy umiejętność trafia pod kursor.\n\nKażda gra ma własne mapowanie klawiszy w folderze mapowań. Mapowanie od kogoś innego dodasz w tym menu (Importuj mapowanie klawiszy).\n\nDwa kolejne klawisze działają nad każdym oknem Androida, z mapą klawiszy i bez niej: Ctrl+Shift+S zapisuje zrzut ekranu aplikacji w rozdzielczości samego Androida (w Obrazy\\Zrzuty ekranu), a Ctrl+Shift+M wyłącza i włącza dźwięk WSA w Windows. W tym menu zmienisz oba klawisze i folder.\n\nMysz dla gier, które przechwytują kursor (to menu, domyślnie wyłączone): Android dostaje własną mysz. Gdy gra prosi o kursor, jak strzelanki ze sterowaniem myszą i zdalne pulpity, Windows trzyma kursor w oknie gry, a mysz trafia do gry jako mysz, nie jako dotyk. Przytrzymaj lewy Alt, aby na chwilę odzyskać kursor; Alt+Tab i klawisz Windows działają jak zawsze.
 15051=Importuj mapowanie klawiszy
 15052=Mapowania klawiszy
 15053=Zastąpić mapowanie klawiszy?
@@ -692,3 +692,45 @@
 19607=To nie to. Spróbuj jeszcze raz.
 19608=Za dużo błędnych prób. Android każe chwilę odczekać przed następną.
 19609=Android nie mógł tego sprawdzić. Spróbuj jeszcze raz albo wyłącz Androida i uruchom go ponownie.
+
+# Screenshot and mute keys (D#216)
+11096=Klawisz zrzutu ekranu…
+11097=Klawisz wyciszenia…
+11098=Folder zrzutów ekranu…
+11099=Otwórz folder zrzutów ekranu
+15073=Klawisz zrzutu ekranu
+15074=Naciśnij klawisz, który zapisze obraz aplikacji Androida na wierzchu, sam albo z Ctrl i Shift. Obraz ma rozdzielczość samego Androida, bez paska tytułu WSA, i trafia do folderu zrzutów ekranu jako plik PNG. Backspace usuwa klawisz.\n\nKlawisz działa tylko wtedy, gdy okno Androida jest na wierzchu, także bez mapy klawiszy, a aplikacja go nie dostaje.
+15075=Klawisz wyciszenia
+15076=Naciśnij klawisz, który wyłączy dźwięk WSA w Windows i włączy go z powrotem, sam albo z Ctrl i Shift. Backspace usuwa klawisz.\n\nKlawisz działa tylko wtedy, gdy okno Androida jest na wierzchu, także bez mapy klawiszy, a aplikacja go nie dostaje. Głośność w samym Androidzie zostaje bez zmian.
+15077=Klawisz
+15078=brak
+15079=Folder na zrzuty ekranu aplikacji Androida
+15080=Domyślny
+17100=Klawisz zrzutu ekranu: {}
+17101=Klawisz wyciszenia: {}
+17102=Zrzuty ekranu trafiają do {}
+18051={} nie może być takim klawiszem: użyj klawisza samego albo z Ctrl i Shift (nie Alt, klawisza Windows, przycisku myszy ani Ctrl+Shift+K).
+18052={} to już drugi klawisz.
+18053=Żadne okno Androida nie jest otwarte.
+18054=Okno Androida zamknęło się, zanim zrobiono jego obraz.
+18055=Windows nie przekazał obrazu okna Androida
+18056=Nie można zapisać {}
+18057=WSA nie ma jeszcze dźwięku w Windows: Android od startu niczego nie odtworzył.
+18058={} nie nadaje się na zrzuty ekranu: to nie folder, który da się utworzyć albo w nim zapisać.
+19026=Zrzut ekranu zapisany
+19027={}\nKliknij, aby go otworzyć.
+19028=Brak zrzutu ekranu
+19029=WSA wyciszony
+19030={} włącza dźwięk z powrotem.
+19031=Dźwięk WSA włączony
+19032={} wycisza go znowu.
+
+# Unused memory back to Windows
+11100=Oddawaj nieużywaną pamięć do Windows
+17103=Android oddaje do Windows pamięć, której nie używa, za każdym razem, gdy na ekranie nie zostaje żadne okno Androida (wszystkie zamknięte lub zminimalizowane).
+17104=Android zatrzymuje swoją pamięć: vmmemWSA trzyma to, czego Android raz użył, aż do zatrzymania WSA.
+
+# Mouse for games that capture it (#140)
+11101=Mysz dla gier, które przechwytują kursor
+17105=Android ma własną mysz: gra, która prosi o kursor, dostaje ruch i przyciski myszy bezpośrednio. Przytrzymaj lewy Alt, aby na chwilę odzyskać kursor.
+17106=Android znów nie ma własnej myszy: mysz Windows trafia do aplikacji jako dotyk.

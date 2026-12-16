@@ -17,6 +17,7 @@
 #include "keymap/GameWindow.h"
 #include "keymap/Profile.h"
 #include "keymap/Session.h"
+#include "keymap/Shortcuts.h"
 #include "keymap/TouchLink.h"
 #include "bluetooth/Log.h"
 #include "core/Install.h"
@@ -32,6 +33,7 @@
 #include "install/Setup.h"
 #include "install/Traces.h"
 #include "support/Config.h"
+#include "support/Handle.h"
 #include "support/HostEvents.h"
 #include "support/Settings.h"
 #include "support/Text.h"
@@ -259,6 +261,13 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off (WSA stops on its own after a while)"));
+    con.Line(std::format(L"Mouse for games           {}", Host::NativeMouseEnabled() ? L"on (Android's own mouse while a game captures the cursor)" : L"off"));
+    con.Line(std::format(L"Memory back to Windows    {}", Host::ReturnMemoryEnabled() ? L"on (when no Android window is left on the screen)" : L"off"));
+    {
+        const std::wstring shot = Host::ScreenshotKey(), mute = Host::MuteKey();
+        con.Line(std::format(L"Screenshot key            {}", shot.empty() ? L"none" : std::format(L"{} (to {})", shot, Host::ScreenshotFolder())));
+        con.Line(std::format(L"Mute key                  {}", mute.empty() ? L"none" : mute));
+    }
     if (!Install::LaunchButtonApp().empty()) con.Line(std::format(L"Launch button             {}", LaunchButtonText()));
     if (Install::SmartAppControlOn()) con.Line(L"Smart App Control         on: Windows starts only signed or well-known programs");
     con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
@@ -455,7 +464,58 @@ BOOL WINAPI StopTouch(DWORD) {
 //                      across Android's display
 //   touch watch        the game window in the foreground, as it changes, until Ctrl+C
 //   touch play         the keymapper with the key maps in %LOCALAPPDATA%\WSA-Next\keymaps, until Ctrl+C
+//   touch mouse <dx> <dy> <times>
+//                      Android's relative mouse (#140): waits until an app captures it, sends
+//                      <times> moves of <dx>, <dy> mouse counts, then shows capture's changes until
+//                      Ctrl+C. Its connection takes wsa-touch from the background host: stop that first.
+int MouseTest(Console& con, const Args& args) {
+    auto number = [](const std::wstring& text) -> std::optional<int> {
+        wchar_t* end = nullptr;
+        const long v = std::wcstol(text.c_str(), &end, 10);
+        if (end == text.c_str() || *end || v < -32767 || v > 32767) return std::nullopt;
+        return static_cast<int>(v);
+    };
+    const auto dx = args.positional.size() == 4 ? number(args.positional[1]) : std::nullopt;
+    const auto dy = args.positional.size() == 4 ? number(args.positional[2]) : std::nullopt;
+    const auto times = args.positional.size() == 4 ? number(args.positional[3]) : std::nullopt;
+    if (!dx || !dy || !times || *times < 0) {
+        con.Err(L"touch mouse <dx> <dy> <times>\n");
+        return kUsage;
+    }
+    Bt::SetLogSink([&con](std::string_view line) { con.Line(FromUtf8(line)); });
+    const KernelHandle captured(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    const KernelHandle stopped(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    const std::stop_callback onStop(g_touchStop.get_token(), [event = stopped.get()] { SetEvent(event); });
+    SetConsoleCtrlHandler(StopTouch, TRUE);
+    {
+        Keymap::TouchLink link([&con, event = captured.get()](bool on) {
+            con.Line(on ? L"pointer capture on" : L"pointer capture off");
+            if (on) SetEvent(event);
+            else ResetEvent(event);
+        });
+        link.SetMouseDevice(true);
+        con.Line(L"waiting for an app to capture the mouse (Ctrl+C ends)");
+        const HANDLE waits[] = {captured.get(), stopped.get()};
+        // A test, not the keymapper: a second for Android to open a mouse device made just now
+        // (events written before its input reader opened it are lost).
+        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) == WAIT_OBJECT_0 && WaitForSingleObject(stopped.get(), 1000) == WAIT_TIMEOUT) {
+            for (int i = 0; i < *times; ++i) {
+                Keymap::Touch::MouseReport report;
+                report.dx = static_cast<std::int16_t>(*dx);
+                report.dy = static_cast<std::int16_t>(*dy);
+                link.SendMouse(report);
+            }
+            con.Status(Level::Success, std::format(L"{} moves of {}, {} sent", *times, *dx, *dy));
+            WaitForSingleObject(stopped.get(), INFINITE);
+        }
+    }
+    SetConsoleCtrlHandler(StopTouch, FALSE);
+    Bt::SetLogSink(nullptr);
+    return kOk;
+}
+
 int TouchTest(Console& con, const Args& args) {
+    if (!args.positional.empty() && Lower(args.positional[0]) == L"mouse") return MouseTest(con, args);
     if (!args.positional.empty() && Lower(args.positional[0]) == L"play") {
         if (!IsElevated()) {
             con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
@@ -464,7 +524,7 @@ int TouchTest(Console& con, const Args& args) {
         con.Line(std::format(L"key maps: {}", Keymap::ProfileFolder().wstring()));
         Bt::SetLogSink([&con](std::string_view line) { con.Line(FromUtf8(line)); });
         SetConsoleCtrlHandler(StopTouch, TRUE);
-        Keymap::RunKeymapper(g_touchStop.get_token());
+        Keymap::RunKeymapper(g_touchStop.get_token(), true);
         SetConsoleCtrlHandler(StopTouch, FALSE);
         Bt::SetLogSink(nullptr);
         return kOk;
@@ -496,7 +556,7 @@ int TouchTest(Console& con, const Args& args) {
     const auto x = args.positional.size() == 3 ? fraction(args.positional[1]) : std::nullopt;
     const auto y = args.positional.size() == 3 ? fraction(args.positional[2]) : std::nullopt;
     if (args.positional.empty() || Lower(args.positional[0]) != L"tap" || !x || !y) {
-        con.Err(L"touch tap <x> <y>   (0 to 1 across Android's display)\ntouch watch\ntouch play\n");
+        con.Err(L"touch tap <x> <y>   (0 to 1 across Android's display)\ntouch watch\ntouch play\ntouch mouse <dx> <dy> <times>\n");
         return kUsage;
     }
     Bt::SetLogSink([&con](std::string_view line) { con.Line(FromUtf8(line)); });
@@ -983,6 +1043,15 @@ std::vector<HelpRow> HelpRows() {
         command(L"settings", L"open Android's own settings (networks, the SIM, apps, storage)"),
         command(L"files", L"open Android's own file manager (Downloads, shared storage, the PC's drives and folders in /sdcard/PC)"),
         command(L"stop", L"stop WSA and free its memory, nothing is removed; it starts again with the next Android app (administrator)"),
+        command(L"native-mouse [on|off]",
+                L"Android gets a mouse of its own (off by default, #140): when a game asks for the cursor (pointer "
+                L"capture, like shooters and remote desktops), Windows holds the cursor in the game's window and the "
+                L"mouse's movement, buttons and wheel go to the game as a mouse instead of as touches; hold Left Alt "
+                L"to get the cursor back for a moment"),
+        command(L"return-memory [on|off]",
+                L"Android gives the memory it does not use back to Windows (on by default): whenever no Android window "
+                L"is left on the screen (all closed or minimized) it drops its file cache and compacts its memory, so "
+                L"vmmemWSA shrinks; apps in use keep theirs"),
         command(L"keep-running [on|off]",
                 L"keep Android running in the background (off by default): apps without a window go on working until WSA "
                 L"is stopped, and WSA starts with Windows (WSA's \"Continuous\" subsystem resources; turns auto-stop off)"),
@@ -1060,6 +1129,15 @@ std::vector<HelpRow> HelpRows() {
         command(L"keymapper [on|off]",
                 L"keys and the mouse as fingers for games that have a key map (on by default; F12 in the game turns its key "
                 L"map on and off)"),
+        command(L"screenshot",
+                L"a picture of the Android app in front, or of the topmost Android window, at Android's own resolution "
+                L"without WSA's title bar: a PNG file in the screenshot folder"),
+        command(L"screenshot-key [<key>|none|default]",
+                L"the key that takes it while an Android window is in front, with the keymapper on or off (Ctrl+Shift+S by "
+                L"default): a key alone or with Ctrl and Shift, named as in key maps (F11, Ctrl+P); the app does not get it"),
+        command(L"screenshot-folder [<folder>|default]", L"where the screenshots go (Windows' Screenshots folder, Pictures\\Screenshots, by default)"),
+        command(L"mute [on|off]", L"WSA's sound in Windows off or on again (alone: the other way round); Android's own volume stays"),
+        command(L"mute-key [<key>|none|default]", L"the key that does it while an Android window is in front (Ctrl+Shift+M by default)"),
 
         heading(L"Root"),
         command(L"elevation [on|off]",
@@ -1087,7 +1165,7 @@ std::vector<HelpRow> HelpRows() {
         command(L"lng-export <file>", L"write the English strings (start of a translation)"),
         command(L"lng-check [file]", L"coverage and placeholder check of language files"),
         command(L"msi stop-hosts | msi uninstall <SID> [--all] | msi associations-changed",
-                L"used by WSA-Next Setup: stop the background host in every session and release the thumbnail handler; remove "
+                L"used by WSA-Next Setup: end the running copies of the installed WSA-Next.exe (asked first) and release the thumbnail handler; remove "
                 L"WSA-Next as the user who removes Setup, without a second UAC prompt; tell Explorer the file types changed"),
 
         heading(L"Options"),
@@ -1299,6 +1377,42 @@ int Run(int argc, wchar_t** argv) {
 #endif
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
+    if (args.command == L"native-mouse") {
+        // keymap/Session.cpp
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Mouse for games  {}", Host::NativeMouseEnabled() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"native-mouse: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetNativeMouse(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_NATIVE_MOUSE_ON : IDS_LOG_NATIVE_MOUSE_OFF));
+        return kOk;
+    }
+    if (args.command == L"return-memory") {
+        // host/MemoryReturn.h
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Memory back to Windows  {}", Host::ReturnMemoryEnabled() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"return-memory: on or off\n");
+            return kUsage;
+        }
+        if (auto r = Host::SetReturnMemory(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_RETURN_MEMORY_ON : IDS_LOG_RETURN_MEMORY_OFF));
+        return kOk;
+    }
     if (args.command == L"keep-running") {
         if (args.positional.empty()) {
             con.Line(std::format(L"Keep Android running in the background  {}", Host::KeepAndroidRunningEnabled() ? L"on" : L"off"));
@@ -1352,6 +1466,82 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, value == L"on" ? L"keys and the mouse play games that have a key map" : L"the keymapper is off");
+        return kOk;
+    }
+    if (args.command == L"screenshot-key" || args.command == L"mute-key") {
+        // D#216: keymap/Shortcuts.h.
+        const bool shot = args.command == L"screenshot-key";
+        const auto current = [shot] { return shot ? Host::ScreenshotKey() : Host::MuteKey(); };
+        if (args.positional.empty()) {
+            con.Line(std::format(L"{}  {}", shot ? L"Screenshot key" : L"Mute key", current().empty() ? L"none" : current()));
+            return kOk;
+        }
+        if (args.positional.size() != 1) {
+            con.Err(std::format(L"{}: one key (Ctrl+Shift+S, F11), none or default\n", args.command));
+            return kUsage;
+        }
+        std::wstring key = args.positional[0];
+        if (const std::wstring word = Lower(key); word == L"none" || word == L"off") key.clear();
+        else if (word == L"default") key = shot ? Host::kDefaultScreenshotKey : Host::kDefaultMuteKey;
+        if (auto r = shot ? Host::SetScreenshotKey(key) : Host::SetMuteKey(key); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        const std::wstring now = current();
+        if (now.empty()) con.Status(Level::Success, shot ? L"no screenshot key" : L"no mute key");
+        else con.Status(Level::Success, std::format(L"{} {} while an Android window is in front", now,
+                                                    shot ? L"saves a screenshot of the app" : L"turns WSA's sound off and on"));
+        return kOk;
+    }
+    if (args.command == L"screenshot-folder") {
+        if (args.positional.size() > 1) {
+            con.Err(L"screenshot-folder: one folder, or default\n");
+            return kUsage;
+        }
+        if (!args.positional.empty()) {
+            const std::wstring folder = Lower(args.positional[0]) == L"default" ? std::wstring() : args.positional[0];
+            if (auto r = Host::SetScreenshotFolder(folder); !r) {
+                con.Status(Level::Error, r.error());
+                return kFailed;
+            }
+        }
+        con.Line(std::format(L"Screenshots go to  {}", Host::ScreenshotFolder()));
+        return kOk;
+    }
+    if (args.command == L"screenshot") {
+        if (!args.positional.empty()) {
+            con.Err(L"screenshot: no arguments (screenshot-folder sets where it goes)\n");
+            return kUsage;
+        }
+        const auto game = Keymap::TopAndroidWindow();
+        if (!game) {
+            con.Status(Level::Error, Text::Get(IDS_SCREENSHOT_NO_WINDOW));
+            return kFailed;
+        }
+        const auto saved = Keymap::SaveScreenshot(*game, Host::ScreenshotFolder());
+        if (!saved) {
+            con.Status(Level::Error, saved.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, saved->wstring());
+        return kOk;
+    }
+    if (args.command == L"mute") {
+        std::optional<bool> muted;
+        if (!args.positional.empty()) {
+            const std::wstring value = Lower(args.positional[0]);
+            if (args.positional.size() != 1 || (value != L"on" && value != L"off")) {
+                con.Err(L"mute: on, off, or nothing to turn it the other way\n");
+                return kUsage;
+            }
+            muted = value == L"on";
+        }
+        const auto now = Keymap::SetWsaMuted(muted);
+        if (!now) {
+            con.Status(Level::Error, now.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, *now ? L"WSA is muted" : L"WSA's sound is on");
         return kOk;
     }
     if (args.command == L"proxy") {

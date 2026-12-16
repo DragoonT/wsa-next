@@ -278,7 +278,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | USB devices | one device at a time through **Android › USB devices** (Ctrl+U, from 0.3.9): USB serial adapters, FIDO security keys and WinUSB devices; tested with a CH341A serial adapter (WSA 2407 has no USB) |
 | SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (from 0.3.7, x64; ARM64 as a preview: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
-| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
+| Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; games that capture the cursor can get Android's own relative mouse (#140); `Ctrl+Shift+S` saves a screenshot at Android's resolution and `Ctrl+Shift+M` mutes WSA over any Android window (#216); managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 | Launch button opens any app | right-click an app in the apps panel › **Use for the Launch button** (`WSA-Next.exe launch-app <package>\|default`, from 0.4.2, #150): the Launch button and `WSA-Next.exe launch` open that app instead of the Play Store. A launcher such as Lawnchair works too: its home screen opens in a window and the apps started from it in windows of their own. Leave Microsoft's invisible home app as Android's default home app, and expect a black background (WSA has no wallpaper). An app that is uninstalled later makes Launch start Android as before |
@@ -385,8 +385,14 @@ WSA-Next.exe apps                    the apps you installed: name, package, vers
 WSA-Next.exe uninstall-apk <package> --yes
                                      remove such an app; clear-data <package> --yes clears its data
 WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next start
+WSA-Next.exe return-memory [on|off]  Android gives unused memory back to Windows (on by default)
 WSA-Next.exe developer-mode [on|off|settings]
 WSA-Next.exe keymapper [on|off]      native /dev/uinput keymapper and live editor Ctrl+Shift+K
+WSA-Next.exe native-mouse [on|off]   Android's own mouse for games that capture the cursor (#140)
+WSA-Next.exe screenshot              PNG of the Android app in front at Android's own resolution
+WSA-Next.exe screenshot-key [<key>|none|default]
+                                     its key over Android windows (Ctrl+Shift+S); screenshot-folder [<folder>|default]
+WSA-Next.exe mute [on|off]           WSA's sound in Windows off or on; mute-key [<key>|none|default] (Ctrl+Shift+M)
 WSA-Next.exe apps-in-windows [on|off]
                                      show or hide Android apps in the Start menu and Windows Settings
 WSA-Next.exe apps-folder [<name>|off]
@@ -432,6 +438,27 @@ opens the Windows folder Android sees as `/sdcard/Windows` while folders are sha
 4 to 16 GB, always leaving Windows 4 GB (WSA's own `VMMemoryAllocation`, in bytes, the value WSA
 Settings writes for a custom size). WSA reads it when Android starts, so a running Android
 restarts.
+
+**Android › Performance and graphics › Give unused memory back to Windows** (`return-memory
+on|off`, on by default) keeps `vmmemWSA` from holding the whole VM. WSA's VM already lets Windows
+take back the memory Android leaves free (WSA turns on Hyper-V's cold discard hint, and the
+kernel's balloon driver reports free pages), but only in blocks of 128 KB and more, and Android
+fills its free memory with file cache: a minute after a start `vmmemWSA` held all 6 GB of the VM,
+and the cache Android gives back on its own is scattered in single pages that are never
+reported. So each time no Android window is left on the screen (all closed or minimized),
+WSA-Next asks Android (`wsa-elevated`, vsock port `WSMR`) to drop the clean file cache that no
+process maps and to compact its memory, and Hyper-V hands the free blocks back to Windows within
+half a minute: on a 6 GB VM, `vmmemWSA` went from 6.1 GB to 2.4 GB after the window was
+minimized, and the restored app went on where it was. Apps in use keep their memory, the code of
+running apps stays mapped, and nothing is asked while an Android window is on the screen.
+
+It gives back the most with **Android › Running in the background › Keep Android running in the
+background** (`keep-running on`): with every window closed, Android goes on (notifications, music,
+downloads) and `vmmemWSA` stays small instead of holding the whole VM until WSA stops. Without it,
+WSA stops the VM on its own a few minutes after the last window closes, which frees everything
+anyway, so there it matters while the windows are only minimized. How much comes back depends on
+what runs: the file cache does, the memory apps really use does not (with Alipay and Instagram left
+in the background, the same 6 GB VM went from 6.1 GB to 5.6 GB).
 
 **File › Install Android app** (Ctrl+O), or dropping `.apk`, `.apks`, `.apkm` and `.xapk` files on
 the window, installs them as a double click does (see [Android apps from Windows](#android-apps-from-windows)).
@@ -803,6 +830,29 @@ flowchart LR
 * **Key maps.** One JSON file per Android package in `%LOCALAPPDATA%\WSA-Next\keymaps`, removed
   with "Remove everything". **Import a key map…**, **Open the key maps folder** and **How it
   works** are in the same submenu.
+* **Screenshot and mute keys** (discussion #216). Two keys work over every Android window, with
+  the keymapper on or off, and the app never gets them: `Ctrl+Shift+S` saves a PNG of the app in
+  front at Android's own resolution, without WSA's title bar (the window's pixels are Android's
+  one to one), named after the window and the time, in Windows' Screenshots folder
+  (`Pictures\Screenshots`); the notification opens it. `Ctrl+Shift+M` mutes WSA's audio sessions
+  in Windows (WsaClient's, on every playback device) and turns them on again; a session Android
+  opens while muted is muted too, and Android's own volume is left alone. **Screenshot key…**,
+  **Mute key…**, **Screenshot folder…** and **Open the screenshot folder** in the same submenu
+  change them: a key alone or with `Ctrl` and `Shift`, never `Alt`, the Windows key or a mouse
+  button; Backspace in the dialog leaves it without a key. The command line has `screenshot`,
+  `mute [on|off]`, `screenshot-key`, `mute-key` and `screenshot-folder`.
+* **Mouse for games that capture it** (#140, off by default; `native-mouse on|off`). WsaClient
+  sends the Windows mouse as touches, so a game that wants the raw mouse (a shooter's mouse
+  controls, a remote desktop, a 3D view) finds no mouse and cannot capture it. With this on,
+  `wsa-touch` also makes a relative mouse through `/dev/uinput` (`EV_REL` X and Y, both wheels,
+  five buttons), and Android's input framework reports pointer capture: when an app asks for it,
+  `NativeInputManager::setPointerCapture` sets `sys.wsa.mouse.capture` (frameworks/base patch
+  0019), `wsa-touch` passes it over its vsock connection, and WSA-Next holds and hides the cursor
+  in the game's window the way the camera does and sends the mouse's movement, wheels and buttons
+  to that device. Android hands them to the app as captured pointer events; WsaClient sees no
+  mouse meanwhile. When the app lets go (a menu, Esc), the cursor is back at once. Holding `Left Alt`
+  gives the cursor back for a moment, and `Alt+Tab` or the Windows key work as always. It is off
+  by default because a game that sees a mouse may switch its controls.
 
 ### Official builds and releases
 
@@ -1449,6 +1499,7 @@ where possible.
 | `frameworks/base` 0016 SystemUI: lock screen without a view | WSA has no lock screen view: apps are Windows windows, and WSA-Next's lock screen asks in a window of its own. SystemUI skipped its lock screen animations without a view but never told WM they were over, so every later window change waited for WM to give up: the unlock window got no input focus, and Android stayed locked 10 s after unlocking. Unlocking with the window not in front (Windows Hello) went through the going-away animation, which needs the views: it waited 10 s for WM and then crashed SystemUI. Skipped animations now finish at once, and without a view Android leaves the lock screen as it does when an app covers it. |
 | `frameworks/base` 0017 PM: extract native libraries that run through a native bridge | Apps may keep their native libraries uncompressed in the APK (`extractNativeLibs=false`), and the package manager then leaves the app's library folder empty. ARM-only apps run through the translator, and loaders such as React Native's SoLoader look for their libraries in that folder, and inside the APK only under `lib/x86_64`: Memrise from Google Play died at start with "couldn't find DSO to load: libreactnative.so" (#184). Libraries of an ABI that runs through the native bridge are now extracted at install and on every update, whatever the APK asks for; x86_64 libraries keep the APK's choice, and the ARM64 build has no bridge, so nothing changes there. |
 | `frameworks/base` 0018 input: a mouse drag that starts away from text is a touch | WSA sends the left mouse button as a finger, but as a mouse while a text field has the input focus, wherever the pointer is, and many scrolling views do not scroll for a mouse drag: the song selector of Instagram's notes stopped scrolling left and right after the app was minimized (#131; found and first patched by yutaplug, #220). A left button gesture now goes to the app as a finger when the pointer is known to be away from text, which the app tells by asking for the text pointer icon; over text, or before an app has told, it stays a mouse's and selects. The finger carries no buttons, and a gesture keeps one source to its end. The other buttons, hover and the wheel are unchanged. |
+| `frameworks/base` 0019 input: tell WSA-Next when an app has pointer capture | A game that asks for the raw mouse (`requestPointerCapture`, shooters with mouse controls, remote desktops) gets it only from a mouse device, and WSA has none: WsaClient sends the Windows mouse as touches. `wsa-touch` makes a relative mouse while WSA-Next asks for it (#140); this patch sets `sys.wsa.mouse.capture` where the input manager grants and ends capture (`NativeInputManager::setPointerCapture`), so WSA-Next holds the Windows cursor in the game's window only while the game wants the mouse. |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |

@@ -66,6 +66,7 @@
 #include <thread>
 #include <vector>
 
+#include <android-base/file.h>
 #include <android-base/properties.h>
 #include <binder/IServiceManager.h>
 #include <binder/Parcel.h>
@@ -642,6 +643,54 @@ uint8_t VerifyCredential(std::string& credential) {
   return answer;
 }
 
+// --- Memory back to Windows (protocol.h, kMemoryPort) ------------------------------------------
+
+// MemFree from /proc/meminfo in kB; -1 when it cannot be read.
+long long FreeKb() {
+  std::string meminfo;
+  if (!android::base::ReadFileToString("/proc/meminfo", &meminfo)) return -1;
+  const size_t at = meminfo.find("MemFree:");
+  return at == std::string::npos ? -1 : strtoll(meminfo.c_str() + at + 8, nullptr, 10);
+}
+
+// The clean file cache that no process maps is dropped (mapped pages - the code of running apps -
+// stay), then memory is compacted: free memory comes together in the blocks the balloon driver
+// reports to Hyper-V, which hands them back to Windows.
+void ReturnMemory() {
+  const long long before = FreeKb();
+  const bool dropped = android::base::WriteStringToFile("1", "/proc/sys/vm/drop_caches");
+  const int dropError = errno;
+  const bool compacted = android::base::WriteStringToFile("1", "/proc/sys/vm/compact_memory");
+  if (!dropped || !compacted) {
+    Answer(kInstallFailed, std::string("Cannot write ") + (dropped ? "compact_memory" : "drop_caches") + ": " +
+                               strerror(dropped ? errno : dropError));
+    return;
+  }
+  Answer(kMemoryReturned, "free_kb_before=" + std::to_string(before) + "\nfree_kb_after=" + std::to_string(FreeKb()) + "\n");
+}
+
+// Requests already waiting in the socket: one free-up answers all of them.
+void DropQueuedRequests() {
+  uint8_t queued[64];
+  while (recv(0, queued, sizeof queued, MSG_DONTWAIT) > 0) {
+  }
+}
+
+int MemoryFromHost() {
+  // Nothing until the boot has ended (a property wait), and nothing for requests from the boot:
+  // Android loads its apps right after sys.boot_completed and would only read a dropped cache back
+  // before Hyper-V took the pages (measured: 4 GB freed, vmmemWSA did not move).
+  android::base::WaitForProperty("sys.boot_completed", "1");
+  DropQueuedRequests();
+  for (;;) {
+    uint8_t request = 0;
+    if (!ReadAll(0, &request, 1)) return 0;  // the host or WSA ended the connection
+    if (request != kMemoryReturn) return 1;
+    DropQueuedRequests();  // a burst of minimize and restore frees once
+    ReturnMemory();
+  }
+}
+
 int LockFromHost() {
   std::thread(WatchLock).detach();
   for (;;) {
@@ -831,6 +880,13 @@ int main(int argc, char** argv) {
     setgroups(1, &rootGroup);
     if (chdir("/") != 0) return 126;
     return LockFromHost();
+  }
+  if (argc == 2 && strcmp(argv[1], kMemoryOption) == 0) {
+    signal(SIGPIPE, SIG_IGN);
+    const gid_t rootGroup = 0;
+    setgroups(1, &rootGroup);
+    if (chdir("/") != 0) return 126;
+    return MemoryFromHost();
   }
   if (argc < 8) return 126;
   const int pidfd = ParseInt(argv[1]);

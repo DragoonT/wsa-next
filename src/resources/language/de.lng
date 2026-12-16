@@ -549,7 +549,7 @@
 11075=Android-Speicher als Laufwerk in Windows
 11076=Android-App
 15049=Tastatur und Maus in Spielen
-15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nFeinabstimmung stellt beim ausgewählten Element die feineren Werte ein. Für die Kamera gibt es dort auch die Drehgrenze der Kamera: standardmäßig aus, für Spiele, die sich bei schneller Mausbewegung weniger drehen (in Evil Lands etwa 2.6).\n\nKombinationen: Halten Sie Ctrl oder Shift gedrückt, während Sie eine Taste drücken. So tippt Ctrl+Q auf eine Schaltfläche und Q auf eine andere.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus. Der Joystick von + MOBA hat keine Tasten, damit Ihre Buchstaben für Gegenstände und Zauber frei bleiben; wählen Sie ihn aus und drücken Sie vier Tasten, um oben, links, unten und rechts hinzuzufügen. Das grüne Oval um den Helden ist die Reichweite einer Fähigkeit: Passt es nicht zum Kreis, den das Spiel beim Halten der Fähigkeit zeichnet, ziehen Sie den grünen Punkt des Ovals an die Seite des Kreises und den weißen an seinen oberen Rand. Dann landet die Fähigkeit unter dem Cursor.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).
+15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nFeinabstimmung stellt beim ausgewählten Element die feineren Werte ein. Für die Kamera gibt es dort auch die Drehgrenze der Kamera: standardmäßig aus, für Spiele, die sich bei schneller Mausbewegung weniger drehen (in Evil Lands etwa 2.6).\n\nKombinationen: Halten Sie Ctrl oder Shift gedrückt, während Sie eine Taste drücken. So tippt Ctrl+Q auf eine Schaltfläche und Q auf eine andere.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus. Der Joystick von + MOBA hat keine Tasten, damit Ihre Buchstaben für Gegenstände und Zauber frei bleiben; wählen Sie ihn aus und drücken Sie vier Tasten, um oben, links, unten und rechts hinzuzufügen. Das grüne Oval um den Helden ist die Reichweite einer Fähigkeit: Passt es nicht zum Kreis, den das Spiel beim Halten der Fähigkeit zeichnet, ziehen Sie den grünen Punkt des Ovals an die Seite des Kreises und den weißen an seinen oberen Rand. Dann landet die Fähigkeit unter dem Cursor.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).\n\nZwei weitere Tasten wirken über jedem Android-Fenster, mit oder ohne Tastenbelegung: Ctrl+Shift+S speichert ein Bildschirmfoto der App in der eigenen Auflösung von Android (in Bilder\\Screenshots), und Ctrl+Shift+M schaltet den Ton von WSA in Windows aus und ein. In diesem Menü ändern Sie beide Tasten und den Ordner.\n\nMaus für Spiele, die den Cursor übernehmen (dieses Menü, standardmäßig aus): Android bekommt eine eigene Maus. Fordert ein Spiel den Cursor an, wie Shooter mit Maussteuerung und Remotedesktops, hält Windows den Cursor im Spielfenster, und die Maus geht als Maus an das Spiel, nicht als Berührung. Halten Sie die linke Alt-Taste, um den Cursor kurz zurückzubekommen; Alt+Tab und die Windows-Taste funktionieren wie immer.
 15051=Tastenbelegung importieren
 15052=Tastenbelegungen
 15053=Tastenbelegung ersetzen?
@@ -692,3 +692,45 @@
 19607=Das war es nicht. Versuchen Sie es noch einmal.
 19608=Zu viele falsche Versuche. Android lässt Sie vor dem nächsten kurz warten.
 19609=Android konnte es nicht prüfen. Versuchen Sie es noch einmal, oder fahren Sie Android herunter und starten Sie es neu.
+
+# Screenshot and mute keys (D#216)
+11096=Taste für Bildschirmfotos…
+11097=Taste zum Stummschalten…
+11098=Ordner für Bildschirmfotos…
+11099=Ordner der Bildschirmfotos öffnen
+15073=Taste für Bildschirmfotos
+15074=Drücken Sie die Taste, die ein Bild der Android-App im Vordergrund speichert, allein oder mit Ctrl und Shift. Das Bild hat die eigene Auflösung von Android, ohne die Titelleiste von WSA, und kommt als PNG-Datei in den Ordner für Bildschirmfotos. Die Rücktaste entfernt die Taste.\n\nDie Taste wirkt nur, solange ein Android-Fenster im Vordergrund ist, auch ohne Tastenbelegung, und die App bekommt sie nicht.
+15075=Taste zum Stummschalten
+15076=Drücken Sie die Taste, die den Ton von WSA in Windows aus- und wieder einschaltet, allein oder mit Ctrl und Shift. Die Rücktaste entfernt die Taste.\n\nDie Taste wirkt nur, solange ein Android-Fenster im Vordergrund ist, auch ohne Tastenbelegung, und die App bekommt sie nicht. Die Lautstärke in Android selbst bleibt, wie sie ist.
+15077=Taste
+15078=keine
+15079=Ordner für Bildschirmfotos von Android-Apps
+15080=Standard
+17100=Taste für Bildschirmfotos: {}
+17101=Taste zum Stummschalten: {}
+17102=Bildschirmfotos kommen nach {}
+18051={} kann keine solche Taste sein: Nehmen Sie eine Taste allein oder mit Ctrl und Shift (nicht Alt, die Windows-Taste, eine Maustaste oder Ctrl+Shift+K).
+18052={} ist schon die andere Taste.
+18053=Es ist kein Android-Fenster geöffnet.
+18054=Das Android-Fenster wurde geschlossen, bevor sein Bild aufgenommen wurde.
+18055=Windows hat das Bild des Android-Fensters nicht geliefert
+18056={} kann nicht gespeichert werden
+18057=WSA hat in Windows noch keinen Ton: Android hat seit dem Start nichts abgespielt.
+18058={} taugt nicht für Bildschirmfotos: Es ist kein Ordner, der sich anlegen oder beschreiben lässt.
+19026=Bildschirmfoto gespeichert
+19027={}\nZum Öffnen klicken.
+19028=Kein Bildschirmfoto
+19029=WSA ist stummgeschaltet
+19030={} schaltet den Ton wieder ein.
+19031=Der Ton von WSA ist an
+19032={} schaltet ihn wieder stumm.
+
+# Unused memory back to Windows
+11100=Ungenutzten Speicher an Windows zurückgeben
+17103=Android gibt Windows den Speicher zurück, den es nicht nutzt, jedes Mal, wenn kein Android-Fenster mehr auf dem Bildschirm ist (alle geschlossen oder minimiert).
+17104=Android behält seinen Speicher: vmmemWSA hält, was Android einmal genutzt hat, bis WSA beendet wird.
+
+# Mouse for games that capture it (#140)
+11101=Maus für Spiele, die den Cursor übernehmen
+17105=Android hat eine eigene Maus: Ein Spiel, das den Cursor anfordert, bekommt Bewegung und Tasten der Maus direkt. Halten Sie die linke Alt-Taste, um den Cursor kurz zurückzubekommen.
+17106=Android hat wieder keine eigene Maus: Die Windows-Maus erreicht Apps als Berührung.

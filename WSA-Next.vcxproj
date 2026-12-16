@@ -105,6 +105,7 @@
     <ClCompile Include="src\host\Share.cpp" />
     <ClCompile Include="src\host\Tray.cpp" />
     <ClCompile Include="src\host\LastWindow.cpp" />
+    <ClCompile Include="src\host\MemoryReturn.cpp" />
     <ClCompile Include="src\biometrics\ElevationBridge.cpp" />
     <ClCompile Include="src\biometrics\HelloBridge.cpp" />
     <ClCompile Include="src\biometrics\WindowsHello.cpp" />
@@ -134,6 +135,7 @@
     <ClCompile Include="src\keymap\Pad.cpp" />
     <ClCompile Include="src\keymap\Profile.cpp" />
     <ClCompile Include="src\keymap\Session.cpp" />
+    <ClCompile Include="src\keymap\Shortcuts.cpp" />
     <ClCompile Include="src\keymap\TouchLink.cpp" />
     <ClCompile Include="src\bluetooth\ClassicLink.cpp" />
     <ClCompile Include="src\bluetooth\Inquiry.cpp" />
@@ -230,6 +232,7 @@
     <ClInclude Include="src\host\Share.h" />
     <ClInclude Include="src\host\Tray.h" />
     <ClInclude Include="src\host\LastWindow.h" />
+    <ClInclude Include="src\host\MemoryReturn.h" />
     <ClInclude Include="src\biometrics\ElevationBridge.h" />
     <ClInclude Include="src\biometrics\ElevationProtocol.h" />
     <ClInclude Include="src\biometrics\HelloBridge.h" />
@@ -262,6 +265,7 @@
     <ClInclude Include="src\keymap\Pad.h" />
     <ClInclude Include="src\keymap\Profile.h" />
     <ClInclude Include="src\keymap\Session.h" />
+    <ClInclude Include="src\keymap\Shortcuts.h" />
     <ClInclude Include="src\keymap\TouchLink.h" />
     <ClInclude Include="src\keymap\TouchProtocol.h" />
     <ClInclude Include="src\support\HostEvents.h" />

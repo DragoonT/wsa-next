@@ -8,10 +8,12 @@
 #include "host/AdbRelay.h"
 #include "host/Folders.h"
 #include "keymap/Session.h"
+#include "keymap/Shortcuts.h"
 #include "host/Guest.h"
 #include "host/AndroidLock.h"
 #include "host/Identity.h"
 #include "host/LastWindow.h"
+#include "host/MemoryReturn.h"
 #include "host/Registration.h"
 #include "host/Share.h"
 #include "host/Tray.h"
@@ -79,7 +81,12 @@ constexpr wchar_t kKernelSuOffPendingSetting[] = L"KernelSuOffPending";
 constexpr wchar_t kKernelSuInAndroidSetting[] = L"KernelSuInAndroid";  // as Android last confirmed
 constexpr wchar_t kTraySetting[] = L"Tray";
 constexpr wchar_t kStopWithLastWindowSetting[] = L"StopWithLastWindow";
+constexpr wchar_t kReturnMemorySetting[] = L"ReturnMemory";
 constexpr wchar_t kKeymapperSetting[] = L"Keymapper";
+constexpr wchar_t kScreenshotKeySetting[] = L"ScreenshotKey";
+constexpr wchar_t kMuteKeySetting[] = L"MuteKey";
+constexpr wchar_t kNativeMouseSetting[] = L"NativeMouse";
+constexpr wchar_t kScreenshotFolderSetting[] = L"ScreenshotFolder";
 constexpr wchar_t kAndroidDriveSetting[] = L"AndroidDrive";
 constexpr wchar_t kAndroidProxySetting[] = L"AndroidProxy";
 constexpr wchar_t kWindowsDrivesSetting[] = L"WindowsDrives";
@@ -215,6 +222,16 @@ int RunBackground() {
     const KernelHandle reloadEvent(CreateEventW(nullptr, FALSE, FALSE, kReloadEvent));
     if (!stopEvent || !reloadEvent) return 1;
     ResetEvent(stopEvent.get());
+    // WSA-Next Setup's request to end this process (support/HostEvents.h) is a Stop.
+    const KernelHandle closeEvent(CreateEventW(nullptr, TRUE, FALSE, (L"Local\\" + CloseEventName(GetCurrentProcessId())).c_str()));
+    HANDLE closeWait = nullptr;
+    if (closeEvent)
+        RegisterWaitForSingleObject(
+            &closeWait, closeEvent.get(), [](void* stop, BOOLEAN) { SetEvent(static_cast<HANDLE>(stop)); }, stopEvent.get(), INFINITE,
+            WT_EXECUTEONLYONCE);
+    const ScopeExit endCloseWait([&] {
+        if (closeWait) UnregisterWaitEx(closeWait, INVALID_HANDLE_VALUE);  // before stopEvent closes
+    });
     // Run from the installed copy: a deletion at the next start that an older WSA-Next scheduled for
     // these files (removed, then installed again before a restart) must not take them.
     {
@@ -299,7 +316,8 @@ int RunBackground() {
     std::atomic<bool> adbEnded{false};
     bool appsShown = false;  // Android apps were put back in the Start menu since this host started
     std::wstring appsPlace;  // where appsPlacing keeps them: kAppsHidden, a Start menu folder, or empty
-    std::jthread bluetooth, nfc, elevation, adb, lastWindow, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
+    std::jthread bluetooth, nfc, elevation, adb, lastWindow, memoryReturn, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
+    bool keymapperMapping = false;  // what the running keymapper was started with
     std::wstring nfcReader;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
@@ -344,7 +362,16 @@ int RunBackground() {
         }
         follow(nfc, NfcEnabled(), [reader](std::stop_token stop) { Nfc::RunBridge(stop, reader); });
         follow(lastWindow, StopWithLastWindowEnabled(), [](std::stop_token stop) { RunLastWindowWatch(stop); });
-        follow(keymapper, KeymapperEnabled(), [](std::stop_token stop) { Keymap::RunKeymapper(stop); });
+        follow(memoryReturn, ReturnMemoryEnabled(), [](std::stop_token stop) { RunMemoryReturn(stop); });
+        // The keymapper also for the screenshot and mute keys alone, and for Android's mouse; started
+        // anew when key maps are turned on or off, told when the keys or the mouse change.
+        if (const bool mapping = KeymapperEnabled(); mapping != keymapperMapping) {
+            follow(keymapper, false, [](std::stop_token) {});
+            keymapperMapping = mapping;
+        }
+        follow(keymapper, keymapperMapping || !ScreenshotKey().empty() || !MuteKey().empty() || NativeMouseEnabled(),
+               [mapping = keymapperMapping](std::stop_token stop) { Keymap::RunKeymapper(stop, mapping); });
+        if (keymapper.joinable()) Keymap::NotifyKeysChanged(GetThreadId(keymapper.native_handle()));
         follow(androidDrive, AndroidDriveEnabled() && AndroidDriveSupported(), [](std::stop_token stop) { RunAndroidDrive(stop); });
         follow(windowsFolders, WindowsDrivesEnabled() || !WindowsFolders().empty(), [](std::stop_token stop) { RunWindowsFolders(stop); });
         follow(proxy, AndroidProxyEnabled(), [](std::stop_token stop) { Proxy::RunBridge(stop); });
@@ -413,6 +440,7 @@ int RunBackground() {
     keymapper = {};
     windowsFolders = {};
     lastWindow = {};
+    memoryReturn = {};
     updates = {};
     elevation = {};  // stops and joins the bridges
     bluetooth = {};
@@ -641,6 +669,17 @@ Result<> SetStopWithLastWindow(bool enabled) {
     return enabled ? Start() : Result<>{};
 }
 
+bool ReturnMemoryEnabled() { return Settings::ReadDword(kReturnMemorySetting, 1) != 0; }
+
+Result<> SetReturnMemory(bool enabled) {
+    Settings::WriteDword(kReturnMemorySetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return enabled ? Start() : Result<>{};
+}
+
 bool KeepAndroidRunningEnabled() { return Install::KeepAndroidRunning(); }
 
 Result<> SetKeepAndroidRunning(bool enabled) {
@@ -728,6 +767,81 @@ Result<> SetKeymapper(bool enabled) {
         return {};
     }
     return enabled ? Start() : Result<>{};
+}
+
+bool NativeMouseEnabled() { return Settings::ReadDword(kNativeMouseSetting, 0) != 0; }
+
+Result<> SetNativeMouse(bool enabled) {
+    Settings::WriteDword(kNativeMouseSetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return enabled ? Start() : Result<>{};
+}
+
+namespace {
+
+// A shortcut's key from the setting, in its canonical name; a name that cannot be one counts as none.
+std::wstring ShortcutKey(const wchar_t* setting, const wchar_t* fallback) {
+    const Keymap::Chord chord = Keymap::ShortcutChord(Settings::Read(setting, fallback));
+    return chord.key ? Keymap::ChordName(chord.key, chord.mods) : std::wstring();
+}
+
+Result<> SetShortcutKey(const wchar_t* setting, const std::wstring& key, const std::wstring& other) {
+    std::wstring name;
+    if (!key.empty()) {
+        const Keymap::Chord chord = Keymap::ShortcutChord(key);
+        if (!chord.key) return Fail(Text::Format(IDS_ERR_SHORTCUT_KEY, key));
+        name = Keymap::ChordName(chord.key, chord.mods);
+        if (_wcsicmp(name.c_str(), other.c_str()) == 0) return Fail(Text::Format(IDS_ERR_SHORTCUT_TAKEN, name));
+    }
+    Settings::Write(setting, name);  // empty: no key (the default is only for no setting at all)
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return name.empty() ? Result<>{} : Start();
+}
+
+}  // namespace
+
+std::wstring ScreenshotKey() { return ShortcutKey(kScreenshotKeySetting, kDefaultScreenshotKey); }
+std::wstring MuteKey() { return ShortcutKey(kMuteKeySetting, kDefaultMuteKey); }
+Result<> SetScreenshotKey(const std::wstring& key) { return SetShortcutKey(kScreenshotKeySetting, key, MuteKey()); }
+Result<> SetMuteKey(const std::wstring& key) { return SetShortcutKey(kMuteKeySetting, key, ScreenshotKey()); }
+
+namespace {
+
+// A known folder's path, also before it exists (the first screenshot makes it); empty on failure.
+std::wstring KnownFolderPath(REFKNOWNFOLDERID id) {
+    PWSTR path = nullptr;
+    std::wstring folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, nullptr, &path))) folder = path;
+    CoTaskMemFree(path);
+    return folder;
+}
+
+}  // namespace
+
+std::wstring ScreenshotFolder() {
+    if (std::wstring chosen = Settings::Read(kScreenshotFolderSetting); !chosen.empty()) return chosen;
+    if (std::wstring folder = KnownFolderPath(FOLDERID_Screenshots); !folder.empty()) return folder;
+    const std::wstring pictures = KnownFolderPath(FOLDERID_Pictures);
+    return pictures.empty() ? std::wstring() : (std::filesystem::path(pictures) / L"Screenshots").wstring();
+}
+
+Result<> SetScreenshotFolder(const std::wstring& folder) {
+    if (folder.empty()) {
+        Settings::Write(kScreenshotFolderSetting, {});
+        return {};
+    }
+    std::error_code ec;
+    const std::filesystem::path chosen = std::filesystem::absolute(folder, ec).lexically_normal();
+    if (!ec) std::filesystem::create_directories(chosen, ec);
+    if (!std::filesystem::is_directory(chosen, ec)) return Fail(Text::Format(IDS_ERR_SCREENSHOT_FOLDER, folder));
+    Settings::Write(kScreenshotFolderSetting, chosen.wstring());
+    return {};
 }
 
 bool AppsInWindowsEnabled() { return Settings::ReadDword(kAppsInWindowsSetting, 1) != 0; }

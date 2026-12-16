@@ -549,7 +549,7 @@
 11075=Memoria di Android come unità in Windows
 11076=App Android
 15049=Tastiera e mouse nei giochi
-15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nRegolazione, con un controllo selezionato, ne imposta i valori più fini. Per la visuale c'è anche Limite di rotazione della visuale: disattivato di default, per i giochi che ruotano meno quando il mouse si muove veloce (circa 2.6 in Evil Lands).\n\nCombinazioni: tieni premuto Ctrl o Shift mentre premi un tasto, così Ctrl+Q può toccare un pulsante e Q un altro.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio. Il joystick aggiunto da + MOBA non ha tasti, così le lettere restano libere per oggetti e incantesimi; selezionalo e premi quattro tasti per aggiungere su, sinistra, giù e destra. L’ovale verde attorno all’eroe è la portata di un’abilità: se non coincide con il cerchio che il gioco disegna mentre tieni premuta l’abilità, trascina il punto verde dell’ovale sul lato del cerchio e quello bianco in cima. Così l’abilità arriva sotto il cursore.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).
+15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nRegolazione, con un controllo selezionato, ne imposta i valori più fini. Per la visuale c'è anche Limite di rotazione della visuale: disattivato di default, per i giochi che ruotano meno quando il mouse si muove veloce (circa 2.6 in Evil Lands).\n\nCombinazioni: tieni premuto Ctrl o Shift mentre premi un tasto, così Ctrl+Q può toccare un pulsante e Q un altro.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio. Il joystick aggiunto da + MOBA non ha tasti, così le lettere restano libere per oggetti e incantesimi; selezionalo e premi quattro tasti per aggiungere su, sinistra, giù e destra. L’ovale verde attorno all’eroe è la portata di un’abilità: se non coincide con il cerchio che il gioco disegna mentre tieni premuta l’abilità, trascina il punto verde dell’ovale sul lato del cerchio e quello bianco in cima. Così l’abilità arriva sotto il cursore.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).\n\nAltri due tasti funzionano su ogni finestra Android, con o senza mappatura dei tasti: Ctrl+Shift+S salva uno screenshot dell’app alla risoluzione propria di Android (in Immagini\\Screenshot) e Ctrl+Shift+M disattiva e riattiva l’audio di WSA in Windows. Questo menu cambia entrambi i tasti e la cartella.\n\nMouse per i giochi che catturano il cursore (questo menu, disattivato per impostazione predefinita): Android riceve un mouse tutto suo. Quando un gioco chiede il cursore, come fanno gli sparatutto con comandi da mouse e i desktop remoti, Windows tiene il cursore nella finestra del gioco e il mouse arriva al gioco come mouse, non come tocchi. Tieni premuto Alt sinistro per riavere il cursore per un momento; Alt+Tab e il tasto Windows funzionano come sempre.
 15051=Importa una mappatura dei tasti
 15052=Mappature dei tasti
 15053=Sostituire la mappatura dei tasti?
@@ -692,3 +692,45 @@
 19607=Non è corretto. Riprova.
 19608=Troppi tentativi errati. Android ti fa attendere un po' prima del prossimo.
 19609=Android non è riuscito a verificarlo. Riprova, oppure spegni Android e avvialo di nuovo.
+
+# Screenshot and mute keys (D#216)
+11096=Tasto per lo screenshot…
+11097=Tasto per disattivare l’audio…
+11098=Cartella degli screenshot…
+11099=Apri la cartella degli screenshot
+15073=Tasto per lo screenshot
+15074=Premi il tasto che salva un’immagine dell’app Android in primo piano, da solo o con Ctrl e Shift. L’immagine ha la risoluzione propria di Android, senza la barra del titolo di WSA, e va nella cartella degli screenshot come file PNG. Backspace rimuove il tasto.\n\nIl tasto funziona solo mentre una finestra Android è in primo piano, anche senza mappatura dei tasti, e l’app non lo riceve.
+15075=Tasto per disattivare l’audio
+15076=Premi il tasto che disattiva l’audio di WSA in Windows e lo riattiva, da solo o con Ctrl e Shift. Backspace rimuove il tasto.\n\nIl tasto funziona solo mentre una finestra Android è in primo piano, anche senza mappatura dei tasti, e l’app non lo riceve. Il volume di Android stesso resta com’è.
+15077=Tasto
+15078=nessuno
+15079=Cartella per gli screenshot delle app Android
+15080=Predefinito
+17100=Tasto per lo screenshot: {}
+17101=Tasto per disattivare l’audio: {}
+17102=Gli screenshot vanno in {}
+18051={} non può essere un tasto del genere: usa un tasto da solo o con Ctrl e Shift (non Alt, il tasto Windows, un pulsante del mouse o Ctrl+Shift+K).
+18052={} è già l’altro tasto.
+18053=Nessuna finestra Android è aperta.
+18054=La finestra Android si è chiusa prima che ne fosse presa l’immagine.
+18055=Windows non ha fornito l’immagine della finestra Android
+18056=Impossibile salvare {}
+18057=WSA non ha ancora audio in Windows: Android non ha riprodotto nulla dall’avvio.
+18058={} non può contenere gli screenshot: non è una cartella che si possa creare o in cui si possa scrivere.
+19026=Screenshot salvato
+19027={}\nFai clic per aprirlo.
+19028=Nessuno screenshot
+19029=L’audio di WSA è disattivato
+19030={} riattiva l’audio.
+19031=L’audio di WSA è attivo
+19032={} lo disattiva di nuovo.
+
+# Unused memory back to Windows
+11100=Restituisci a Windows la memoria inutilizzata
+17103=Android restituisce a Windows la memoria che non usa ogni volta che sullo schermo non resta nessuna finestra Android (tutte chiuse o ridotte a icona).
+17104=Android tiene la sua memoria: vmmemWSA trattiene ciò che Android ha usato una volta finché WSA non si ferma.
+
+# Mouse for games that capture it (#140)
+11101=Mouse per i giochi che catturano il cursore
+17105=Android ha un mouse tutto suo: un gioco che chiede il cursore riceve direttamente movimento e pulsanti del mouse. Tieni premuto Alt sinistro per riavere il cursore per un momento.
+17106=Android non ha più un mouse suo: il mouse di Windows arriva alle app come tocchi.

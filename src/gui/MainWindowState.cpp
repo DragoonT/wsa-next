@@ -176,7 +176,9 @@ bool MainWindow::Can(UINT command) const {
     case CmdElevation: return !m_removing && Signature::OfficialFeatures();
     case CmdTray:
     case CmdStopWithLastWindow:
+    case CmdReturnMemory:  // the background host asks Android
     case CmdKeymapper:  // the background host plays key maps
+    case CmdNativeMouse:  // and gives Android its mouse
     case CmdAppsInWindows:  // and keeps Android apps out of Windows
     case CmdAppsFolder: return !m_removing && Signature::OfficialFeatures();  // or in their Start menu folder
     case CmdAndroidDrive: return !m_removing && Signature::OfficialFeatures() && Host::AndroidDriveSupported();  // SMB on its own port
