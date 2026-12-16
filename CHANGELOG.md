@@ -187,9 +187,9 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
-### 15.0.20261216 (2026-12-16, x64)
+### 15.0.20261216 (2026-12-16)
 
-With WSA-Next `0.4.7`. Needs WSA-Next `0.4.1` or newer. The ARM64 preview stays on `15.0.20261215` for now.
+With WSA-Next `0.4.7`. Needs WSA-Next `0.4.1` or newer. The ARM64 preview gets the same change under the same number.
 
 - **A mouse drag scrolls lists again after a text field had the focus** - #131, found and first patched by @yutaplug (#220), tested by @yutaplug in #223. Once a text field had the focus, WSA's input bridge sent the left button as a mouse, and many lists don't scroll for a mouse drag (Instagram's song selector). A drag that starts away from text is a finger's again; over text it still selects, and right click, hover and the wheel stay as they were. AOSP patch `frameworks/base/0018`.
 
