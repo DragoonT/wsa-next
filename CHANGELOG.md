@@ -9,6 +9,14 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.7 (2026-12-16)
+
+With Android `15.0.20261216`.
+
+- **The camera follows the mouse at once again** - #221, reported and confirmed by @rbmagalhaes2. The turn cap 0.4.6 added for #207 made the crosshair trail the mouse in shooters, so it is off by default now, as in 0.4.5. A game that loses part of a fast turn gets it back as a setting of its own: `Ctrl+Shift+K`, select the camera, **Tuning**, **Camera turn limit** (about 2.6 for Evil Lands). The keymapper's help in the app explains it in all 20 languages.
+- **Arrow keys by their names in the key map editor** - #219, reported by @muhammadyunus16052. The arrows, Home, End, Page Up/Down, Insert and Delete showed as "Num 6" and the like; they show their own names now.
+- **WSA-Next's icon on Android app files in small views** - #215, reported by @muhammadyunus16052. In **Small icons**, **List** and **Details** Explorer showed a gear for `.apk` files; it shows WSA-Next's icon there now (the bigger views keep the app's own icon from 0.4.5).
+
 ### 0.4.6 (2026-12-15)
 
 With Android `15.0.20261215.2`.
@@ -178,6 +186,12 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261216 (2026-12-16, x64)
+
+With WSA-Next `0.4.7`. Needs WSA-Next `0.4.1` or newer. The ARM64 preview stays on `15.0.20261215` for now.
+
+- **A mouse drag scrolls lists again after a text field had the focus** - #131, found and first patched by @yutaplug (#220), tested by @yutaplug in #223. Once a text field had the focus, WSA's input bridge sent the left button as a mouse, and many lists don't scroll for a mouse drag (Instagram's song selector). A drag that starts away from text is a finger's again; over text it still selects, and right click, hover and the wheel stay as they were. AOSP patch `frameworks/base/0018`.
 
 ### 15.0.20261215.2 (2026-12-15)
 

@@ -649,6 +649,7 @@
 #define IDS_KM_PAD_LEFT                  19443
 #define IDS_KM_PAD_RIGHT                 19444
 #define IDS_KM_PAD_HELP                  19445
+#define IDS_KM_TUNE_TURN_LIMIT           19446
 
 // USB devices (gui/UsbDialog)
 #define IDC_USB_LIST                     4203

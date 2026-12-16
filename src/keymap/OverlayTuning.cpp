@@ -49,6 +49,9 @@ void Overlay::Impl::OpenTuning() {
             name = IDS_KM_LOOK;
             rows.push_back({IDS_KM_TUNE_LOOK, &ctl.sensitivity, kMinEditorSensitivity, kMaxEditorSensitivity, 0.05,
                             kDefaultLookSensitivity, Unit::Multiplier, true});
+            // Off at the left end, as the sprint's: values up to the smallest limit are stored as 0.
+            rows.push_back({IDS_KM_TUNE_TURN_LIMIT, &ctl.lookLimit, 0, kMaxLookLimit, 0.1, 0, Unit::TurnLimit, true});
+            rows.back().off = &kMinLookLimit;
             break;
         case ControlKind::Skill:
             name = IDS_KM_SKILL;
@@ -101,7 +104,7 @@ void Overlay::Impl::DrawTuning(Canvas& c) {
         float valueW = minValueW;
         if (row.unit == Unit::Ms && row.min == 0)
             valueW = std::max(valueW, c.Width(Text::Get(IDS_KM_HOLD), Font::Caption) + 2);
-        if (row.unit == Unit::SprintPercent)
+        if (row.unit == Unit::SprintPercent || row.unit == Unit::TurnLimit)
             valueW = std::max(valueW, c.Width(Text::Get(IDS_KM_TUNE_OFF), Font::Caption) + 2);
         inner = std::max(inner, c.Width(label, Font::Caption) + valueGap + valueW);
         texts.push_back({std::move(label), std::move(value), valueW});

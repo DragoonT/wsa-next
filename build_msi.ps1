@@ -363,7 +363,8 @@ try {
     Insert $db 'FeatureComponents' @('Feature_', 'Component_') @('MainFeature', 'CompFileTypes')
     $typeRows = @(
         @('RegAppProgId', "Software\Classes\$progId", $null, 'Android app'),
-        @('RegAppIcon', "Software\Classes\$progId\DefaultIcon", $null, '"[#WsaNextExe]",1'),
+        # Icon 0 is WSA-Next's own (IDI_APP); 1 is the Android Settings shortcut's gear (#215).
+        @('RegAppIcon', "Software\Classes\$progId\DefaultIcon", $null, '"[#WsaNextExe]",0'),
         @('RegAppOpen', "Software\Classes\$progId\shell\open\command", $null, '"[#WsaNextExe]" open-apk "%1"'),
         @('RegAppName', $capabilities, 'ApplicationName', 'WSA-Next'),
         @('RegAppDesc', $capabilities, 'ApplicationDescription', $en.ShortcutDesc),

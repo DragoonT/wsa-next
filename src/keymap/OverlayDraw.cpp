@@ -19,7 +19,10 @@ std::wstring KeyLabel(unsigned key) {
     const UINT scan = MapVirtualKeyW(key, MAPVK_VK_TO_VSC_EX);
     if (scan) {
         LONG code = static_cast<LONG>((scan & 0xFF) << 16);
-        if ((scan & 0xFF00) == 0xE000 || (scan & 0xFF00) == 0xE100) code |= 1 << 24;  // extended: arrows, right Ctrl...
+        // Extended: right Ctrl, right Alt, Num /... Windows gives the arrows and the block above them
+        // the keypad's scan codes without the E0 prefix, which names them "Num 6", "Num 0" (#219).
+        const bool navigation = (key >= VK_PRIOR && key <= VK_DOWN) || key == VK_INSERT || key == VK_DELETE;
+        if (navigation || (scan & 0xFF00) == 0xE000 || (scan & 0xFF00) == 0xE100) code |= 1 << 24;
         wchar_t name[64];
         if (const int n = GetKeyNameTextW(code, name, static_cast<int>(std::size(name))); n > 0) return std::wstring(name, static_cast<std::size_t>(n));
     }

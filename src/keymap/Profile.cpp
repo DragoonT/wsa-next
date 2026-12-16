@@ -318,6 +318,12 @@ Result<Profile> ParseProfile(std::string_view utf8) {
                 if (*s < 0 || *s > 20) return Fail(std::format(L"control {}: sensitivity above 0, at most 20", i + 1));
                 control.sensitivity = *s;
             }
+            if (const auto l = item[L"turnLimit"].Double(); l && *l != 0) {
+                // The editor's "off" covers values up to the smallest limit: a file cannot hold one there.
+                if (*l <= kMinLookLimit || *l > kMaxLookLimit)
+                    return Fail(std::format(L"control {}: turnLimit 0 (none) or above {}, at most {}", i + 1, kMinLookLimit, kMaxLookLimit));
+                control.lookLimit = *l;
+            }
         } else {
             return Fail(std::format(L"control {}: unknown type \"{}\"", i + 1, type));
         }
@@ -361,6 +367,7 @@ std::string WriteProfile(const Profile& profile) {
         if (c.kind == ControlKind::Look) {
             item[L"key"] = KeyName(c.key);
             item[L"sensitivity"] = Json::Value::Real(c.sensitivity);
+            if (c.lookLimit > 0) item[L"turnLimit"] = Json::Value::Real(c.lookLimit);
         }
         controls.emplace_back(std::move(item));
     }

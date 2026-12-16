@@ -67,6 +67,9 @@ constexpr double kDefaultJoystickRadius = 0.09;
 constexpr double kMaxDragRadius = 0.5;
 constexpr unsigned kSprintKey = 0xA0;  // VK_LSHIFT
 constexpr double kDefaultLookSensitivity = 1.0;  // the finger moves as far as the mouse would move the cursor
+// A look control's turn limit in game heights a second (Control::lookLimit; 0: none, the default).
+// Evil Lands needs about 2.6 (#207); a shooter wants none (#221).
+constexpr double kMinLookLimit = 0.5, kMaxLookLimit = 20.0;
 constexpr double kDefaultSkillRadius = 0.1;  // how far a skill's finger drags at most
 constexpr double kDefaultSkillRange = 0.4;   // how far from the hero the cursor drags a skill all the way
 constexpr double kDefaultWalkSpeed = 0.5;    // game heights a second: how long a click walks the hero
@@ -91,6 +94,7 @@ struct Control {
     double sprintRadius = 0;                     // joystick keys with Left Shift held (0: disabled)
     double range = kDefaultSkillRange;            // skill: the cursor this far from the hero drags it all the way
     double sensitivity = kDefaultLookSensitivity;  // look: finger speed relative to the mouse
+    double lookLimit = 0;                         // look: at most this many game heights a second (0: no limit)
     int durationMs = 0;                           // tap: 0 = hold while key down, >0 = short press ms; swipe: gesture duration ms
 };
 

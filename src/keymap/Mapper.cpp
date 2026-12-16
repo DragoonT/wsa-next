@@ -13,13 +13,13 @@ namespace {
 // width or height), where its position would be cut and the motion lost.
 constexpr double kLookReach = 0.35;
 constexpr double kLookEdgeMargin = 0.01;
-// The look finger travels at most this far per second (game heights); faster mouse motion waits
-// for the next frames. Games read a touch's travel per frame, and some turn less for a long jump:
-// Evil Lands lost a quarter of a turn when the finger crossed its whole reach in a frame or two,
-// and about 5 % (the error of the measurement) at this limit (#207). In time, not per frame:
-// displays run at 60 to 240 Hz. The longest step allowed is that of a 20 Hz frame, so a late
-// frame does not jump.
-constexpr double kLookSpeed = 2.6;
+// A look control's turn limit (Control::lookLimit, game heights a second) holds the finger back;
+// faster mouse motion waits for the next frames. Games read a touch's travel per frame, and some
+// turn less for a long jump: Evil Lands lost a quarter of a turn when the finger crossed its whole
+// reach in a frame or two, and about 5 % (the error of the measurement) at 2.6 (#207). Shooters
+// feel the same limit as a crosshair trailing the mouse (#221), so it is the profile's choice and
+// off by default. In time, not per frame: displays run at 60 to 240 Hz. The longest step allowed
+// is that of a 20 Hz frame, so a late frame does not jump.
 constexpr double kLookLongestStep = 0.05;  // seconds
 // The cursor this close to the hero (a fraction of the game's height) gives no direction: the hero
 // stands while the walk button is held there, and a click there walks nowhere.
@@ -410,8 +410,8 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
                     return step > 0 ? (high - at) / step : step < 0 ? (low - at) / step : 1.0;
                 };
                 const double edge = std::clamp(std::min(room(m_lookAtX, m_lookX, left, right), room(m_lookAtY, m_lookY, top, bottom)), 0.0, 1.0);
-                // No faster than the limit: the rest of a fast turn waits for the next frames.
-                const double pace = std::min(1.0, kLookSpeed * height * elapsed / std::hypot(m_lookX, m_lookY));
+                // No faster than the profile's limit: the rest of a fast turn waits for the next frames.
+                const double pace = c.lookLimit > 0 ? std::min(1.0, c.lookLimit * height * elapsed / std::hypot(m_lookX, m_lookY)) : 1.0;
                 const double part = std::min(edge, pace);
                 m_lookAtX += m_lookX * part;
                 m_lookAtY += m_lookY * part;

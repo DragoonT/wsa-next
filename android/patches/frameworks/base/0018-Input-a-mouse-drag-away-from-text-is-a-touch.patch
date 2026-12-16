@@ -8,20 +8,51 @@ from then on the selector did not scroll left or right (#131). The same swipe in
 scrolled it, as a mouse it did not.
 
 A left button gesture of the bridge now goes to the app as the touch screen's finger, from its
-ACTION_DOWN to its end, unless the pointer is over text. The app says so itself: TextView and the
-others ask for PointerIcon.TYPE_TEXT while a mouse hovers over text that can be edited or
-selected, and for another icon elsewhere. Over text the gesture stays a mouse's and selects. The
-other buttons, hover and the wheel are unchanged. Needs patch 0014.
+ACTION_DOWN to its end, when the pointer is known to be away from text. The app says so itself:
+TextView and the others ask for PointerIcon.TYPE_TEXT while a mouse hovers over text that can be
+edited or selected, and for another icon elsewhere. Apps ask only while the bridge hovers as a
+mouse, so after the bridge's touches the icon is unknown until an app asks again. Over text, or
+with the icon unknown, the gesture stays the mouse's the bridge sent, and selects: guessing
+"away from text" would turn a click into a text field followed by a drag into a finger's.
+
+The finger has no buttons: its events carry no button state, and the mouse's ACTION_BUTTON_PRESS
+and ACTION_BUTTON_RELEASE inside it are not injected. A gesture keeps one source to its end, also
+when the bridge switches while the button is held. The other buttons, hover and the wheel are
+unchanged. `setprop log.tag.WsaInput DEBUG` logs each decision. Needs patch 0014.
+
+From yutaplug's patch (#220), reworked: no button state or button events and a pressure for the
+finger, an unknown icon after the bridge's touches, one source per gesture.
 
 diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
-index abacc50..a2113fb 100644
+index abacc50..1b1c013 100644
 --- a/services/core/java/com/android/server/input/InputManagerService.java
 +++ b/services/core/java/com/android/server/input/InputManagerService.java
-@@ -1061,6 +1061,12 @@ public class InputManagerService extends IInputManager.Stub
+@@ -975,12 +975,15 @@ public class InputManagerService extends IInputManager.Stub
+         MotionEvent wsaTouch = null;
+         try {
+             wsaTouch = wsaInputBridgeTouch(event, callingUid);
++            if (wsaTouch == WSA_DROPPED) {
++                return true;  // a mouse button's own event inside a finger's gesture
++            }
+             result = mNative.injectInputEvent(wsaTouch != null ? wsaTouch : event, injectIntoUid,
+                     targetUid, mode, INJECTION_TIMEOUT_MILLIS,
+                     WindowManagerPolicy.FLAG_DISABLE_KEY_REPEAT
+                             | (wsaTouch != null ? WSA_POLICY_FLAG_KEEP_DEVICE_ID : 0));
+         } finally {
+-            if (wsaTouch != null) {
++            if (wsaTouch != null && wsaTouch != WSA_DROPPED) {
+                 wsaTouch.recycle();
+             }
+             Binder.restoreCallingIdentity(ident);
+@@ -1061,6 +1064,16 @@ public class InputManagerService extends IInputManager.Stub
          if (deviceId < 0) {
              return null;
          }
-+        if (wsaMouseDragIsTouch(motion)) {
++        final int gesture = wsaGesture(motion);
++        if (gesture == WSA_GESTURE_DROP) {
++            return WSA_DROPPED;
++        }
++        if (gesture == WSA_GESTURE_FINGER) {
 +            final MotionEvent finger = wsaMouseAsFinger(motion, deviceId);
 +            if (finger != null) {
 +                return finger;
@@ -30,7 +61,7 @@ index abacc50..a2113fb 100644
          final Parcel parcel = Parcel.obtain();
          try {
              motion.writeToParcel(parcel, 0);
-@@ -1082,6 +1088,83 @@ public class InputManagerService extends IInputManager.Stub
+@@ -1082,6 +1095,123 @@ public class InputManagerService extends IInputManager.Stub
          }
      }
  
@@ -40,35 +71,73 @@ index abacc50..a2113fb 100644
 +    // focused behind it). A left button gesture that starts away from text is a finger's again;
 +    // over text it stays a mouse's, which selects the text. The app under the pointer tells which:
 +    // it asks for the text pointer icon while a mouse hovers over text, for another one elsewhere.
-+    private volatile boolean mWsaPointerOverText;
-+    // From the gesture's ACTION_DOWN to its end: a gesture never changes its source halfway.
-+    private volatile boolean mWsaMouseGestureIsTouch;
++    // Apps ask only while the bridge hovers as a mouse: once it sends touches the icon is unknown,
++    // and an unknown icon leaves the gesture a mouse's, as the bridge sends it. The opposite guess
++    // would turn a drag that selects text into a finger's (a click into a text field, then a drag).
++    private static final int WSA_ICON_UNKNOWN = 0;
++    private static final int WSA_ICON_TEXT = 1;
++    private static final int WSA_ICON_OTHER = 2;
++    private volatile int mWsaPointerIcon = WSA_ICON_UNKNOWN;
++    // `setprop log.tag.WsaInput DEBUG` logs each decision.
++    private static final String WSA_TAG = "WsaInput";
++    // A finger's gesture of the bridge is under way, from its ACTION_DOWN to its end: the bridge's
++    // own touch or a mouse gesture made a finger's. The bridge's mouse events within it are the
++    // finger's too, so a gesture never changes its source halfway, even when the bridge switches
++    // while the button is held (it follows the text focus, which comes about 0.2 s late).
++    private volatile boolean mWsaFingerGesture;
++    // The marker for an event that is not injected at all: a finger has no buttons, so the mouse's
++    // ACTION_BUTTON_PRESS and ACTION_BUTTON_RELEASE inside a finger's gesture are dropped.
++    private static final MotionEvent WSA_DROPPED =
++            MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
++    private static final int WSA_GESTURE_AS_IS = 0;
++    private static final int WSA_GESTURE_FINGER = 1;
++    private static final int WSA_GESTURE_DROP = 2;
 +
-+    /** Whether the bridge's event belongs to a mouse gesture that apps get as a finger's. */
-+    private boolean wsaMouseDragIsTouch(MotionEvent motion) {
++    /** What the bridge's pointer event becomes: as it is, the finger's, or nothing. */
++    private int wsaGesture(MotionEvent motion) {
++        final int action = motion.getActionMasked();
 +        if (!motion.isFromSource(InputDevice.SOURCE_MOUSE)) {
-+            return false;
++            if (motion.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
++                mWsaPointerIcon = WSA_ICON_UNKNOWN;
++                if (action == MotionEvent.ACTION_DOWN) {
++                    mWsaFingerGesture = true;
++                } else if (action == MotionEvent.ACTION_UP
++                        || action == MotionEvent.ACTION_CANCEL) {
++                    mWsaFingerGesture = false;
++                }
++            }
++            return WSA_GESTURE_AS_IS;
 +        }
-+        switch (motion.getActionMasked()) {
++        switch (action) {
 +            case MotionEvent.ACTION_DOWN:
-+                mWsaMouseGestureIsTouch = motion.getButtonState() == MotionEvent.BUTTON_PRIMARY
-+                        && !mWsaPointerOverText;
-+                return mWsaMouseGestureIsTouch;
++                // The left button alone; the bridge may also leave the state empty on its DOWN.
++                final int icon = mWsaPointerIcon;
++                mWsaFingerGesture = (motion.getButtonState() & ~MotionEvent.BUTTON_PRIMARY) == 0
++                        && icon == WSA_ICON_OTHER;
++                if (Log.isLoggable(WSA_TAG, Log.DEBUG)) {
++                    Slog.d(WSA_TAG, "mouse down, buttons " + motion.getButtonState() + ", icon "
++                            + icon + ": " + (mWsaFingerGesture ? "finger" : "mouse"));
++                }
++                return mWsaFingerGesture ? WSA_GESTURE_FINGER : WSA_GESTURE_AS_IS;
 +            case MotionEvent.ACTION_MOVE:
++                return mWsaFingerGesture ? WSA_GESTURE_FINGER : WSA_GESTURE_AS_IS;
 +            case MotionEvent.ACTION_BUTTON_PRESS:
 +            case MotionEvent.ACTION_BUTTON_RELEASE:
-+                return mWsaMouseGestureIsTouch;
++                return mWsaFingerGesture ? WSA_GESTURE_DROP : WSA_GESTURE_AS_IS;
 +            case MotionEvent.ACTION_UP:
 +            case MotionEvent.ACTION_CANCEL:
-+                final boolean touch = mWsaMouseGestureIsTouch;
-+                mWsaMouseGestureIsTouch = false;
-+                return touch;
++                final boolean finger = mWsaFingerGesture;
++                mWsaFingerGesture = false;
++                return finger ? WSA_GESTURE_FINGER : WSA_GESTURE_AS_IS;
 +            default:
-+                return false;  // hover and the wheel stay the mouse's
++                return WSA_GESTURE_AS_IS;  // hover and the wheel stay the mouse's
 +        }
 +    }
 +
-+    /** A copy of a mouse event as the touch screen's finger, or null when it cannot be made. */
++    /**
++     * A copy of a mouse event as the touch screen's finger, or null when it cannot be made: no
++     * buttons, and in contact (a mouse may report no pressure).
++     */
 +    private static MotionEvent wsaMouseAsFinger(MotionEvent motion, int deviceId) {
 +        final int count = motion.getPointerCount();
 +        final int history = motion.getHistorySize();
@@ -91,6 +160,9 @@ index abacc50..a2113fb 100644
 +                } else {
 +                    motion.getHistoricalPointerCoords(i, sample, coords[i]);
 +                }
++                if (coords[i].pressure <= 0) {
++                    coords[i].pressure = 1;
++                }
 +            }
 +            final long time = current
 +                    ? motion.getEventTime() : motion.getHistoricalEventTime(sample);
@@ -99,14 +171,13 @@ index abacc50..a2113fb 100644
 +                continue;
 +            }
 +            finger = MotionEvent.obtain(motion.getDownTime(), time, motion.getAction(), count,
-+                    properties, coords, motion.getMetaState(), motion.getButtonState(),
++                    properties, coords, motion.getMetaState(), 0 /* buttonState */,
 +                    motion.getXPrecision(), motion.getYPrecision(), deviceId,
 +                    motion.getEdgeFlags(), InputDevice.SOURCE_TOUCHSCREEN, motion.getDisplayId(),
 +                    motion.getFlags(), motion.getClassification());
 +            if (finger == null) {
 +                return null;
 +            }
-+            finger.setActionButton(motion.getActionButton());
 +        }
 +        return finger;
 +    }
@@ -114,11 +185,13 @@ index abacc50..a2113fb 100644
      @Override // Binder call
      public VerifiedInputEvent verifyInputEvent(InputEvent event) {
          Objects.requireNonNull(event, "event must not be null");
-@@ -1762,6 +1845,7 @@ public class InputManagerService extends IInputManager.Stub
+@@ -1762,6 +1892,9 @@ public class InputManagerService extends IInputManager.Stub
      public boolean setPointerIcon(PointerIcon icon, int displayId, int deviceId, int pointerId,
              IBinder inputToken) {
          Objects.requireNonNull(icon);
-+        mWsaPointerOverText = icon.getType() == PointerIcon.TYPE_TEXT;
++        mWsaPointerIcon = icon.getType() == PointerIcon.TYPE_TEXT
++                || icon.getType() == PointerIcon.TYPE_VERTICAL_TEXT
++                ? WSA_ICON_TEXT : WSA_ICON_OTHER;
          return mNative.setPointerIcon(icon, displayId, deviceId, pointerId, inputToken);
      }
  

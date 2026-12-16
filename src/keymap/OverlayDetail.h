@@ -40,7 +40,7 @@ inline bool Contains(D2D1_RECT_F r, D2D1_POINT_2F p) noexcept {
     return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom;
 }
 
-enum class Unit { Ms, Percent, Multiplier, SprintPercent };
+enum class Unit { Ms, Percent, Multiplier, SprintPercent, TurnLimit };
 
 // Every slider edits an existing profile field. A wider range can use a logarithmic track:
 // for example 0.1 to 20 for camera look, with room to make fine changes near 1.0.
@@ -94,6 +94,7 @@ struct Slider {
             [[fallthrough]];
         case Unit::Percent: return std::format(L"{:.1f}%", Value() * 100);
         case Unit::Multiplier: return std::format(L"{:.2f}×", Value() / initial);
+        case Unit::TurnLimit: return Value() == 0 || Off() ? Text::Get(IDS_KM_TUNE_OFF) : std::format(L"{:.1f}", Value());
         }
         return {};
     }
