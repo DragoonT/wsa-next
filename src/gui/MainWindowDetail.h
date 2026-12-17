@@ -60,6 +60,8 @@ enum Command : UINT {
     CmdBackup,           // File > Back up Android data (core/Backup.h)
     CmdRestore,          // File > Restore Android data
     CmdDiscardPrevious,  // File > Delete the data replaced by the last restore (while there is some)
+    CmdMoveData,         // File > Move Android data to another drive (core/DataMove.h)
+    CmdDataBack,         // File > Move Android data back to its usual place (while it is moved)
     CmdGles31,           // Android > OpenGL ES 3.1 (experimental, Install::Gles31)
     CmdVulkanApps,       // Android > Vulkan for Android apps (experimental, Install::VulkanForApps)
     CmdThemeAuto,        // View > Theme: follow Windows / light / dark (Ui::SetThemeMode)
@@ -121,7 +123,10 @@ struct DoneMessage {
     std::optional<bool> googleAllowed;         // refreshGooglePlay: Google's answer; none from an older release
     std::uint64_t googleUntil = 0;             // allowed: until when, ms since 1970 (0 unknown)
     bool backup = false, restore = false;      // Android's data copied out or back (core/Backup.h) instead
-    std::filesystem::path backupFolder;         // backup: the new backup's folder; restore: the one restored
+    std::filesystem::path backupFolder;         // backup: the new backup's folder; restore: the one restored;
+                                                // dataMove: where Android's data is now
+    bool dataMove = false, dataBack = false;    // Android's data moved (core/DataMove.h), or moved back, instead
+    std::wstring leftover;                      // dataMove: the old copy could not be deleted completely
 };
 struct RefreshMessage {
     Core::SystemInfo system;

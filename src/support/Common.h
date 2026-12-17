@@ -38,6 +38,10 @@ std::wstring FromUtf8(std::string_view text);
 // True when the process token is elevated (administrator).
 bool IsElevated();
 
+// True when elevation keeps this Windows user: an administrator whose token UAC filters. A standard
+// user can only elevate with another account's credentials, which makes it that account's process.
+bool CanElevate();
+
 // The full path of this executable (no MAX_PATH limit).
 std::wstring ModulePath();
 

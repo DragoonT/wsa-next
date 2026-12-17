@@ -50,6 +50,13 @@ Share test results in [Discussion #24](https://github.com/wesmar/wsa-next/discus
 WSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows
 restarts once). When it is done, Android apps open as normal Windows windows.
 
+**A standard or domain account works too**, see #231. An administrator installs WSA-Next once, and
+the user without administrator rights then runs Android, Google Play and the Bluetooth, Windows
+Hello, NFC and root bridges as usual. The window opens without a UAC prompt and greys out what needs
+an administrator: installing, updating, removing, backups, moving Android's data, and turning on
+Magisk or KernelSU-Next. To update Android for such a user, an administrator runs
+`WSA-Next.exe install --yes` in an administrator's command prompt while that user's WSA is stopped.
+
 **The first start takes a few minutes - that is normal.** Android sets itself up the way a new
 phone does: it prepares every preinstalled app and its user data, so the fans may spin for a
 while. In the WSA settings, **Apps** shows "0 apps found" until Android has started, and the
@@ -347,7 +354,7 @@ columns that fit the console window, plain text when redirected to a file. **Hel
 line** in the window shows the same list.
 
 ```
-WSA-Next.exe                         graphical interface (asks for administrator rights)
+WSA-Next.exe                         graphical interface (asks an administrator for elevation)
 WSA-Next.exe status                  Windows, Virtual Machine Platform, developer mode, installed WSA
 WSA-Next.exe check  [--source s]     what the release offers and what would be downloaded, and
                                      whether a newer WSA-Next is out
@@ -402,6 +409,8 @@ WSA-Next.exe vulkan-apps [on|off]      Vulkan for Android apps (experimental), f
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
+WSA-Next.exe data-folder [<folder>|default]
+                                     where Android's data is; move it to a folder on another drive, or back
 WSA-Next.exe launch                  start Android (opens the app chosen with launch-app, else the Play Store
                                      or Android's Settings)
 WSA-Next.exe launch-app [<package>|default]
@@ -425,6 +434,25 @@ copying fails. Once Android works with the restored data, **File › Delete the 
 last restore** (or `discard-previous --yes`) frees that space; the item shows only while there is
 something to delete. WSA 2407's disk layout does not encrypt `/data`, so a copy also starts on another
 PC; apps that keep keys in Android's keystore (banking apps) may ask to sign in again there.
+
+**File › Move Android data to another drive**, or `data-folder <folder>`, moves the whole
+`LocalCache` to a folder on any local NTFS or ReFS drive and leaves a junction in its place, which
+WSA, Windows and the backups follow. A drive itself, or a folder with files in it, gets a new
+`WSA-Next Android data` folder. WSA stops while the data is copied and starts again if it ran; the
+disks keep their sparse layout, and on the same drive it is only a rename. Free space, the file
+system and a folder inside the data are checked before WSA stops. While the disks are copied, a WSA
+started by an Android app cannot write to them, and a failed move puts everything back as it was.
+**File › Move Android data back to its usual place**, or `data-folder default`, undoes it, and
+`status` shows where the data is. Keep that drive connected: Android does not start without it.
+Uninstalling without keeping the data with `uninstall --all` deletes the moved folder too.
+Why a junction and not a hard link: Windows hard links work only for files on one volume, and a
+directory can only be linked with a junction or a symbolic link.
+
+`LocalCache\SharedTemp\quarantine` is Microsoft's own WSA folder for checking APKs before they are
+installed. When Android verifies an app it installs, WSA copies each APK there as `qua*.tmp`; those
+files are the app's own APKs, not viruses or malware. WSA leaves the copies of apps split into
+several APKs, nearly every app from Google Play, so the background host deletes them when it starts
+and each time WSA's VM ends.
 
 **Android › Developer tools › Developer mode (adb)** turns adb on or off while Android runs, without a restart:
 WSA-Next sets WSA's own developer mode, Android takes it at once (Developer options and adb, as
@@ -1504,6 +1532,7 @@ where possible.
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
 | `frameworks/av` 0003 ACodec: stage hardware video for apps drawing with Vulkan on Dozen, with `frameworks/native` 0009 | Stick War's menus and loading screens turned green when it drew with Vulkan on Dozen (#205): the game decodes its videos with Microsoft's hardware decoder into a texture it samples itself, and the frame the decoder writes into a native D3D11 texture reached Vulkan as zeros. In a process that created a Dozen device (0009: libvulkan notes it in `GraphicsEnv`, only on `wsa_x86_64`), a non-protected video going to a surface the app samples, not to a window SurfaceFlinger composes, now keeps the hardware decoder but takes its linear output, and ACodec's own per-frame renderer copies each frame into the app's buffer. Windows, protected video and apps on OpenGL ES keep the native path. |
+| `frameworks/native` 0010 inputflinger: a captured mouse is still a mouse | While an app has pointer capture, `CursorInputMapper` gave the mouse only `SOURCE_MOUSE_RELATIVE`. Counter Flame counts mice with `InputDevice.supportsSource(SOURCE_MOUSE)`, found none, fell back to touch controls after three seconds and released the capture, then took it again, over and over, see #232. The mouse keeps `SOURCE_MOUSE \| SOURCE_MOUSE_RELATIVE` while captured; `PointerChoreographer` already treats both as a mouse. |
 | `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 
 ## Device configuration notes

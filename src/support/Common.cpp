@@ -91,4 +91,14 @@ bool IsElevated() {
     return ok;
 }
 
+bool CanElevate() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    TOKEN_ELEVATION_TYPE type = TokenElevationTypeDefault;
+    DWORD size = 0;
+    const bool ok = GetTokenInformation(token, TokenElevationType, &type, sizeof type, &size) && type == TokenElevationTypeLimited;
+    CloseHandle(token);
+    return ok;
+}
+
 }  // namespace WN

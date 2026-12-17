@@ -221,10 +221,7 @@ bool AndroidConnected() {
 
 BridgeResult RunBridge(std::stop_token stop) {
     Log("Bluetooth bridge {}", kBridgeVersion);
-    if (!IsElevated()) {
-        Log("administrator rights are required (Host Compute Service, Hyper-V socket registration)");
-        return BridgeResult::NotElevated;
-    }
+    // A standard user's host serves Android too (Guest::FindWsaVm finds the VM without HCS, #231).
     const std::uint64_t address = Scanner::AdapterAddress();
     if (!address) {
         Log("no Bluetooth adapter is available in Windows");

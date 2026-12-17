@@ -3,6 +3,7 @@
 #include "app/Console.h"
 #include "apk/Bundle.h"
 #include "core/Backup.h"
+#include "core/DataMove.h"
 #include "apk/Transfer.h"
 #include "biometrics/HelloBridge.h"
 #include "biometrics/WindowsHello.h"
@@ -158,6 +159,16 @@ std::wstring MemoryText() {
     return text.empty() ? L"unknown" : text;
 }
 
+// Where Android's data is (core/DataMove.h), and how much.
+std::wstring DataPlaceText() {
+    const auto place = Core::DataMove::Current();
+    if (!place) return L"none yet (Android has not started for this user)";
+    if (!place->reachable) return std::format(L"moved to {}, which is not there (connect that drive)", place->real.wstring());
+    const std::wstring size = FormatBytes(Core::DataMove::Size(*place));
+    if (place->moved) return std::format(L"{} ({}, moved; its usual place links there)", place->real.wstring(), size);
+    return std::format(L"{} ({})", place->real.wstring(), size);
+}
+
 // The GPU WsaClient renders Android on: WSA picks it with IDXGIFactory6::EnumAdapterByGpuPreference
 // from its GraphicsPreference (0 or none high performance, 1 minimum power, 2 a GPU named in WSA
 // Settings), and the driver's version, which most graphics reports need.
@@ -226,6 +237,7 @@ int Status(Console& con, const Args& args) {
     const fs::path folder = FolderOf(args);
     const Core::InstalledState state = Core::ReadState(folder);
     con.Line(std::format(L"Install folder            {}", folder.wstring()));
+    con.Line(std::format(L"Android data              {}", DataPlaceText()));
     con.Line(std::format(L"Installed release         {}", state.version.empty() ? std::wstring(L"none") : state.version));
     using Core::Release::State;
     const State verdict = Core::Release::HostVerdict();
@@ -1106,6 +1118,10 @@ std::vector<HelpRow> HelpRows() {
                 L"put such a backup in place of Android's data; the replaced data stays in LocalCache\\WSA-Next data before "
                 L"restore until the next restore (administrator)"),
         command(L"discard-previous --yes", L"delete that replaced data once the restored Android works"),
+        command(L"data-folder [<folder>|default]",
+                L"where Android's data is; with a folder, move it there (another drive too), leaving a link in its usual "
+                L"place that WSA follows; default moves it back. WSA stops while it is copied and starts again if it ran "
+                L"(administrator)"),
 
         heading(L"Devices"),
         command(L"bluetooth", L"give Android the PC's Bluetooth adapter until Ctrl+C (administrator)"),
@@ -1694,6 +1710,33 @@ int Run(int argc, wchar_t** argv) {
         con.Status(Level::Success, Text::Format(IDS_LOG_DISCARDED, FormatBytes(bytes)));
         return kOk;
     }
+    if (args.command == L"data-folder") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Android data: {}", DataPlaceText()));
+            return kOk;
+        }
+        if (!IsElevated()) {
+            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+            return kUnavailable;
+        }
+        const bool back = Lower(args.positional[0]) == L"default";
+        std::error_code ec;
+        const fs::path to = back ? fs::path() : Core::DataMove::Destination(fs::absolute(args.positional[0], ec));
+        if (!back) con.Line(std::format(L"Moving Android's data to {}", to.wstring()));
+        con.set_progress_enabled(!args.noProgress);
+        const auto progress = [&](const Core::Progress& p) {
+            if (p.total) con.Progress(p.phase, static_cast<double>(p.done) / static_cast<double>(p.total), std::format(L"{} / {}", FormatBytes(p.done), FormatBytes(p.total)));
+        };
+        auto r = Core::DataMove::Move(to, progress, {});
+        con.EndProgress();
+        if (!r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Format(back ? IDS_LOG_DATA_BACK_DONE : IDS_LOG_MOVE_DATA_DONE, r->folder.wstring()));
+        if (!r->leftover.empty()) con.Status(Level::Warning, r->leftover);
+        return kOk;
+    }
     if (args.command == L"backup" || args.command == L"restore") {
         const bool restore = args.command == L"restore";
         if (args.positional.size() != 1) {
@@ -1899,11 +1942,7 @@ int Run(int argc, wchar_t** argv) {
         default: con.Status(Level::Error, L"not an official WSA-Next release (no valid publisher signature)"); return kFailed;
         }
     }
-    if (args.command == L"stop") {
-        if (!IsElevated()) {
-            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
-            return kUnavailable;
-        }
+    if (args.command == L"stop") {  // a standard user too: Android is asked, the registry tells the end (#231)
         switch (Install::Stop()) {
         case Guest::VmStop::ShutDown: con.Status(Level::Success, Text::Get(IDS_STATUS_WSA_STOPPED)); return kOk;
         case Guest::VmStop::Terminated: con.Status(Level::Warning, Text::Get(IDS_STATUS_WSA_TERMINATED)); return kOk;

@@ -471,6 +471,7 @@
 19226=Nút Chạy giờ mở {}.
 19227=Nút Chạy khởi động Android như trước.
 19228={} không còn được cài đặt: nút Chạy khởi động Android như trước.
+19229=WSA-Next đang chạy với quyền của người dùng Windows tiêu chuẩn: Android và mọi thứ WSA-Next làm cho nó vẫn hoạt động như thường. Cài đặt, cập nhật, gỡ bỏ, sao lưu, di chuyển dữ liệu Android và bật Magisk hoặc KernelSU-Next cần quản trị viên (trong dấu nhắc lệnh của quản trị viên, WSA-Next.exe install --yes cũng cập nhật Android cho người dùng này).
 11047=Sao lưu dữ liệu Android…
 11048=Khôi phục dữ liệu Android…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
@@ -734,3 +735,26 @@
 11101=Chuột cho trò chơi chiếm con trỏ
 17105=Android có chuột riêng: trò chơi yêu cầu con trỏ sẽ nhận trực tiếp chuyển động và các nút của chuột. Giữ Alt trái để lấy lại con trỏ trong chốc lát.
 17106=Android lại không có chuột riêng: chuột Windows đến ứng dụng dưới dạng chạm.
+
+# Android data on another drive (D#235)
+11102=Di chuyển dữ liệu Android sang ổ đĩa khác…
+11103=Đưa dữ liệu Android về vị trí thông thường…
+15081=Chọn ổ đĩa hoặc thư mục cho dữ liệu Android
+15082=Di chuyển dữ liệu Android
+15083=Dữ liệu Android ({0}: ứng dụng, tài khoản, tệp) sẽ được chuyển từ {1} sang {2}.\n\nWSA dừng trong khi sao chép và khởi động lại sau đó nếu trước đó đang chạy. Một liên kết được giữ ở vị trí cũ, nên WSA, Windows và các bản sao lưu của WSA-Next vẫn tìm thấy dữ liệu như trước. Hãy giữ ổ đĩa đó luôn được kết nối: thiếu nó Android không khởi động được.
+15084=Di chuyển
+15085=Đưa dữ liệu Android về chỗ cũ
+15086=Dữ liệu Android ({0}) sẽ được đưa từ {1} về vị trí thông thường, {2}.\n\nWSA dừng trong khi sao chép và khởi động lại sau đó nếu trước đó đang chạy.
+15087=Đưa về
+17107=Đang di chuyển dữ liệu Android: WSA dừng trong khi sao chép.
+17108=Dữ liệu Android hiện ở {}; vị trí thông thường của nó dẫn tới đó.
+17109=Dữ liệu Android đang ở vị trí thông thường, {}.
+17110=Không thể xóa hết bản sao cũ trong {0}: {1}. Hãy tự xóa nó.
+18059=Chưa có dữ liệu Android để di chuyển: hãy khởi động Android một lần trước.
+18060={} không phải là thư mục trên ổ đĩa cục bộ NTFS hoặc ReFS, loại mà WSA cần cho các đĩa của Android.
+18061={} nằm trong dữ liệu Android hoặc dữ liệu của chính WSA: hãy chọn thư mục ở nơi khác.
+18062={} không trống: hãy chọn thư mục mới hoặc trống.
+18063=Dữ liệu Android ở {}, nhưng vị trí đó không có: hãy kết nối ổ đĩa đó trước.
+18064=Đang liên kết {0} với {1}
+18065=Bản sao {} không cùng kích thước với bản gốc.
+18066={0} đang được mở trong {1}: hãy đóng nó ở đó rồi thử lại.

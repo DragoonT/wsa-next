@@ -87,6 +87,11 @@ struct Session {
     bool captureFreed = false;     // the free cursor's key is held
     std::uint8_t captureButtons = 0;
     std::uint8_t captureHeldBefore = 0;  // buttons held when it began: their press went to WsaClient, so does their release
+    // Buttons Android had when the mouse stopped being its (the app let go, the free cursor's key):
+    // their press went to Android. Still held when the app takes the mouse back, they are Android's
+    // again; let go meanwhile, their release is nobody's. A game that lets go of the mouse for a
+    // moment every few seconds (#232) no longer drops the held fire button.
+    std::uint8_t releasedButtons = 0;
     int wheelRest = 0, hwheelRest = 0;  // parts of a notch (high-resolution wheels)
     Chord screenshotKey, muteKey;  // keymap/Shortcuts.h; the watch thread's own (the hook runs on it)
     unsigned shortcutHeld = 0;     // a shortcut's key, swallowed until its physical release
@@ -294,21 +299,57 @@ bool CaptureChanged(Session& s) {
         if (want == s.capturing) return false;
         if (!want && s.captureButtons && s.link) s.link->SendMouse({});  // no button stays held in Android
     }
+    const std::uint8_t had = s.captureButtons;
     s.capturing = want;
     s.captureButtons = 0;
     s.captureHeldBefore = 0;
-    if (want) {
+    if (!want) {
+        // Only while the same window stays in front: another window's presses are not Android's.
+        s.releasedButtons = s.frontWindow && s.frontWindow == GetForegroundWindow() ? had : 0;
+    } else {
+        // A button Android had before the app let go and still held (its release clears it from
+        // releasedButtons) is Android's again, pressed at once. Windows does not know it is down:
+        // the hook took its press, so GetAsyncKeyState says up.
+        s.captureButtons = s.releasedButtons;
         // An app may ask for the mouse when a button goes down (a click into the game): WsaClient
         // has that press as a finger, and only its release lifts it.
         constexpr std::pair<int, std::uint8_t> kButtons[] = {{VK_LBUTTON, Touch::kMouseLeft}, {VK_RBUTTON, Touch::kMouseRight},
                                                              {VK_MBUTTON, Touch::kMouseMiddle}, {VK_XBUTTON1, Touch::kMouseBack},
                                                              {VK_XBUTTON2, Touch::kMouseForward}};
         for (const auto& [key, bit] : kButtons) {
-            if (GetAsyncKeyState(key) & 0x8000) s.captureHeldBefore |= bit;
+            if (!(s.releasedButtons & bit) && (GetAsyncKeyState(key) & 0x8000)) s.captureHeldBefore |= bit;
+        }
+        s.releasedButtons = 0;
+        if (s.captureButtons) {
+            Touch::MouseReport report;
+            report.buttons = s.captureButtons;
+            const std::lock_guard guard(s.lock);
+            if (s.link) s.link->SendMouse(report);
         }
     }
     s.wheelRest = s.hwheelRest = 0;
     return true;
+}
+
+// Between two captures: the release of a button Android had is nobody's (Android was told when the
+// app let go, WsaClient never saw it go down), a new press is WsaClient's. True when taken.
+bool ReleasedButton(Session& s, WPARAM message, const MSLLHOOKSTRUCT& m) {
+    std::uint8_t bit = 0;
+    bool down = false;
+    switch (message) {
+    case WM_LBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_LBUTTONUP: bit = Touch::kMouseLeft; break;
+    case WM_RBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_RBUTTONUP: bit = Touch::kMouseRight; break;
+    case WM_MBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_MBUTTONUP: bit = Touch::kMouseMiddle; break;
+    case WM_XBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_XBUTTONUP: bit = HIWORD(m.mouseData) == XBUTTON2 ? Touch::kMouseForward : Touch::kMouseBack; break;
+    default: return false;
+    }
+    if (!(s.releasedButtons & bit)) return false;
+    s.releasedButtons = static_cast<std::uint8_t>(s.releasedButtons & ~bit);
+    return !down;
 }
 
 void UpdateCapture(Session& s) {
@@ -552,12 +593,22 @@ LRESULT CALLBACK OnKeyboard(int code, WPARAM message, LPARAM data) {
     return CallNextHookEx(nullptr, code, message, data);
 }
 
+// Injected input is not the user's: the cursor the host moves itself comes back injected. Debug
+// builds still take injected buttons and wheels, so that a test can press them with SendInput.
+#ifdef _DEBUG
+constexpr bool kTestButtons = true;
+#else
+constexpr bool kTestButtons = false;
+#endif
+
 LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
     const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
-    if (code != HC_ACTION || !g_session || (m->flags & LLMHF_INJECTED)) return CallNextHookEx(nullptr, code, message, data);
+    const bool injected = (m->flags & LLMHF_INJECTED) && !(kTestButtons && message != WM_MOUSEMOVE);
+    if (code != HC_ACTION || !g_session || injected) return CallNextHookEx(nullptr, code, message, data);
     Session& s = *g_session;
     if (s.frontWindow != GetForegroundWindow()) return CallNextHookEx(nullptr, code, message, data);
     if (s.capturing) return CaptureMouse(s, message, *m) ? 1 : CallNextHookEx(nullptr, code, message, data);
+    if (s.releasedButtons && ReleasedButton(s, message, *m)) return 1;
     if (message == WM_MOUSEMOVE) {
         bool changed = false;
         {
@@ -646,7 +697,8 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
 }
 
 // The keyboard is hooked while an Android app is in front (Ctrl+Shift+K opens the editor for
-// any), the mouse while its key map plays or is edited. Nothing is hooked otherwise.
+// any), the mouse while its key map plays or is edited, while the app has the mouse, and while a
+// button Android had is still held after the app let go. Nothing is hooked otherwise.
 void Hook(Session& s) {
     bool mapped = false;
     {
@@ -654,7 +706,7 @@ void Hook(Session& s) {
         mapped = s.mapper != nullptr;
     }
     const bool keyboard = !s.front.empty();
-    const bool mouse = keyboard && (mapped || EditingFront(s) || s.capturing);
+    const bool mouse = keyboard && (mapped || EditingFront(s) || s.capturing || s.releasedButtons);
     if (keyboard && !s.keyboard) {
         // Ctrl or Shift may have gone down before this window became foreground.
         for (const unsigned key : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU}) {
@@ -688,7 +740,10 @@ void Hook(Session& s) {
 void OnGame(Session& s, const std::optional<GameWindow>& game) {
     const bool arrived = game && game->package != s.front;  // not only moved or resized
     const bool switched = s.frontWindow != (game ? game->window : nullptr);
-    if (switched) BlockHeldPad(s);
+    if (switched) {
+        BlockHeldPad(s);
+        s.releasedButtons = 0;  // a press held over to another window is not Android's
+    }
     s.frontWindow = game ? game->window : nullptr;
     s.front = game ? game->package : std::wstring();
     {

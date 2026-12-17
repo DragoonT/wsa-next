@@ -11,6 +11,7 @@
 #include "host/Host.h"
 #include "host/LastWindow.h"
 #include "core/Backup.h"
+#include "core/DataMove.h"
 #include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Uninstall.h"
@@ -80,6 +81,8 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdBackup: BackupData(); break;
     case CmdRestore: RestoreData(); break;
     case CmdDiscardPrevious: DiscardPreviousData(); break;
+    case CmdMoveData: MoveData(false); break;
+    case CmdDataBack: MoveData(true); break;
     case CmdOpenSharedFolder: ShellExecuteW(m_hwnd, L"open", Install::SharedUserFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDeveloperMode: ToggleDeveloperMode(); break;
     case CmdMemoryDefault: SetVmMemory(0); break;
@@ -1020,6 +1023,77 @@ void MainWindow::DiscardPreviousData() {
     const std::wstring text = Text::Format(IDS_LOG_DISCARDED, FormatBytes(bytes));
     Log(Level::Success, text);
     SetStatus(Level::Success, text);
+    UpdateControls();
+}
+
+// Android's data to another drive, or back (core/DataMove.h): a question with the size and both
+// places, then WSA stops while it is copied, with the progress bar.
+void MainWindow::MoveData(bool back) {
+    const auto place = Core::DataMove::Current();
+    if (!place) return;
+    std::filesystem::path to;
+    if (!back) {
+        const auto chosen = PickFolder(m_hwnd, Text::Get(IDS_MOVE_DATA_PICK));
+        if (!chosen) return;
+        to = Core::DataMove::Destination(*chosen);
+    }
+    if (auto r = Core::DataMove::Check(to); !r) {  // a wrong folder, a full drive: said before the question
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring size = FormatBytes(Core::DataMove::Size(*place));
+    const bool confirmed = back ? Confirm(m_hwnd, Text::Get(IDS_DATA_BACK_HEADING),
+                                          Text::Format(IDS_DATA_BACK_TEXT, size, place->real.wstring(), place->cache.wstring()), Text::Get(IDS_DATA_BACK_OK))
+                                : Confirm(m_hwnd, Text::Get(IDS_MOVE_DATA_HEADING), Text::Format(IDS_MOVE_DATA_TEXT, size, place->real.wstring(), to.wstring()),
+                                          Text::Get(IDS_MOVE_DATA_OK));
+    if (!confirmed) return;
+    BeginWork();
+    Log(Level::Info, Text::Get(IDS_LOG_MOVE_DATA_START));
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd, to, back](std::stop_token stop) {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto result = Core::DataMove::Move(
+            to, [hwnd](const Core::Progress& p) { PostOwned(hwnd, WM_APP_PROGRESS, std::make_unique<Core::Progress>(p)); }, stop);
+        auto done = std::make_unique<DoneMessage>();
+        done->dataMove = true;
+        done->dataBack = back;
+        done->ok = result.has_value();
+        done->canceled = stop.stop_requested();
+        if (result) {
+            done->backupFolder = result->folder;
+            done->leftover = result->leftover;
+        } else {
+            done->error = result.error();
+        }
+        if (SUCCEEDED(com)) CoUninitialize();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnDataMoved(bool ok, bool canceled, bool back, const std::filesystem::path& folder, const std::wstring& error,
+                             const std::wstring& leftover) {
+    m_busy = false;
+    m_failed = !ok && !canceled;
+    m_finished = ok;
+    m_progress.permille = 1000;
+    StartAnimation();
+    SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
+    Level level = Level::Success;
+    std::wstring text;
+    if (!ok) {
+        level = canceled ? Level::Warning : Level::Error;
+        text = canceled ? Text::Get(IDS_CANCELED) : error;
+    } else {
+        text = Text::Format(back ? IDS_LOG_DATA_BACK_DONE : IDS_LOG_MOVE_DATA_DONE, folder.wstring());
+    }
+    Log(level, text);
+    if (!leftover.empty()) {
+        Log(Level::Warning, leftover);
+        level = Level::Warning;
+        text = leftover;
+    }
+    SetStatus(level, text);
     UpdateControls();
 }
 

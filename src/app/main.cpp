@@ -40,8 +40,9 @@ private:
     HRESULT m_hr;
 };
 
-// The GUI needs administrator rights (Program Files, developer mode, Windows features); the manifest
-// stays asInvoker so the command line can report a missing elevation instead of a UAC prompt in a script.
+// The GUI needs administrator rights to install (Program Files, developer mode, Windows features); the
+// manifest stays asInvoker so the command line can report a missing elevation instead of a UAC prompt
+// in a script.
 int RelaunchElevated() {
     const std::wstring self = WN::ModulePath();
     SHELLEXECUTEINFOW info{sizeof info};
@@ -102,7 +103,10 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
     if (argv && argc > 1) return WN::Cli::Run(argc, argv.get());
 
     WN::Text::UseSaved();  // Windows language unless the user picked one
-    if (!WN::IsElevated()) return RelaunchElevated();
+    // An administrator's window is elevated (UAC asks). A standard user's runs with that user's own
+    // rights (#231): another account's credentials would make it that account's window, with WSA and
+    // its settings set up for the wrong user. What needs an administrator is off in it.
+    if (!WN::IsElevated() && WN::CanElevate()) return RelaunchElevated();
 
     const ComApartment com;  // file dialogs, taskbar progress
     const INITCOMMONCONTROLSEX controls{sizeof controls, ICC_STANDARD_CLASSES};

@@ -18,6 +18,11 @@ namespace WN {
 // Auto-reset; created by the window (the only waiter). Signaling it without a window is a no-op.
 inline constexpr wchar_t kHostChangedEvent[] = L"Local\\WSA-Next.Host.Changed";
 
+// Mutex; held while Android's data moves (core/DataMove.h) and while the host deletes the copies of
+// verified APKs in it as WSA's VM ends: the host's open folder there would make the move's rename
+// fail. The host skips its cleanup while a move holds it (the move cleans them itself).
+inline constexpr wchar_t kDataMoveMutex[] = L"Local\\WSA-Next.DataMove";
+
 // Manual-reset; each long-running WSA-Next process (the background host, the window) creates the one
 // for its own process id, as "Local\" + this name. WSA-Next Setup sets it before Windows Installer
 // replaces or removes WSA-Next.exe (app/SetupActions.cpp): the host stops as on its Stop event, the

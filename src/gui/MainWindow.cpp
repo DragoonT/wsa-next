@@ -54,6 +54,7 @@ Result<bool> MainWindow::Create(int showCommand) {
     if (!m_hwnd) return Fail(ErrorText(L"CreateWindowExW", GetLastError()));
     RestorePlacement(showCommand);
     Log(Level::Info, Text::Format(IDS_LOG_STARTED, Config::kAppTitle, Config::kAppVersion));
+    if (!IsElevated()) Log(Level::Info, Text::Get(IDS_LOG_STANDARD_USER));  // a standard user's window (main.cpp)
     Refresh();  // Windows and the release are read after the window is visible
     return true;
 }
@@ -344,6 +345,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (done->stop) OnStopDone(*done->stop);
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
+        else if (done->dataMove) OnDataMoved(done->ok, done->canceled, done->dataBack, done->backupFolder, done->error, done->leftover);
         else if (done->magisk || done->kernelSu) OnRootModeDone(done->kernelSu, done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->refreshGooglePlay) {
             // Google's answer at the check-in: let in until a time (a short one without a registration),

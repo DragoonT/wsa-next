@@ -22,7 +22,8 @@ struct WsaVm {
     std::string name;
 };
 
-// The running WSA VM, if any (Host Compute Service; administrator).
+// The running WSA VM, if any: from the Host Compute Service (administrators, Hyper-V Administrators),
+// otherwise, for a standard user, from HCS's keys in the registry and WSA's memory process (#231).
 std::optional<WsaVm> FindWsaVm();
 
 // Raw summary of all compute systems from the Host Compute Service (diagnostics).
@@ -34,13 +35,16 @@ std::wstring ComputeSystemsJson();
 void Serve(std::uint32_t port, const char* peerName, const std::function<void(std::uintptr_t socket, std::stop_token)>& session,
            std::stop_token stop);
 
+// Runs `handler` once after each end of WSA's VM that Serve sees, on the thread of the first port
+// that saw it end. Set once, before the bridges start.
+void SetVmEndedHandler(std::function<void()> handler);
+
 // One connection to the guest's vsock `port` (a SOCKET; INVALID_SOCKET when `stop` is requested or
 // `limitMs` passes): waits for WSA's VM, looked for every few seconds, and for Android to listen
 // there, the attempts paced by the connect timeout. `start` runs once, to start Android: when the
 // VM is not running, or when it runs but nothing listens on `port` yet. WSA's "partially running"
 // mode keeps a VM started ahead with Android held early in its boot until an app opens, so in that
 // VM Android's services never come up by themselves. The caller has called WSAStartup.
-// Administrator.
 std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& start);
 
 // One connection attempt to vsock `port` of the VM `vm`, as Serve makes them: a SOCKET, or
@@ -50,6 +54,7 @@ std::uintptr_t ConnectOnce(const GUID& vm, std::uint32_t port);
 
 // Ends WSA's VM. `request` asks Android to shut down (without waiting for it); the end of the VM
 // is an HCS notification. A VM still running after `graceMs` is terminated (like a power cut).
+// A standard user, without HCS, learns the end from the registry and cannot terminate.
 enum class VmStop { NotRunning, ShutDown, Terminated, Failed };
 VmStop StopVm(const std::function<void()>& request, unsigned graceMs);
 

@@ -270,10 +270,7 @@ void RunSession(std::uintptr_t handle, Mode mode) {
 }  // namespace
 
 void RunBridge(std::stop_token stop, Mode mode) {
-    if (!IsElevated()) {
-        Bt::Log("elevate: administrator rights are required (Host Compute Service)");
-        return;
-    }
+    // A standard user's host serves Android too (Guest::FindWsaVm finds the VM without HCS, #231).
     const char* modeName = mode.magisk ? "Magisk" : mode.kernelSu ? "KernelSU-Next" : mode.cleanupOnly ? "turning off" : "none";
     Bt::Log("elevation bridge ready (vsock port 0x{:08X}, su for root apps {}, root mode {})", kBridgePort,
             mode.su && !mode.magisk && !mode.kernelSu ? "on" : "off", modeName);

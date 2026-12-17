@@ -10,6 +10,7 @@
 #include "bluetooth/Bridge.h"
 #include "bluetooth/Log.h"
 #include "core/Backup.h"
+#include "core/DataMove.h"
 #include "core/Release.h"
 #include "core/Update.h"
 #include "support/Signature.h"
@@ -27,6 +28,15 @@
 
 namespace WN::Ui {
 using namespace MainWindowDetail;
+
+namespace {
+// A standard Windows user's window (main.cpp, #231): what changes Program Files or the Windows
+// package for everyone needs an administrator and is off here.
+bool StandardUser() {
+    static const bool standard = !IsElevated();
+    return standard;
+}
+}  // namespace
 
 std::wstring MainWindow::SourceKey() const {
     const std::wstring key = Settings::Read(L"Source", L"github");
@@ -162,11 +172,11 @@ void MainWindow::StatusFromPlan() {
 bool MainWindow::Can(UINT command) const {
     const bool idle = !m_busy && !m_refreshing;
     switch (command) {
-    case CmdInstall: return idle && m_manifest && m_system && m_system->Supported() && !Core::Update::AppTooOld(*m_manifest);
-    case CmdUpdateApp: return idle && !m_appUpdate.empty();
+    case CmdInstall: return idle && !StandardUser() && m_manifest && m_system && m_system->Supported() && !Core::Update::AppTooOld(*m_manifest);
+    case CmdUpdateApp: return idle && !StandardUser() && !m_appUpdate.empty();  // Setup is downloaded into Program Files
     case CmdUpdateCheck: return Signature::OfficialFeatures();  // the background host looks
     case CmdCancel: return m_busy && !m_removing;
-    case CmdUninstall: return idle && m_system && Core::Removable(m_folder, *m_system);
+    case CmdUninstall: return idle && !StandardUser() && m_system && Core::Removable(m_folder, *m_system);
     case CmdBtStart: return !m_removing && m_btAdapter && !m_btRunning && Signature::OfficialFeatures();
     case CmdBtStop: return m_btRunning;
     case CmdBtToggle: return !m_removing && m_btAdapter != 0 && Signature::OfficialFeatures();
@@ -190,17 +200,25 @@ bool MainWindow::Can(UINT command) const {
     // Magisk and KernelSU-Next bring their own su: the link to 0 stays off while one of them is on.
     case CmdElevationSu:
         return !m_removing && Signature::OfficialFeatures() && Host::ElevationEnabled() && !Host::MagiskEnabled() && !Host::KernelSuEnabled();
-    case CmdElevationMagisk: return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled();
+    // Turning Magisk or KernelSU-Next on downloads its APK into Program Files (core/ApkStore.h): an
+    // administrator's; off works for everyone.
+    case CmdElevationMagisk: return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled() && (Host::MagiskEnabled() || !StandardUser());
     // Only with an installed release that has KernelSU-Next's module (its manifest names it); off works always.
     case CmdElevationKernelSu:
         return !m_busy && Signature::OfficialFeatures() && Host::ElevationEnabled() &&
-               (Host::KernelSuEnabled() || (m_system && m_system->kernelsu));
+               (Host::KernelSuEnabled() || (!StandardUser() && m_system && m_system->kernelsu));
     case CmdShareFolders: return !m_busy && m_system && m_system->package;  // WSA's own option: any build
     case CmdScreenLock: return m_system && m_system->package;  // Android's own setting: any build
     case CmdInstallApk: return !m_busy && m_system && m_system->package;
     case CmdBackup:
-    case CmdRestore: return !m_busy && m_system && m_system->package;
-    case CmdDiscardPrevious: return !m_busy && Core::Backup::PreviousBytes() > 0;
+    case CmdRestore: return !m_busy && !StandardUser() && m_system && m_system->package;
+    case CmdDiscardPrevious: return !m_busy && !StandardUser() && Core::Backup::PreviousBytes() > 0;
+    case CmdMoveData:
+    case CmdDataBack: {
+        if (m_busy || StandardUser() || !m_system || !m_system->package) return false;
+        const auto place = Core::DataMove::Current();
+        return place && place->reachable && (command == CmdMoveData || place->moved);
+    }
     case CmdOpenSharedFolder: return m_system && m_system->package && Install::UserFolderSharing();
     case CmdDeveloperMode: return !m_busy && m_system && m_system->package;
     case CmdCopyAdb: return m_system && m_system->package && Install::DeveloperMode();

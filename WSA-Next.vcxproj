@@ -164,6 +164,7 @@
     <ClCompile Include="src\gui\Accessibility.cpp" />
     <ClCompile Include="src\gui\Tooltip.cpp" />
     <ClCompile Include="src\core\Backup.cpp" />
+    <ClCompile Include="src\core\DataMove.cpp" />
     <ClCompile Include="src\apk\Zip.cpp" />
     <ClCompile Include="src\apk\AppManifest.cpp" />
     <ClCompile Include="src\apk\BinaryXml.cpp" />
@@ -293,6 +294,7 @@
     <ClInclude Include="src\gui\Accessibility.h" />
     <ClInclude Include="src\gui\Tooltip.h" />
     <ClInclude Include="src\core\Backup.h" />
+    <ClInclude Include="src\core\DataMove.h" />
     <ClInclude Include="src\apk\Zip.h" />
     <ClInclude Include="src\apk\AppManifest.h" />
     <ClInclude Include="src\apk\BinaryXml.h" />

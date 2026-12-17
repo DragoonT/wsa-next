@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "core/Uninstall.h"
+#include "core/DataMove.h"
 #include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Release.h"
@@ -236,6 +237,11 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
         info(Text::Get(IDS_LOG_SHUTDOWN));
         (void)Install::Stop();
         Install::ReleaseFolder(folder);
+        // Android's data moved to another drive (core/DataMove.h) goes with the rest: removing the
+        // package takes LocalCache's own folder, not where its link leads.
+        if (everything) {
+            if (auto r = DataMove::RemoveMoved(); !r) warn(r.error());
+        }
         if (auto r = Install::Unregister(*package, !everything); !r) return Fail(r.error());
         if (everything) {
             log(Level::Success, Text::Get(IDS_LOG_UNREGISTERED_ALL));

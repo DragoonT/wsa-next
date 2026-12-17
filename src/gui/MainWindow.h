@@ -139,6 +139,8 @@ private:
     void RestoreData();             // File > Restore Android data
     void DiscardPreviousData();     // File > Delete the data replaced by the last restore
     void OnBackupDone(bool ok, bool canceled, bool restore, const std::filesystem::path& folder, const std::wstring& error);
+    void MoveData(bool back);       // File > Move Android data to another drive / back to its usual place
+    void OnDataMoved(bool ok, bool canceled, bool back, const std::filesystem::path& folder, const std::wstring& error, const std::wstring& leftover);
     void OnSetupDone(bool ok, bool canceled, const std::wstring& error);
     [[nodiscard]] bool ShowsGooglePlay() const;  // the "This PC" card has the Google Play row
     void SetSource(const std::wstring& key);

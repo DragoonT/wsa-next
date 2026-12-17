@@ -9,6 +9,15 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.4.9 (2026-12-17)
+
+With Android `15.0.20261217`.
+
+- **Android data on another drive** - discussion #235, asked for by @jklhjc. **File › Move Android data to another drive**, or `data-folder <folder>` on the command line, moves Android's data to a folder of your choice on any local NTFS or ReFS drive: the whole `LocalCache` with apps, accounts and files. A junction stays in its usual place, so WSA, Windows and WSA-Next's backups find the data as before. WSA stops while it is copied and starts again afterwards if it was running; on the same drive it is a rename and takes seconds. The disks keep their sparse layout, so a 40 GB `userdata` takes on the new drive what it took on the old one. While the disks are copied, a WSA started by an Android app cannot write to them, and a failed move puts everything back as it was. **File › Move Android data back to its usual place**, or `data-folder default`, undoes it, and `status` shows where the data is. Uninstalling without keeping the data with `uninstall --all` takes the moved folder too. Keep that drive connected: Android does not start without it. It is a junction rather than a hard link, because Windows hard links work only for files on one volume.
+- **WSA's leftover copies of verified APKs are deleted** - found while looking into #235. `LocalCache\SharedTemp\quarantine` is Microsoft's own WSA folder for checking APKs before they are installed: when Android verifies an app it installs from Google Play or with Android's package installer, WSA copies each APK there for its check. The `qua*.tmp` files in it are those copies, not viruses or malware. WSA deletes the copy of an app in one APK, but leaves every copy of an app split into several APKs, which is nearly every app from Google Play: on a test PC that was 1,847 files and 10.6 GB in two weeks. The background host deletes them when it starts and each time WSA's VM ends.
+- **Mouse buttons held through a capture** - #232, reported by @rbmagalhaes2. A game that let the mouse go and took it again while you held a button lost the button: Android saw it released. Counter Flame does that every three seconds. The held buttons go back to the game as held now. With Android `15.0.20261217` the game also no longer lets the mouse go at all.
+- **WSA-Next for standard and domain users** - #231, asked for by @JohnnyLove007. A Windows account without administrator rights can use WSA-Next and Android: the window opens without a UAC prompt, and `stop` and the Bluetooth, Windows Hello, NFC and root bridges work. Such a user finds the VM without the Host Compute Service, which answers only administrators, from its keys in the registry and WSA's memory process. Installing, updating, removing, backups, moving Android's data and turning on Magisk or KernelSU-Next still need an administrator; the window greys them out and says so. An administrator who runs `install --yes` while another user's WSA runs is told to wait, and the install stays registered to the user it was made for.
+
 ### 0.4.8 (2026-12-16)
 
 With Android `15.0.20261216.2`.
@@ -195,6 +204,12 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261217 (2026-12-17)
+
+With WSA-Next `0.4.9`. Needs WSA-Next `0.4.1` or newer; the mouse needs WSA-Next `0.4.8`. The ARM64 preview gets the same change under the same number.
+
+- **A captured mouse is still a mouse** - #232. While an app has pointer capture, Android's `CursorInputMapper` gave the mouse only `SOURCE_MOUSE_RELATIVE`, so a game that counts mice with `InputDevice.supportsSource(SOURCE_MOUSE)` found none. Counter Flame does that: it switched to touch controls after three seconds and let the mouse go, then took it again a moment later, over and over. The mouse keeps `SOURCE_MOUSE | SOURCE_MOUSE_RELATIVE` now, from AOSP patch `frameworks/native/0010`; Android's pointer handling already counts both as a mouse. Tested live: the capture held for minutes, and the camera followed.
 
 ### 15.0.20261216.2 (2026-12-16)
 

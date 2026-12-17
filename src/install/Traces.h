@@ -11,6 +11,7 @@
 // RemoveAndroidAppTraces takes only those of one app that Android no longer has.
 #pragma once
 #include "support/Common.h"
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -30,6 +31,19 @@ TraceReport RemoveTraces(const std::filesystem::path& folder, const LogFn& log);
 
 // %LOCALAPPDATA%\Packages\<family>: the Android data disk (apps, accounts, files) and WSA's state.
 std::filesystem::path PackageDataFolder();
+
+// WSA's copies of the APKs it verified. At an app install or update that Android verifies (Google
+// Play's, Android's package installer), Microsoft's UserApp copies each APK of it to
+// LocalCache\SharedTemp\quarantine ("qua*.tmp") for WsaClient to check. WsaClient deletes the copy
+// of an app in one APK, but leaves every copy of an app in several (split APKs, nearly all apps from
+// Google Play): 79 files for one app, 1847 files and 10.6 GB in two weeks on a test PC (D#235).
+// Deletes the ones made before `before` (FILETIME units), a time when WSA's VM did not run, so that
+// no check can still read them; one in use stays. Returns how many went and their size.
+struct ApkCopies {
+    unsigned files = 0;
+    std::uint64_t bytes = 0;
+};
+ApkCopies RemoveVerifiedApkCopies(std::uint64_t before);
 
 // Android's own apps that WsaClient leaves out of the Android apps it lists, and WSA-Next puts in
 // the Start menu: Settings, and Files, Android's file manager (D#103).

@@ -471,6 +471,7 @@
 19226=Tombol Jalankan sekarang membuka {}.
 19227=Tombol Jalankan memulai Android seperti sebelumnya.
 19228={} tidak terpasang lagi: tombol Jalankan memulai Android seperti sebelumnya.
+19229=WSA-Next berjalan dengan hak pengguna Windows standar: Android dan semua yang dilakukan WSA-Next untuknya berfungsi seperti biasa. Memasang, memperbarui, menghapus, pencadangan, memindahkan data Android, dan menyalakan Magisk atau KernelSU-Next memerlukan administrator (di prompt perintah administrator, WSA-Next.exe install --yes juga memperbarui Android untuk pengguna ini).
 11047=Cadangkan data Android…
 11048=Pulihkan data Android…
 15041=Pilih tempat cadangan data Android
@@ -734,3 +735,26 @@
 11101=Mouse untuk game yang menangkap kursor
 17105=Android punya mouse sendiri: game yang meminta kursor menerima gerakan dan tombol mouse secara langsung. Tahan Alt kiri untuk mendapatkan kursor kembali sejenak.
 17106=Android tidak punya mouse sendiri lagi: mouse Windows sampai ke aplikasi sebagai sentuhan.
+
+# Android data on another drive (D#235)
+11102=Pindahkan data Android ke drive lain…
+11103=Pindahkan data Android kembali ke tempat biasanya…
+15081=Pilih drive atau folder untuk data Android
+15082=Pindahkan data Android
+15083=Data Android ({0}: aplikasi, akun, file) akan dipindahkan dari {1} ke {2}.\n\nWSA berhenti selama penyalinan dan berjalan lagi sesudahnya jika sebelumnya berjalan. Sebuah tautan tetap ada di tempat lama, sehingga WSA, Windows, dan cadangan WSA-Next menemukan data seperti sebelumnya. Biarkan drive itu tetap terhubung: tanpanya Android tidak bisa dimulai.
+15084=Pindahkan
+15085=Pindahkan data Android kembali
+15086=Data Android ({0}) akan kembali dari {1} ke tempat biasanya, {2}.\n\nWSA berhenti selama penyalinan dan berjalan lagi sesudahnya jika sebelumnya berjalan.
+15087=Pindahkan kembali
+17107=Memindahkan data Android: WSA berhenti selama penyalinan.
+17108=Data Android kini ada di {}; tempat biasanya mengarah ke sana.
+17109=Data Android ada di tempat biasanya, {}.
+17110=Salinan lama di {0} tidak dapat dihapus sepenuhnya: {1}. Hapus sendiri.
+18059=Belum ada data Android untuk dipindahkan: jalankan Android sekali terlebih dahulu.
+18060={} bukan folder di drive lokal NTFS atau ReFS, yang diperlukan WSA untuk disk Android.
+18061={} berada di dalam data Android atau data WSA sendiri: pilih folder di tempat lain.
+18062={} tidak kosong: pilih folder baru atau kosong.
+18063=Data Android ada di {}, tetapi tempat itu tidak ada: hubungkan drive itu terlebih dahulu.
+18064=Menautkan {0} ke {1}
+18065=Ukuran salinan {} tidak sama dengan aslinya.
+18066={0} sedang terbuka di {1}: tutup di sana lalu coba lagi.

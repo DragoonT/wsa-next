@@ -209,6 +209,22 @@ void NotifyFileTypes(const std::filesystem::path& exe) {
     Settings::WriteDword(kNotified, stamp);
 }
 
+// WSA's copies of the APKs it verified (Install::RemoveVerifiedApkCopies), while its VM does not run:
+// those made before now.
+void RemoveVerifiedApkCopies() {
+    // Not while Android's data moves (kDataMoveMutex): the move deletes them itself.
+    const KernelHandle moving(CreateMutexW(nullptr, FALSE, kDataMoveMutex));
+    if (moving && WaitForSingleObject(moving.get(), 0) == WAIT_TIMEOUT) return;
+    const ScopeExit release([&moving] {
+        if (moving) ReleaseMutex(moving.get());
+    });
+    FILETIME now{};
+    GetSystemTimeAsFileTime(&now);
+    const auto removed = Install::RemoveVerifiedApkCopies((static_cast<std::uint64_t>(now.dwHighDateTime) << 32) | now.dwLowDateTime);
+    if (removed.files)
+        Bt::Log("host: removed {} copies of verified APKs that WSA left behind ({} MB)", removed.files, (removed.bytes + (1u << 19)) >> 20);
+}
+
 }  // namespace
 
 int RunBackground() {
@@ -264,6 +280,9 @@ int RunBackground() {
         return 3;
     }
     Bt::Log("host: started");
+    // WSA's copies of verified APKs go when its VM is not running: now, and after each end of it.
+    if (!Guest::FindWsaVm()) RemoveVerifiedApkCopies();
+    Guest::SetVmEndedHandler([] { RemoveVerifiedApkCopies(); });
 
     // The bridges serve an official WSA-Next release only, as published: the WSA package's folder
     // must hold the publisher-signed manifest and every Android disk with the digest listed in it.

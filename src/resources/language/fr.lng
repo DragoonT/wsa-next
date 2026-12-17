@@ -471,6 +471,7 @@
 19226=Le bouton Lancer ouvre maintenant {}.
 19227=Le bouton Lancer démarre Android comme avant.
 19228={} n'est plus installée : le bouton Lancer démarre Android comme avant.
+19229=WSA-Next s’exécute avec les droits d’un utilisateur Windows standard : Android et tout ce que WSA-Next fait pour lui fonctionnent comme d’habitude. L’installation, les mises à jour, la suppression, les sauvegardes, le déplacement des données Android et l’activation de Magisk ou KernelSU-Next demandent un administrateur (dans une invite de commandes d’administrateur, WSA-Next.exe install --yes met aussi à jour Android pour cet utilisateur).
 11047=Sauvegarder les données Android…
 11048=Restaurer les données Android…
 15041=Choisissez où enregistrer la sauvegarde des données Android
@@ -734,3 +735,26 @@
 11101=Souris pour les jeux qui capturent le curseur
 17105=Android a sa propre souris : un jeu qui demande le curseur reçoit directement les mouvements et les boutons de la souris. Maintenez Alt gauche pour récupérer le curseur un instant.
 17106=Android n’a plus de souris à lui : la souris de Windows arrive aux applis sous forme de touchers.
+
+# Android data on another drive (D#235)
+11102=Déplacer les données Android vers un autre lecteur…
+11103=Ramener les données Android à leur emplacement habituel…
+15081=Choisissez un lecteur ou un dossier pour les données Android
+15082=Déplacer les données Android
+15083=Les données Android ({0} : applications, comptes, fichiers) vont être déplacées de {1} vers {2}.\n\nWSA s’arrête pendant la copie et redémarre ensuite s’il était en cours d’exécution. Un lien reste à l’ancien emplacement, de sorte que WSA, Windows et les sauvegardes de WSA-Next trouvent les données comme avant. Gardez ce lecteur branché : sans lui, Android ne démarre pas.
+15084=Déplacer
+15085=Ramener les données Android
+15086=Les données Android ({0}) vont revenir de {1} à leur emplacement habituel, {2}.\n\nWSA s’arrête pendant la copie et redémarre ensuite s’il était en cours d’exécution.
+15087=Ramener
+17107=Déplacement des données Android : WSA s’arrête pendant la copie.
+17108=Les données Android sont maintenant dans {} ; leur emplacement habituel y mène.
+17109=Les données Android sont à leur emplacement habituel, {}.
+17110=L’ancienne copie dans {0} n’a pas pu être entièrement supprimée : {1}. Supprimez-la vous-même.
+18059=Il n’y a pas encore de données Android à déplacer : démarrez d’abord Android une fois.
+18060={} n’est pas un dossier sur un lecteur local NTFS ou ReFS, ce dont WSA a besoin pour les disques d’Android.
+18061={} se trouve dans les données Android ou dans les données de WSA lui-même : choisissez un dossier ailleurs.
+18062={} n’est pas vide : choisissez un dossier nouveau ou vide.
+18063=Les données Android sont dans {}, qui est introuvable : branchez d’abord ce lecteur.
+18064=Liaison de {0} à {1}
+18065=La copie {} n’a pas la même taille que l’original.
+18066={0} est ouvert dans {1} : fermez-le et réessayez.

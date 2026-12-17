@@ -354,10 +354,8 @@ void RunSession(std::uintptr_t handle, std::stop_token) {
 }  // namespace
 
 BridgeResult RunBridge(std::stop_token stop) {
-    if (!IsElevated()) {
-        Bt::Log("hello: administrator rights are required (Host Compute Service)");
-        return BridgeResult::NotElevated;
-    }
+    // A standard user's host serves Android too (Guest::FindWsaVm finds the VM without HCS, #231);
+    // Windows Hello then asks in the host itself (WindowsHello.cpp).
     const KernelHandle guard(CreateMutexW(nullptr, FALSE, L"Local\\WSA-Next.HelloBridge"));
     const DWORD error = GetLastError();
     if (!guard) {

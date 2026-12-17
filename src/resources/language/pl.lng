@@ -471,6 +471,7 @@
 19226=Przycisk Uruchom otwiera teraz: {}
 19227=Przycisk Uruchom znów uruchamia Androida jak dawniej.
 19228=Aplikacji {} już nie ma, więc przycisk Uruchom uruchamia Androida jak dawniej.
+19229=WSA-Next działa z uprawnieniami zwykłego użytkownika Windows: Android i wszystko, co WSA-Next dla niego robi, działa normalnie. Instalacja, aktualizacje, usuwanie, kopie zapasowe, przenoszenie danych Androida i włączanie Magiska lub KernelSU-Next wymagają administratora (w wierszu poleceń administratora WSA-Next.exe install --yes aktualizuje Androida także dla tego użytkownika).
 11047=Kopia zapasowa danych Androida…
 11048=Przywróć dane Androida…
 15041=Wybierz, gdzie zapisać kopię danych Androida
@@ -734,3 +735,26 @@
 11101=Mysz dla gier, które przechwytują kursor
 17105=Android ma własną mysz: gra, która prosi o kursor, dostaje ruch i przyciski myszy bezpośrednio. Przytrzymaj lewy Alt, aby na chwilę odzyskać kursor.
 17106=Android znów nie ma własnej myszy: mysz Windows trafia do aplikacji jako dotyk.
+
+# Android data on another drive (D#235)
+11102=Przenieś dane Androida na inny dysk…
+11103=Przenieś dane Androida z powrotem na zwykłe miejsce…
+15081=Wybierz dysk albo folder na dane Androida
+15082=Przenoszenie danych Androida
+15083=Dane Androida ({0}: aplikacje, konta, pliki) zostaną przeniesione z {1} do {2}.\n\nNa czas kopiowania WSA zostanie zatrzymany, a potem znów uruchomiony, jeśli działał. W starym miejscu zostanie dowiązanie, więc WSA, Windows i kopie zapasowe WSA-Next znajdą dane tak jak dotąd. Nie odłączaj tego dysku: bez niego Android się nie uruchomi.
+15084=Przenieś
+15085=Przenoszenie danych Androida z powrotem
+15086=Dane Androida ({0}) wrócą z {1} na zwykłe miejsce, {2}.\n\nNa czas kopiowania WSA zostanie zatrzymany, a potem znów uruchomiony, jeśli działał.
+15087=Przenieś z powrotem
+17107=Przenoszenie danych Androida: na czas kopiowania WSA zostanie zatrzymany.
+17108=Dane Androida są teraz w {}; ich zwykłe miejsce do nich prowadzi.
+17109=Dane Androida są na swoim zwykłym miejscu, {}.
+17110=Nie udało się całkiem usunąć starej kopii w {0}: {1}. Usuń ją samodzielnie.
+18059=Nie ma jeszcze danych Androida do przeniesienia: najpierw uruchom Androida.
+18060={} nie jest folderem na lokalnym dysku NTFS ani ReFS, a takiego WSA potrzebuje na dyski Androida.
+18061={} leży w danych Androida albo w danych samego WSA: wybierz folder gdzie indziej.
+18062={} nie jest pusty: wybierz nowy albo pusty folder.
+18063=Dane Androida są w {}, a tego miejsca nie ma: najpierw podłącz ten dysk.
+18064=Łączenie {0} z {1}
+18065=Kopia {} ma inny rozmiar niż oryginał.
+18066={0} jest otwarty w {1}: zamknij go tam i spróbuj ponownie.

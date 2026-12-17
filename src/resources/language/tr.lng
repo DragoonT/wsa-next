@@ -471,6 +471,7 @@
 19226=Başlat düğmesi artık {} uygulamasını açıyor.
 19227=Başlat düğmesi Android'i eskisi gibi başlatıyor.
 19228={} artık yüklü değil: Başlat düğmesi Android'i eskisi gibi başlatıyor.
+19229=WSA-Next standart bir Windows kullanıcısının haklarıyla çalışıyor: Android ve WSA-Next'in onun için yaptığı her şey her zamanki gibi çalışır. Yükleme, güncelleme, kaldırma, yedekler, Android verilerini taşıma ve Magisk ya da KernelSU-Next'i açma yönetici gerektirir (yönetici komut isteminde WSA-Next.exe install --yes bu kullanıcının Android'ini de günceller).
 11047=Android verilerini yedekle…
 11048=Android verilerini geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
@@ -734,3 +735,26 @@
 11101=İmleci yakalayan oyunlar için fare
 17105=Android'in kendi faresi var: imleci isteyen bir oyun farenin hareketini ve düğmelerini doğrudan alır. İmleci kısa süreliğine geri almak için sol Alt'ı basılı tutun.
 17106=Android'in artık kendi faresi yok: Windows faresi uygulamalara dokunma olarak ulaşır.
+
+# Android data on another drive (D#235)
+11102=Android verilerini başka bir sürücüye taşı…
+11103=Android verilerini olağan yerine geri taşı…
+15081=Android verileri için bir sürücü veya klasör seçin
+15082=Android verilerini taşı
+15083=Android verileri ({0}: uygulamalar, hesaplar, dosyalar) {1} konumundan {2} konumuna taşınacak.\n\nKopyalama sırasında WSA durur, çalışıyorduysa ardından yeniden başlar. Eski yerde bir bağlantı kalır, böylece WSA, Windows ve WSA-Next yedekleri verileri eskisi gibi bulur. Bu sürücüyü bağlı tutun: o olmadan Android başlamaz.
+15084=Taşı
+15085=Android verilerini geri taşı
+15086=Android verileri ({0}) {1} konumundan olağan yerine, {2} konumuna geri dönecek.\n\nKopyalama sırasında WSA durur, çalışıyorduysa ardından yeniden başlar.
+15087=Geri taşı
+17107=Android verileri taşınıyor: kopyalama sırasında WSA durur.
+17108=Android verileri artık {} konumunda; olağan yeri oraya yönlendiriyor.
+17109=Android verileri olağan yerinde: {}.
+17110={0} içindeki eski kopya tamamen silinemedi: {1}. Kendiniz silin.
+18059=Henüz taşınacak Android verisi yok: önce Android’i bir kez başlatın.
+18060={} yerel bir NTFS veya ReFS sürücüsünde bir klasör değil; WSA, Android diskleri için buna ihtiyaç duyar.
+18061={} Android verilerinin veya WSA’nın kendi verilerinin içinde: başka bir yerde klasör seçin.
+18062={} boş değil: yeni veya boş bir klasör seçin.
+18063=Android verileri {} konumunda, ancak orası yok: önce o sürücüyü bağlayın.
+18064={0} konumunu {1} konumuna bağlama
+18065={} kopyasının boyutu orijinalden farklı.
+18066={0}, {1} içinde açık: orada kapatıp yeniden deneyin.

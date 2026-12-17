@@ -353,7 +353,7 @@ Result<std::vector<Reader>> ListReaders() {
 }
 
 void RunBridge(std::stop_token stop, const std::wstring& reader) {
-    if (!IsElevated()) return;  // Host Compute Service
+    // A standard user's host serves Android too (Guest::FindWsaVm finds the VM without HCS, #231).
     Guest::Serve(kBridgePort, "Android NFC HAL", [&](auto socket, auto token) {
         Session(static_cast<SOCKET>(socket), token, reader);
     }, stop);

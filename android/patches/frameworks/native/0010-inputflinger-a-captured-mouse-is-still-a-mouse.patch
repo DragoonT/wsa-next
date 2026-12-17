@@ -1,0 +1,28 @@
+inputflinger: a captured mouse is still a mouse.
+
+While an app has pointer capture, CursorInputMapper switches the mouse to MOUSE_RELATIVE and the
+device stops reporting SOURCE_MOUSE. Counter Flame (#232) counts mice with
+InputDevice.supportsSource(SOURCE_MOUSE): the mouse it has just captured counts as none, its
+keyboard-and-mouse mode drops after a three-second grace, it lets the mouse go, sees the mouse
+again and captures it again, so every 3.1 seconds the cursor blinks and a held button is lost.
+The device now reports MOUSE next to MOUSE_RELATIVE while captured. Captured events keep the
+MOUSE_RELATIVE source, and PointerChoreographer already counts both as a mouse.
+
+diff --git a/services/inputflinger/reader/mapper/CursorInputMapper.cpp b/services/inputflinger/reader/mapper/CursorInputMapper.cpp
+index b33659c..c60d86c 100644
+--- a/services/inputflinger/reader/mapper/CursorInputMapper.cpp
++++ b/services/inputflinger/reader/mapper/CursorInputMapper.cpp
+@@ -78,6 +78,13 @@ CursorInputMapper::CursorInputMapper(InputDeviceContext& deviceContext,
+         mLastEventTime(std::numeric_limits<nsecs_t>::min()) {}
+ 
+ uint32_t CursorInputMapper::getSources() const {
++    // WSA-Next: a mouse an app has captured is still a mouse. Its events come as MOUSE_RELATIVE,
++    // but the device keeps MOUSE among its sources: games that count mice through
++    // InputDevice.supportsSource(SOURCE_MOUSE) (Counter Flame, #232) otherwise lose the mouse the
++    // moment they capture it, give it back and capture it again, every few seconds.
++    if (mSource == AINPUT_SOURCE_MOUSE_RELATIVE) {
++        return AINPUT_SOURCE_MOUSE | AINPUT_SOURCE_MOUSE_RELATIVE;
++    }
+     return mSource;
+ }
+ 

@@ -34,6 +34,8 @@ void MainWindow::BuildMenus() {
     item(file, CmdBackup, IDS_MI_BACKUP);
     item(file, CmdRestore, IDS_MI_RESTORE);
     item(file, CmdDiscardPrevious, IDS_MI_DISCARD_PREVIOUS);
+    item(file, CmdMoveData, IDS_MI_MOVE_DATA);
+    item(file, CmdDataBack, IDS_MI_DATA_BACK);
     m.AddSeparator(file);
     item(file, CmdUninstall, IDS_MI_UNINSTALL);
     m.AddSeparator(file);

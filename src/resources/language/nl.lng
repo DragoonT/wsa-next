@@ -471,6 +471,7 @@
 19226=De knop Starten opent nu {}.
 19227=De knop Starten start Android weer zoals vroeger.
 19228={} is niet meer geïnstalleerd: de knop Starten start Android zoals vroeger.
+19229=WSA-Next draait met de rechten van een standaardgebruiker van Windows: Android en alles wat WSA-Next ervoor doet werkt zoals gewoonlijk. Installeren, bijwerken, verwijderen, back-ups, Android-gegevens verplaatsen en Magisk of KernelSU-Next inschakelen vereisen een beheerder (in een opdrachtprompt als beheerder werkt WSA-Next.exe install --yes Android ook voor deze gebruiker bij).
 11047=Back-up van Android-gegevens…
 11048=Android-gegevens terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
@@ -734,3 +735,26 @@
 11101=Muis voor games die de cursor vangen
 17105=Android heeft een eigen muis: een game die om de cursor vraagt, krijgt de beweging en knoppen van de muis rechtstreeks. Houd linker-Alt ingedrukt om de cursor even terug te krijgen.
 17106=Android heeft weer geen eigen muis: de Windows-muis bereikt apps als aanraking.
+
+# Android data on another drive (D#235)
+11102=Android-gegevens naar een ander station verplaatsen…
+11103=Android-gegevens terugverplaatsen naar hun gewone plek…
+15081=Kies een station of map voor de Android-gegevens
+15082=Android-gegevens verplaatsen
+15083=De Android-gegevens ({0}: apps, accounts, bestanden) worden van {1} naar {2} verplaatst.\n\nWSA stopt tijdens het kopiëren en start daarna opnieuw als het actief was. Op de oude plek blijft een koppeling, zodat WSA, Windows en de back-ups van WSA-Next de gegevens vinden zoals voorheen. Houd dat station aangesloten: zonder start Android niet.
+15084=Verplaatsen
+15085=Android-gegevens terugverplaatsen
+15086=De Android-gegevens ({0}) gaan van {1} terug naar hun gewone plek, {2}.\n\nWSA stopt tijdens het kopiëren en start daarna opnieuw als het actief was.
+15087=Terugverplaatsen
+17107=Android-gegevens verplaatsen: WSA stopt tijdens het kopiëren.
+17108=De Android-gegevens staan nu in {}; hun gewone plek verwijst ernaar.
+17109=De Android-gegevens staan op hun gewone plek, {}.
+17110=De oude kopie in {0} kon niet volledig worden verwijderd: {1}. Verwijder die zelf.
+18059=Er zijn nog geen Android-gegevens om te verplaatsen: start Android eerst één keer.
+18060={} is geen map op een lokaal NTFS- of ReFS-station, en dat heeft WSA nodig voor de schijven van Android.
+18061={} ligt in de Android-gegevens of in de gegevens van WSA zelf: kies elders een map.
+18062={} is niet leeg: kies een nieuwe of lege map.
+18063=De Android-gegevens staan in {}, maar dat is er niet: sluit eerst dat station aan.
+18064={0} koppelen aan {1}
+18065=De kopie {} heeft niet dezelfde grootte als het origineel.
+18066={0} is geopend in {1}: sluit het daar en probeer het opnieuw.

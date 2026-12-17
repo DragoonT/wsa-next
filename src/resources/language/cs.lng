@@ -471,6 +471,7 @@
 19226=Tlačítko Spustit teď otevírá {}.
 19227=Tlačítko Spustit spouští Android jako dřív.
 19228={} už není nainstalovaná: tlačítko Spustit spouští Android jako dřív.
+19229=WSA-Next běží s oprávněními běžného uživatele Windows: Android a vše, co pro něj WSA-Next dělá, funguje jako obvykle. Instalace, aktualizace, odebrání, zálohy, přesun dat Androidu a zapnutí Magisku nebo KernelSU-Next vyžadují správce (v příkazovém řádku správce WSA-Next.exe install --yes aktualizuje Android i pro tohoto uživatele).
 11047=Zálohovat data Androidu…
 11048=Obnovit data Androidu…
 15041=Vyberte, kam se uloží záloha dat Androidu
@@ -734,3 +735,26 @@
 11101=Myš pro hry, které zachytávají kurzor
 17105=Android má vlastní myš: hra, která požádá o kurzor, dostává pohyb a tlačítka myši přímo. Podržením levého Altu kurzor na chvíli získáte zpět.
 17106=Android už nemá vlastní myš: myš Windows se k aplikacím dostává jako dotyk.
+
+# Android data on another drive (D#235)
+11102=Přesunout data Androidu na jiný disk…
+11103=Přesunout data Androidu zpět na obvyklé místo…
+15081=Vyberte disk nebo složku pro data Androidu
+15082=Přesun dat Androidu
+15083=Data Androidu ({0}: aplikace, účty, soubory) se přesunou z {1} do {2}.\n\nBěhem kopírování se WSA zastaví a potom se znovu spustí, pokud běžel. Na starém místě zůstane odkaz, takže WSA, Windows i zálohy WSA-Next najdou data jako dosud. Nechte tento disk připojený: bez něj se Android nespustí.
+15084=Přesunout
+15085=Přesun dat Androidu zpět
+15086=Data Androidu ({0}) se přesunou z {1} zpět na obvyklé místo, {2}.\n\nBěhem kopírování se WSA zastaví a potom se znovu spustí, pokud běžel.
+15087=Přesunout zpět
+17107=Přesun dat Androidu: během kopírování se WSA zastaví.
+17108=Data Androidu jsou nyní v {}; jejich obvyklé místo na ně odkazuje.
+17109=Data Androidu jsou na svém obvyklém místě, {}.
+17110=Starou kopii v {0} se nepodařilo úplně odstranit: {1}. Odstraňte ji sami.
+18059=Zatím nejsou žádná data Androidu k přesunu: nejprve jednou spusťte Android.
+18060={} není složka na místním disku NTFS ani ReFS, jaký WSA potřebuje pro disky Androidu.
+18061={} leží v datech Androidu nebo v datech samotného WSA: vyberte složku jinde.
+18062={} není prázdná: vyberte novou nebo prázdnou složku.
+18063=Data Androidu jsou v {}, které není k dispozici: nejprve připojte tento disk.
+18064=Propojení {0} s {1}
+18065=Kopie {} nemá stejnou velikost jako originál.
+18066={0} je otevřená v {1}: zavřete ji tam a zkuste to znovu.

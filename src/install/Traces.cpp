@@ -338,6 +338,30 @@ fs::path PackageDataFolder() {
     return local.empty() ? fs::path() : local / L"Packages" / kFamily;
 }
 
+ApkCopies RemoveVerifiedApkCopies(std::uint64_t before) {
+    ApkCopies removed;
+    const fs::path data = PackageDataFolder();
+    if (data.empty()) return removed;
+    const fs::path folder = data / L"LocalCache" / L"SharedTemp" / L"quarantine";
+    WIN32_FIND_DATAW found{};
+    const HANDLE find = FindFirstFileExW((folder / L"qua*.tmp").c_str(), FindExInfoBasic, &found, FindExSearchNameMatch, nullptr,
+                                         FIND_FIRST_EX_LARGE_FETCH);
+    if (find == INVALID_HANDLE_VALUE) return removed;
+    const ScopeExit close([find] { FindClose(find); });
+    do {
+        // Only WSA's own names: the pattern also matches short (8.3) names.
+        const std::wstring_view name = found.cFileName;
+        if ((found.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) || !StartsWith(name, L"qua") ||
+            name.size() < 8 || !StartsWith(name.substr(name.size() - 4), L".tmp"))
+            continue;
+        const std::uint64_t made = (static_cast<std::uint64_t>(found.ftCreationTime.dwHighDateTime) << 32) | found.ftCreationTime.dwLowDateTime;
+        if (made >= before || !DeleteFileW((folder / found.cFileName).c_str())) continue;
+        ++removed.files;
+        removed.bytes += (static_cast<std::uint64_t>(found.nFileSizeHigh) << 32) | found.nFileSizeLow;
+    } while (FindNextFileW(find, &found));
+    return removed;
+}
+
 std::vector<std::wstring> AndroidAppTraces() {
     std::set<std::wstring> packages;
     const std::wstring uninstall = std::wstring(kCurrentVersion) + L"\\Uninstall";

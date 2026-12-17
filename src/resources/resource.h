@@ -128,6 +128,8 @@
 #define IDS_MI_OPEN_SCREENSHOTS          11099
 #define IDS_MI_RETURN_MEMORY             11100
 #define IDS_MI_NATIVE_MOUSE              11101
+#define IDS_MI_MOVE_DATA                 11102
+#define IDS_MI_DATA_BACK                 11103
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -331,6 +333,13 @@
 #define IDS_SHORTCUT_KEY_NONE            15078
 #define IDS_SCREENSHOT_FOLDER_PICK       15079
 #define IDS_SHORTCUT_DEFAULT             15080
+#define IDS_MOVE_DATA_PICK               15081
+#define IDS_MOVE_DATA_HEADING            15082
+#define IDS_MOVE_DATA_TEXT               15083
+#define IDS_MOVE_DATA_OK                 15084
+#define IDS_DATA_BACK_HEADING            15085
+#define IDS_DATA_BACK_TEXT               15086
+#define IDS_DATA_BACK_OK                 15087
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -474,6 +483,10 @@
 #define IDS_LOG_RETURN_MEMORY_OFF        17104
 #define IDS_LOG_NATIVE_MOUSE_ON          17105
 #define IDS_LOG_NATIVE_MOUSE_OFF         17106
+#define IDS_LOG_MOVE_DATA_START          17107
+#define IDS_LOG_MOVE_DATA_DONE           17108
+#define IDS_LOG_DATA_BACK_DONE           17109
+#define IDS_LOG_MOVE_DATA_LEFT           17110
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -525,6 +538,14 @@
 #define IDS_SCREENSHOT_WRITE             18056
 #define IDS_MUTE_NO_SESSION              18057
 #define IDS_ERR_SCREENSHOT_FOLDER        18058
+#define IDS_MOVE_NO_DATA                 18059
+#define IDS_MOVE_NOT_LOCAL               18060
+#define IDS_MOVE_INSIDE                  18061
+#define IDS_MOVE_NOT_EMPTY               18062
+#define IDS_MOVE_DRIVE_MISSING           18063
+#define IDS_MOVE_LINK                    18064
+#define IDS_MOVE_COPY_DIFFERS            18065
+#define IDS_MOVE_IN_USE                  18066
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001
@@ -633,6 +654,7 @@
 #define IDS_LOG_LAUNCH_APP_SET           19226
 #define IDS_LOG_LAUNCH_APP_DEFAULT       19227
 #define IDS_LOG_LAUNCH_APP_GONE          19228
+#define IDS_LOG_STANDARD_USER            19229
 
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300
