@@ -29,6 +29,7 @@ enum : UINT {
     WM_APP_HOST_CHANGED,      // the background host signaled a change (support/HostEvents.h)
     WM_APP_SCREENS_CHANGED,   // posted on a display change, once Windows has moved its windows
     WM_APP_ANDROID_SHOWN,     // an Android app's window appeared while a Launch was watched
+    WM_APP_ANDROID_WINDOWS,   // Android's first window appeared or its last one went (the Launch button)
     WM_APP_SETUP_CLOSE,       // WSA-Next Setup replaces or removes WSA-Next.exe (support/HostEvents.h)
 };
 
@@ -58,11 +59,12 @@ enum Command : UINT {
     CmdDeveloperMode,    // Android > Developer mode (adb): WSA's own option
     CmdCopyAdb,          // Android > Copy the adb address (while developer mode is on)
     CmdMemoryDefault, CmdMemory4, CmdMemory6, CmdMemory8, CmdMemory12, CmdMemory16,  // Android > Memory for Android
-    CmdBackup,           // File > Back up Android data (core/Backup.h)
-    CmdRestore,          // File > Restore Android data
-    CmdDiscardPrevious,  // File > Delete the data replaced by the last restore (while there is some)
-    CmdMoveData,         // File > Move Android data to another drive (core/DataMove.h)
-    CmdDataBack,         // File > Move Android data back to its usual place (while it is moved)
+    CmdBackup,           // File > Android data > Back up (core/Backup.h)
+    CmdRestore,          // ... > Restore
+    CmdDiscardPrevious,  // ... > Delete the data replaced by the last restore (while there is some)
+    CmdMoveData,         // ... > Move to another drive (core/DataMove.h)
+    CmdDataBack,         // ... > Move back to the usual place (while it is moved)
+    CmdCompactData,      // ... > Free unused space (Core::DataSize::Compact)
     CmdGles31,           // Android > OpenGL ES 3.1 (experimental, Install::Gles31)
     CmdVulkanApps,       // Android > Vulkan for Android apps (experimental, Install::VulkanForApps)
     CmdThemeAuto,        // View > Theme: follow Windows / light / dark (Ui::SetThemeMode)
@@ -90,7 +92,7 @@ enum Command : UINT {
     CmdOpenScreenshots,    // ... > Open the screenshot folder
     CmdReturnMemory,       // Android > Performance > Give unused memory back to Windows (host/MemoryReturn.h)
     CmdNativeMouse,        // Android > Keys and mouse in games > Mouse for games that capture it (#140)
-    CmdDataSizeFirst,      // File > Size of the Android data disk: one per Core::DataSize::kSizesGb (#129)
+    CmdDataSizeFirst,      // File > Android data > Data disk size: one per Core::DataSize::kSizesGb (#129)
     CmdDataSizeLast = CmdDataSizeFirst + static_cast<UINT>(std::size(Core::DataSize::kSizesGb)) - 1,
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
@@ -131,6 +133,8 @@ struct DoneMessage {
     bool dataMove = false, dataBack = false;    // Android's data moved (core/DataMove.h), or moved back, instead
     std::wstring leftover;                      // dataMove: the old copy could not be deleted completely
     std::uint64_t dataSize = 0;                 // Android's data disk grown to this size (core/DataSize.h) instead
+    bool compact = false;                       // the space in Android's disks given back (DataSize::Compact) instead
+    std::uint64_t compactBefore = 0, compactAfter = 0;  // compact: what the disks take on their drive
 };
 struct RefreshMessage {
     Core::SystemInfo system;

@@ -130,6 +130,7 @@ void MainWindow::OnRefreshed(Core::SystemInfo system, std::optional<Core::Manife
         m_virtualizationTold = true;
         Inform(m_hwnd, Text::Get(IDS_VIRT_OFF_TITLE), Text::Get(IDS_VIRT_OFF));
     }
+    WarnVulkanDriver();
 }
 
 void MainWindow::UpdatePlan() {
@@ -145,10 +146,21 @@ void MainWindow::UpdatePlan() {
                                : label == IDS_BTN_ROLLBACK ? Icon::Undo
                                                            : Icon::Download;
     m_looks[CmdInstall].kind = upToDate || older ? ButtonKind::Standard : ButtonKind::Accent;
-    m_looks[CmdLaunch].kind = upToDate || older ? ButtonKind::Accent : ButtonKind::Standard;
+    m_launchAccent = upToDate || older;
     InvalidateRect(GetDlgItem(m_hwnd, CmdInstall), nullptr, FALSE);
-    InvalidateRect(GetDlgItem(m_hwnd, CmdLaunch), nullptr, FALSE);
+    ShowLaunchButton();
     InvalidateRect(m_hwnd, nullptr, FALSE);
+}
+
+// Launch, or Stop while Android shows a window (D#241). Android running in the background without
+// one (keep running, or WSA idling before it stops on its own) keeps Launch: it opens the Play Store
+// or the app chosen for the button (#150), as before. Stop is never the green button.
+void MainWindow::ShowLaunchButton() {
+    HWND button = GetDlgItem(m_hwnd, CmdLaunch);
+    SetWindowTextW(button, Text::Get(m_androidShown ? IDS_BTN_STOP : IDS_BTN_LAUNCH).c_str());
+    m_looks[CmdLaunch].icon = m_androidShown ? Icon::Stop : Icon::Play;
+    m_looks[CmdLaunch].kind = m_launchAccent && !m_androidShown ? ButtonKind::Accent : ButtonKind::Standard;
+    InvalidateRect(button, nullptr, FALSE);
 }
 
 void MainWindow::StatusFromPlan() {
@@ -218,6 +230,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdBackup:
     case CmdRestore: return !m_busy && !StandardUser() && m_system && m_system->package;
     case CmdDiscardPrevious: return !m_busy && !StandardUser() && Core::Backup::PreviousBytes() > 0;
+    case CmdCompactData: return !m_busy && !StandardUser() && m_system && m_system->package && !Core::Backup::DataDisks().empty();
     case CmdMoveData:
     case CmdDataBack: {
         if (m_busy || StandardUser() || !m_system || !m_system->package) return false;

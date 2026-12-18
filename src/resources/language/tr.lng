@@ -80,6 +80,7 @@
 12011=Bu bilgisayar
 12012=Bileşenler
 12013=Uygulamalar
+12014=Durdur
 12020=Kaynak
 12021=Klasör
 12022=İndirme
@@ -148,6 +149,14 @@
 13123=Google izin veriyor
 13124=ARM64 bilgisayarda x64 sürümü
 13125=Bu, x64 bilgisayarlar için WSA-Next'tir ve bu bilgisayarda x64 Android'in çalışamadığı bir ARM64 işlemci var. Kaldırın ve aynı sürümden WSA-Next-arm64.msi'yi yükleyin.
+13126=WSA, GPU'nun kendi Vulkan sürücüsünü kullanıyor
+13127=WSA'nın Vulkan sürücüsü {} olarak ayarlı (1 sistem varsayılanıdır: GPU'nun kendi sürücüsü). WSA-Next bunu hiçbir zaman ayarlamaz; WSA Ayarları veya başka bir WSA derlemesi bırakmış. Intel Arc grafikte WSA, Android başlamadan kapanır; NVIDIA'da çalışabilir. D3D12, WSA-Next'in Android uygulamaları için Vulkan'ıdır (deneysel), kapalı ise WSA'nın varsayılan başlangıcındaki gibi Vulkan yok demektir. Seçim Android'in bir sonraki başlangıcından itibaren geçerlidir ve daha sonra Android > Performans ve grafik bölümünden değiştirilebilir.
+13128=D3D12 kullan
+13129=Vulkan'ı kapat
+13130=Koru
+13131=Kullanılmayan alanı boşalt
+13132=WSA-Next, şu anda sürücüde {} yer kaplayan Android disklerini tararken WSA durur ve yalnızca sıfır içeren kısımları geri verir. Android'de hiçbir şey değişmez; Android çalışıyorsa ardından yeniden başlar. Hızlı bir SSD'de her 40 GB için yaklaşık yarım dakika, daha yavaş bir sürücüde daha uzun sürer.\n\nAndroid sildiğini zaten kendisi geri verir, bu yüzden WSA'nın tuttuğu bir disk az yer açar. Dosya Gezgini veya başka bir araçla kopyalanmış ya da 0.5.1 öncesi WSA-Next ile geri yüklenmiş bir disk çok yer açabilir.
+13133=Alanı boşalt
 
 # Status line
 14000=Sürüm okunuyor…
@@ -472,8 +481,8 @@
 19227=Başlat düğmesi Android'i eskisi gibi başlatıyor.
 19228={} artık yüklü değil: Başlat düğmesi Android'i eskisi gibi başlatıyor.
 19229=WSA-Next standart bir Windows kullanıcısının haklarıyla çalışıyor: Android ve WSA-Next'in onun için yaptığı her şey her zamanki gibi çalışır. Yükleme, güncelleme, kaldırma, yedekler, Android verilerini taşıma ve Magisk ya da KernelSU-Next'i açma yönetici gerektirir (yönetici komut isteminde WSA-Next.exe install --yes bu kullanıcının Android'ini de günceller).
-11047=Android verilerini yedekle…
-11048=Android verilerini geri yükle…
+11047=Yedekle…
+11048=Geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
 15042=Bir yedek klasörü seçin (WSA-Next data …)
 15043=Android verileri geri yüklensin mi?
@@ -737,8 +746,8 @@
 17106=Android'in artık kendi faresi yok: Windows faresi uygulamalara dokunma olarak ulaşır.
 
 # Android data on another drive (D#235)
-11102=Android verilerini başka bir sürücüye taşı…
-11103=Android verilerini olağan yerine geri taşı…
+11102=Başka bir sürücüye taşı…
+11103=Olağan yerine geri taşı…
 15081=Android verileri için bir sürücü veya klasör seçin
 15082=Android verilerini taşı
 15083=Android verileri ({0}: uygulamalar, hesaplar, dosyalar) {1} konumundan {2} konumuna taşınacak.\n\nKopyalama sırasında WSA durur, çalışıyorduysa ardından yeniden başlar. Eski yerde bir bağlantı kalır, böylece WSA, Windows ve WSA-Next yedekleri verileri eskisi gibi bulur. Bu sürücüyü bağlı tutun: o olmadan Android başlamaz.
@@ -760,14 +769,20 @@
 18066={0}, {1} içinde açık: orada kapatıp yeniden deneyin.
 
 # Size of the Android data disk (#129)
-11104=Android veri diskinin boyutu
+11104=Veri diskinin boyutu
 11105={} TB
+11106=Android verileri
+11107=Kullanılmayan alanı boşalt…
 15088=Android veri diskini büyüt
 15089=Android veri diski {0} boyutundan {1} boyutuna büyüyecek. Android yeni alanı başlarken kullanır.\n\nDiskin Windows’taki dosyası, Android’in içinde tuttuğu kadar yer kaplar (şu an {2}) ve yalnızca Android daha fazla kaydettikçe büyür. Disk sonra küçültülemez. WSA kısa bir süre durur, çalışıyorduysa yeniden başlar.
 15090=Büyüt
 15091=Şu an kurulu Android daha büyük bir diski henüz kullanmaz: daha yeni bir WSA-Next sürümüne güncelleyene kadar mevcut boyutunu korur.
 17111=Android veri diski büyütülüyor: WSA kısa bir süre durur.
 17112=Android veri diski artık {}; Android yeni alanı başlarken kullanır.
+17113=WSA'nın Vulkan sürücüsü {} (VulkanDriver) olarak WSA Ayarları veya başka bir WSA derlemesi tarafından ayarlanmış, WSA-Next tarafından değil. Intel Arc grafikte WSA bununla Android başlamadan kapanır.
+17114=Android disklerindeki kullanılmayan alan boşaltılıyor: WSA kısa bir süre durur.
+17115=Android diskleri artık {0} yer kaplıyor, {1} daha az.
 18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
 18068=Android veri diski en fazla {} olabilir.
 18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.
+18070={} denetleniyor

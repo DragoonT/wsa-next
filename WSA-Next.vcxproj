@@ -166,6 +166,7 @@
     <ClCompile Include="src\core\Backup.cpp" />
     <ClCompile Include="src\core\DataLock.cpp" />
     <ClCompile Include="src\core\DataMove.cpp" />
+    <ClCompile Include="src\core\FileCopy.cpp" />
     <ClCompile Include="src\core\DataSize.cpp" />
     <ClCompile Include="src\apk\Zip.cpp" />
     <ClCompile Include="src\apk\AppManifest.cpp" />
@@ -298,6 +299,7 @@
     <ClInclude Include="src\core\Backup.h" />
     <ClInclude Include="src\core\DataLock.h" />
     <ClInclude Include="src\core\DataMove.h" />
+    <ClInclude Include="src\core\FileCopy.h" />
     <ClInclude Include="src\core\DataSize.h" />
     <ClInclude Include="src\apk\Zip.h" />
     <ClInclude Include="src\apk\AppManifest.h" />

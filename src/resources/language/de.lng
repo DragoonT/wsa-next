@@ -80,6 +80,7 @@
 12011=Dieser PC
 12012=Komponenten
 12013=Apps
+12014=Beenden
 12020=Quelle
 12021=Ordner
 12022=Download
@@ -148,6 +149,14 @@
 13123=von Google zugelassen
 13124=x64-Version auf einem ARM64-PC
 13125=Dies ist WSA-Next für x64-PCs, und dieser PC hat einen ARM64-Prozessor, auf dem x64-Android nicht läuft. Deinstallieren Sie es und installieren Sie WSA-Next-arm64.msi aus derselben Version.
+13126=WSA nutzt den eigenen Vulkan-Treiber der Grafikkarte
+13127=Der Vulkan-Treiber von WSA steht auf {} (1 ist der Systemstandard, also der eigene Treiber der Grafikkarte). WSA-Next setzt diesen Wert nie; die WSA-Einstellungen oder ein anderer WSA-Build haben ihn hinterlassen. Mit Intel-Arc-Grafik schließt sich WSA dann, bevor Android startet, mit NVIDIA kann es funktionieren. D3D12 ist das Vulkan für Android-Apps von WSA-Next (experimentell), Aus bedeutet kein Vulkan, so wie WSA standardmäßig startet. Die Wahl gilt ab dem nächsten Start von Android und lässt sich später unter Android > Leistung und Grafik ändern.
+13128=D3D12 verwenden
+13129=Vulkan ausschalten
+13130=Beibehalten
+13131=Ungenutzten Speicher freigeben
+13132=WSA hält an, während WSA-Next die Datenträger von Android durchsieht, die jetzt {} auf dem Laufwerk belegen, und den Platz freigibt, der nur Nullen enthält. In Android ändert sich nichts, und Android startet danach wieder, falls es lief. Das dauert auf einer schnellen SSD etwa eine halbe Minute je 40 GB, auf einem langsameren Laufwerk länger.\n\nAndroid gibt Gelöschtes schon selbst frei, daher bringt ein von WSA geführter Datenträger wenig. Ein mit dem Explorer oder einem anderen Werkzeug kopierter oder mit WSA-Next vor 0.5.1 wiederhergestellter Datenträger kann viel freigeben.
+13133=Freigeben
 
 # Status line
 14000=Release wird gelesen…
@@ -472,8 +481,8 @@
 19227=Die Schaltfläche Starten startet Android wieder wie zuvor.
 19228={} ist nicht mehr installiert: Die Schaltfläche Starten startet Android wie zuvor.
 19229=WSA-Next läuft mit den Rechten eines Standardbenutzers von Windows: Android und alles, was WSA-Next dafür tut, funktioniert wie gewohnt. Installieren, Aktualisieren, Entfernen, Sicherungen, das Verschieben der Android-Daten und das Einschalten von Magisk oder KernelSU-Next brauchen einen Administrator (in einer Administrator-Eingabeaufforderung aktualisiert WSA-Next.exe install --yes Android auch für diesen Benutzer).
-11047=Android-Daten sichern…
-11048=Android-Daten wiederherstellen…
+11047=Sichern…
+11048=Wiederherstellen…
 15041=Wählen Sie den Ort für die Sicherung der Android-Daten
 15042=Wählen Sie einen Sicherungsordner (WSA-Next data …)
 15043=Android-Daten wiederherstellen?
@@ -737,8 +746,8 @@
 17106=Android hat wieder keine eigene Maus: Die Windows-Maus erreicht Apps als Berührung.
 
 # Android data on another drive (D#235)
-11102=Android-Daten auf ein anderes Laufwerk verschieben…
-11103=Android-Daten an ihren üblichen Ort zurückverschieben…
+11102=Auf ein anderes Laufwerk verschieben…
+11103=An den üblichen Ort zurückverschieben…
 15081=Wählen Sie ein Laufwerk oder einen Ordner für die Android-Daten
 15082=Android-Daten verschieben
 15083=Die Android-Daten ({0}: Apps, Konten, Dateien) werden von {1} nach {2} verschoben.\n\nWSA wird während des Kopierens beendet und danach wieder gestartet, falls es lief. Am alten Ort bleibt eine Verknüpfung, sodass WSA, Windows und die Sicherungen von WSA-Next die Daten wie bisher finden. Lassen Sie dieses Laufwerk angeschlossen: Ohne es startet Android nicht.
@@ -760,14 +769,20 @@
 18066={0} ist in {1} geöffnet: Schließen Sie es dort und versuchen Sie es erneut.
 
 # Size of the Android data disk (#129)
-11104=Größe des Datenträgers für Android-Daten
+11104=Größe des Datenträgers
 11105={} TB
+11106=Android-Daten
+11107=Ungenutzten Speicher freigeben…
 15088=Datenträger für Android-Daten vergrößern
 15089=Der Datenträger für Android-Daten wächst von {0} auf {1}. Android nutzt den neuen Platz beim Start.\n\nDie Datei des Datenträgers unter Windows ist so groß wie das, was Android darin speichert (jetzt {2}), und wächst erst, wenn Android mehr speichert. Der Datenträger lässt sich danach nicht mehr verkleinern. WSA wird kurz beendet und wieder gestartet, falls es lief.
 15090=Vergrößern
 15091=Das jetzt installierte Android nutzt einen größeren Datenträger noch nicht: Es behält seine Größe, bis Sie es auf eine neuere WSA-Next-Version aktualisieren.
 17111=Der Datenträger für Android-Daten wird vergrößert: WSA wird kurz beendet.
 17112=Der Datenträger für Android-Daten hat jetzt {}; Android nutzt den neuen Platz beim Start.
+17113=Der Vulkan-Treiber von WSA steht auf {} (VulkanDriver), gesetzt von den WSA-Einstellungen oder einem anderen WSA-Build, nicht von WSA-Next. Mit Intel-Arc-Grafik schließt sich WSA damit, bevor Android startet.
+17114=Ungenutzter Speicher der Android-Datenträger wird freigegeben: WSA hält kurz an.
+17115=Die Android-Datenträger belegen jetzt {0}, {1} weniger.
 18067=Es gibt noch keinen Datenträger für Android-Daten: Starten Sie Android zuerst einmal.
 18068=Der Datenträger für Android-Daten kann höchstens {} groß sein.
 18069=Der Datenträger für Android-Daten hat bereits {} und lässt sich nicht verkleinern: Wählen Sie eine größere Größe.
+18070={} wird geprüft

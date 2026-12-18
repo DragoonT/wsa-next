@@ -80,6 +80,7 @@
 12011=此电脑
 12012=组件
 12013=应用
+12014=停止
 12020=来源
 12021=文件夹
 12022=下载
@@ -148,6 +149,14 @@
 13123=Google 允许
 13124=ARM64 电脑上的 x64 版本
 13125=这是适用于 x64 电脑的 WSA-Next，而这台电脑使用 ARM64 处理器，无法运行 x64 Android。请卸载它，然后安装同一版本中的 WSA-Next-arm64.msi。
+13126=WSA 设置为使用 GPU 自带的 Vulkan 驱动
+13127=WSA 的 Vulkan 驱动设置为 {}（1 是系统默认，即 GPU 自带的驱动）。WSA-Next 从不设置此值，它是 WSA 设置或其他 WSA 版本留下的。在 Intel Arc 显卡上，WSA 会在 Android 启动前关闭；在 NVIDIA 上可能可以运行。D3D12 是 WSA-Next 的 Android 应用 Vulkan（实验性），关闭则表示没有 Vulkan，与 WSA 默认启动相同。所选设置从 Android 下次启动起生效，之后可在 Android > 性能和图形 中更改。
+13128=使用 D3D12
+13129=关闭 Vulkan
+13130=保持不变
+13131=释放未使用的空间
+13132=WSA-Next 检查 Android 的磁盘（当前在驱动器上占用 {}）并释放只含零的部分时，WSA 会停止。Android 中的内容不会改变，如果 Android 之前在运行，之后会重新启动。在快速 SSD 上每 40 GB 大约需要半分钟，在较慢的驱动器上需要更久。\n\nAndroid 已经会自行释放删除的内容，因此由 WSA 维护的磁盘只能释放很少空间。用文件资源管理器或其他工具复制的磁盘，或由 0.5.1 之前的 WSA-Next 还原的磁盘，可能释放很多空间。
+13133=释放空间
 
 # Status line
 14000=正在读取发行版…
@@ -472,8 +481,8 @@
 19227=“启动”按钮恢复为像以前一样启动 Android。
 19228={} 已不再安装：“启动”按钮像以前一样启动 Android。
 19229=WSA-Next 正以标准 Windows 用户的权限运行：Android 以及 WSA-Next 为它所做的一切照常工作。安装、更新、删除、备份、移动 Android 数据以及开启 Magisk 或 KernelSU-Next 需要管理员（在管理员命令提示符中，WSA-Next.exe install --yes 也会为此用户更新 Android）。
-11047=备份 Android 数据…
-11048=还原 Android 数据…
+11047=备份…
+11048=还原…
 15041=选择 Android 数据备份的保存位置
 15042=选择备份文件夹 (WSA-Next data …)
 15043=要还原 Android 数据吗?
@@ -737,8 +746,8 @@
 17106=Android 不再有自己的鼠标：Windows 鼠标以触摸的形式到达应用。
 
 # Android data on another drive (D#235)
-11102=将 Android 数据移到其他驱动器…
-11103=将 Android 数据移回原来的位置…
+11102=移到其他驱动器…
+11103=移回原来的位置…
 15081=为 Android 数据选择驱动器或文件夹
 15082=移动 Android 数据
 15083=Android 数据（{0}：应用、帐户、文件）将从 {1} 移到 {2}。\n\n复制期间 WSA 会停止，如果之前在运行，完成后会再次启动。原位置会留下一个链接，因此 WSA、Windows 和 WSA-Next 的备份仍能像以前一样找到数据。请保持该驱动器连接：没有它 Android 无法启动。
@@ -760,14 +769,20 @@
 18066={0} 已在 {1} 中打开：请在那里关闭后重试。
 
 # Size of the Android data disk (#129)
-11104=Android 数据磁盘大小
+11104=数据磁盘大小
 11105={} TB
+11106=Android 数据
+11107=释放未使用的空间…
 15088=扩大 Android 数据磁盘
 15089=Android 数据磁盘将从 {0} 扩大到 {1}。Android 会在启动时使用新空间。\n\n磁盘在 Windows 上的文件只占用 Android 在其中保存的大小（现在为 {2}），只有 Android 保存更多内容时才会变大。磁盘之后无法再缩小。WSA 会短暂停止，如果之前在运行，之后会再次启动。
 15090=扩大
 15091=当前安装的 Android 还不能使用更大的磁盘：在你将其更新到更新的 WSA-Next 版本之前，它会保持现有大小。
 17111=正在扩大 Android 数据磁盘：WSA 会短暂停止。
 17112=Android 数据磁盘现在为 {}；Android 会在启动时使用新空间。
+17113=WSA 的 Vulkan 驱动为 {}（VulkanDriver），由 WSA 设置或其他 WSA 版本设置，而非 WSA-Next。在 Intel Arc 显卡上，WSA 会因此在 Android 启动前关闭。
+17114=正在释放 Android 磁盘中未使用的空间：WSA 会短暂停止。
+17115=Android 的磁盘现在占用 {0}，减少了 {1}。
 18067=还没有 Android 数据磁盘：请先启动一次 Android。
 18068=Android 数据磁盘最大为 {}。
 18069=Android 数据磁盘已经是 {}，且无法缩小：请选择更大的大小。
+18070=正在检查 {}

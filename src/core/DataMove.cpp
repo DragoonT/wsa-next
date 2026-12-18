@@ -5,6 +5,7 @@
 #include "core/DataMove.h"
 #include "core/Backup.h"
 #include "core/DataLock.h"
+#include "core/FileCopy.h"
 #include "host/Guest.h"
 #include "install/Package.h"
 #include "install/Traces.h"
@@ -16,7 +17,6 @@
 #include <cstring>
 #include <cwctype>
 #include <functional>
-#include <memory>
 #include <vector>
 
 #pragma comment(lib, "advapi32.lib")
@@ -35,8 +35,6 @@ using DataLock::WaitForHolders;
 constexpr wchar_t kIncoming[] = L"LocalCache.WSA-Next incoming";
 constexpr wchar_t kOutgoing[] = L"LocalCache.WSA-Next old";
 constexpr std::uint64_t kSpare = 256ull << 20;   // free space left over after a copy
-constexpr DWORD kChunk = 4u << 20;               // a read and write of a sparse file's data
-constexpr std::uint64_t kUnbuffered = 64ull << 20;  // bigger files are copied past the file cache
 
 // REPARSE_DATA_BUFFER (ntifs.h, not in the user-mode headers): its header, then the mount point
 // (junction) or the symbolic link form, then the names.
@@ -238,102 +236,6 @@ Result<> Walk(const fs::path& root, const fs::path& relative, std::vector<Item>&
     return {};
 }
 
-// The parts of a sparse file that hold data (the rest reads as zeros and takes no space).
-std::optional<std::vector<FILE_ALLOCATED_RANGE_BUFFER>> DataRanges(HANDLE file, LONGLONG size) {
-    std::vector<FILE_ALLOCATED_RANGE_BUFFER> ranges, chunk(512);
-    FILE_ALLOCATED_RANGE_BUFFER query{};
-    query.Length.QuadPart = size;
-    while (query.Length.QuadPart > 0) {
-        DWORD got = 0;
-        const BOOL ok = DeviceIoControl(file, FSCTL_QUERY_ALLOCATED_RANGES, &query, sizeof query, chunk.data(),
-                                        static_cast<DWORD>(chunk.size() * sizeof chunk[0]), &got, nullptr);
-        if (!ok && GetLastError() != ERROR_MORE_DATA) return std::nullopt;
-        const std::size_t n = got / sizeof chunk[0];
-        ranges.insert(ranges.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(n));
-        if (ok || n == 0) break;
-        const FILE_ALLOCATED_RANGE_BUFFER& last = ranges.back();
-        query.FileOffset.QuadPart = last.FileOffset.QuadPart + last.Length.QuadPart;
-        query.Length.QuadPart = size - query.FileOffset.QuadPart;
-    }
-    return ranges;
-}
-
-// What copying a file writes: a sparse file's data ranges, any other file whole.
-std::uint64_t Footprint(const fs::path& file, const Item& item) {
-    if (!(item.attributes & FILE_ATTRIBUTE_SPARSE_FILE)) return item.size;
-    const FileHandle in(CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr));
-    const auto ranges = in ? DataRanges(in.get(), static_cast<LONGLONG>(item.size)) : std::nullopt;
-    if (!ranges) return item.size;
-    std::uint64_t total = 0;
-    for (const auto& r : *ranges) total += static_cast<std::uint64_t>(r.Length.QuadPart);
-    return std::min(total, item.size);
-}
-
-// One progress for all files, by bytes written; a request to stop cancels.
-struct CopyState {
-    const ProgressSink* sink = nullptr;
-    Progress progress;
-    std::uint64_t before = 0;  // bytes of the files done
-    std::stop_token stop;
-
-    void Report(std::uint64_t inFile) {
-        progress.done = before + inFile;
-        const int permille = progress.total ? static_cast<int>(std::min<std::uint64_t>(progress.done, progress.total) * 1000 / progress.total) : -1;
-        if (permille != progress.permille) {  // a message per step of the bar, not per megabyte
-            progress.permille = permille;
-            (*sink)(progress);
-        }
-    }
-};
-
-DWORD CALLBACK OnCopied(LARGE_INTEGER, LARGE_INTEGER transferred, LARGE_INTEGER, LARGE_INTEGER, DWORD, DWORD, HANDLE, HANDLE, LPVOID data) {
-    auto& s = *static_cast<CopyState*>(data);
-    if (s.stop.stop_requested()) return PROGRESS_CANCEL;
-    s.Report(static_cast<std::uint64_t>(transferred.QuadPart));
-    return PROGRESS_CONTINUE;
-}
-
-// A sparse file as a sparse file: only its data ranges are read and written.
-Result<> CopySparse(const fs::path& from, const fs::path& to, CopyState& s) {
-    const std::wstring what = Text::Format(IDS_BACKUP_COPYING, from.filename().wstring());
-    const FileHandle in(CreateFileW(from.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
-    if (!in) return Fail(ErrorText(what, GetLastError()));
-    LARGE_INTEGER size{};
-    if (!GetFileSizeEx(in.get(), &size)) return Fail(ErrorText(what, GetLastError()));
-    const auto ranges = DataRanges(in.get(), size.QuadPart);
-    if (!ranges) return Fail(ErrorText(what, GetLastError()));
-    const FileHandle out(CreateFileW(to.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
-    if (!out) return Fail(ErrorText(what, GetLastError()));
-    DWORD unused = 0;
-    FILE_END_OF_FILE_INFO end{size};
-    if (!DeviceIoControl(out.get(), FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &unused, nullptr) ||
-        !SetFileInformationByHandle(out.get(), FileEndOfFileInfo, &end, sizeof end))
-        return Fail(ErrorText(what, GetLastError()));
-    const auto buffer = std::make_unique_for_overwrite<std::byte[]>(kChunk);
-    std::uint64_t written = 0;
-    for (const FILE_ALLOCATED_RANGE_BUFFER& range : *ranges) {
-        LONGLONG at = range.FileOffset.QuadPart;
-        const LONGLONG stop = std::min(range.FileOffset.QuadPart + range.Length.QuadPart, size.QuadPart);
-        while (at < stop) {
-            if (s.stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
-            OVERLAPPED position{};
-            position.Offset = static_cast<DWORD>(at);
-            position.OffsetHigh = static_cast<DWORD>(at >> 32);
-            DWORD read = 0, wrote = 0;
-            if (!ReadFile(in.get(), buffer.get(), static_cast<DWORD>(std::min<LONGLONG>(stop - at, kChunk)), &read, &position))
-                return Fail(ErrorText(what, GetLastError()));
-            if (read == 0) break;
-            if (!WriteFile(out.get(), buffer.get(), read, &wrote, &position) || wrote != read) return Fail(ErrorText(what, GetLastError()));
-            at += read;
-            written += read;
-            s.Report(written);
-        }
-    }
-    FILETIME created{}, accessed{}, changed{};
-    if (GetFileTime(in.get(), &created, &accessed, &changed)) SetFileTime(out.get(), &created, &accessed, &changed);
-    return {};
-}
-
 // The user owns the copy like the data in their profile: full control for them, inherited by all
 // in it (the drive's own rights stay as well).
 void GrantUser(const fs::path& folder) {
@@ -366,12 +268,12 @@ void GrantUser(const fs::path& folder) {
 Result<> CopyTree(const fs::path& from, const fs::path& to, const ProgressSink& sink, std::stop_token stop) {
     std::vector<Item> items;
     if (auto r = Walk(from, {}, items); !r) return r;
-    CopyState s;
+    FileCopy::State s;
     s.sink = &sink;
     s.stop = stop;
     for (const Item& item : items) {
         if (item.attributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        s.progress.total += Footprint(from / item.relative, item);
+        s.progress.total += FileCopy::Footprint(from / item.relative, item.attributes, item.size);
         ++s.progress.steps;
     }
     if (!CreateDirectoryW(to.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return Fail(ErrorText(to.wstring(), GetLastError()));
@@ -385,24 +287,7 @@ Result<> CopyTree(const fs::path& from, const fs::path& to, const ProgressSink& 
         ++s.progress.step;
         s.progress.phase = Text::Format(IDS_BACKUP_COPYING, item.relative.filename().wstring());
         s.progress.permille = -2;  // the new phase shows at once
-        const std::uint64_t footprint = Footprint(source, item);
-        if (item.attributes & FILE_ATTRIBUTE_SPARSE_FILE) {
-            if (auto r = CopySparse(source, target, s); !r) return r;
-            SetFileAttributesW(target.c_str(), item.attributes & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_ARCHIVE));
-        } else {
-            BOOL cancel = FALSE;
-            const DWORD flags = COPY_FILE_FAIL_IF_EXISTS | (item.size > kUnbuffered ? COPY_FILE_NO_BUFFERING : 0);
-            if (!CopyFileExW(source.c_str(), target.c_str(), OnCopied, &s, &cancel, flags)) {
-                const DWORD error = GetLastError();
-                if (error == ERROR_REQUEST_ABORTED || stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
-                return Fail(ErrorText(Text::Format(IDS_BACKUP_COPYING, item.relative.filename().wstring()), error));
-            }
-        }
-        s.before += footprint;
-        WIN32_FILE_ATTRIBUTE_DATA copied{};
-        if (!GetFileAttributesExW(target.c_str(), GetFileExInfoStandard, &copied) ||
-            ((static_cast<std::uint64_t>(copied.nFileSizeHigh) << 32) | copied.nFileSizeLow) != item.size)
-            return Fail(Text::Format(IDS_MOVE_COPY_DIFFERS, target.wstring()));
+        if (auto r = FileCopy::Copy(source, target, s); !r) return r;
     }
     return {};
 }
@@ -549,7 +434,7 @@ std::uint64_t Size(const Place& place) {
     (void)Walk(place.real, {}, items);
     std::uint64_t total = 0;
     for (const Item& item : items)
-        if (!(item.attributes & FILE_ATTRIBUTE_DIRECTORY)) total += Footprint(place.real / item.relative, item);
+        if (!(item.attributes & FILE_ATTRIBUTE_DIRECTORY)) total += FileCopy::Footprint(place.real / item.relative, item.attributes, item.size);
     return total;
 }
 

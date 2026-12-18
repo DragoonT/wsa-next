@@ -142,6 +142,19 @@ std::wstring HelloRememberText(std::uint32_t minutes) {
     return std::format(L"for {} minutes", minutes);
 }
 
+// Vulkan for Android apps as WSA reads it (#239): a value WSA-Next did not set is shown as it is.
+std::wstring VulkanText() {
+    switch (const unsigned long driver = Install::VulkanDriver()) {
+    case 0: return L"off";
+    case 2: return L"on (experimental)";
+    case 1:
+        return L"the GPU's own Vulkan driver (WSA's VulkanDriver 1, set by WSA Settings or another WSA build): on Intel Arc WSA closes "
+               L"before Android starts; \"vulkan-apps on\" uses D3D12, \"off\" removes it";
+    default:
+        return std::format(L"WSA's VulkanDriver {}, unknown to WSA-Next: \"vulkan-apps on\" uses D3D12, \"off\" removes it", driver);
+    }
+}
+
 // What the Launch button opens (#150).
 std::wstring LaunchButtonText() {
     const std::wstring app = Install::LaunchButtonApp();
@@ -249,6 +262,7 @@ int Status(Console& con, const Args& args) {
                              s.package->developmentMode ? L"" : L", Microsoft Store"));
         const std::uint64_t vm = Install::VmMemory();
         con.Line(std::format(L"Memory for Android        {}", vm ? FormatBytes(vm) : std::wstring(L"WSA's default")));
+        con.Line(std::format(L"Android                   {}", Guest::FindWsaVm() ? L"running" : L"not running"));
     } else {
         con.Line(L"WSA package               not registered");
     }
@@ -305,7 +319,7 @@ int Status(Console& con, const Args& args) {
     if (!Install::LaunchButtonApp().empty()) con.Line(std::format(L"Launch button             {}", LaunchButtonText()));
     if (Install::SmartAppControlOn()) con.Line(L"Smart App Control         on: Windows starts only signed or well-known programs");
     con.Line(std::format(L"OpenGL ES                 {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
-    con.Line(std::format(L"Vulkan for apps           {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
+    con.Line(std::format(L"Vulkan for apps           {}", VulkanText()));
     return kOk;
 }
 
@@ -451,6 +465,24 @@ int Uninstall(Console& con, const Args& args) {
     }
     return kOk;
 }
+
+// Ctrl+C or Ctrl+Break during work on Android's data (backup, restore, data-folder, compact): canceled
+// like the window's Cancel, so that no half copy stays behind.
+std::stop_source g_copyStop;
+
+BOOL WINAPI StopCopy(DWORD type) {
+    if (type != CTRL_C_EVENT && type != CTRL_BREAK_EVENT) return FALSE;
+    g_copyStop.request_stop();
+    return TRUE;
+}
+
+struct CopyCancel {
+    CopyCancel() { SetConsoleCtrlHandler(StopCopy, TRUE); }
+    ~CopyCancel() { SetConsoleCtrlHandler(StopCopy, FALSE); }
+    CopyCancel(const CopyCancel&) = delete;
+    CopyCancel& operator=(const CopyCancel&) = delete;
+    [[nodiscard]] std::stop_token token() const { return g_copyStop.get_token(); }
+};
 
 std::stop_source g_bluetoothStop;
 
@@ -1144,6 +1176,10 @@ std::vector<HelpRow> HelpRows() {
                 L"the size of Android's data disk; with a size (\"256\" GB, \"1TB\"), make it that big. The file on the drive "
                 L"grows only as Android stores more, and the disk cannot get smaller again. WSA stops for a moment and starts "
                 L"again if it ran (administrator)"),
+        command(L"compact",
+                L"give back the space in Android's data disk that holds only zeros, nothing in Android changes. Little on a "
+                L"disk WSA kept, a lot on one that lost its holes in a copy (Explorer, robocopy, a restore before 0.5.1). WSA "
+                L"stops for it and starts again if it ran; Ctrl+C ends it early (administrator)"),
         command(L"data-folder [<folder>|default]",
                 L"where Android's data is; with a folder, move it there (another drive too), leaving a link in its usual "
                 L"place that WSA follows; default moves it back. WSA stops while it is copied and starts again if it ran "
@@ -1201,7 +1237,8 @@ std::vector<HelpRow> HelpRows() {
         command(L"vulkan-apps [on|off]",
                 L"Vulkan for Android apps (experimental, off by default; from Android's next start), on WSA's own D3D12 path "
                 L"(WSA's Vulkan driver option); for games and benchmarks: Chrome then draws through it too, and on "
-                L"non-Intel GPUs its videos stay black"),
+                L"non-Intel GPUs its videos stay black. Without on or off it shows the setting, also a \"system default\" "
+                L"driver that WSA Settings or another WSA build left, which closes WSA on Intel Arc; off removes that"),
 
         heading(L"Translations and Setup"),
         command(L"lng-export <file>", L"write the English strings (start of a translation)"),
@@ -1776,6 +1813,26 @@ int Run(int argc, wchar_t** argv) {
         if (!release || !release->growsData) con.Status(Level::Warning, Text::Get(IDS_DATA_SIZE_OLD_ANDROID));
         return kOk;
     }
+    if (args.command == L"compact") {
+        if (!IsElevated()) {
+            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+            return kUnavailable;
+        }
+        con.set_progress_enabled(!args.noProgress);
+        const auto progress = [&](const Core::Progress& p) {
+            if (p.total) con.Progress(p.phase, static_cast<double>(p.done) / static_cast<double>(p.total), std::format(L"{} / {}", FormatBytes(p.done), FormatBytes(p.total)));
+        };
+        con.Line(Text::Get(IDS_LOG_COMPACT_START));
+        const CopyCancel cancel;
+        auto r = Core::DataSize::Compact(progress, cancel.token());
+        con.EndProgress();
+        if (!r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Format(IDS_LOG_COMPACT_DONE, FormatBytes(r->after), FormatBytes(r->before > r->after ? r->before - r->after : 0)));
+        return kOk;
+    }
     if (args.command == L"data-folder") {
         if (args.positional.empty()) {
             con.Line(std::format(L"Android data: {}", DataPlaceText()));
@@ -1793,7 +1850,8 @@ int Run(int argc, wchar_t** argv) {
         const auto progress = [&](const Core::Progress& p) {
             if (p.total) con.Progress(p.phase, static_cast<double>(p.done) / static_cast<double>(p.total), std::format(L"{} / {}", FormatBytes(p.done), FormatBytes(p.total)));
         };
-        auto r = Core::DataMove::Move(to, progress, {});
+        const CopyCancel cancel;
+        auto r = Core::DataMove::Move(to, progress, cancel.token());
         con.EndProgress();
         if (!r) {
             con.Status(Level::Error, r.error());
@@ -1830,7 +1888,8 @@ int Run(int argc, wchar_t** argv) {
             if (p.total) con.Progress(p.phase, static_cast<double>(p.done) / static_cast<double>(p.total), std::format(L"{} / {}", FormatBytes(p.done), FormatBytes(p.total)));
         };
         if (restore) {
-            auto r = Core::Backup::Restore(args.positional[0], progress, {});
+            const CopyCancel cancel;
+            auto r = Core::Backup::Restore(args.positional[0], progress, cancel.token());
             con.EndProgress();
             if (!r) {
                 con.Status(Level::Error, r.error());
@@ -1840,7 +1899,8 @@ int Run(int argc, wchar_t** argv) {
             return kOk;
         }
         const Core::InstalledState state = Core::ReadState(Core::DefaultFolder());
-        auto r = Core::Backup::Save(args.positional[0], state.version, progress, {});
+        const CopyCancel cancel;
+        auto r = Core::Backup::Save(args.positional[0], state.version, progress, cancel.token());
         con.EndProgress();
         if (!r) {
             con.Status(Level::Error, r.error());
@@ -1912,7 +1972,7 @@ int Run(int argc, wchar_t** argv) {
         const bool gles = args.command == L"gles31";
         if (args.positional.empty()) {
             if (gles) con.Line(std::format(L"OpenGL ES  {}", Install::Gles31() ? L"3.1 (experimental)" : L"3.0"));
-            else con.Line(std::format(L"Vulkan for apps  {}", Install::VulkanForApps() ? L"on (experimental)" : L"off"));
+            else con.Line(std::format(L"Vulkan for apps  {}", VulkanText()));
             return kOk;
         }
         const std::wstring value = Lower(args.positional[0]);

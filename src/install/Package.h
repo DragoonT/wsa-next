@@ -164,4 +164,13 @@ Result<> SetGles31(bool enabled);
 [[nodiscard]] bool VulkanForApps();
 Result<> SetVulkanForApps(bool enabled);
 
+// WSA's Vulkan driver as WsaClient reads it, 0 when there is no value. WSA-Next sets only 2 or
+// none; 1 ("system default", the GPU's own Vulkan driver) comes from WSA Settings or another WSA
+// build. On Intel Arc WsaClient then closes before Android starts (#239: gfxstream finds no memory
+// type for its color buffers on Intel's driver), on NVIDIA it works. So it is shown as it is and
+// warned about, never changed without asking.
+[[nodiscard]] unsigned long VulkanDriver();
+// A value WSA-Next did not set: anything but none and D3D12.
+[[nodiscard]] bool VulkanDriverForeign();
+
 }  // namespace WN::Install

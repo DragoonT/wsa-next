@@ -80,6 +80,7 @@
 12011=PC ini
 12012=Komponen
 12013=Aplikasi
+12014=Hentikan
 12020=Sumber
 12021=Folder
 12022=Unduhan
@@ -148,6 +149,14 @@
 13123=diizinkan Google
 13124=versi x64 di PC ARM64
 13125=Ini adalah WSA-Next untuk PC x64, sedangkan PC ini memakai prosesor ARM64, tempat Android x64 tidak bisa berjalan. Copot pemasangannya dan pasang WSA-Next-arm64.msi dari rilis yang sama.
+13126=WSA memakai driver Vulkan bawaan GPU
+13127=Driver Vulkan WSA diatur ke {} (1 adalah bawaan sistem: driver milik GPU sendiri). WSA-Next tidak pernah mengaturnya; Pengaturan WSA atau build WSA lain yang meninggalkannya. Dengan grafis Intel Arc, WSA lalu tertutup sebelum Android mulai; dengan NVIDIA bisa berjalan. D3D12 adalah Vulkan untuk aplikasi Android dari WSA-Next (eksperimental), nonaktif berarti tanpa Vulkan, seperti WSA mulai secara bawaan. Pilihan berlaku mulai Android dijalankan berikutnya, dan nanti bisa diubah di Android > Performa dan grafis.
+13128=Pakai D3D12
+13129=Matikan Vulkan
+13130=Biarkan
+13131=Kosongkan ruang yang tidak terpakai
+13132=WSA berhenti selagi WSA-Next memeriksa disk Android, yang kini memakai {} di drive, dan mengembalikan bagian yang hanya berisi nol. Tidak ada yang berubah di Android, dan Android mulai lagi setelahnya jika tadi berjalan. Butuh sekitar setengah menit untuk setiap 40 GB di SSD yang cepat, lebih lama di drive yang lebih lambat.\n\nAndroid sudah mengembalikan apa yang dihapusnya, jadi disk yang dikelola WSA hanya membebaskan sedikit. Disk yang disalin dengan File Explorer atau alat lain, atau dipulihkan oleh WSA-Next sebelum 0.5.1, bisa membebaskan banyak.
+13133=Kosongkan ruang
 
 # Status line
 14000=Membaca rilis…
@@ -472,8 +481,8 @@
 19227=Tombol Jalankan memulai Android seperti sebelumnya.
 19228={} tidak terpasang lagi: tombol Jalankan memulai Android seperti sebelumnya.
 19229=WSA-Next berjalan dengan hak pengguna Windows standar: Android dan semua yang dilakukan WSA-Next untuknya berfungsi seperti biasa. Memasang, memperbarui, menghapus, pencadangan, memindahkan data Android, dan menyalakan Magisk atau KernelSU-Next memerlukan administrator (di prompt perintah administrator, WSA-Next.exe install --yes juga memperbarui Android untuk pengguna ini).
-11047=Cadangkan data Android…
-11048=Pulihkan data Android…
+11047=Cadangkan…
+11048=Pulihkan…
 15041=Pilih tempat cadangan data Android
 15042=Pilih folder cadangan (WSA-Next data …)
 15043=Pulihkan data Android?
@@ -737,8 +746,8 @@
 17106=Android tidak punya mouse sendiri lagi: mouse Windows sampai ke aplikasi sebagai sentuhan.
 
 # Android data on another drive (D#235)
-11102=Pindahkan data Android ke drive lain…
-11103=Pindahkan data Android kembali ke tempat biasanya…
+11102=Pindahkan ke drive lain…
+11103=Pindahkan kembali ke tempat biasanya…
 15081=Pilih drive atau folder untuk data Android
 15082=Pindahkan data Android
 15083=Data Android ({0}: aplikasi, akun, file) akan dipindahkan dari {1} ke {2}.\n\nWSA berhenti selama penyalinan dan berjalan lagi sesudahnya jika sebelumnya berjalan. Sebuah tautan tetap ada di tempat lama, sehingga WSA, Windows, dan cadangan WSA-Next menemukan data seperti sebelumnya. Biarkan drive itu tetap terhubung: tanpanya Android tidak bisa dimulai.
@@ -760,14 +769,20 @@
 18066={0} sedang terbuka di {1}: tutup di sana lalu coba lagi.
 
 # Size of the Android data disk (#129)
-11104=Ukuran disk data Android
+11104=Ukuran disk data
 11105={} TB
+11106=Data Android
+11107=Kosongkan ruang yang tidak terpakai…
 15088=Perbesar disk data Android
 15089=Disk data Android akan bertambah dari {0} menjadi {1}. Android memakai ruang baru saat dimulai.\n\nFile disk di Windows hanya sebesar isi yang disimpan Android ({2} sekarang) dan baru bertambah saat Android menyimpan lebih banyak. Disk tidak bisa diperkecil lagi. WSA berhenti sebentar dan berjalan lagi jika sebelumnya berjalan.
 15090=Perbesar
 15091=Android yang terpasang sekarang belum memakai disk yang lebih besar: ukurannya tetap sampai Anda memperbaruinya ke rilis WSA-Next yang lebih baru.
 17111=Memperbesar disk data Android: WSA berhenti sebentar.
 17112=Disk data Android sekarang {}; Android memakai ruang baru saat dimulai.
+17113=Driver Vulkan WSA bernilai {} (VulkanDriver), diatur oleh Pengaturan WSA atau build WSA lain, bukan WSA-Next. Dengan grafis Intel Arc, WSA tertutup karenanya sebelum Android mulai.
+17114=Mengosongkan ruang tak terpakai di disk Android: WSA berhenti sebentar.
+17115=Disk Android kini memakai {0}, berkurang {1}.
 18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
 18068=Disk data Android paling besar {}.
 18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.
+18070=Memeriksa {}

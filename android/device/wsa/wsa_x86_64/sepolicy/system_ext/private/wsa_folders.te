@@ -25,3 +25,9 @@ allow wsa_folders media_rw_data_file:file { create_file_perms relabelfrom relabe
 # The mount: its context= option relabels the new file system, unlabeled until then.
 allow wsa_folders unlabeled:filesystem relabelfrom;
 allow wsa_folders media_rw_data_file:filesystem { relabelfrom relabelto mount unmount };
+
+# MediaProvider reaches /sdcard/Windows (WSA's virtiofs) and /sdcard/PC below its FUSE daemon
+# (/mnt/pass_through) and asks statfs(2) about them while it scans, about once a second. A file
+# system mounted with context= carries that file type, not an fs_type, so domain.te's
+# "fs_type:filesystem getattr" misses it and every call was denied and logged.
+allow mediaprovider_app media_rw_data_file:filesystem getattr;

@@ -6,10 +6,12 @@
 // the disk as it mounts /data (system/core patch 0004). The file on Windows still grows only as
 // Android stores more; the disk cannot get smaller again. Administrator (stopping WSA).
 #pragma once
+#include "core/Install.h"
 #include "support/Common.h"
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <stop_token>
 #include <string>
 
 namespace WN::Core::DataSize {
@@ -34,5 +36,16 @@ struct Disk {
 // Makes Android's data disk `bytes` big, more than now and kMaxBytes at most. WSA stops for it
 // and starts again afterwards if it was running.
 Result<> Grow(std::uint64_t bytes);
+
+// What Android's disks take on their drive before and after Compact.
+struct Compacted {
+    std::uint64_t before = 0, after = 0;
+};
+// Gives back the space in Android's disks that holds only zeros (FileCopy::PunchZeros): nothing in
+// Android changes. Android already gives back what it deletes as it deletes it (/data is mounted
+// with discard), so a disk that kept its holes frees little, about 1 GB of 38 on a PC used for
+// weeks; one that lost them in a copy frees all of them. WSA stops for it and starts again
+// afterwards if it was running; a request to stop ends it early, the space freed by then staying.
+Result<Compacted> Compact(const ProgressSink& progress, std::stop_token stop);
 
 }  // namespace WN::Core::DataSize

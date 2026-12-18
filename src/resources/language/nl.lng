@@ -80,6 +80,7 @@
 12011=Deze pc
 12012=Onderdelen
 12013=Apps
+12014=Stoppen
 12020=Bron
 12021=Map
 12022=Download
@@ -148,6 +149,14 @@
 13123=toegelaten door Google
 13124=x64-versie op een ARM64-pc
 13125=Dit is WSA-Next voor x64-pc's, en deze pc heeft een ARM64-processor, waarop x64-Android niet kan draaien. Verwijder het en installeer WSA-Next-arm64.msi uit dezelfde release.
+13126=WSA gebruikt het eigen Vulkan-stuurprogramma van de GPU
+13127=Het Vulkan-stuurprogramma van WSA staat op {} (1 is de systeemstandaard: het eigen stuurprogramma van de GPU). WSA-Next stelt dat nooit in; de WSA-instellingen of een andere WSA-build hebben het achtergelaten. Met Intel Arc-graphics sluit WSA dan af voordat Android start, met NVIDIA kan het werken. D3D12 is het Vulkan voor Android-apps van WSA-Next (experimenteel), uit betekent geen Vulkan, zoals WSA standaard start. De keuze geldt vanaf de volgende start van Android, en via Android > Prestaties en graphics wijzig je het later.
+13128=D3D12 gebruiken
+13129=Vulkan uitzetten
+13130=Behouden
+13131=Ongebruikte ruimte vrijmaken
+13132=WSA stopt terwijl WSA-Next de schijven van Android doorloopt, die nu {} op het station innemen, en geeft de delen vrij die alleen nullen bevatten. In Android verandert niets, en Android start daarna weer als het draaide. Het duurt ongeveer een halve minuut per 40 GB op een snelle SSD, langer op een trager station.\n\nAndroid geeft wat het verwijdert al zelf vrij, dus een schijf die WSA bijhield levert weinig op. Een schijf die met Verkenner of een ander hulpmiddel is gekopieerd, of met WSA-Next van vóór 0.5.1 is teruggezet, kan veel opleveren.
+13133=Vrijmaken
 
 # Status line
 14000=Release lezen…
@@ -472,8 +481,8 @@
 19227=De knop Starten start Android weer zoals vroeger.
 19228={} is niet meer geïnstalleerd: de knop Starten start Android zoals vroeger.
 19229=WSA-Next draait met de rechten van een standaardgebruiker van Windows: Android en alles wat WSA-Next ervoor doet werkt zoals gewoonlijk. Installeren, bijwerken, verwijderen, back-ups, Android-gegevens verplaatsen en Magisk of KernelSU-Next inschakelen vereisen een beheerder (in een opdrachtprompt als beheerder werkt WSA-Next.exe install --yes Android ook voor deze gebruiker bij).
-11047=Back-up van Android-gegevens…
-11048=Android-gegevens terugzetten…
+11047=Back-up maken…
+11048=Terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
 15042=Kies een back-upmap (WSA-Next data …)
 15043=Android-gegevens terugzetten?
@@ -737,8 +746,8 @@
 17106=Android heeft weer geen eigen muis: de Windows-muis bereikt apps als aanraking.
 
 # Android data on another drive (D#235)
-11102=Android-gegevens naar een ander station verplaatsen…
-11103=Android-gegevens terugverplaatsen naar hun gewone plek…
+11102=Naar een ander station verplaatsen…
+11103=Terugverplaatsen naar de gewone plek…
 15081=Kies een station of map voor de Android-gegevens
 15082=Android-gegevens verplaatsen
 15083=De Android-gegevens ({0}: apps, accounts, bestanden) worden van {1} naar {2} verplaatst.\n\nWSA stopt tijdens het kopiëren en start daarna opnieuw als het actief was. Op de oude plek blijft een koppeling, zodat WSA, Windows en de back-ups van WSA-Next de gegevens vinden zoals voorheen. Houd dat station aangesloten: zonder start Android niet.
@@ -760,14 +769,20 @@
 18066={0} is geopend in {1}: sluit het daar en probeer het opnieuw.
 
 # Size of the Android data disk (#129)
-11104=Grootte van de Android-gegevensschijf
+11104=Grootte van de gegevensschijf
 11105={} TB
+11106=Android-gegevens
+11107=Ongebruikte ruimte vrijmaken…
 15088=Android-gegevensschijf vergroten
 15089=De Android-gegevensschijf groeit van {0} naar {1}. Android neemt de nieuwe ruimte in gebruik bij het starten.\n\nHet bestand van de schijf in Windows is zo groot als wat Android erin bewaart (nu {2}) en groeit pas als Android meer opslaat. De schijf kan daarna niet meer kleiner worden. WSA stopt even en start opnieuw als het actief was.
 15090=Vergroten
 15091=De nu geïnstalleerde Android gebruikt een grotere schijf nog niet: het houdt zijn grootte tot je het bijwerkt naar een nieuwere WSA-Next-release.
 17111=Android-gegevensschijf vergroten: WSA stopt even.
 17112=De Android-gegevensschijf is nu {}; Android neemt de nieuwe ruimte in gebruik bij het starten.
+17113=Het Vulkan-stuurprogramma van WSA staat op {} (VulkanDriver), ingesteld door de WSA-instellingen of een andere WSA-build, niet door WSA-Next. Met Intel Arc-graphics sluit WSA daarmee af voordat Android start.
+17114=Ongebruikte ruimte in de schijven van Android vrijmaken: WSA stopt even.
+17115=De schijven van Android nemen nu {0} in, {1} minder.
 18067=Er is nog geen Android-gegevensschijf: start Android eerst één keer.
 18068=De Android-gegevensschijf kan hoogstens {} zijn.
 18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.
+18070={} controleren

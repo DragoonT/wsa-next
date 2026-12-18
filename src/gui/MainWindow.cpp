@@ -131,6 +131,7 @@ void MainWindow::OnCreate() {
             [](void* hwnd, BOOLEAN) { PostMessageW(static_cast<HWND>(hwnd), WM_APP_SETUP_CLOSE, 0, 0); }, m_hwnd, INFINITE,
             WT_EXECUTEONLYONCE);
     UpdateBluetoothRunning();
+    FollowAndroidWindows();
     // Windows Hello (and Bluetooth when it is on) for Android: the background host keeps serving
     // them after this window closes.
     if (auto r = Host::Start(); !r) Log(Level::Warning, r.error());
@@ -298,6 +299,9 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_APP_ANDROID_SHOWN:
         EndLaunchWatch();  // Android answered the Launch
         return 0;
+    case WM_APP_ANDROID_WINDOWS:
+        OnAndroidWindows();
+        return 0;
     case WM_TIMER:
         if (wParam == kLaunchTimer) {
             OnLaunchSilent();
@@ -347,6 +351,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
         else if (done->dataMove) OnDataMoved(done->ok, done->canceled, done->dataBack, done->backupFolder, done->error, done->leftover);
         else if (done->dataSize) OnDataDiskGrown(done->ok, done->dataSize, done->error);
+        else if (done->compact) OnCompacted(done->ok, done->canceled, done->compactBefore, done->compactAfter, done->error);
         else if (done->magisk || done->kernelSu) OnRootModeDone(done->kernelSu, done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->refreshGooglePlay) {
             // Google's answer at the check-in: let in until a time (a short one without a registration),
@@ -402,6 +407,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_DESTROY:
         KillTimer(m_hwnd, kAnimationTimer);
         EndLaunchWatch();
+        if (m_androidWindowsHook) UnhookWinEvent(std::exchange(m_androidWindowsHook, nullptr));
         m_access.Detach();
         for (HANDLE* wait : {&m_hostWait, &m_setupWait}) {
             if (!*wait) continue;

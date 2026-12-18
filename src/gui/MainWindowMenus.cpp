@@ -31,15 +31,20 @@ void MainWindow::BuildMenus() {
     item(file, CmdOpenFolder, IDS_MI_OPEN_FOLDER);
     item(file, CmdChangeFolder, IDS_MI_CHANGE_FOLDER);
     m.AddSeparator(file);
-    item(file, CmdBackup, IDS_MI_BACKUP);
-    item(file, CmdRestore, IDS_MI_RESTORE);
-    item(file, CmdDiscardPrevious, IDS_MI_DISCARD_PREVIOUS);
-    item(file, CmdMoveData, IDS_MI_MOVE_DATA);
-    item(file, CmdDataBack, IDS_MI_DATA_BACK);
-    m_dataSizeMenu = m.AddSubmenu(file, Text::Get(IDS_MI_DATA_SIZE));
+    // Android's data, one submenu: copies of it, where it is, its disk.
+    HMENU data = m.AddSubmenu(file, Text::Get(IDS_MI_GROUP_DATA));
+    item(data, CmdBackup, IDS_MI_BACKUP);
+    item(data, CmdRestore, IDS_MI_RESTORE);
+    item(data, CmdDiscardPrevious, IDS_MI_DISCARD_PREVIOUS);
+    m.AddSeparator(data);
+    item(data, CmdMoveData, IDS_MI_MOVE_DATA);
+    item(data, CmdDataBack, IDS_MI_DATA_BACK);
+    m.AddSeparator(data);
+    m_dataSizeMenu = m.AddSubmenu(data, Text::Get(IDS_MI_DATA_SIZE));
     for (std::size_t i = 0; i < std::size(Core::DataSize::kSizesGb); ++i)
         m.AddItem(m_dataSizeMenu, static_cast<UINT>(CmdDataSizeFirst + i), Core::DataSize::SizeText(std::uint64_t{Core::DataSize::kSizesGb[i]} << 30), {},
                   true);
+    item(data, CmdCompactData, IDS_MI_COMPACT);
     m.AddSeparator(file);
     item(file, CmdUninstall, IDS_MI_UNINSTALL);
     m.AddSeparator(file);

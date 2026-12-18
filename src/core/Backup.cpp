@@ -3,6 +3,7 @@
 #include <ShlObj.h>
 #include "core/Backup.h"
 #include "core/DataLock.h"
+#include "core/FileCopy.h"
 #include "install/Package.h"
 #include "resources/resource.h"
 #include "support/Config.h"
@@ -39,55 +40,30 @@ std::vector<fs::path> DisksIn(const fs::path& folder) {
     return disks;
 }
 
-std::uint64_t SizeOf(const std::vector<fs::path>& files) {
+// What copying the files writes: the disks are sparse files, copied as such to a drive that keeps
+// them (FileCopy::KeepsSparse) and whole to one that does not.
+std::uint64_t SizeOf(const std::vector<fs::path>& files, bool sparseTarget = true) {
     std::uint64_t total = 0;
-    std::error_code ec;
-    for (const fs::path& f : files) total += fs::file_size(f, ec);
+    for (const fs::path& f : files) total += FileCopy::Footprint(f, sparseTarget);
     return total;
 }
 
 // A backup's disk while a restoration copies it in, next to the disk it replaces.
 constexpr wchar_t kIncoming[] = L".WSA-Next restore";
 
-// Copies files to `targets` (one for each), one progress for all of them (by bytes); a request to
-// stop cancels.
-struct CopyState {
-    const ProgressSink* sink;
-    Progress progress;
-    std::uint64_t before = 0, all = 0;
-    std::stop_token stop;
-};
-
-DWORD CALLBACK OnCopied(LARGE_INTEGER, LARGE_INTEGER transferred, LARGE_INTEGER, LARGE_INTEGER, DWORD, DWORD, HANDLE, HANDLE, LPVOID data) {
-    auto& s = *static_cast<CopyState*>(data);
-    if (s.stop.stop_requested()) return PROGRESS_CANCEL;
-    s.progress.done = s.before + static_cast<std::uint64_t>(transferred.QuadPart);
-    const int permille = s.all ? static_cast<int>(s.progress.done * 1000 / s.all) : -1;
-    if (permille != s.progress.permille) {  // a message per step of the bar, not per megabyte
-        s.progress.permille = permille;
-        (*s.sink)(s.progress);
-    }
-    return PROGRESS_CONTINUE;
-}
-
+// Copies files to `targets` (one for each), one progress for all of them (by bytes written); a
+// request to stop cancels.
 Result<> CopyAll(const std::vector<fs::path>& files, const std::vector<fs::path>& targets, const ProgressSink& sink, std::stop_token stop) {
-    CopyState state{&sink, {}, 0, SizeOf(files), stop};
-    state.progress.total = state.all;
+    FileCopy::State state;
+    state.sink = &sink;
+    state.stop = stop;
+    state.progress.total = SizeOf(files, targets.empty() || FileCopy::KeepsSparse(targets.front().parent_path()));
     state.progress.steps = static_cast<int>(files.size());
     for (std::size_t i = 0; i < files.size(); ++i) {
-        const fs::path& file = files[i];
-        const fs::path& target = targets[i];
         ++state.progress.step;
-        state.progress.phase = Text::Format(IDS_BACKUP_COPYING, file.filename().wstring());
+        state.progress.phase = Text::Format(IDS_BACKUP_COPYING, files[i].filename().wstring());
         state.progress.permille = -2;  // the new phase shows at once
-        BOOL cancel = FALSE;
-        if (!CopyFileExW(file.c_str(), target.c_str(), OnCopied, &state, &cancel, COPY_FILE_NO_BUFFERING)) {
-            const DWORD error = GetLastError();
-            if (error == ERROR_REQUEST_ABORTED || stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
-            return Fail(ErrorText(Text::Format(IDS_BACKUP_COPYING, file.filename().wstring()), error));
-        }
-        std::error_code ec;
-        state.before += fs::file_size(file, ec);
+        if (auto r = FileCopy::Copy(files[i], targets[i], state); !r) return r;
     }
     return {};
 }
@@ -140,7 +116,7 @@ std::optional<Info> Read(const fs::path& folder) {
 Result<fs::path> Save(const fs::path& parent, const std::wstring& release, const ProgressSink& progress, std::stop_token stop) {
     const std::vector<fs::path> disks = DataDisks();
     if (disks.empty()) return Fail(Text::Get(IDS_BACKUP_NO_DATA));
-    const std::uint64_t bytes = SizeOf(disks);
+    const std::uint64_t bytes = SizeOf(disks, FileCopy::KeepsSparse(parent));
     ULARGE_INTEGER free{};
     if (GetDiskFreeSpaceExW(parent.c_str(), &free, nullptr, nullptr) && free.QuadPart < bytes + (256ULL << 20))
         return Fail(Text::Format(IDS_BACKUP_NO_SPACE, FormatBytes(bytes), parent.wstring()));

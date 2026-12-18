@@ -6,6 +6,7 @@
 #include "core/Backup.h"
 #include "core/DataLock.h"
 #include "core/DataMove.h"
+#include "core/FileCopy.h"
 #include "host/Guest.h"
 #include "install/Package.h"
 #include "resources/resource.h"
@@ -190,6 +191,64 @@ Result<> Grow(std::uint64_t bytes) {
     }
     if (error != ERROR_SUCCESS) return Fail(ErrorText(what, error));
     return {};
+}
+
+Result<Compacted> Compact(const ProgressSink& progress, std::stop_token stop) {
+    // The folder the data is really in, past a link left by a move to another drive.
+    const auto place = DataMove::Current();
+    const fs::path folder = place ? place->real : Backup::DataFolder();
+    std::vector<fs::path> disks;
+    for (const fs::path& disk : Backup::DataDisks()) disks.push_back(folder / disk.filename());
+    if (disks.empty()) return Fail(Text::Get(IDS_DATA_SIZE_NO_DISK));
+    if (!FileCopy::KeepsSparse(folder)) return Fail(ErrorText(folder.wstring(), ERROR_NOT_SUPPORTED));
+
+    bool wasRunning = Guest::FindWsaVm().has_value();
+    if (Install::Stop() == Guest::VmStop::Failed) return Fail(Text::Get(IDS_STATUS_WSA_STOP_FAILED));
+    const ScopeExit restart([&wasRunning] {
+        if (wasRunning) (void)Install::StartAndroid();
+    });
+    const DataLock::Exclusive alone;  // not while another WSA-Next moves or restores the data
+    DataLock::WaitForHolders(folder);
+
+    Compacted sizes;
+    FileCopy::State s;
+    s.sink = &progress;
+    s.stop = stop;
+    s.progress.steps = static_cast<int>(disks.size());
+    for (const fs::path& disk : disks) {
+        sizes.before += Allocated(disk);
+        s.progress.total += FileCopy::Footprint(disk);
+    }
+    // Each disk held for itself alone, which also keeps a WSA that starts meanwhile from opening it.
+    std::vector<FileHandle> held;
+    auto hold = [&]() -> DWORD {
+        held.clear();
+        for (const fs::path& disk : disks) {
+            FileHandle file(CreateFileW(disk.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+            if (!file) return GetLastError();
+            held.push_back(std::move(file));
+        }
+        return ERROR_SUCCESS;
+    };
+    DWORD error = hold();
+    if (error == ERROR_SHARING_VIOLATION) {
+        // A WSA that was starting as this began (no VM yet to stop) has the disks open by now.
+        const auto stopped = Install::Stop();
+        if (stopped == Guest::VmStop::Failed) return Fail(Text::Get(IDS_STATUS_WSA_STOP_FAILED));
+        wasRunning = wasRunning || stopped != Guest::VmStop::NotRunning;
+        DataLock::WaitForHolders(folder);
+        error = hold();
+    }
+    if (error != ERROR_SUCCESS) return Fail(DataLock::InUse(folder, ErrorText(folder.wstring(), error)));
+    for (std::size_t i = 0; i < disks.size(); ++i) {
+        ++s.progress.step;
+        s.progress.phase = Text::Format(IDS_COMPACT_CHECKING, disks[i].filename().wstring());
+        s.progress.permille = -2;  // the new phase shows at once
+        if (auto r = FileCopy::PunchZeros(held[i].get(), disks[i].filename().wstring(), s); !r) return std::unexpected(r.error());
+    }
+    held.clear();
+    for (const fs::path& disk : disks) sizes.after += Allocated(disk);
+    return sizes;
 }
 
 }  // namespace WN::Core::DataSize

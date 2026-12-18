@@ -645,12 +645,19 @@ Result<> SetGles31(bool enabled) {
     return {};
 }
 
-bool VulkanForApps() {
+unsigned long VulkanDriver() {
     DWORD driver = 0;
     DWORD size = sizeof driver;
-    return RegGetValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, RRF_RT_REG_DWORD, nullptr, &driver, &size) == ERROR_SUCCESS &&
-           driver == kVulkanDriverD3D12;
+    if (RegGetValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, RRF_RT_REG_DWORD, nullptr, &driver, &size) != ERROR_SUCCESS) return 0;
+    return driver;
 }
+
+bool VulkanDriverForeign() {
+    const unsigned long driver = VulkanDriver();
+    return driver != 0 && driver != kVulkanDriverD3D12;
+}
+
+bool VulkanForApps() { return VulkanDriver() == kVulkanDriverD3D12; }
 
 Result<> SetVulkanForApps(bool enabled) {
     LSTATUS status = ERROR_SUCCESS;

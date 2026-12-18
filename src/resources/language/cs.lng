@@ -80,6 +80,7 @@
 12011=Tento počítač
 12012=Součásti
 12013=Aplikace
+12014=Zastavit
 12020=Zdroj
 12021=Složka
 12022=Stažení
@@ -148,6 +149,14 @@
 13123=Google povoluje
 13124=verze x64 na počítači ARM64
 13125=Toto je WSA-Next pro počítače x64 a tento počítač má procesor ARM64, na kterém Android x64 neběží. Odinstalujte ho a nainstalujte WSA-Next-arm64.msi ze stejného vydání.
+13126=WSA používá vlastní ovladač Vulkan grafické karty
+13127=Ovladač Vulkan ve WSA je nastaven na {} (1 je výchozí systémový, tedy vlastní ovladač grafické karty). WSA-Next ho nikdy nenastavuje; nechalo ho tam Nastavení WSA nebo jiné sestavení WSA. S grafikou Intel Arc se pak WSA zavře dřív, než Android nastartuje, s NVIDIA může fungovat. D3D12 je Vulkan pro aplikace Androidu z WSA-Next (experimentální), vypnuto znamená bez Vulkanu, jak WSA startuje ve výchozím stavu. Volba platí od příštího startu Androidu a později ji změníte v Android > Výkon a grafika.
+13128=Použít D3D12
+13129=Vypnout Vulkan
+13130=Ponechat
+13131=Uvolnit nevyužité místo
+13132=WSA se zastaví, zatímco WSA-Next projde disky Androidu, které teď zabírají {}, a uvolní části, ve kterých jsou jen nuly. V Androidu se nic nezmění a Android se potom znovu spustí, pokud běžel. Na rychlém SSD to trvá asi půl minuty na každých 40 GB, na pomalejším disku déle.\n\nAndroid uvolňuje to, co smaže, už sám, takže disk, o který se staral WSA, uvolní málo. Disk zkopírovaný Průzkumníkem nebo jiným nástrojem, nebo obnovený pomocí WSA-Next starším než 0.5.1, může uvolnit hodně.
+13133=Uvolnit místo
 
 # Status line
 14000=Načítání verze…
@@ -472,8 +481,8 @@
 19227=Tlačítko Spustit spouští Android jako dřív.
 19228={} už není nainstalovaná: tlačítko Spustit spouští Android jako dřív.
 19229=WSA-Next běží s oprávněními běžného uživatele Windows: Android a vše, co pro něj WSA-Next dělá, funguje jako obvykle. Instalace, aktualizace, odebrání, zálohy, přesun dat Androidu a zapnutí Magisku nebo KernelSU-Next vyžadují správce (v příkazovém řádku správce WSA-Next.exe install --yes aktualizuje Android i pro tohoto uživatele).
-11047=Zálohovat data Androidu…
-11048=Obnovit data Androidu…
+11047=Zálohovat…
+11048=Obnovit…
 15041=Vyberte, kam se uloží záloha dat Androidu
 15042=Vyberte složku zálohy (WSA-Next data …)
 15043=Obnovit data Androidu?
@@ -737,8 +746,8 @@
 17106=Android už nemá vlastní myš: myš Windows se k aplikacím dostává jako dotyk.
 
 # Android data on another drive (D#235)
-11102=Přesunout data Androidu na jiný disk…
-11103=Přesunout data Androidu zpět na obvyklé místo…
+11102=Přesunout na jiný disk…
+11103=Přesunout zpět na obvyklé místo…
 15081=Vyberte disk nebo složku pro data Androidu
 15082=Přesun dat Androidu
 15083=Data Androidu ({0}: aplikace, účty, soubory) se přesunou z {1} do {2}.\n\nBěhem kopírování se WSA zastaví a potom se znovu spustí, pokud běžel. Na starém místě zůstane odkaz, takže WSA, Windows i zálohy WSA-Next najdou data jako dosud. Nechte tento disk připojený: bez něj se Android nespustí.
@@ -760,14 +769,20 @@
 18066={0} je otevřená v {1}: zavřete ji tam a zkuste to znovu.
 
 # Size of the Android data disk (#129)
-11104=Velikost datového disku Androidu
+11104=Velikost datového disku
 11105={} TB
+11106=Data Androidu
+11107=Uvolnit nevyužité místo…
 15088=Zvětšení datového disku Androidu
 15089=Datový disk Androidu se zvětší z {0} na {1}. Android nové místo využije při spuštění.\n\nSoubor disku ve Windows je tak velký, kolik v něm Android uchovává (nyní {2}), a roste jen tehdy, když Android uloží víc. Disk už pak nepůjde zmenšit. WSA se na chvíli zastaví a znovu se spustí, pokud běžel.
 15090=Zvětšit
 15091=Nyní nainstalovaný Android větší disk zatím nevyužije: ponechá si svou velikost, dokud ho neaktualizujete na novější vydání WSA-Next.
 17111=Zvětšování datového disku Androidu: WSA se na chvíli zastaví.
 17112=Datový disk Androidu má nyní {}; Android nové místo využije při spuštění.
+17113=Ovladač Vulkan ve WSA je nastaven na {} (VulkanDriver) z Nastavení WSA nebo jiného sestavení WSA, ne z WSA-Next. S grafikou Intel Arc se s ním WSA zavře dřív, než Android nastartuje.
+17114=Uvolňování nevyužitého místa na discích Androidu: WSA se na chvíli zastaví.
+17115=Disky Androidu teď zabírají {0}, o {1} méně.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.
+18070=Kontrola {}

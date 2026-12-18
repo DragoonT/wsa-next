@@ -12,6 +12,8 @@
 #include "host/LastWindow.h"
 #include "core/Backup.h"
 #include "core/DataMove.h"
+#include "core/DataSize.h"
+#include "core/FileCopy.h"
 #include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Uninstall.h"
@@ -33,13 +35,14 @@
 #include <algorithm>
 #include <format>
 #include <fstream>
+#include <set>
 
 #pragma comment(lib, "shell32.lib")
 
 namespace WN::Ui {
 using namespace MainWindowDetail;
 
-void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
+void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     if (id == IDCANCEL) id = CmdCancel;  // Esc
     if (id == IDOK) return;               // Enter: no default action
     if (id >= CmdLanguageAuto && id <= CmdLanguageLast) {
@@ -87,6 +90,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
     case CmdDiscardPrevious: DiscardPreviousData(); break;
     case CmdMoveData: MoveData(false); break;
     case CmdDataBack: MoveData(true); break;
+    case CmdCompactData: CompactData(); break;
     case CmdOpenSharedFolder: ShellExecuteW(m_hwnd, L"open", Install::SharedUserFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDeveloperMode: ToggleDeveloperMode(); break;
     case CmdMemoryDefault: SetVmMemory(0); break;
@@ -181,7 +185,11 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         SetStatus(Level::Warning, Text::Get(IDS_STATUS_CANCELING));
         break;
     case CmdCheck: Refresh(); break;
-    case CmdLaunch: Launch(); break;
+    case CmdLaunch:
+        // The button does what it says; File > Start Android and Ctrl+R always launch.
+        if (control && control == GetDlgItem(m_hwnd, CmdLaunch) && m_androidShown) StopWsa();
+        else Launch();
+        break;
     case CmdRegister: RegisterWithGoogle(); break;
     case CmdRefreshGooglePlay: {
         BeginWork();
@@ -744,7 +752,11 @@ void MainWindow::SetVmMemory(std::uint64_t bytes) {
 // OpenGL ES 3.1 (Install::Gles31) or Vulkan for Android apps (Install::VulkanForApps), both
 // experimental: read when Android starts, so a running Android restarts and opens again.
 void MainWindow::ToggleGraphics(bool vulkanForApps) {
-    const bool enable = !(vulkanForApps ? Install::VulkanForApps() : Install::Gles31());
+    SetGraphics(vulkanForApps, !(vulkanForApps ? Install::VulkanForApps() : Install::Gles31()));
+}
+
+void MainWindow::SetGraphics(bool vulkanForApps, bool enable) {
+    if (vulkanForApps) Settings::WriteDword(Config::kVulkanDriverKeptSetting, 0);  // WSA-Next's own value now
     if (auto r = vulkanForApps ? Install::SetVulkanForApps(enable) : Install::SetGles31(enable); !r) {
         Log(Level::Error, r.error());
         SetStatus(Level::Error, r.error());
@@ -758,6 +770,31 @@ void MainWindow::ToggleGraphics(bool vulkanForApps) {
         m_relaunchAfterStop = true;
         StopWsa();
     }
+}
+
+// WSA's Vulkan driver set to a value WSA-Next did not set, most often 1 ("system default", the
+// GPU's own driver) left by WSA Settings or another WSA build: on Intel Arc WSA then closes before
+// Android starts (#239), on NVIDIA it works. Said in the log once per window, and asked about once
+// per value: D3D12, off, or kept as it is. Never changed without asking.
+void MainWindow::WarnVulkanDriver() {
+    if (m_vulkanDriverTold || !m_system || !m_system->package || !Install::VulkanDriverForeign()) return;
+    m_vulkanDriverTold = true;
+    const unsigned long driver = Install::VulkanDriver();
+    Log(Level::Warning, Text::Format(IDS_LOG_VULKAN_DRIVER, driver));
+    if (Settings::ReadDword(Config::kVulkanDriverKeptSetting, 0) == driver) return;
+    DialogSpec spec;
+    spec.heading = Text::Get(IDS_VULKAN_DRIVER_TITLE);
+    spec.message = Text::Format(IDS_VULKAN_DRIVER_TEXT, driver);
+    spec.ok = Text::Get(IDS_VULKAN_DRIVER_D3D12);
+    spec.extra = Text::Get(IDS_VULKAN_DRIVER_OFF);
+    spec.cancel = Text::Get(IDS_VULKAN_DRIVER_KEEP);
+    spec.width = 520;
+    const int choice = RunDialog(m_hwnd, spec).button;
+    if (choice == 0) {
+        Settings::WriteDword(Config::kVulkanDriverKeptSetting, driver);
+        return;
+    }
+    SetGraphics(true, choice == 1);
 }
 
 // Android apps: each file in a "WSA-Next.exe open-apk" process of its own (the dialog of a double
@@ -1124,6 +1161,48 @@ void MainWindow::GrowDataDisk(std::uint64_t bytes) {
     });
 }
 
+// The space in Android's disks that holds only zeros given back, after a question: WSA stops for it.
+void MainWindow::CompactData() {
+    std::uint64_t used = 0;
+    for (const auto& disk : Core::Backup::DataDisks()) used += Core::FileCopy::Footprint(disk);
+    if (!Confirm(m_hwnd, Text::Get(IDS_COMPACT_HEADING), Text::Format(IDS_COMPACT_TEXT, FormatBytes(used)), Text::Get(IDS_COMPACT_OK))) return;
+    BeginWork();
+    Log(Level::Info, Text::Get(IDS_LOG_COMPACT_START));
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd](std::stop_token stop) {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto result = Core::DataSize::Compact(
+            [hwnd](const Core::Progress& p) { PostOwned(hwnd, WM_APP_PROGRESS, std::make_unique<Core::Progress>(p)); }, stop);
+        auto done = std::make_unique<DoneMessage>();
+        done->compact = true;
+        done->ok = result.has_value();
+        done->canceled = stop.stop_requested();
+        if (result) {
+            done->compactBefore = result->before;
+            done->compactAfter = result->after;
+        } else {
+            done->error = result.error();
+        }
+        if (SUCCEEDED(com)) CoUninitialize();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnCompacted(bool ok, bool canceled, std::uint64_t before, std::uint64_t after, const std::wstring& error) {
+    m_busy = false;
+    m_failed = !ok && !canceled;
+    m_finished = ok;
+    m_progress.permille = 1000;
+    StartAnimation();
+    SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
+    const Level level = ok ? Level::Success : canceled ? Level::Warning : Level::Error;
+    const std::wstring text = ok ? Text::Format(IDS_LOG_COMPACT_DONE, FormatBytes(after), FormatBytes(before > after ? before - after : 0))
+                              : canceled ? Text::Get(IDS_CANCELED) : error;
+    Log(level, text);
+    SetStatus(level, text);
+    UpdateControls();
+}
+
 void MainWindow::OnDataDiskGrown(bool ok, std::uint64_t bytes, const std::wstring& error) {
     m_busy = false;
     m_failed = !ok;
@@ -1207,6 +1286,35 @@ bool AnyAndroidWindow() {
     return found;
 }
 
+// Android's windows on screen, for the Launch button (D#241): followed through WinEvent notifications
+// as the host's "last window" watch follows them (host/LastWindow.cpp). The callbacks come on the
+// window's thread; only the first window shown and the last one gone reach the window, which then
+// looks at the screen itself (a notice may come after the fact).
+HWND g_androidWindowsOwner = nullptr;
+std::set<HWND> g_androidWindows;
+
+void CALLBACK OnAndroidWindowEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, LONG child, DWORD, DWORD) {
+    if (!g_androidWindowsOwner || !window || object != OBJID_WINDOW || child != CHILDID_SELF) return;
+    const bool before = g_androidWindows.empty();
+    if (event == EVENT_OBJECT_SHOW) {
+        if (Host::AndroidWindow(window)) g_androidWindows.insert(window);
+    } else {
+        g_androidWindows.erase(window);  // hidden or destroyed
+    }
+    if (g_androidWindows.empty() != before) PostMessageW(g_androidWindowsOwner, WM_APP_ANDROID_WINDOWS, 0, 0);
+}
+
+std::set<HWND> AndroidWindowsNow() {
+    std::set<HWND> found;
+    EnumWindows(
+        [](HWND window, LPARAM param) -> BOOL {
+            if (Host::AndroidWindow(window)) reinterpret_cast<std::set<HWND>*>(param)->insert(window);
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
 }  // namespace
 
 void MainWindow::Launch() {
@@ -1243,6 +1351,22 @@ void MainWindow::EndLaunchWatch() {
     if (m_launchWatch) UnhookWinEvent(m_launchWatch);
     m_launchWatch = nullptr;
     g_launchWatcher = nullptr;
+}
+
+void MainWindow::FollowAndroidWindows() {
+    g_androidWindowsOwner = m_hwnd;
+    m_androidWindowsHook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, OnAndroidWindowEvent, 0, 0,
+                                           WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    OnAndroidWindows();
+}
+
+void MainWindow::OnAndroidWindows() {
+    g_androidWindows = AndroidWindowsNow();
+    const bool shown = !g_androidWindows.empty();
+    if (shown == m_androidShown) return;
+    m_androidShown = shown;
+    ShowLaunchButton();
+    m_access.ChildrenChanged();  // the button's name
 }
 
 void MainWindow::OnLaunchSilent() {

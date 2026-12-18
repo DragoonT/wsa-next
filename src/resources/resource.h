@@ -132,6 +132,8 @@
 #define IDS_MI_DATA_BACK                 11103
 #define IDS_MI_DATA_SIZE                 11104
 #define IDS_MI_SIZE_TB                   11105
+#define IDS_MI_GROUP_DATA                11106
+#define IDS_MI_COMPACT                   11107
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -147,6 +149,7 @@
 #define IDS_CARD_SYSTEM                  12011
 #define IDS_CARD_COMPONENTS              12012
 #define IDS_BTN_APPS                     12013
+#define IDS_BTN_STOP                     12014
 #define IDS_LABEL_SOURCE                 12020
 #define IDS_LABEL_FOLDER                 12021
 #define IDS_LABEL_DOWNLOAD               12022
@@ -215,6 +218,14 @@
 #define IDS_SYS_GOOGLE_ALLOWED_NOW       13123
 #define IDS_SYS_X64_ON_ARM64             13124
 #define IDS_X64_ON_ARM64                 13125
+#define IDS_VULKAN_DRIVER_TITLE          13126
+#define IDS_VULKAN_DRIVER_TEXT           13127
+#define IDS_VULKAN_DRIVER_D3D12          13128
+#define IDS_VULKAN_DRIVER_OFF            13129
+#define IDS_VULKAN_DRIVER_KEEP           13130
+#define IDS_COMPACT_HEADING              13131
+#define IDS_COMPACT_TEXT                 13132
+#define IDS_COMPACT_OK                   13133
 
 // Status line
 #define IDS_STATUS_READING               14000
@@ -495,6 +506,9 @@
 #define IDS_LOG_MOVE_DATA_LEFT           17110
 #define IDS_LOG_DATA_SIZE_START          17111
 #define IDS_LOG_DATA_SIZE_DONE           17112
+#define IDS_LOG_VULKAN_DRIVER            17113
+#define IDS_LOG_COMPACT_START            17114
+#define IDS_LOG_COMPACT_DONE             17115
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -557,6 +571,7 @@
 #define IDS_DATA_SIZE_NO_DISK            18067
 #define IDS_DATA_SIZE_LIMIT              18068
 #define IDS_DATA_SIZE_NOT_BIGGER         18069
+#define IDS_COMPACT_CHECKING             18070
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001

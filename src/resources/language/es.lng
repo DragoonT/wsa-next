@@ -80,6 +80,7 @@
 12011=Este equipo
 12012=Componentes
 12013=Apps
+12014=Detener
 12020=Origen
 12021=Carpeta
 12022=Descarga
@@ -148,6 +149,14 @@
 13123=permitido por Google
 13124=versión x64 en un PC ARM64
 13125=Esta es la versión de WSA-Next para PC x64, y este PC tiene un procesador ARM64, donde Android x64 no puede funcionar. Desinstálala e instala WSA-Next-arm64.msi de la misma versión.
+13126=WSA usa el controlador Vulkan propio de la GPU
+13127=El controlador Vulkan de WSA está en {} (1 es el predeterminado del sistema: el controlador propio de la GPU). WSA-Next nunca lo pone; lo dejó la configuración de WSA u otra compilación de WSA. Con gráficos Intel Arc, WSA se cierra antes de que Android arranque; con NVIDIA puede funcionar. D3D12 es el Vulkan para las aplicaciones de Android de WSA-Next (experimental), y desactivado significa sin Vulkan, como WSA arranca por defecto. La elección vale desde el próximo inicio de Android, y en Android > Rendimiento y gráficos se cambia más tarde.
+13128=Usar D3D12
+13129=Desactivar Vulkan
+13130=Mantener
+13131=Liberar espacio sin usar
+13132=WSA se detiene mientras WSA-Next recorre los discos de Android, que ahora ocupan {} en la unidad, y libera las partes que solo contienen ceros. En Android no cambia nada, y Android vuelve a arrancar después si estaba en marcha. Tarda alrededor de medio minuto por cada 40 GB en un SSD rápido, más en una unidad más lenta.\n\nAndroid ya libera lo que borra, así que un disco que llevó WSA libera poco. Un disco copiado con el Explorador u otra herramienta, o restaurado con WSA-Next anterior a 0.5.1, puede liberar mucho.
+13133=Liberar espacio
 
 # Status line
 14000=Leyendo la versión…
@@ -472,8 +481,8 @@
 19227=El botón Iniciar vuelve a iniciar Android como antes.
 19228={} ya no está instalada: el botón Iniciar inicia Android como antes.
 19229=WSA-Next se ejecuta con los permisos de un usuario estándar de Windows: Android y todo lo que WSA-Next hace por él funcionan como siempre. Instalar, actualizar, quitar, las copias de seguridad, mover los datos de Android y activar Magisk o KernelSU-Next requieren un administrador (en un símbolo del sistema de administrador, WSA-Next.exe install --yes también actualiza Android para este usuario).
-11047=Copia de seguridad de los datos de Android…
-11048=Restaurar los datos de Android…
+11047=Copia de seguridad…
+11048=Restaurar…
 15041=Elige dónde guardar la copia de los datos de Android
 15042=Elige una carpeta de copia (WSA-Next data …)
 15043=¿Restaurar los datos de Android?
@@ -737,8 +746,8 @@
 17106=Android vuelve a no tener ratón propio: el ratón de Windows llega a las apps como toques.
 
 # Android data on another drive (D#235)
-11102=Mover los datos de Android a otra unidad…
-11103=Devolver los datos de Android a su lugar habitual…
+11102=Mover a otra unidad…
+11103=Devolver a su lugar habitual…
 15081=Elige una unidad o carpeta para los datos de Android
 15082=Mover los datos de Android
 15083=Los datos de Android ({0}: aplicaciones, cuentas, archivos) se moverán de {1} a {2}.\n\nWSA se detiene mientras se copian y vuelve a iniciarse después si estaba en marcha. En el lugar anterior queda un vínculo, así que WSA, Windows y las copias de seguridad de WSA-Next encuentran los datos como antes. Mantén esa unidad conectada: Android no se inicia sin ella.
@@ -760,14 +769,20 @@
 18066={0} está abierta en {1}: ciérrala allí y vuelve a intentarlo.
 
 # Size of the Android data disk (#129)
-11104=Tamaño del disco de datos de Android
+11104=Tamaño del disco de datos
 11105={} TB
+11106=Datos de Android
+11107=Liberar espacio sin usar…
 15088=Ampliar el disco de datos de Android
 15089=El disco de datos de Android crecerá de {0} a {1}. Android usa el espacio nuevo al iniciarse.\n\nEl archivo del disco en Windows ocupa lo que Android guarda en él ({2} ahora) y solo crece cuando Android guarda más. El disco no se puede volver a reducir. WSA se detiene un momento y vuelve a iniciarse si estaba en marcha.
 15090=Ampliar
 15091=El Android instalado ahora aún no usa un disco más grande: mantiene su tamaño hasta que lo actualices a una versión más reciente de WSA-Next.
 17111=Ampliando el disco de datos de Android: WSA se detiene un momento.
 17112=El disco de datos de Android tiene ahora {}; Android usa el espacio nuevo al iniciarse.
+17113=El controlador Vulkan de WSA está en {} (VulkanDriver), puesto por la configuración de WSA u otra compilación de WSA, no por WSA-Next. Con gráficos Intel Arc, WSA se cierra con él antes de que Android arranque.
+17114=Liberando el espacio sin usar de los discos de Android: WSA se detiene un momento.
+17115=Los discos de Android ocupan ahora {0}, {1} menos.
 18067=Aún no hay disco de datos de Android: inicia Android una vez primero.
 18068=El disco de datos de Android puede tener como máximo {}.
 18069=El disco de datos de Android ya tiene {} y no se puede reducir: elige un tamaño mayor.
+18070=Revisando {}

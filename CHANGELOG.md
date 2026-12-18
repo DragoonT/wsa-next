@@ -9,6 +9,16 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.1 (2026-12-18)
+
+With Android `15.0.20261218`, unchanged.
+
+- **Backups take only what Android uses** - Android's data disks are sparse files, and the backup and the restore copied them with `CopyFileExW`, which writes the holes out as zeros: a backup took more space than Android's data, and a restored disk had lost its holes for good. Both now copy only the data ranges, the way moving the data to another drive already did. On a FAT32 or exFAT drive, which has no sparse files, the copy is still whole. On the command line Ctrl+C now stops a backup, a restore or a move to another drive cleanly, leaving the data as it was.
+- **Free unused space** - **File › Android data › Free unused space**, or `compact` on the command line, gives back the space Android's disks hold with nothing but zeros: it reads the data parts of each disk and marks every 64 KB of zeros as a hole, so the bytes stay the same and Android sees no change. Android already gives back what it deletes, so a disk WSA has kept all along frees little, 0.8 GB of 38 GB on my PC. A disk copied with Explorer or another tool, or put back by a restore before this version, frees a lot. Windows' `Optimize-VHD` refuses WSA's sparse disks, hence our own. WSA stops while it runs and starts again if it ran.
+- **Android's data in one menu** - backup, restore, moving the data, the disk size and the new **Free unused space** now sit together under **File › Android data**, so the **File** menu stays short.
+- **A Vulkan driver WSA-Next didn't set is shown and warned about** - issue #239. WSA Settings and other WSA builds can leave WSA's `VulkanDriver` at `1`, the GPU's own driver, and on Intel Arc WsaClient then closes before Android starts. `status` and `vulkan-apps` show the value as it is, the background host logs a warning, and the window asks once per value: use D3D12, turn Vulkan off, or keep it. Nothing changes without asking, since on NVIDIA `1` works.
+- **Launch turns into Stop while Android is open** - discussion #241, asked for by @DavidSu2006. While Android shows a window, the **Launch** button says **Stop** and stops WSA as **File › Stop WSA** does. The window follows Android's windows through Windows' window events, no polling, so the button changes as the first window appears and the last one closes. Android running without a window keeps **Launch**, so it still opens the Play Store or the app chosen for the button (#150); **File › Start Android** (Ctrl+R) always launches. `status` has a new line saying whether Android runs.
+
 ### 0.5.0 (2026-12-18)
 
 With Android `15.0.20261218`.
@@ -212,6 +222,10 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### Unreleased
+
+- **MediaProvider no longer floods the kernel log** - with Windows folders shared, MediaProvider asks `statfs` about `/sdcard/Windows` and `/sdcard/PC` about once a second while it scans, and SELinux denied and logged every call: 641 of the 770 denials in ten minutes on my PC. A file system mounted with `context=` carries a file type, not a file system type, so Android's general rule for `statfs` missed it; MediaProvider is allowed that one call on it now.
 
 ### 15.0.20261218 (2026-12-18)
 

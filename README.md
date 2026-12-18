@@ -406,6 +406,7 @@ WSA-Next.exe apps-folder [<name>|off]
                                      keep the Start menu entries of Android apps in one Start menu folder
 WSA-Next.exe gles31 [on|off]           OpenGL ES 3.1 for Android apps (experimental), from Android's next start
 WSA-Next.exe vulkan-apps [on|off]      Vulkan for Android apps (experimental), from Android's next start
+WSA-Next.exe developer-mode [on|off|settings]
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
@@ -413,6 +414,7 @@ WSA-Next.exe data-folder [<folder>|default]
                                      where Android's data is; move it to a folder on another drive, or back
 WSA-Next.exe data-size [<size> --yes]
                                      the size of Android's data disk; make it bigger ("256" GB, "1TB")
+WSA-Next.exe compact                 give back the space Android's disks hold with nothing but zeros
 WSA-Next.exe launch                  start Android (opens the app chosen with launch-app, else the Play Store
                                      or Android's Settings)
 WSA-Next.exe launch-app [<package>|default]
@@ -427,31 +429,33 @@ WSA-Next.exe modem                   the PC's modem as Android sees it (SIM, net
 WSA-Next.exe lng-export|lng-check    language files (see Languages)
 ```
 
-**File › Back up Android data** (or `backup`) copies Android's data disks - `userdata` (apps,
+**File › Android data › Back up** (or `backup`) copies Android's data disks - `userdata` (apps,
 accounts, files) and `metadata`, from the WSA package's `LocalCache` - into a new folder
 `WSA-Next data <date>` with a `backup.json`, while WSA is stopped and its disks are held against
-writes. **File › Restore Android data** (or `restore`) puts such a copy back after a confirmation: the
+writes. The disks are sparse files, and only the data in them is copied, so a backup takes what
+Android really uses, not the disk's full size (whole files only on a FAT32 or exFAT drive, which
+has no sparse files). **File › Android data › Restore** (or `restore`) puts such a copy back after a confirmation: the
 copy goes next to the current disks first, and only once it is complete do the names change over;
 the data it replaces moves aside to `LocalCache\WSA-Next data before restore` (until the next
-restore). A failed or canceled restore leaves the data as it was. Once Android works with the restored data, **File › Delete the data replaced by the
-last restore** (or `discard-previous --yes`) frees that space; the item shows only while there is
+restore). A failed or canceled restore leaves the data as it was. Once Android works with the restored data, **File › Android data › Delete the data replaced by the
+last restore** (or `discard-previous --yes`) frees that space; the item is active only while there is
 something to delete. WSA 2407's disk layout does not encrypt `/data`, so a copy also starts on another
 PC; apps that keep keys in Android's keystore (banking apps) may ask to sign in again there.
 
-**File › Move Android data to another drive**, or `data-folder <folder>`, moves the whole
+**File › Android data › Move to another drive**, or `data-folder <folder>`, moves the whole
 `LocalCache` to a folder on any local NTFS or ReFS drive and leaves a junction in its place, which
 WSA, Windows and the backups follow. A drive itself, or a folder with files in it, gets a new
 `WSA-Next Android data` folder. WSA stops while the data is copied and starts again if it ran; the
 disks keep their sparse layout, and on the same drive it is only a rename. Free space, the file
 system and a folder inside the data are checked before WSA stops. While the disks are copied, a WSA
 started by an Android app cannot write to them, and a failed move puts everything back as it was.
-**File › Move Android data back to its usual place**, or `data-folder default`, undoes it, and
+**File › Android data › Move back to the usual place**, or `data-folder default`, undoes it, and
 `status` shows where the data is. Keep that drive connected: Android does not start without it.
 Uninstalling without keeping the data with `uninstall --all` deletes the moved folder too.
 Why a junction and not a hard link: Windows hard links work only for files on one volume, and a
 directory can only be linked with a junction or a symbolic link.
 
-**File › Size of the Android data disk**, or `data-size <size>`, makes the disk with Android's data
+**File › Android data › Data disk size**, or `data-size <size>`, makes the disk with Android's data
 bigger than WSA's 128 GB: 256 GB, 512 GB, 1 TB or 2 TB in the menu, any size up to 16 TB on the
 command line. The disk is a dynamic VHDX, so its file still takes only what Android stores. WSA's file
 is NTFS sparse, which Windows' `Resize-VHD` refuses; WSA-Next opens it with `OpenVirtualDisk` and the
@@ -460,6 +464,17 @@ and starts again if it ran. As `/data` mounts, Android's `fs_mgr` grows the ext4
 disk online (`system/core` patch 0004); the first growth switches it to `meta_bg`, because WSA's file
 system has no reserved GDT blocks. A disk cannot get smaller again. An Android release whose manifest
 lacks `"growsData": true` keeps the old size until it is updated, and WSA-Next says so first.
+
+**File › Android data › Free unused space**, or `compact`, gives back the space Android's disks
+hold with nothing but zeros. Android already gives back what it deletes (`/data` mounts with
+`discard`, and the disk is a sparse file), so a disk WSA has kept all along frees little. A disk that
+lost its holes frees a lot: one copied with Explorer, robocopy or another tool, or put back by a
+restore in WSA-Next before 0.5.1, which wrote the empty parts as zeros. WSA stops, the disks are
+held against writes, and WSA-Next reads the data parts of each file and marks every 64 KB that holds
+only zeros as a hole (`FSCTL_SET_ZERO_DATA`); the bytes stay the same, so Android sees no change.
+Windows' `Optimize-VHD` and `CompactVirtualDisk` refuse WSA's sparse files. It takes about half a
+minute for every 40 GB on a fast SSD and longer on a slower drive, Ctrl+C on the command line stops
+it, and Android starts again if it ran.
 
 `LocalCache\SharedTemp\quarantine` is Microsoft's own WSA folder for checking APKs before they are
 installed. When Android verifies an app it installs, WSA copies each APK there as `qua*.tmp`; those
@@ -533,6 +548,13 @@ is back where it was.
 CPU) without uninstalling anything: Android shuts down the way WSA's own settings do it, the end
 of the VM arrives as a Host Compute Service notification, and a VM that has not ended after
 30 seconds is terminated. WSA starts again with the next Android app.
+
+While Android shows a window, the **Launch** button says **Stop** and does the same (discussion
+#241). The window follows Android's windows through Windows' window events, as the background host
+does for the setting below, so the button changes when the first one appears and the last one
+closes. Android running without a window (kept running in the background, or WSA idling before it
+stops on its own) keeps **Launch**, which opens the Play Store or the app chosen for the button.
+**File › Start Android** (Ctrl+R) always launches, and `status` says whether Android runs.
 
 WSA's own "As needed" mode ends the VM 10 minutes after the last window closes. **Android › Running in the background › Stop WSA when the
 last Android window closes** (or `auto-stop on`, off by default) makes the background host do it
@@ -1431,6 +1453,13 @@ are tested:
   `GraphicsPreference`), and lifts gfxstream's 2 GB cap on every Vulkan memory heap (in memory,
   after an exact byte check), which made big games fail with "could not get memory for an image".
   ANGLE keeps OpenGL ES on the GPU's own Vulkan driver at the same time.
+* **A Vulkan driver WSA-Next did not set** (#239). WSA Settings and other WSA builds can leave
+  `VulkanDriver` at `1`, the "system default", which runs Android's Vulkan on the GPU's own driver.
+  On NVIDIA that works. On Intel Arc gfxstream picks a host-visible memory type for its color
+  buffers that Intel's driver refuses to export, and WsaClient closes before Android starts.
+  WSA-Next never changes the value on its own: `status` shows it as it is, the background host
+  writes a warning to its log, and the window asks once per value whether to use D3D12, turn
+  Vulkan off, or keep it. `vulkan-apps off` removes it, no administrator needed.
 * **Why two switches: Chrome.** With Vulkan present, Chrome on Android draws through it on every
   GPU but Intel's, and then requires `samplerYcbcrConversion`, which Dozen lacks: its GPU process
   failed in a loop and most of Chrome stayed black on NVIDIA. gfxstream has the Android Emulator's

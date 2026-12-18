@@ -80,6 +80,7 @@
 12011=Máy tính này
 12012=Thành phần
 12013=Ứng dụng
+12014=Dừng
 12020=Nguồn
 12021=Thư mục
 12022=Tải xuống
@@ -148,6 +149,14 @@
 13123=Google cho phép
 13124=bản x64 trên PC ARM64
 13125=Đây là WSA-Next dành cho PC x64, còn PC này dùng bộ xử lý ARM64, nơi Android x64 không thể chạy. Hãy gỡ cài đặt và cài WSA-Next-arm64.msi từ cùng bản phát hành.
+13126=WSA đang dùng trình điều khiển Vulkan riêng của GPU
+13127=Trình điều khiển Vulkan của WSA đang đặt là {} (1 là mặc định hệ thống: trình điều khiển riêng của GPU). WSA-Next không bao giờ đặt giá trị này; Cài đặt WSA hoặc một bản dựng WSA khác đã để lại nó. Với đồ họa Intel Arc, WSA sẽ đóng trước khi Android khởi động; với NVIDIA có thể vẫn chạy. D3D12 là Vulkan cho ứng dụng Android của WSA-Next (thử nghiệm), còn tắt nghĩa là không có Vulkan, như WSA khởi động mặc định. Lựa chọn có hiệu lực từ lần khởi động Android tiếp theo, và có thể đổi sau trong Android > Hiệu năng và đồ họa.
+13128=Dùng D3D12
+13129=Tắt Vulkan
+13130=Giữ nguyên
+13131=Giải phóng dung lượng không dùng
+13132=WSA sẽ dừng trong khi WSA-Next duyệt các ổ đĩa của Android, hiện chiếm {} trên ổ, và trả lại những phần chỉ chứa số 0. Không có gì thay đổi trong Android, và Android sẽ khởi động lại sau đó nếu đang chạy. Mất khoảng nửa phút cho mỗi 40 GB trên SSD nhanh, lâu hơn trên ổ chậm hơn.\n\nAndroid đã tự trả lại những gì nó xóa, nên ổ đĩa do WSA quản lý chỉ giải phóng được ít. Ổ đĩa được sao chép bằng File Explorer hoặc công cụ khác, hoặc được khôi phục bằng WSA-Next trước 0.5.1, có thể giải phóng nhiều.
+13133=Giải phóng
 
 # Status line
 14000=Đang đọc bản phát hành…
@@ -472,8 +481,8 @@
 19227=Nút Chạy khởi động Android như trước.
 19228={} không còn được cài đặt: nút Chạy khởi động Android như trước.
 19229=WSA-Next đang chạy với quyền của người dùng Windows tiêu chuẩn: Android và mọi thứ WSA-Next làm cho nó vẫn hoạt động như thường. Cài đặt, cập nhật, gỡ bỏ, sao lưu, di chuyển dữ liệu Android và bật Magisk hoặc KernelSU-Next cần quản trị viên (trong dấu nhắc lệnh của quản trị viên, WSA-Next.exe install --yes cũng cập nhật Android cho người dùng này).
-11047=Sao lưu dữ liệu Android…
-11048=Khôi phục dữ liệu Android…
+11047=Sao lưu…
+11048=Khôi phục…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
 15042=Chọn thư mục sao lưu (WSA-Next data …)
 15043=Khôi phục dữ liệu Android?
@@ -737,8 +746,8 @@
 17106=Android lại không có chuột riêng: chuột Windows đến ứng dụng dưới dạng chạm.
 
 # Android data on another drive (D#235)
-11102=Di chuyển dữ liệu Android sang ổ đĩa khác…
-11103=Đưa dữ liệu Android về vị trí thông thường…
+11102=Di chuyển sang ổ đĩa khác…
+11103=Đưa về vị trí thông thường…
 15081=Chọn ổ đĩa hoặc thư mục cho dữ liệu Android
 15082=Di chuyển dữ liệu Android
 15083=Dữ liệu Android ({0}: ứng dụng, tài khoản, tệp) sẽ được chuyển từ {1} sang {2}.\n\nWSA dừng trong khi sao chép và khởi động lại sau đó nếu trước đó đang chạy. Một liên kết được giữ ở vị trí cũ, nên WSA, Windows và các bản sao lưu của WSA-Next vẫn tìm thấy dữ liệu như trước. Hãy giữ ổ đĩa đó luôn được kết nối: thiếu nó Android không khởi động được.
@@ -760,14 +769,20 @@
 18066={0} đang được mở trong {1}: hãy đóng nó ở đó rồi thử lại.
 
 # Size of the Android data disk (#129)
-11104=Kích thước ổ dữ liệu Android
+11104=Kích thước ổ dữ liệu
 11105={} TB
+11106=Dữ liệu Android
+11107=Giải phóng dung lượng không dùng…
 15088=Mở rộng ổ dữ liệu Android
 15089=Ổ dữ liệu Android sẽ tăng từ {0} lên {1}. Android dùng dung lượng mới khi khởi động.\n\nTệp của ổ trên Windows chỉ lớn bằng những gì Android lưu trong đó (hiện là {2}) và chỉ tăng khi Android lưu thêm. Sau đó không thể thu nhỏ ổ lại. WSA dừng một lát và khởi động lại nếu trước đó đang chạy.
 15090=Mở rộng
 15091=Android đang cài đặt chưa dùng được ổ lớn hơn: nó giữ kích thước hiện tại cho đến khi bạn cập nhật lên bản phát hành WSA-Next mới hơn.
 17111=Đang mở rộng ổ dữ liệu Android: WSA dừng một lát.
 17112=Ổ dữ liệu Android giờ là {}; Android dùng dung lượng mới khi khởi động.
+17113=Trình điều khiển Vulkan của WSA đang là {} (VulkanDriver), do Cài đặt WSA hoặc một bản dựng WSA khác đặt, không phải WSA-Next. Với đồ họa Intel Arc, WSA sẽ đóng trước khi Android khởi động.
+17114=Đang giải phóng dung lượng không dùng trong các ổ đĩa của Android: WSA sẽ dừng một lát.
+17115=Các ổ đĩa của Android hiện chiếm {0}, ít hơn {1}.
 18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
 18068=Ổ dữ liệu Android tối đa là {}.
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.
+18070=Đang kiểm tra {}

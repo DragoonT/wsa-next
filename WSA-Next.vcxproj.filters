@@ -42,6 +42,7 @@
     <ClCompile Include="src\core\Backup.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\DataLock.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\DataMove.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="src\core\FileCopy.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\DataSize.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\apk\Zip.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppManifest.cpp"><Filter>Android apps</Filter></ClCompile>
@@ -100,6 +101,7 @@
     <ClInclude Include="src\core\Backup.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\DataLock.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\DataMove.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="src\core\FileCopy.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\DataSize.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\apk\Zip.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppManifest.h"><Filter>Android apps</Filter></ClInclude>

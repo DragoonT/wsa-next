@@ -274,6 +274,13 @@ int RunBackground() {
             }
         }
     }
+    // A Vulkan driver WSA-Next did not set (#239), said by any build since it can keep WSA from
+    // starting; never changed here (on NVIDIA it works).
+    if (Install::VulkanDriverForeign())
+        Bt::Log("host: WSA's Vulkan driver is {} (HKCU\\Software\\Microsoft\\WSA VulkanDriver), set by WSA Settings or another WSA "
+                "build, not WSA-Next: 1 is the GPU's own driver, with which WsaClient closes before Android starts on Intel Arc. "
+                "\"WSA-Next.exe vulkan-apps off\" removes it, \"on\" uses D3D12; no administrator needed",
+                Install::VulkanDriver());
     if (!Signature::OfficialFeatures()) {
         Bt::Log("host: this WSA-Next.exe is not an official build (no publisher signature): "
                 "Bluetooth and Windows Hello for Android are not available");

@@ -127,6 +127,8 @@ private:
     void ToggleDeveloperMode();     // WSA's "Developer mode" (adb)
     void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
     void ToggleGraphics(bool vulkanForApps);  // OpenGL ES 3.1 / Vulkan for Android apps (experimental)
+    void SetGraphics(bool vulkanForApps, bool enable);
+    void WarnVulkanDriver();  // WSA's Vulkan driver set to one WSA-Next did not set (#239)
     void PickApk();                 // File > Install Android app
     void ImportKeymap();            // Android > Keys and mouse in games > Import a key map
     void EditAppsFolder();          // Android > Start menu folder for Android apps (#53)
@@ -144,6 +146,8 @@ private:
     void OnDataMoved(bool ok, bool canceled, bool back, const std::filesystem::path& folder, const std::wstring& error, const std::wstring& leftover);
     void GrowDataDisk(std::uint64_t bytes);  // File > Size of the Android data disk
     void OnDataDiskGrown(bool ok, std::uint64_t bytes, const std::wstring& error);
+    void CompactData();  // File > Android data > Free unused space
+    void OnCompacted(bool ok, bool canceled, std::uint64_t before, std::uint64_t after, const std::wstring& error);
     void OnSetupDone(bool ok, bool canceled, const std::wstring& error);
     [[nodiscard]] bool ShowsGooglePlay() const;  // the "This PC" card has the Google Play row
     void SetSource(const std::wstring& key);
@@ -153,6 +157,9 @@ private:
     void WatchLaunch();       // WSA ran without a window: wait for Android to show one
     void EndLaunchWatch();
     void OnLaunchSilent();    // no window came: offer to restart Android
+    void FollowAndroidWindows();  // from the start: the Launch button says Stop while Android shows a window
+    void OnAndroidWindows();      // the first one appeared or the last one went
+    void ShowLaunchButton();      // its text, icon and color for m_androidShown
     void ShowCommandLineHelp();
     void ShowAbout();
     void SetLanguage(UINT command);
@@ -213,6 +220,7 @@ private:
     Core::Plan m_plan;
     bool m_refreshing = false;
     bool m_virtualizationTold = false;  // the BIOS/UEFI message was shown in this window
+    bool m_vulkanDriverTold = false;    // the same for a Vulkan driver WSA-Next did not set
 
     // View state
     bool m_logVisible = false, m_closing = false;
@@ -238,6 +246,9 @@ private:
     bool m_relaunchAfterStop = false; // a setting Android reads at its start changed: open it again after the stop
     bool m_launchAfterStop = false;   // Android did not answer a Launch: Launch again after the stop
     HWINEVENTHOOK m_launchWatch = nullptr;  // EVENT_OBJECT_SHOW while a Launch is watched
+    HWINEVENTHOOK m_androidWindowsHook = nullptr;  // Android's windows shown and gone (FollowAndroidWindows)
+    bool m_androidShown = false;  // Android shows a window: the Launch button stops WSA (D#241)
+    bool m_launchAccent = false;  // the release is up to date: Launch is the button to press
     KernelHandle m_hostChanged;  // kHostChangedEvent
     HANDLE m_hostWait = nullptr;  // its thread-pool wait
     KernelHandle m_setupClose;    // CloseEventName(this process): WSA-Next Setup asks the window to close
