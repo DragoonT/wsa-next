@@ -33,6 +33,11 @@
 // release that lists it offers KernelSU-Next mode, and its manager APK must be of that release.
 //
 //     "kernelsu": { "tag": "v3.4.2", "version": 33355 }
+//
+// Optional: the release's Android grows /data to its disk as it starts (core/DataSize.h); an older one
+// keeps the size it had until an update.
+//
+//     "growsData": true
 #pragma once
 #include "support/Common.h"
 #include <cstdint>
@@ -81,6 +86,7 @@ struct Manifest {
     std::vector<Component> components;
     std::optional<AppRelease> app;  // absent, or not usable as listed
     std::optional<KernelSuRelease> kernelsu;  // absent: no KernelSU-Next mode with this release
+    bool growsData = false;                   // Android takes a bigger data disk (core/DataSize.h)
     std::string raw;        // the manifest as loaded
     std::string catalog;    // manifest.cat next to it, when there is one
     bool official = false;  // the catalog is signed by WSA-Next's publisher and lists the manifest

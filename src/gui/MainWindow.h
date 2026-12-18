@@ -7,6 +7,7 @@
 //   Log              expandable, timestamped
 //   Apps panel       a card beside the others at the right, the window grows for it: the Android apps (gui/AppsPanel.h)
 #pragma once
+#include "core/DataSize.h"
 #include "core/Install.h"
 #include "core/Manifest.h"
 #include "core/Release.h"
@@ -141,6 +142,8 @@ private:
     void OnBackupDone(bool ok, bool canceled, bool restore, const std::filesystem::path& folder, const std::wstring& error);
     void MoveData(bool back);       // File > Move Android data to another drive / back to its usual place
     void OnDataMoved(bool ok, bool canceled, bool back, const std::filesystem::path& folder, const std::wstring& error, const std::wstring& leftover);
+    void GrowDataDisk(std::uint64_t bytes);  // File > Size of the Android data disk
+    void OnDataDiskGrown(bool ok, std::uint64_t bytes, const std::wstring& error);
     void OnSetupDone(bool ok, bool canceled, const std::wstring& error);
     [[nodiscard]] bool ShowsGooglePlay() const;  // the "This PC" card has the Google Play row
     void SetSource(const std::wstring& key);
@@ -177,6 +180,8 @@ private:
     MenuBar m_menu{m_fonts};
     HMENU m_sourceMenu = nullptr, m_logMenu = nullptr, m_appMenu = nullptr, m_foldersMenu = nullptr;
     std::vector<std::wstring> m_folderItems;  // the folders of m_foldersMenu, by CmdWindowsFolderFirst + index
+    HMENU m_dataSizeMenu = nullptr;           // File > Size of the Android data disk
+    mutable std::optional<Core::DataSize::Disk> m_dataDisk;  // read each time that submenu opens
     std::vector<Text::Language> m_languages;
     AccelHandle m_accel;
     IconHandle m_icon, m_smallIcon;

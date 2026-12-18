@@ -119,7 +119,15 @@ void RunLastWindowWatch(std::stop_token stop) {
         watch.windows = AndroidWindowsNow();
         if (!watch.windows.empty()) continue;
         Bt::Log("host: the last Android window closed - stopping WSA");
-        (void)Install::Stop();  // up to half a minute; the notices wait in the queue
+        // Up to half a minute; the notices wait in the queue. How it ended goes to the log: a virtual
+        // machine that does not end after Android shut down keeps its memory until Windows restarts,
+        // and the next start of an app runs into it (#238).
+        switch (Install::Stop()) {
+            case Guest::VmStop::ShutDown: Bt::Log("host: WSA shut down"); break;
+            case Guest::VmStop::Terminated: Bt::Log("host: WSA did not shut down in time and was stopped at once"); break;
+            case Guest::VmStop::NotRunning: Bt::Log("host: WSA was not running any more"); break;
+            case Guest::VmStop::Failed: Bt::Log("host: WSA could not be stopped - its virtual machine still runs"); break;
+        }
     }
     UnhookWinEvent(hook);
     t_watch = nullptr;

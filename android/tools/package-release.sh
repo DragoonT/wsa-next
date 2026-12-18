@@ -322,7 +322,8 @@ component windows archive . "$WORK/windows.tar"
 
 {
     # "arch" only for arm64: x64 manifests stay as they were (absent means x64).
-    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s%s\n  "minWindowsBuild": 22000,\n  "components": [\n' \
+    # "growsData": fs_mgr grows /data to a bigger disk (android/patches/system/core 0004).
+    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s%s\n  "growsData": true,\n  "minWindowsBuild": 22000,\n  "components": [\n' \
         "$VERSION" "$ANDROID" "$VARIANT" "$([[ $ARCH != x64 ]] && printf '\n  "arch": "%s",' "$ARCH")" \
         "$([[ -n $KERNELSU ]] && printf '\n  "kernelsu": { "tag": "%s", "version": %s },' "${KERNELSU% *}" "${KERNELSU#* }")"
     for i in "${!COMPONENTS[@]}"; do

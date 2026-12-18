@@ -26,6 +26,8 @@ struct SystemInfo {
     bool clientPatched = false;
     // The installed release's KernelSU-Next (core/KernelSu.h): KernelSU-Next mode is offered only then.
     std::optional<KernelSuRelease> kernelsu;
+    // The installed release's Android grows /data to a bigger disk (core/DataSize.h).
+    bool growsData = false;
 
     [[nodiscard]] bool Supported() const;      // Windows 11
     [[nodiscard]] bool NeedsPatch() const;     // build >= Config::kPatchFromBuild and the client not patched

@@ -132,6 +132,7 @@ Result<Manifest> ParseManifest(std::string_view utf8, const std::wstring& url) {
                          std::ranges::all_of(k.tag.substr(1), [](wchar_t ch) { return (ch >= L'0' && ch <= L'9') || ch == L'.'; });
         if (tag && k.version) m.kernelsu = std::move(k);
     }
+    m.growsData = root[L"growsData"].Bool().value_or(false);
     return m;
 }
 

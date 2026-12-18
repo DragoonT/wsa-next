@@ -4,6 +4,7 @@
 #include "apk/Bundle.h"
 #include "core/Backup.h"
 #include "core/DataMove.h"
+#include "core/DataSize.h"
 #include "apk/Transfer.h"
 #include "biometrics/HelloBridge.h"
 #include "biometrics/WindowsHello.h"
@@ -169,6 +170,26 @@ std::wstring DataPlaceText() {
     return std::format(L"{} ({})", place->real.wstring(), size);
 }
 
+// Android's data disk (core/DataSize.h): the size Android sees, and what its file takes on the drive.
+std::wstring DataDiskText() {
+    const auto disk = Core::DataSize::Current();
+    if (!disk) return L"none yet (Android has not started for this user)";
+    return std::format(L"{}, its file takes {}", Core::DataSize::SizeText(disk->size), FormatBytes(disk->used));
+}
+
+// "256", "256GB", "1TB", "2 tb": bytes; 0 when it is none of those.
+std::uint64_t ParseDiskSize(std::wstring text) {
+    std::erase(text, L' ');
+    std::size_t digits = 0;
+    while (digits < text.size() && text[digits] >= L'0' && text[digits] <= L'9') ++digits;
+    if (digits == 0 || digits > 6) return 0;
+    const std::uint64_t number = std::stoull(text.substr(0, digits));
+    const std::wstring unit = Lower(text.substr(digits));
+    if (unit.empty() || unit == L"g" || unit == L"gb") return number << 30;
+    if (unit == L"t" || unit == L"tb") return number << 40;
+    return 0;
+}
+
 // The GPU WsaClient renders Android on: WSA picks it with IDXGIFactory6::EnumAdapterByGpuPreference
 // from its GraphicsPreference (0 or none high performance, 1 minimum power, 2 a GPU named in WSA
 // Settings), and the driver's version, which most graphics reports need.
@@ -238,6 +259,7 @@ int Status(Console& con, const Args& args) {
     const Core::InstalledState state = Core::ReadState(folder);
     con.Line(std::format(L"Install folder            {}", folder.wstring()));
     con.Line(std::format(L"Android data              {}", DataPlaceText()));
+    con.Line(std::format(L"Android data disk         {}", DataDiskText()));
     con.Line(std::format(L"Installed release         {}", state.version.empty() ? std::wstring(L"none") : state.version));
     using Core::Release::State;
     const State verdict = Core::Release::HostVerdict();
@@ -1118,6 +1140,10 @@ std::vector<HelpRow> HelpRows() {
                 L"put such a backup in place of Android's data; the replaced data stays in LocalCache\\WSA-Next data before "
                 L"restore until the next restore (administrator)"),
         command(L"discard-previous --yes", L"delete that replaced data once the restored Android works"),
+        command(L"data-size [<size> --yes]",
+                L"the size of Android's data disk; with a size (\"256\" GB, \"1TB\"), make it that big. The file on the drive "
+                L"grows only as Android stores more, and the disk cannot get smaller again. WSA stops for a moment and starts "
+                L"again if it ran (administrator)"),
         command(L"data-folder [<folder>|default]",
                 L"where Android's data is; with a folder, move it there (another drive too), leaving a link in its usual "
                 L"place that WSA follows; default moves it back. WSA stops while it is copied and starts again if it ran "
@@ -1708,6 +1734,46 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, Text::Format(IDS_LOG_DISCARDED, FormatBytes(bytes)));
+        return kOk;
+    }
+    if (args.command == L"data-size") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Android data disk: {}", DataDiskText()));
+            return kOk;
+        }
+        const std::uint64_t bytes = ParseDiskSize(args.positional[0]);
+        const auto disk = Core::DataSize::Current();
+        if (bytes == 0) {
+            con.Err(std::format(L"{} is not a size: give it in GB (\"256\") or TB (\"1TB\")\n", args.positional[0]));
+            return kUsage;
+        }
+        if (!disk) {
+            con.Status(Level::Error, Text::Get(IDS_DATA_SIZE_NO_DISK));
+            return kFailed;
+        }
+        if (bytes <= disk->size || bytes > Core::DataSize::kMaxBytes) {
+            con.Status(Level::Error, bytes > Core::DataSize::kMaxBytes ? Text::Format(IDS_DATA_SIZE_LIMIT, Core::DataSize::SizeText(Core::DataSize::kMaxBytes))
+                                                                       : Text::Format(IDS_DATA_SIZE_NOT_BIGGER, Core::DataSize::SizeText(disk->size)));
+            return kUsage;
+        }
+        if (!IsElevated()) {
+            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+            return kUnavailable;
+        }
+        const auto package = Install::FindWsa();
+        const auto release = package ? Core::Release::Installed(package->location) : std::nullopt;
+        if (!args.yes) {
+            con.Status(Level::Error, std::format(L"Android's data disk would grow from {} to {}, and it cannot get smaller again: add --yes to do it",
+                                                 Core::DataSize::SizeText(disk->size), Core::DataSize::SizeText(bytes)));
+            return kUsage;
+        }
+        con.Line(Text::Get(IDS_LOG_DATA_SIZE_START));
+        if (auto r = Core::DataSize::Grow(bytes); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Format(IDS_LOG_DATA_SIZE_DONE, Core::DataSize::SizeText(bytes)));
+        if (!release || !release->growsData) con.Status(Level::Warning, Text::Get(IDS_DATA_SIZE_OLD_ANDROID));
         return kOk;
     }
     if (args.command == L"data-folder") {

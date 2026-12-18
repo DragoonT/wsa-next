@@ -758,3 +758,16 @@
 18064=Menautkan {0} ke {1}
 18065=Ukuran salinan {} tidak sama dengan aslinya.
 18066={0} sedang terbuka di {1}: tutup di sana lalu coba lagi.
+
+# Size of the Android data disk (#129)
+11104=Ukuran disk data Android
+11105={} TB
+15088=Perbesar disk data Android
+15089=Disk data Android akan bertambah dari {0} menjadi {1}. Android memakai ruang baru saat dimulai.\n\nFile disk di Windows hanya sebesar isi yang disimpan Android ({2} sekarang) dan baru bertambah saat Android menyimpan lebih banyak. Disk tidak bisa diperkecil lagi. WSA berhenti sebentar dan berjalan lagi jika sebelumnya berjalan.
+15090=Perbesar
+15091=Android yang terpasang sekarang belum memakai disk yang lebih besar: ukurannya tetap sampai Anda memperbaruinya ke rilis WSA-Next yang lebih baru.
+17111=Memperbesar disk data Android: WSA berhenti sebentar.
+17112=Disk data Android sekarang {}; Android memakai ruang baru saat dimulai.
+18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
+18068=Disk data Android paling besar {}.
+18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.

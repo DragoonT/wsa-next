@@ -758,3 +758,16 @@
 18064={0} koppelen aan {1}
 18065=De kopie {} heeft niet dezelfde grootte als het origineel.
 18066={0} is geopend in {1}: sluit het daar en probeer het opnieuw.
+
+# Size of the Android data disk (#129)
+11104=Grootte van de Android-gegevensschijf
+11105={} TB
+15088=Android-gegevensschijf vergroten
+15089=De Android-gegevensschijf groeit van {0} naar {1}. Android neemt de nieuwe ruimte in gebruik bij het starten.\n\nHet bestand van de schijf in Windows is zo groot als wat Android erin bewaart (nu {2}) en groeit pas als Android meer opslaat. De schijf kan daarna niet meer kleiner worden. WSA stopt even en start opnieuw als het actief was.
+15090=Vergroten
+15091=De nu geïnstalleerde Android gebruikt een grotere schijf nog niet: het houdt zijn grootte tot je het bijwerkt naar een nieuwere WSA-Next-release.
+17111=Android-gegevensschijf vergroten: WSA stopt even.
+17112=De Android-gegevensschijf is nu {}; Android neemt de nieuwe ruimte in gebruik bij het starten.
+18067=Er is nog geen Android-gegevensschijf: start Android eerst één keer.
+18068=De Android-gegevensschijf kan hoogstens {} zijn.
+18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.

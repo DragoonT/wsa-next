@@ -1,0 +1,87 @@
+fs_mgr: grow /data to its disk, online.
+
+Windows Subsystem for Android keeps /data on a dynamic VHDX. WSA-Next can make that disk
+bigger from Windows (#129); right after /data is mounted, fs_mgr now grows the ext4 file system
+to the disk with EXT4_IOC_RESIZE_FS. WSA's file system has no reserved GDT blocks, so the kernel
+switches it to meta_bg on the first growth. Nothing happens while a checkpoint is pending or
+when the disk is less than one block group bigger.
+
+/data is also mounted with noinit_itable: space on the VHDX that was never written reads as
+zeros, and ext4lazyinit zeroing the new groups' inode tables would only fill the file on
+Windows, 4 GiB for each 128 GiB added. The groups already there are zeroed.
+
+diff --git a/fs_mgr/fs_mgr.cpp b/fs_mgr/fs_mgr.cpp
+index 9f52f44..4dd44d8 100644
+--- a/fs_mgr/fs_mgr.cpp
++++ b/fs_mgr/fs_mgr.cpp
+@@ -607,6 +607,43 @@ static void tune_metadata_csum(const std::string& blk_device, const FstabEntry&
+     }
+ }
+ 
++#ifndef EXT4_IOC_RESIZE_FS
++#define EXT4_IOC_RESIZE_FS _IOW('f', 16, __u64)
++#endif
++
++// Windows Subsystem for Android keeps /data on a dynamic VHDX, which WSA-Next can make bigger
++// from Windows. The ext4 file system follows here, online, as soon as /data is mounted: the
++// kernel adds the new block groups, and since WSA's file system has no reserved GDT blocks it
++// switches to meta_bg on the first growth. Less than one block group more is left as it is.
++static void grow_userdata(const FstabEntry& entry) {
++    if (!is_extfs(entry.fs_type)) return;
++    android::base::unique_fd device(
++            TEMP_FAILURE_RETRY(open(entry.blk_device.c_str(), O_RDONLY | O_CLOEXEC)));
++    struct ext4_super_block sb;
++    if (device < 0 || TEMP_FAILURE_RETRY(pread(device, &sb, sizeof(sb), 1024)) != sizeof(sb) ||
++        !is_ext4_superblock_valid(&sb)) {
++        PERROR << "Failed to read the ext4 superblock of " << entry.blk_device;
++        return;
++    }
++    const uint64_t block_size = 1024ULL << le32_to_cpu(sb.s_log_block_size);
++    const uint64_t blocks = ext4_blocks_count(&sb);
++    uint64_t target = get_block_device_size(device) / block_size;
++    if ((sb.s_feature_incompat & cpu_to_le32(EXT4_FEATURE_INCOMPAT_64BIT)) == 0 &&
++        target > UINT32_MAX) {
++        target = UINT32_MAX;  // 32-bit block numbers
++    }
++    if (target < blocks + le32_to_cpu(sb.s_blocks_per_group)) return;
++    android::base::unique_fd root(
++            TEMP_FAILURE_RETRY(open(entry.mount_point.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)));
++    __u64 count = target;
++    if (root < 0 || ioctl(root, EXT4_IOC_RESIZE_FS, &count) != 0) {
++        PERROR << "Failed to grow " << entry.mount_point << " from " << blocks << " to " << target
++               << " blocks";
++        return;
++    }
++    LINFO << "Grew " << entry.mount_point << " from " << blocks << " to " << target << " blocks";
++}
++
+ // Read the primary superblock from an f2fs filesystem.  On failure return
+ // false.  If it's not an f2fs filesystem, also set FS_STAT_INVALID_MAGIC.
+ #define F2FS_SUPER_OFFSET 1024
+@@ -1536,6 +1573,15 @@ int fs_mgr_mount_all(Fstab* fstab, int mount_mode) {
+ 
+         WrapUserdataIfNeeded(&current_entry);
+ 
++        // Space on WSA's data disk that was never written reads as zeros: zeroing the inode
++        // tables of new block groups (ext4lazyinit) would only fill the VHDX file on Windows,
++        // 4 GiB for each 128 GiB that grow_userdata() adds.
++        if (current_entry.mount_point == "/data" && is_extfs(current_entry.fs_type) &&
++            current_entry.fs_options.find("init_itable") == std::string::npos) {
++            current_entry.fs_options += current_entry.fs_options.empty() ? "noinit_itable"
++                                                                         : ",noinit_itable";
++        }
++
+         if (!checkpoint_manager.Update(&current_entry)) {
+             continue;
+         }
+@@ -1615,6 +1661,10 @@ int fs_mgr_mount_all(Fstab* fstab, int mount_mode) {
+ 
+             if (current_entry.mount_point == "/data") {
+                 userdata_mounted = true;
++                // A rollback of a pending checkpoint would take the new block groups back.
++                if (!SupportsCheckpoint(&attempted_entry) || !checkpoint_manager.NeedsCheckpoint()) {
++                    grow_userdata(attempted_entry);
++                }
+             }
+ 
+             MountOverlayfs(attempted_entry, &scratch_can_be_mounted);

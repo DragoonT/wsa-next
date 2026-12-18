@@ -758,3 +758,16 @@
 18064={0} konumunu {1} konumuna bağlama
 18065={} kopyasının boyutu orijinalden farklı.
 18066={0}, {1} içinde açık: orada kapatıp yeniden deneyin.
+
+# Size of the Android data disk (#129)
+11104=Android veri diskinin boyutu
+11105={} TB
+15088=Android veri diskini büyüt
+15089=Android veri diski {0} boyutundan {1} boyutuna büyüyecek. Android yeni alanı başlarken kullanır.\n\nDiskin Windows’taki dosyası, Android’in içinde tuttuğu kadar yer kaplar (şu an {2}) ve yalnızca Android daha fazla kaydettikçe büyür. Disk sonra küçültülemez. WSA kısa bir süre durur, çalışıyorduysa yeniden başlar.
+15090=Büyüt
+15091=Şu an kurulu Android daha büyük bir diski henüz kullanmaz: daha yeni bir WSA-Next sürümüne güncelleyene kadar mevcut boyutunu korur.
+17111=Android veri diski büyütülüyor: WSA kısa bir süre durur.
+17112=Android veri diski artık {}; Android yeni alanı başlarken kullanır.
+18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
+18068=Android veri diski en fazla {} olabilir.
+18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.

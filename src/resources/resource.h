@@ -130,6 +130,8 @@
 #define IDS_MI_NATIVE_MOUSE              11101
 #define IDS_MI_MOVE_DATA                 11102
 #define IDS_MI_DATA_BACK                 11103
+#define IDS_MI_DATA_SIZE                 11104
+#define IDS_MI_SIZE_TB                   11105
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -340,6 +342,10 @@
 #define IDS_DATA_BACK_HEADING            15085
 #define IDS_DATA_BACK_TEXT               15086
 #define IDS_DATA_BACK_OK                 15087
+#define IDS_DATA_SIZE_HEADING            15088
+#define IDS_DATA_SIZE_TEXT               15089
+#define IDS_DATA_SIZE_OK                 15090
+#define IDS_DATA_SIZE_OLD_ANDROID        15091
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -487,6 +493,8 @@
 #define IDS_LOG_MOVE_DATA_DONE           17108
 #define IDS_LOG_DATA_BACK_DONE           17109
 #define IDS_LOG_MOVE_DATA_LEFT           17110
+#define IDS_LOG_DATA_SIZE_START          17111
+#define IDS_LOG_DATA_SIZE_DONE           17112
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -546,6 +554,9 @@
 #define IDS_MOVE_LINK                    18064
 #define IDS_MOVE_COPY_DIFFERS            18065
 #define IDS_MOVE_IN_USE                  18066
+#define IDS_DATA_SIZE_NO_DISK            18067
+#define IDS_DATA_SIZE_LIMIT              18068
+#define IDS_DATA_SIZE_NOT_BIGGER         18069
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001

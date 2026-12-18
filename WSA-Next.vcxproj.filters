@@ -40,7 +40,9 @@
     <ClCompile Include="src\gui\Accessibility.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\gui\Tooltip.cpp"><Filter>GUI</Filter></ClCompile>
     <ClCompile Include="src\core\Backup.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="src\core\DataLock.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\core\DataMove.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="src\core\DataSize.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="src\apk\Zip.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\AppManifest.cpp"><Filter>Android apps</Filter></ClCompile>
     <ClCompile Include="src\apk\BinaryXml.cpp"><Filter>Android apps</Filter></ClCompile>
@@ -96,7 +98,9 @@
     <ClInclude Include="src\gui\Accessibility.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\gui\Tooltip.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="src\core\Backup.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="src\core\DataLock.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\core\DataMove.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="src\core\DataSize.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="src\apk\Zip.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\AppManifest.h"><Filter>Android apps</Filter></ClInclude>
     <ClInclude Include="src\apk\BinaryXml.h"><Filter>Android apps</Filter></ClInclude>

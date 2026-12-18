@@ -411,6 +411,8 @@ WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files)
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
 WSA-Next.exe data-folder [<folder>|default]
                                      where Android's data is; move it to a folder on another drive, or back
+WSA-Next.exe data-size [<size> --yes]
+                                     the size of Android's data disk; make it bigger ("256" GB, "1TB")
 WSA-Next.exe launch                  start Android (opens the app chosen with launch-app, else the Play Store
                                      or Android's Settings)
 WSA-Next.exe launch-app [<package>|default]
@@ -427,10 +429,11 @@ WSA-Next.exe lng-export|lng-check    language files (see Languages)
 
 **File › Back up Android data** (or `backup`) copies Android's data disks - `userdata` (apps,
 accounts, files) and `metadata`, from the WSA package's `LocalCache` - into a new folder
-`WSA-Next data <date>` with a `backup.json`, while WSA is stopped. **File › Restore Android data**
-(or `restore`) puts such a copy back after a confirmation; the data it replaces moves aside to
-`LocalCache\WSA-Next data before restore` (until the next restore), and comes back by itself when
-copying fails. Once Android works with the restored data, **File › Delete the data replaced by the
+`WSA-Next data <date>` with a `backup.json`, while WSA is stopped and its disks are held against
+writes. **File › Restore Android data** (or `restore`) puts such a copy back after a confirmation: the
+copy goes next to the current disks first, and only once it is complete do the names change over;
+the data it replaces moves aside to `LocalCache\WSA-Next data before restore` (until the next
+restore). A failed or canceled restore leaves the data as it was. Once Android works with the restored data, **File › Delete the data replaced by the
 last restore** (or `discard-previous --yes`) frees that space; the item shows only while there is
 something to delete. WSA 2407's disk layout does not encrypt `/data`, so a copy also starts on another
 PC; apps that keep keys in Android's keystore (banking apps) may ask to sign in again there.
@@ -447,6 +450,16 @@ started by an Android app cannot write to them, and a failed move puts everythin
 Uninstalling without keeping the data with `uninstall --all` deletes the moved folder too.
 Why a junction and not a hard link: Windows hard links work only for files on one volume, and a
 directory can only be linked with a junction or a symbolic link.
+
+**File › Size of the Android data disk**, or `data-size <size>`, makes the disk with Android's data
+bigger than WSA's 128 GB: 256 GB, 512 GB, 1 TB or 2 TB in the menu, any size up to 16 TB on the
+command line. The disk is a dynamic VHDX, so its file still takes only what Android stores. WSA's file
+is NTFS sparse, which Windows' `Resize-VHD` refuses; WSA-Next opens it with `OpenVirtualDisk` and the
+flags that accept sparse and compressed files, then `ResizeVirtualDisk`. WSA stops for that moment
+and starts again if it ran. As `/data` mounts, Android's `fs_mgr` grows the ext4 file system to the
+disk online (`system/core` patch 0004); the first growth switches it to `meta_bg`, because WSA's file
+system has no reserved GDT blocks. A disk cannot get smaller again. An Android release whose manifest
+lacks `"growsData": true` keeps the old size until it is updated, and WSA-Next says so first.
 
 `LocalCache\SharedTemp\quarantine` is Microsoft's own WSA folder for checking APKs before they are
 installed. When Android verifies an app it installs, WSA copies each APK there as `qua*.tmp`; those
@@ -1476,6 +1489,7 @@ where possible.
 | `system/core` 0001 fs_mgr: resolve SCSI addresses | WSA's fstab names disks as `SCSI=h:c:t:l`; Microsoft's Android 13 fs_mgr resolved them through `/sys/bus/scsi/devices`. Needed for /vendor, /data and /metadata. |
 | `system/core` 0002 tombstoned: named temporary files | `/data/tombstones` is a virtiofs share without `O_TMPFILE`; Android 15 tombstoned aborted on every crash, so no crash report reached Windows. |
 | `system/core` 0003 tombstoned: named temporary file on any `O_TMPFILE` failure | WSA's virtiofs shares answer `O_TMPFILE` with `EIO`, not `EOPNOTSUPP`, so 0002 did not take effect and tombstoned still aborted on every native crash. |
+| `system/core` 0004 fs_mgr: grow /data to its disk, online | WSA-Next can make the data disk bigger from Windows (#129). Right after /data is mounted, fs_mgr grows ext4 to the disk with `EXT4_IOC_RESIZE_FS`; the kernel switches WSA's file system to `meta_bg` on the first growth, as it has no reserved GDT blocks. Not while a checkpoint is pending. /data is mounted with `noinit_itable`, so the new groups' inode tables are not zeroed into the VHDX on Windows. |
 | `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
 | `external/icu` 0001 32-bit ARM: abort without `std::__libcpp_verbose_abort` | Used only for the 32-bit ARM ICU that replaces Houdini's (#164): a failed libc++ check in `libicuuc` called `std::__libcpp_verbose_abort`, which Houdini's Android 13 libc++ does not export, so the guest linker could not load `libicuuc`. On 32-bit ARM those checks now abort without a message; no other architecture changes. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
@@ -1532,6 +1546,7 @@ where possible.
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
 | `frameworks/av` 0003 ACodec: stage hardware video for apps drawing with Vulkan on Dozen, with `frameworks/native` 0009 | Stick War's menus and loading screens turned green when it drew with Vulkan on Dozen (#205): the game decodes its videos with Microsoft's hardware decoder into a texture it samples itself, and the frame the decoder writes into a native D3D11 texture reached Vulkan as zeros. In a process that created a Dozen device (0009: libvulkan notes it in `GraphicsEnv`, only on `wsa_x86_64`), a non-protected video going to a surface the app samples, not to a window SurfaceFlinger composes, now keeps the hardware decoder but takes its linear output, and ACodec's own per-frame renderer copies each frame into the app's buffer. Windows, protected video and apps on OpenGL ES keep the native path. |
+| `frameworks/av` 0004 SoftwareRenderer: RGBA frames for Vulkan apps on Dozen | The frames 0003 stages were YV12, which Vulkan samples through the driver's YCbCr path, and on Intel Arc a buffer the app has just imported read as zeros there: a green frame each time, and Unity's video player imports buffers all the time, see #205. The renderer now converts the staged video to RGBA with libyuv when the app's consumer takes any format or RGBA itself, as Unity's does, so every GPU gets an ordinary texture. A consumer that asked for YUV keeps YV12. The color matrix follows the stream; Microsoft's decoder reports none, so it is BT.709 from 720p up and BT.601 below. |
 | `frameworks/native` 0010 inputflinger: a captured mouse is still a mouse | While an app has pointer capture, `CursorInputMapper` gave the mouse only `SOURCE_MOUSE_RELATIVE`. Counter Flame counts mice with `InputDevice.supportsSource(SOURCE_MOUSE)`, found none, fell back to touch controls after three seconds and released the capture, then took it again, over and over, see #232. The mouse keeps `SOURCE_MOUSE \| SOURCE_MOUSE_RELATIVE` while captured; `PointerChoreographer` already treats both as a mouse. |
 | `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 

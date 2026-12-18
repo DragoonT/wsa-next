@@ -171,6 +171,11 @@ void MainWindow::StatusFromPlan() {
 
 bool MainWindow::Can(UINT command) const {
     const bool idle = !m_busy && !m_refreshing;
+    if (command >= CmdDataSizeFirst && command <= CmdDataSizeLast) {
+        // Bigger sizes only: the disk cannot get smaller. m_dataDisk is read as the submenu opens.
+        const std::uint64_t size = std::uint64_t{Core::DataSize::kSizesGb[command - CmdDataSizeFirst]} << 30;
+        return !m_busy && !StandardUser() && m_system && m_system->package && m_dataDisk && size > m_dataDisk->size;
+    }
     switch (command) {
     case CmdInstall: return idle && !StandardUser() && m_manifest && m_system && m_system->Supported() && !Core::Update::AppTooOld(*m_manifest);
     case CmdUpdateApp: return idle && !StandardUser() && !m_appUpdate.empty();  // Setup is downloaded into Program Files

@@ -297,7 +297,9 @@ int RunBackground() {
     NotifyHostChanged();
     if (verdict == State::Unknown) return 0;  // stopped while checking
     if (verdict != State::Official) {
-        Bt::Log("host: the installed Android is {} - Bluetooth and Windows Hello are not served",
+        // Nothing at all is served then: no Bluetooth or Windows Hello, no key maps, no memory return,
+        // no stop with the last window (a Debug build goes on, to test with images not yet signed).
+        Bt::Log("host: the installed Android is {} - the background services do not run for it",
                 verdict == State::Modified  ? "an official release changed after installing"
                 : verdict == State::Missing ? "missing"
                                             : "not an official WSA-Next release");

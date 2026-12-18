@@ -758,3 +758,16 @@
 18064=Collegamento di {0} a {1}
 18065=La copia {} non ha la stessa dimensione dell'originale.
 18066={0} è aperta in {1}: chiudila lì e riprova.
+
+# Size of the Android data disk (#129)
+11104=Dimensione del disco dati di Android
+11105={} TB
+15088=Ingrandisci il disco dati di Android
+15089=Il disco dati di Android passa da {0} a {1}. Android usa il nuovo spazio all'avvio.\n\nIl file del disco su Windows è grande quanto ciò che Android ci tiene ({2} ora) e cresce solo quando Android salva di più. Il disco non si potrà più rimpicciolire. WSA si ferma un attimo e riparte, se era in esecuzione.
+15090=Ingrandisci
+15091=L'Android installato ora non usa ancora un disco più grande: mantiene la sua dimensione finché non lo aggiorni a una versione più recente di WSA-Next.
+17111=Ingrandimento del disco dati di Android: WSA si ferma un attimo.
+17112=Il disco dati di Android ora è di {}; Android usa il nuovo spazio all'avvio.
+18067=Non c'è ancora un disco dati di Android: avvia prima Android una volta.
+18068=Il disco dati di Android può essere al massimo di {}.
+18069=Il disco dati di Android è già di {} e non si può rimpicciolire: scegli una dimensione maggiore.

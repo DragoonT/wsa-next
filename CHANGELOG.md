@@ -9,6 +9,14 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.0 (2026-12-18)
+
+With Android `15.0.20261218`.
+
+- **A bigger disk for Android's data** - discussion #129, asked for by @Mandrake158. Android keeps its data on a 128 GB virtual disk that WSA never grows. **File › Size of the Android data disk**, or `data-size <size>` on the command line, makes it 256 GB, 512 GB, 1 TB or 2 TB; the command line takes any size up to 16 TB. It is a dynamic VHDX, so its file on Windows still takes only what Android stores and grows as Android stores more. WSA stops for a moment and starts again if it was running, and Android takes the new space as it starts. A disk cannot get smaller again, so the menu offers only bigger sizes, and `status` shows the size and what the file takes. Windows' own `Resize-VHD` refuses WSA's disk because the file is sparse; WSA-Next opens it through the virtual disk API, which accepts such files when asked to. Needs the Android release that comes with it: an older Android keeps 128 GB until it is updated, and WSA-Next says so before it starts.
+- **Backups held still while they are copied** - a backup waited only for WSA's VM to end. It now also waits until WSA lets go of the disks, and a WSA started meanwhile by an Android app cannot write to them while they are copied, as when moving the data in 0.4.9. A restore copies the backup next to the current disks first and swaps the names only once the copy is complete, so a failed or canceled restore leaves the data as it was.
+- **How WSA stopped goes to the log** - #238, reported by @rbmagalhaes2. With **Stop WSA when the last Android window closes** on, the background host's log now says whether WSA shut down, had to be stopped at once, or could not be stopped at all. A VM that does not end after Android shut down keeps its memory until Windows restarts, and the log shows that now. When the installed Android is not an official release as published, the log also says that none of the background services run for it, not only Bluetooth and Windows Hello.
+
 ### 0.4.9 (2026-12-17)
 
 With Android `15.0.20261217`.
@@ -204,6 +212,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261218 (2026-12-18)
+
+With WSA-Next `0.5.0`. Needs WSA-Next `0.4.1` or newer; a bigger data disk needs WSA-Next `0.5.0`. The ARM64 preview gets the `/data` change under the same number; its video goes through Codec2 and never had the green frames.
+
+- **/data grows to its disk** - discussion #129. Right after `/data` is mounted, `fs_mgr` grows the ext4 file system to the disk with `EXT4_IOC_RESIZE_FS`, online. WSA's file system has no reserved GDT blocks, so the kernel switches it to `meta_bg` on the first growth; tried from 128 GB to 256 GB and on to 2 TB with the data unchanged and `e2fsck` clean. Nothing happens while a checkpoint is pending. `/data` is also mounted with `noinit_itable`: space on the VHDX that was never written reads as zeros, and zeroing the new groups' inode tables would only fill the file on Windows, 4 GB for each 128 GB added. The manifest says `"growsData": true`, which is how WSA-Next knows.
+- **Video in Unity games without green frames** - #205, reported by @maartix1. Stick War's menu video was green on Intel Arc: the decoder's frames reached the game as YV12, and a YV12 buffer the game had just imported read as zeros there. The frames are converted to RGBA with libyuv when the app's consumer takes any format or RGBA itself, as Unity's does, so every GPU gets an ordinary texture; a consumer that asked for YUV keeps YV12. The color matrix follows the stream, and Microsoft's decoder reports none, so it is BT.709 from 720p up and BT.601 below. Only x64 has the decoder this is for.
 
 ### 15.0.20261217 (2026-12-17)
 

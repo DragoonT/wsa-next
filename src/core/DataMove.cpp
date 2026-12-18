@@ -1,10 +1,10 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include <Windows.h>
 #include <winioctl.h>
-#include <winternl.h>
 #include <AclAPI.h>
 #include "core/DataMove.h"
 #include "core/Backup.h"
+#include "core/DataLock.h"
 #include "host/Guest.h"
 #include "install/Package.h"
 #include "install/Traces.h"
@@ -26,6 +26,10 @@ namespace fs = std::filesystem;
 namespace WN::Core::DataMove {
 namespace {
 
+using DataLock::Fence;
+using DataLock::InUse;
+using DataLock::WaitForHolders;
+
 // LocalCache's names while it changes, next to it in the package's data folder: a copy coming back
 // from another drive, and the old folder until it is deleted.
 constexpr wchar_t kIncoming[] = L"LocalCache.WSA-Next incoming";
@@ -33,7 +37,6 @@ constexpr wchar_t kOutgoing[] = L"LocalCache.WSA-Next old";
 constexpr std::uint64_t kSpare = 256ull << 20;   // free space left over after a copy
 constexpr DWORD kChunk = 4u << 20;               // a read and write of a sparse file's data
 constexpr std::uint64_t kUnbuffered = 64ull << 20;  // bigger files are copied past the file cache
-constexpr DWORD kHoldersMs = 15000;  // what still holds the data then is named in the error
 
 // REPARSE_DATA_BUFFER (ntifs.h, not in the user-mode headers): its header, then the mount point
 // (junction) or the symbolic link form, then the names.
@@ -202,137 +205,6 @@ Result<> DeleteTree(const fs::path& folder) {
     }
     if (!RemoveDirectoryW(folder.c_str())) return Fail(ErrorText(folder.wstring(), GetLastError()));
     return {};
-}
-
-// FILE_PROCESS_IDS_USING_FILE_INFORMATION (ntifs.h): the processes that have a file open.
-struct ProcessIdsUsingFile {
-    ULONG count;
-    ULONG_PTR ids[1];
-};
-
-// The other processes that have something in `folder` open, `folder` itself included. Windows keeps
-// that list for every file (FileProcessIdsUsingFileInformation); an attributes-only open reads it
-// whatever the others share.
-std::vector<DWORD> Holders(const fs::path& folder) {
-    constexpr auto kProcessIdsUsingFile = static_cast<FILE_INFORMATION_CLASS>(47);
-    constexpr auto kInfoLengthMismatch = static_cast<NTSTATUS>(0xC0000004L);
-    using QueryFile = NTSTATUS(NTAPI*)(HANDLE, IO_STATUS_BLOCK*, void*, ULONG, FILE_INFORMATION_CLASS);
-    static const auto NtQueryInformationFile =
-        reinterpret_cast<QueryFile>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationFile"));
-    std::vector<DWORD> found;
-    if (!NtQueryInformationFile) return found;
-    std::vector<ULONG_PTR> buffer(64);
-    auto look = [&](const fs::path& path) {
-        const FileHandle file(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                          nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
-        if (!file) return;
-        for (int attempt = 0; attempt < 4; ++attempt) {
-            IO_STATUS_BLOCK io{};
-            const NTSTATUS status = NtQueryInformationFile(file.get(), &io, buffer.data(), static_cast<ULONG>(buffer.size() * sizeof(ULONG_PTR)),
-                                                           kProcessIdsUsingFile);
-            if (status == kInfoLengthMismatch) {
-                buffer.resize(buffer.size() * 4);
-                continue;
-            }
-            if (status < 0) return;
-            const auto* list = reinterpret_cast<const ProcessIdsUsingFile*>(buffer.data());
-            const std::size_t count = std::min<std::size_t>(list->count, buffer.size() - 1);
-            for (std::size_t i = 0; i < count; ++i) found.push_back(static_cast<DWORD>(list->ids[i]));
-            return;
-        }
-    };
-    look(folder);
-    std::vector<fs::path> folders{folder};
-    while (!folders.empty()) {
-        const fs::path current = std::move(folders.back());
-        folders.pop_back();
-        WIN32_FIND_DATAW data{};
-        const HANDLE find = FindFirstFileExW((current / L"*").c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
-        if (find == INVALID_HANDLE_VALUE) continue;
-        const ScopeExit close([find] { FindClose(find); });
-        do {
-            const std::wstring_view name = data.cFileName;
-            if (name == L"." || name == L"..") continue;
-            const fs::path path = current / data.cFileName;
-            look(path);
-            if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) folders.push_back(path);
-        } while (FindNextFileW(find, &data));
-    }
-    std::ranges::sort(found);
-    found.erase(std::unique(found.begin(), found.end()), found.end());
-    std::erase(found, GetCurrentProcessId());
-    return found;
-}
-
-// Until nothing else has the data open, kHoldersMs at most. As WSA's VM ends, WSA lets go of it
-// within moments: WsaClient of its shared memory (some 50 ms after the end, measured), the VM's
-// worker of the disks, its device host of the shared folder. Each wake is one of them ending.
-void WaitForHolders(const fs::path& folder) {
-    const ULONGLONG until = GetTickCount64() + kHoldersMs;
-    for (;;) {
-        std::vector<KernelHandle> processes;
-        std::vector<HANDLE> waits;
-        for (const DWORD id : Holders(folder)) {
-            KernelHandle process(OpenProcess(SYNCHRONIZE, FALSE, id));
-            if (!process || waits.size() == MAXIMUM_WAIT_OBJECTS) continue;
-            waits.push_back(process.get());
-            processes.push_back(std::move(process));
-        }
-        const ULONGLONG now = GetTickCount64();
-        if (waits.empty() || now >= until) return;
-        if (WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, static_cast<DWORD>(until - now)) == WAIT_TIMEOUT) return;
-    }
-}
-
-// The programs that have something in `folder` open ("explorer.exe, SearchProtocolHost.exe"), or
-// nothing: for the error of a rename that failed.
-std::wstring HolderNames(const fs::path& folder) {
-    std::wstring names;
-    for (const DWORD id : Holders(folder)) {
-        const KernelHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id));
-        wchar_t path[MAX_PATH]{};
-        DWORD size = MAX_PATH;
-        const std::wstring name = process && QueryFullProcessImageNameW(process.get(), 0, path, &size) ? fs::path(path).filename().wstring()
-                                                                                                    : std::format(L"#{}", id);
-        if (names.find(name) != std::wstring::npos) continue;
-        names += (names.empty() ? L"" : L", ") + name;
-    }
-    return names;
-}
-
-// Android's disks in `folder` held open for reading with writes denied, for as long as they are
-// copied or about to be renamed: a WSA that starts meanwhile (an Android app opened from the Start
-// menu, the restart after a move that was undone) cannot open them to write, so it fails to start
-// instead of changing what is being moved. Taking it fails while something writes them.
-class Fence {
-public:
-    bool Take(const fs::path& folder) {
-        Release();
-        WIN32_FIND_DATAW data{};
-        const HANDLE find = FindFirstFileExW((folder / L"*.vhdx").c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, 0);
-        if (find == INVALID_HANDLE_VALUE) return true;
-        const ScopeExit close([find] { FindClose(find); });
-        do {
-            if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            FileHandle disk(CreateFileW((folder / data.cFileName).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));
-            if (!disk) {
-                Release();
-                return false;
-            }
-            m_disks.push_back(std::move(disk));
-        } while (FindNextFileW(find, &data));
-        return true;
-    }
-    void Release() { m_disks.clear(); }  // before a rename: open files in a folder stop it too
-
-private:
-    std::vector<FileHandle> m_disks;
-};
-
-// A failed rename of the data: with the programs that hold it, when there are any.
-std::wstring InUse(const fs::path& folder, const std::wstring& error) {
-    const std::wstring names = HolderNames(folder);
-    return names.empty() ? error : Text::Format(IDS_MOVE_IN_USE, folder.wstring(), names);
 }
 
 // A file or folder of the data, relative to its root.

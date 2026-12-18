@@ -36,6 +36,10 @@ void MainWindow::BuildMenus() {
     item(file, CmdDiscardPrevious, IDS_MI_DISCARD_PREVIOUS);
     item(file, CmdMoveData, IDS_MI_MOVE_DATA);
     item(file, CmdDataBack, IDS_MI_DATA_BACK);
+    m_dataSizeMenu = m.AddSubmenu(file, Text::Get(IDS_MI_DATA_SIZE));
+    for (std::size_t i = 0; i < std::size(Core::DataSize::kSizesGb); ++i)
+        m.AddItem(m_dataSizeMenu, static_cast<UINT>(CmdDataSizeFirst + i), Core::DataSize::SizeText(std::uint64_t{Core::DataSize::kSizesGb[i]} << 30), {},
+                  true);
     m.AddSeparator(file);
     item(file, CmdUninstall, IDS_MI_UNINSTALL);
     m.AddSeparator(file);
@@ -237,6 +241,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
     const std::uint32_t remember = Host::HelloRememberMinutes();
     const std::uint64_t memory = Install::VmMemory();
     const ThemeMode theme = GetThemeMode();
+    if (menu == m_dataSizeMenu) m_dataDisk = Core::DataSize::Current();  // a read of the disk's header, WSA running or not
     for (int i = 0; i < GetMenuItemCount(menu); ++i) {
         const UINT id = GetMenuItemID(menu, i);
         if (id == static_cast<UINT>(-1) || id == 0) continue;  // separator or submenu
@@ -246,6 +251,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             checked = automatic;
         } else if (id >= CmdWindowsFolderFirst && id <= CmdWindowsFolderLast) {
             checked = true;  // shared: a click removes it
+        } else if (id >= CmdDataSizeFirst && id <= CmdDataSizeLast) {
+            checked = m_dataDisk && m_dataDisk->size == std::uint64_t{Core::DataSize::kSizesGb[id - CmdDataSizeFirst]} << 30;
         } else if (id >= CmdLanguageFirst && id <= CmdLanguageLast) {
             const std::size_t index = id - CmdLanguageFirst;
             checked = !automatic && index < m_languages.size() && m_languages[index].code == language;

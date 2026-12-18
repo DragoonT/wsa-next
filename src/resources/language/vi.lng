@@ -758,3 +758,16 @@
 18064=Đang liên kết {0} với {1}
 18065=Bản sao {} không cùng kích thước với bản gốc.
 18066={0} đang được mở trong {1}: hãy đóng nó ở đó rồi thử lại.
+
+# Size of the Android data disk (#129)
+11104=Kích thước ổ dữ liệu Android
+11105={} TB
+15088=Mở rộng ổ dữ liệu Android
+15089=Ổ dữ liệu Android sẽ tăng từ {0} lên {1}. Android dùng dung lượng mới khi khởi động.\n\nTệp của ổ trên Windows chỉ lớn bằng những gì Android lưu trong đó (hiện là {2}) và chỉ tăng khi Android lưu thêm. Sau đó không thể thu nhỏ ổ lại. WSA dừng một lát và khởi động lại nếu trước đó đang chạy.
+15090=Mở rộng
+15091=Android đang cài đặt chưa dùng được ổ lớn hơn: nó giữ kích thước hiện tại cho đến khi bạn cập nhật lên bản phát hành WSA-Next mới hơn.
+17111=Đang mở rộng ổ dữ liệu Android: WSA dừng một lát.
+17112=Ổ dữ liệu Android giờ là {}; Android dùng dung lượng mới khi khởi động.
+18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
+18068=Ổ dữ liệu Android tối đa là {}.
+18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.

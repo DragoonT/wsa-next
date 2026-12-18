@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 // Internal to the MainWindow*.cpp files: command identifiers, worker messages, layout constants.
 #pragma once
+#include "core/DataSize.h"
 #include "core/Install.h"
 #include "gui/AppsPanel.h"
 #include "gui/Widgets.h"
@@ -89,12 +90,14 @@ enum Command : UINT {
     CmdOpenScreenshots,    // ... > Open the screenshot folder
     CmdReturnMemory,       // Android > Performance > Give unused memory back to Windows (host/MemoryReturn.h)
     CmdNativeMouse,        // Android > Keys and mouse in games > Mouse for games that capture it (#140)
+    CmdDataSizeFirst,      // File > Size of the Android data disk: one per Core::DataSize::kSizesGb (#129)
+    CmdDataSizeLast = CmdDataSizeFirst + static_cast<UINT>(std::size(Core::DataSize::kSizesGb)) - 1,
     CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
     CmdLanguageLast = 1199,
     CmdWindowsFolderFirst = 1200,  // ... > Windows folders in Android: one per folder shared (a click removes it)
     CmdWindowsFolderLast = 1263,
 };
-static_assert(CmdNativeMouse < CmdLanguageAuto);
+static_assert(CmdDataSizeLast < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
 inline constexpr int kIdApps = 2002;
 
@@ -127,6 +130,7 @@ struct DoneMessage {
                                                 // dataMove: where Android's data is now
     bool dataMove = false, dataBack = false;    // Android's data moved (core/DataMove.h), or moved back, instead
     std::wstring leftover;                      // dataMove: the old copy could not be deleted completely
+    std::uint64_t dataSize = 0;                 // Android's data disk grown to this size (core/DataSize.h) instead
 };
 struct RefreshMessage {
     Core::SystemInfo system;

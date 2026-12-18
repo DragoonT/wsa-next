@@ -141,7 +141,10 @@ SystemInfo Inspect() {
     if (info.build >= Config::kPatchFromBuild && info.package && !info.package->location.empty())
         info.clientPatched = WsaClientPatched(info.package->location);
     if (info.package)
-        if (const auto release = Release::Installed(info.package->location)) info.kernelsu = release->kernelsu;
+        if (const auto release = Release::Installed(info.package->location)) {
+            info.kernelsu = release->kernelsu;
+            info.growsData = release->growsData;
+        }
     return info;
 }
 

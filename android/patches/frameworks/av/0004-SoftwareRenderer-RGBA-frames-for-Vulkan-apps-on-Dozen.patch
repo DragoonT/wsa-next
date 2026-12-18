@@ -1,0 +1,157 @@
+SoftwareRenderer: RGBA frames for Vulkan apps on Dozen.
+
+Patch 0003 stages Latte's decoder output for a Vulkan app on WSA's D3D12 driver (Dozen) through
+the software renderer, which fills YV12 buffers. Vulkan samples those through the driver's YCbCr
+path, and on Intel Arc a newly imported buffer reads as zeros there: (0,135,0), a green frame,
+each time the app imports one. Unity's video player imports them all the time (#205, Stick War).
+An RGBA buffer written the same way samples right on the first frame.
+
+ACodec marks the staged output ("android._wsa-rgba-video"), and the renderer converts it to RGBA
+with libyuv (ColorConverter) when the consumer takes any format (a PRIVATE ImageReader, Unity's)
+or RGBA itself (SurfaceTexture, an RGBA ImageReader).
+A consumer that asked for YUV keeps YV12, since ImageReader rejects buffers of another format.
+The consumer's format is read once, before the renderer sets its own. A converter left from a
+previous format is deleted on a format change.
+
+The color space comes from the stream's color standard and range, read for each frame since the
+decoder reports them a few frames in. Latte reports no matrix (standard 0x1ff00): then, like
+ColorUtils' codec defaults, BT.709 from 720p up and BT.601 below.
+
+diff --git a/media/libstagefright/ACodec.cpp b/media/libstagefright/ACodec.cpp
+index 621b03e..79c6692 100644
+--- a/media/libstagefright/ACodec.cpp
++++ b/media/libstagefright/ACodec.cpp
+@@ -2275,6 +2275,10 @@ status_t ACodec::configureCodec(
+         if (usingSwRenderer) {
+             outputFormat->setInt32("using-sw-renderer", 1);
+         }
++        if (wsaStagedVideo) {
++            // The renderer may hand the frames to the Vulkan app as RGBA (SoftwareRenderer).
++            outputFormat->setInt32("android._wsa-rgba-video", 1);
++        }
+     } else if (!strcasecmp(mime, MEDIA_MIMETYPE_AUDIO_MPEG) ||
+         !strcasecmp(mime, MEDIA_MIMETYPE_AUDIO_MPEG_LAYER_II)) {
+         int32_t numChannels, sampleRate;
+diff --git a/media/libstagefright/colorconversion/SoftwareRenderer.cpp b/media/libstagefright/colorconversion/SoftwareRenderer.cpp
+index 2409315..1a072a4 100644
+--- a/media/libstagefright/colorconversion/SoftwareRenderer.cpp
++++ b/media/libstagefright/colorconversion/SoftwareRenderer.cpp
+@@ -41,6 +41,30 @@ inline void initDstYUV(
+     *dst_u = (uint8_t *)ycbcr.cb + c_offset;
+ }
+ 
++// WSA: the color space of video converted to RGBA for a Vulkan app. The decoder reports its color
++// aspects a few frames in, so this runs for each frame. Latte reports no matrix (standard
++// 0x1ff00): then, like ColorUtils' codec defaults, BT.709 from 720p up and BT.601 below.
++static void setWsaColorSpace(ColorConverter *converter, const sp<AMessage> &format,
++        int32_t width, int32_t height) {
++    int32_t standard = ColorUtils::kColorStandardUnspecified;
++    int32_t range = ColorUtils::kColorRangeLimited;
++    int32_t transfer = ColorUtils::kColorTransferUnspecified;
++    (void)format->findInt32("color-standard", &standard);
++    (void)format->findInt32("color-range", &range);
++    (void)format->findInt32("color-transfer", &transfer);
++    if (standard != ColorUtils::kColorStandardBT709
++            && standard != ColorUtils::kColorStandardBT601_625
++            && standard != ColorUtils::kColorStandardBT601_525
++            && standard != ColorUtils::kColorStandardBT2020) {
++        standard = (width >= 1280 || height >= 720)
++                ? ColorUtils::kColorStandardBT709 : ColorUtils::kColorStandardBT601_625;
++    }
++    if (range != ColorUtils::kColorRangeFull) {
++        range = ColorUtils::kColorRangeLimited;
++    }
++    converter->setSrcColorSpace(standard, range, transfer);
++}
++
+ SoftwareRenderer::SoftwareRenderer(
+         const sp<ANativeWindow> &nativeWindow, int32_t rotation)
+     : mColorFormat(OMX_COLOR_FormatUnused),
+@@ -57,7 +81,9 @@ SoftwareRenderer::SoftwareRenderer(
+       mCropWidth(0),
+       mCropHeight(0),
+       mRotationDegrees(rotation),
+-      mDataSpace(HAL_DATASPACE_UNKNOWN) {
++      mDataSpace(HAL_DATASPACE_UNKNOWN),
++      mConsumerFormat(-1),
++      mWsaRgba(false) {
+     memset(&mHDRStaticInfo, 0, sizeof(mHDRStaticInfo));
+ }
+ 
+@@ -122,6 +148,19 @@ void SoftwareRenderer::resetFormatIfChanged(
+     mCropWidth = mCropRight - mCropLeft + 1;
+     mCropHeight = mCropBottom - mCropTop + 1;
+ 
++    // A converter made for the previous format does not fit the new one.
++    delete mConverter;
++    mConverter = NULL;
++    mWsaRgba = false;
++
++    // WSA: the consumer's own format, read once: after the first native_window_set_buffers_format
++    // the Surface reports the renderer's choice instead.
++    if (mConsumerFormat < 0 && mNativeWindow != NULL) {
++        int consumerFormat = 0;
++        mConsumerFormat = mNativeWindow->query(mNativeWindow.get(), NATIVE_WINDOW_FORMAT,
++                                               &consumerFormat) == OK ? consumerFormat : 0;
++    }
++
+     // by default convert everything to RGB565
+     int halFormat = HAL_PIXEL_FORMAT_RGB_565;
+     size_t bufWidth = mCropWidth;
+@@ -177,6 +216,31 @@ void SoftwareRenderer::resetFormatIfChanged(
+         }
+     }
+ 
++    // WSA: decoder output that ACodec stages for a Vulkan app on WSA's D3D12 driver (Dozen). As
++    // YV12 it reaches Vulkan through the driver's YCbCr path, which on some GPUs reads a newly
++    // imported buffer as zeros: a green frame each time the app imports one, and Unity imports
++    // them all the time. RGBA from libyuv is an ordinary texture to every driver. Only for a
++    // consumer that takes any format (a PRIVATE ImageReader) or RGBA itself (SurfaceTexture, an
++    // RGBA ImageReader): one that asked for YUV keeps YV12.
++    int32_t wsaRgbaVideo = 0;
++    if (halFormat == HAL_PIXEL_FORMAT_YV12
++            && mColorFormat != OMX_COLOR_FormatYUV420Planar16
++            && format->findInt32("android._wsa-rgba-video", &wsaRgbaVideo) && wsaRgbaVideo
++            && (mConsumerFormat == HAL_PIXEL_FORMAT_RGBA_8888
++                || mConsumerFormat == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED)) {
++        ColorConverter *converter =
++                new ColorConverter(mColorFormat, OMX_COLOR_Format32BitRGBA8888);
++        if (converter->isValid()) {
++            setWsaColorSpace(converter, format, mCropWidth, mCropHeight);
++            mWsaRgba = true;
++            mConverter = converter;
++            halFormat = HAL_PIXEL_FORMAT_RGBA_8888;
++            ALOGI("WSA: RGBA frames for a Vulkan app (consumer format %#x)", mConsumerFormat);
++        } else {
++            delete converter;
++        }
++    }
++
+     if (halFormat == HAL_PIXEL_FORMAT_RGB_565) {
+         mConverter = new ColorConverter(
+                 mColorFormat, OMX_COLOR_Format16bitRGB565);
+@@ -292,6 +356,9 @@ std::list<FrameRenderTracker::Info> SoftwareRenderer::render(
+ 
+     // TODO move the other conversions also into ColorConverter, and
+     // fix cropping issues (when mCropLeft/Top != 0 or mWidth != mCropWidth)
++    if (mWsaRgba) {
++        setWsaColorSpace(mConverter, format, mCropWidth, mCropHeight);
++    }
+     if (mConverter) {
+         mConverter->convert(
+                 data,
+diff --git a/media/libstagefright/include/SoftwareRenderer.h b/media/libstagefright/include/SoftwareRenderer.h
+index 64dca4e..a3e7cc4 100644
+--- a/media/libstagefright/include/SoftwareRenderer.h
++++ b/media/libstagefright/include/SoftwareRenderer.h
+@@ -56,6 +56,10 @@ private:
+     int32_t mCropWidth, mCropHeight;
+     int32_t mRotationDegrees;
+     android_dataspace mDataSpace;
++    // The format the consumer asked for, read once before the renderer sets its own (WSA).
++    int32_t mConsumerFormat;
++    // The frames go to the consumer as RGBA, converted by mConverter (WSA).
++    bool mWsaRgba;
+     HDRStaticInfo mHDRStaticInfo;
+     FrameRenderTracker mRenderTracker;
+ 

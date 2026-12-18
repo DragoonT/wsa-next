@@ -758,3 +758,16 @@
 18064=Propojení {0} s {1}
 18065=Kopie {} nemá stejnou velikost jako originál.
 18066={0} je otevřená v {1}: zavřete ji tam a zkuste to znovu.
+
+# Size of the Android data disk (#129)
+11104=Velikost datového disku Androidu
+11105={} TB
+15088=Zvětšení datového disku Androidu
+15089=Datový disk Androidu se zvětší z {0} na {1}. Android nové místo využije při spuštění.\n\nSoubor disku ve Windows je tak velký, kolik v něm Android uchovává (nyní {2}), a roste jen tehdy, když Android uloží víc. Disk už pak nepůjde zmenšit. WSA se na chvíli zastaví a znovu se spustí, pokud běžel.
+15090=Zvětšit
+15091=Nyní nainstalovaný Android větší disk zatím nevyužije: ponechá si svou velikost, dokud ho neaktualizujete na novější vydání WSA-Next.
+17111=Zvětšování datového disku Androidu: WSA se na chvíli zastaví.
+17112=Datový disk Androidu má nyní {}; Android nové místo využije při spuštění.
+18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
+18068=Datový disk Androidu může mít nejvýše {}.
+18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.

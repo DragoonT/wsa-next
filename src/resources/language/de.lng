@@ -758,3 +758,16 @@
 18064=Verknüpfen von {0} mit {1}
 18065=Die Kopie {} hat nicht dieselbe Größe wie das Original.
 18066={0} ist in {1} geöffnet: Schließen Sie es dort und versuchen Sie es erneut.
+
+# Size of the Android data disk (#129)
+11104=Größe des Datenträgers für Android-Daten
+11105={} TB
+15088=Datenträger für Android-Daten vergrößern
+15089=Der Datenträger für Android-Daten wächst von {0} auf {1}. Android nutzt den neuen Platz beim Start.\n\nDie Datei des Datenträgers unter Windows ist so groß wie das, was Android darin speichert (jetzt {2}), und wächst erst, wenn Android mehr speichert. Der Datenträger lässt sich danach nicht mehr verkleinern. WSA wird kurz beendet und wieder gestartet, falls es lief.
+15090=Vergrößern
+15091=Das jetzt installierte Android nutzt einen größeren Datenträger noch nicht: Es behält seine Größe, bis Sie es auf eine neuere WSA-Next-Version aktualisieren.
+17111=Der Datenträger für Android-Daten wird vergrößert: WSA wird kurz beendet.
+17112=Der Datenträger für Android-Daten hat jetzt {}; Android nutzt den neuen Platz beim Start.
+18067=Es gibt noch keinen Datenträger für Android-Daten: Starten Sie Android zuerst einmal.
+18068=Der Datenträger für Android-Daten kann höchstens {} groß sein.
+18069=Der Datenträger für Android-Daten hat bereits {} und lässt sich nicht verkleinern: Wählen Sie eine größere Größe.

@@ -127,6 +127,8 @@ BEGIN
     IDS_MI_NATIVE_MOUSE              "Mouse for games that capture it"
     IDS_MI_MOVE_DATA                 "Move Android data to another drive…"
     IDS_MI_DATA_BACK                 "Move Android data back to its usual place…"
+    IDS_MI_DATA_SIZE                 "Size of the Android data disk"
+    IDS_MI_SIZE_TB                   "{} TB"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -336,6 +338,10 @@ BEGIN
     IDS_DATA_BACK_HEADING            "Move Android data back"
     IDS_DATA_BACK_TEXT               "Android's data ({0}) moves from {1} back to its usual place, {2}.\n\nWSA stops while it is copied and starts again afterwards if it was running."
     IDS_DATA_BACK_OK                 "Move back"
+    IDS_DATA_SIZE_HEADING            "Make the Android data disk bigger"
+    IDS_DATA_SIZE_TEXT               "Android's data disk grows from {0} to {1}. Android takes the new space as it starts.\n\nThe disk's file on Windows stays as big as what Android keeps in it ({2} now) and grows only as Android stores more. The disk cannot get smaller again. WSA stops for a moment and starts again if it was running."
+    IDS_DATA_SIZE_OK                 "Make it bigger"
+    IDS_DATA_SIZE_OLD_ANDROID        "The Android installed now does not take a bigger disk yet: it keeps the size it has until you update it to a newer WSA-Next release."
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -481,6 +487,8 @@ BEGIN
     IDS_LOG_MOVE_DATA_DONE           "Android's data is in {} now; its usual place leads there."
     IDS_LOG_DATA_BACK_DONE           "Android's data is in its usual place, {}."
     IDS_LOG_MOVE_DATA_LEFT           "The old copy in {0} could not be deleted completely: {1}. Delete it yourself."
+    IDS_LOG_DATA_SIZE_START          "Making the Android data disk bigger: WSA stops for a moment."
+    IDS_LOG_DATA_SIZE_DONE           "Android's data disk is {} now; Android takes the new space as it starts."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."
@@ -540,6 +548,9 @@ BEGIN
     IDS_MOVE_LINK                    "Linking {0} to {1}"
     IDS_MOVE_COPY_DIFFERS            "The copy {} is not the same size as the original."
     IDS_MOVE_IN_USE                  "{0} is open in {1}: close it there and try again."
+    IDS_DATA_SIZE_NO_DISK            "There is no Android data disk yet: start Android once first."
+    IDS_DATA_SIZE_LIMIT              "Android's data disk can be {} at most."
+    IDS_DATA_SIZE_NOT_BIGGER         "Android's data disk is {} already, and it cannot get smaller: choose a bigger size."
 
     // Android (prompts of the bridges)
     IDS_HELLO_PROMPT                 "Android in WSA-Next asks you to verify your identity."

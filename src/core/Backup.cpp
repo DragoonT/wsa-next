@@ -2,6 +2,7 @@
 #include <Windows.h>
 #include <ShlObj.h>
 #include "core/Backup.h"
+#include "core/DataLock.h"
 #include "install/Package.h"
 #include "resources/resource.h"
 #include "support/Config.h"
@@ -45,7 +46,11 @@ std::uint64_t SizeOf(const std::vector<fs::path>& files) {
     return total;
 }
 
-// Copies files into `to`, one progress for all of them (by bytes); a request to stop cancels.
+// A backup's disk while a restoration copies it in, next to the disk it replaces.
+constexpr wchar_t kIncoming[] = L".WSA-Next restore";
+
+// Copies files to `targets` (one for each), one progress for all of them (by bytes); a request to
+// stop cancels.
 struct CopyState {
     const ProgressSink* sink;
     Progress progress;
@@ -65,15 +70,16 @@ DWORD CALLBACK OnCopied(LARGE_INTEGER, LARGE_INTEGER transferred, LARGE_INTEGER,
     return PROGRESS_CONTINUE;
 }
 
-Result<> CopyAll(const std::vector<fs::path>& files, const fs::path& to, const ProgressSink& sink, std::stop_token stop) {
+Result<> CopyAll(const std::vector<fs::path>& files, const std::vector<fs::path>& targets, const ProgressSink& sink, std::stop_token stop) {
     CopyState state{&sink, {}, 0, SizeOf(files), stop};
     state.progress.total = state.all;
     state.progress.steps = static_cast<int>(files.size());
-    for (const fs::path& file : files) {
+    for (std::size_t i = 0; i < files.size(); ++i) {
+        const fs::path& file = files[i];
+        const fs::path& target = targets[i];
         ++state.progress.step;
         state.progress.phase = Text::Format(IDS_BACKUP_COPYING, file.filename().wstring());
         state.progress.permille = -2;  // the new phase shows at once
-        const fs::path target = to / file.filename();
         BOOL cancel = FALSE;
         if (!CopyFileExW(file.c_str(), target.c_str(), OnCopied, &state, &cancel, COPY_FILE_NO_BUFFERING)) {
             const DWORD error = GetLastError();
@@ -89,6 +95,19 @@ Result<> CopyAll(const std::vector<fs::path>& files, const fs::path& to, const P
 Result<> StopWsa() {
     if (Install::Stop() == Guest::VmStop::Failed) return Fail(Text::Get(IDS_STATUS_WSA_STOP_FAILED));
     return {};
+}
+
+// WSA stopped, the disks let go of (some moments after the VM ends) and held against a WSA that
+// starts meanwhile, as long as `fence` is. One that was starting as this began (no VM yet to stop)
+// has them open: its VM is there by now, so it stops too.
+Result<> Quiesce(DataLock::Fence& fence, const std::vector<fs::path>& disks, bool renamable) {
+    const fs::path data = DataFolder();
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (auto r = StopWsa(); !r) return r;
+        DataLock::WaitForHolders(data);
+        if (fence.Add(disks, renamable)) return {};
+    }
+    return Fail(DataLock::InUse(data, ErrorText(data.wstring(), ERROR_SHARING_VIOLATION)));
 }
 
 }  // namespace
@@ -130,11 +149,15 @@ Result<fs::path> Save(const fs::path& parent, const std::wstring& release, const
     fs::create_directories(target, ec);
     if (ec) return Fail(ErrorText(target.wstring(), static_cast<unsigned long>(ec.value())));
 
-    if (auto r = StopWsa(); !r) {
+    const DataLock::Exclusive alone;
+    DataLock::Fence fence;  // the disks do not change while they are copied
+    if (auto r = Quiesce(fence, disks, false); !r) {
         fs::remove_all(target, ec);
         return std::unexpected(r.error());
     }
-    if (auto r = CopyAll(disks, target, progress, stop); !r) {
+    std::vector<fs::path> copies;
+    for (const fs::path& d : disks) copies.push_back(target / d.filename());
+    if (auto r = CopyAll(disks, copies, progress, stop); !r) {
         fs::remove_all(target, ec);  // half a backup is none
         return std::unexpected(r.error());
     }
@@ -161,30 +184,47 @@ Result<> Restore(const fs::path& folder, const ProgressSink& progress, std::stop
     if (GetDiskFreeSpaceExW(data.c_str(), &free, nullptr, nullptr) && free.QuadPart < SizeOf(sources) + (256ULL << 20))
         return Fail(Text::Format(IDS_BACKUP_NO_SPACE, FormatBytes(SizeOf(sources)), data.wstring()));
 
-    if (auto r = StopWsa(); !r) return r;
-    // The current disks step aside (a rename: same folder, same volume) and come back on a failure.
+    // The current disks stay in place, held against a WSA that starts meanwhile, while the backup is
+    // copied next to them under other names; then the names change over, a rename each, and the
+    // current disks go to kPreviousFolder. A failure before that leaves them as they were.
+    const DataLock::Exclusive alone;
+    const std::vector<fs::path> current = DataDisks();
+    DataLock::Fence fence;
+    if (auto r = Quiesce(fence, current, true); !r) return r;
+    std::vector<fs::path> incoming;
+    for (const fs::path& s : sources) incoming.push_back(data / (s.filename().wstring() + kIncoming));
+    auto discard = [&] {
+        for (const fs::path& f : incoming) fs::remove(f, ec);
+    };
+    discard();  // what an interrupted restoration left
+    if (auto r = CopyAll(sources, incoming, progress, stop); !r) {
+        discard();
+        return r;
+    }
     const fs::path previous = data / kPreviousFolder;
     fs::remove_all(previous, ec);
     fs::create_directories(previous, ec);
-    if (ec) return Fail(ErrorText(previous.wstring(), static_cast<unsigned long>(ec.value())));
-    std::vector<std::pair<fs::path, fs::path>> moved;
-    auto undo = [&] {
-        for (const fs::path& s : sources) fs::remove(data / s.filename(), ec);
-        for (const auto& [from, to] : moved) fs::rename(to, from, ec);
-    };
-    for (const fs::path& disk : DataDisks()) {
-        const fs::path aside = previous / disk.filename();
-        fs::rename(disk, aside, ec);
-        if (ec) {
-            const auto error = ec.value();
-            undo();
-            return Fail(ErrorText(disk.wstring(), static_cast<unsigned long>(error)));
-        }
-        moved.emplace_back(disk, aside);
+    if (ec || !fence.Add(incoming, true)) {
+        const DWORD error = ec ? static_cast<DWORD>(ec.value()) : GetLastError();
+        discard();
+        return Fail(ErrorText(previous.wstring(), error));
     }
-    if (auto r = CopyAll(sources, data, progress, stop); !r) {
-        undo();
-        return r;
+    std::vector<std::pair<fs::path, fs::path>> renamed;
+    auto rename = [&](const fs::path& from, const fs::path& to) -> Result<> {
+        if (!MoveFileExW(from.c_str(), to.c_str(), 0)) {
+            const DWORD error = GetLastError();
+            for (auto it = renamed.rbegin(); it != renamed.rend(); ++it) MoveFileExW(it->second.c_str(), it->first.c_str(), 0);
+            discard();
+            return Fail(DataLock::InUse(data, ErrorText(from.wstring(), error)));
+        }
+        renamed.emplace_back(from, to);
+        return {};
+    };
+    for (const fs::path& disk : current) {
+        if (auto r = rename(disk, previous / disk.filename()); !r) return r;
+    }
+    for (std::size_t i = 0; i < sources.size(); ++i) {
+        if (auto r = rename(incoming[i], data / sources[i].filename()); !r) return r;
     }
     return {};
 }

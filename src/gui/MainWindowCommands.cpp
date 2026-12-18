@@ -55,6 +55,10 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND /*control*/) {
         return;
     }
     if (!Can(id)) return;
+    if (id >= CmdDataSizeFirst && id <= CmdDataSizeLast) {
+        GrowDataDisk(std::uint64_t{Core::DataSize::kSizesGb[id - CmdDataSizeFirst]} << 30);
+        return;
+    }
     switch (id) {
     case CmdInstall: StartInstall(); break;
     case CmdUninstall: Uninstall(); break;
@@ -1094,6 +1098,42 @@ void MainWindow::OnDataMoved(bool ok, bool canceled, bool back, const std::files
         text = leftover;
     }
     SetStatus(level, text);
+    UpdateControls();
+}
+
+// A bigger Android data disk (core/DataSize.h, #129): a question with both sizes, then WSA stops for the
+// moment it takes. An installed Android that does not grow /data yet is said in the question.
+void MainWindow::GrowDataDisk(std::uint64_t bytes) {
+    const auto disk = Core::DataSize::Current();
+    if (!disk || bytes <= disk->size) return;
+    std::wstring text = Text::Format(IDS_DATA_SIZE_TEXT, Core::DataSize::SizeText(disk->size), Core::DataSize::SizeText(bytes), FormatBytes(disk->used));
+    if (!m_system || !m_system->growsData) text += L"\n\n" + Text::Get(IDS_DATA_SIZE_OLD_ANDROID);
+    if (!Confirm(m_hwnd, Text::Get(IDS_DATA_SIZE_HEADING), text, Text::Get(IDS_DATA_SIZE_OK))) return;
+    BeginWork();
+    Log(Level::Info, Text::Get(IDS_LOG_DATA_SIZE_START));
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd, bytes](std::stop_token) {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto result = Core::DataSize::Grow(bytes);
+        auto done = std::make_unique<DoneMessage>();
+        done->dataSize = bytes;
+        done->ok = result.has_value();
+        if (!result) done->error = result.error();
+        if (SUCCEEDED(com)) CoUninitialize();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnDataDiskGrown(bool ok, std::uint64_t bytes, const std::wstring& error) {
+    m_busy = false;
+    m_failed = !ok;
+    m_finished = ok;
+    m_progress.permille = 1000;
+    StartAnimation();
+    SetTaskbar(m_failed ? TBPF_ERROR : TBPF_NOPROGRESS, 1000);
+    const std::wstring text = ok ? Text::Format(IDS_LOG_DATA_SIZE_DONE, Core::DataSize::SizeText(bytes)) : error;
+    Log(ok ? Level::Success : Level::Error, text);
+    SetStatus(ok ? Level::Success : Level::Error, text);
     UpdateControls();
 }
 

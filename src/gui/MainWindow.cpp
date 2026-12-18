@@ -346,6 +346,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
         else if (done->dataMove) OnDataMoved(done->ok, done->canceled, done->dataBack, done->backupFolder, done->error, done->leftover);
+        else if (done->dataSize) OnDataDiskGrown(done->ok, done->dataSize, done->error);
         else if (done->magisk || done->kernelSu) OnRootModeDone(done->kernelSu, done->ok, done->canceled, done->error, done->magiskVersion);
         else if (done->refreshGooglePlay) {
             // Google's answer at the check-in: let in until a time (a short one without a registration),
