@@ -1,0 +1,256 @@
+Ethernet: DNS servers from a PC host, and its neighbors, in a mirrored host network.
+
+With WSA's local network access, eth0 looks like Windows' own network (see 0002), but it ends in
+WSA's network device on Windows, which hands every connection to Windows and answers DHCP with the
+network Windows had when WSA started, for as long as WSA runs. Two things went wrong:
+
+- After Windows moved to another network, for example from Wi-Fi to a phone or a modem, DHCP gave
+  the old network's DNS server again. Connections worked, names did not, and Android had no
+  Internet until WSA was started again. WSA-Next.exe now sends the DNS servers Windows uses
+  (device/wsa/wsa_x86_64/wifi); they come here as a DHCP configuration with a static part that has
+  no address, and replace DHCP's.
+- The device answers ARP for the gateway only, so no other computer, printer or DNS server of the
+  local network could be reached. They are now reached through the gateway, which works because
+  Windows makes the connection itself.
+
+Both only for FEATURE_PC, an interface with Ethernet and Wi-Fi transports, and DHCP.
+
+diff --git a/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java b/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java
+index 1ac99e4..cefc7f5 100644
+--- a/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java
++++ b/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java
+@@ -25,12 +25,14 @@ import android.net.EthernetNetworkSpecifier;
+ import android.net.IpConfiguration;
+ import android.net.IpConfiguration.IpAssignment;
+ import android.net.IpConfiguration.ProxySettings;
++import android.net.IpPrefix;
+ import android.net.LinkProperties;
+ import android.net.NetworkAgentConfig;
+ import android.net.NetworkCapabilities;
+ import android.net.NetworkProvider;
+ import android.net.NetworkRequest;
+ import android.net.NetworkScore;
++import android.net.RouteInfo;
+ import android.net.ip.IIpClient;
+ import android.net.ip.IpClientCallbacks;
+ import android.net.ip.IpClientManager;
+@@ -52,6 +54,10 @@ import com.android.net.module.util.InterfaceParams;
+ import com.android.server.connectivity.ConnectivityResources;
+ 
+ import java.io.FileDescriptor;
++import java.net.Inet4Address;
++import java.net.InetAddress;
++import java.util.ArrayList;
++import java.util.List;
+ import java.util.Objects;
+ import java.util.Set;
+ import java.util.concurrent.ConcurrentHashMap;
+@@ -69,6 +75,9 @@ public class EthernetNetworkFactory {
+ 
+     private final ConcurrentHashMap<String, NetworkInterfaceState> mTrackingInterfaces =
+             new ConcurrentHashMap<>();
++    // DNS servers a PC host uses now, by interface, see updateHostDnsServers().
++    private final ConcurrentHashMap<String, List<InetAddress>> mHostDnsServers =
++            new ConcurrentHashMap<>();
+     private final Handler mHandler;
+     private final Context mContext;
+     private final NetworkProvider mProvider;
+@@ -162,6 +171,7 @@ public class EthernetNetworkFactory {
+ 
+         final NetworkInterfaceState iface = new NetworkInterfaceState(
+                 ifaceName, hwAddress, mHandler, mContext, ipConfig, nc, mProvider, mDeps);
++        iface.updateHostDnsServers(mHostDnsServers.getOrDefault(ifaceName, List.of()));
+         mTrackingInterfaces.put(ifaceName, iface);
+     }
+ 
+@@ -202,6 +212,20 @@ public class EthernetNetworkFactory {
+         return;
+     }
+ 
++    /**
++     * Sets the DNS servers the PC host uses now. The host's DHCP server for the mirrored network
++     * answers with the host's network as it was when this device started, also after the host moved
++     * to another one, where the old DNS server does not answer.
++     */
++    void updateHostDnsServers(@NonNull final String ifaceName,
++            @NonNull final List<InetAddress> dnsServers) {
++        mHostDnsServers.put(ifaceName, new ArrayList<>(dnsServers));
++        final NetworkInterfaceState iface = mTrackingInterfaces.get(ifaceName);
++        if (iface != null) {
++            iface.updateHostDnsServers(mHostDnsServers.get(ifaceName));
++        }
++    }
++
+     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+     protected boolean removeInterface(String interfaceName) {
+         NetworkInterfaceState iface = mTrackingInterfaces.remove(interfaceName);
+@@ -270,6 +294,7 @@ public class EthernetNetworkFactory {
+         private @Nullable EthernetIpClientCallback mIpClientCallback;
+         private @Nullable EthernetNetworkAgent mNetworkAgent;
+         private IpConfiguration mIpConfig;
++        private List<InetAddress> mHostDnsServers = List.of();
+ 
+         /**
+          * A map of TRANSPORT_* types to legacy transport types available for each type an ethernet
+@@ -464,6 +489,67 @@ public class EthernetNetworkFactory {
+             maybeRestart();
+         }
+ 
++        void updateHostDnsServers(@NonNull final List<InetAddress> dnsServers) {
++            mHostDnsServers = dnsServers;
++            // Without a network agent there is nothing to change: provisioning picks them up.
++            if (mNetworkAgent == null || !isMirroredHostNetwork()
++                    || mLinkProperties.getDnsServers().equals(dnsServers)) {
++                return;
++            }
++            // The host is on another network now. A new network, as after any other change here,
++            // closes the connections made through the old one and is validated at once.
++            maybeRestart();
++        }
++
++        /**
++         * The network a PC host mirrors into this interface (Ethernet and Wi-Fi transports, DHCP),
++         * see EthernetServiceImpl.hostIpConfiguration().
++         */
++        private boolean isMirroredHostNetwork() {
++            return mIpConfig.getIpAssignment() != IpAssignment.STATIC
++                    && mCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
++                    && mCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
++        }
++
++        /**
++         * What the DHCP server of a mirrored host network leaves out: the DNS servers the host uses
++         * now, and that only the gateway answers ARP there. Windows Subsystem for Android's network
++         * device hands every connection that reaches the gateway to the host, which makes it itself,
++         * so the host's other neighbors are reached through the gateway as well.
++         */
++        private LinkProperties hostLinkProperties(@NonNull final LinkProperties linkProperties) {
++            if (!isMirroredHostNetwork()) return linkProperties;
++
++            final LinkProperties result = new LinkProperties(linkProperties);
++            if (!mHostDnsServers.isEmpty()) result.setDnsServers(mHostDnsServers);
++
++            InetAddress gateway = null;
++            for (RouteInfo route : linkProperties.getRoutes()) {
++                if (route.isIPv4Default() && route.hasGateway()) gateway = route.getGateway();
++            }
++            if (gateway == null) return result;
++            for (RouteInfo route : linkProperties.getRoutes()) {
++                final IpPrefix subnet = route.getDestination();
++                if (route.hasGateway() || route.getType() != RouteInfo.RTN_UNICAST
++                        || !(subnet.getAddress() instanceof Inet4Address)
++                        || subnet.getPrefixLength() > 30 || !route.matches(gateway)) {
++                    continue;
++                }
++                // ConnectivityService keeps the subnet on-link (ensureDirectlyConnectedRoutes), so
++                // its two halves go through the gateway: the longer prefix wins.
++                final int half = subnet.getPrefixLength() + 1;
++                final byte[] upper = subnet.getRawAddress();
++                upper[(half - 1) / 8] |= (byte) (0x80 >> ((half - 1) % 8));
++                result.addRoute(new RouteInfo(new IpPrefix(gateway, 32), null /* gateway */, name,
++                        RouteInfo.RTN_UNICAST));
++                result.addRoute(new RouteInfo(new IpPrefix(subnet.getAddress(), half), gateway,
++                        name, RouteInfo.RTN_UNICAST));
++                result.addRoute(new RouteInfo(new IpPrefix(upper, half), gateway, name,
++                        RouteInfo.RTN_UNICAST));
++            }
++            return result;
++        }
++
+         boolean isRestricted() {
+             return !mCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
+         }
+@@ -502,7 +588,7 @@ public class EthernetNetworkFactory {
+                 stop();
+                 return;
+             }
+-            mLinkProperties = linkProperties;
++            mLinkProperties = hostLinkProperties(linkProperties);
+ 
+             // Create our NetworkAgent.
+             final NetworkAgentConfig config = new NetworkAgentConfig.Builder()
+@@ -543,9 +629,9 @@ public class EthernetNetworkFactory {
+         }
+ 
+         private void handleOnLinkPropertiesChange(LinkProperties linkProperties) {
+-            mLinkProperties = linkProperties;
++            mLinkProperties = hostLinkProperties(linkProperties);
+             if (mNetworkAgent != null) {
+-                mNetworkAgent.sendLinkPropertiesImpl(linkProperties);
++                mNetworkAgent.sendLinkPropertiesImpl(mLinkProperties);
+             }
+         }
+ 
+diff --git a/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java b/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java
+index 04e544e..10a3aa0 100644
+--- a/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java
++++ b/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java
+@@ -32,8 +32,10 @@ import android.net.IEthernetServiceListener;
+ import android.net.INetworkInterfaceOutcomeReceiver;
+ import android.net.ITetheredInterfaceCallback;
+ import android.net.IpConfiguration;
++import android.net.IpConfiguration.IpAssignment;
+ import android.net.NetworkCapabilities;
+ import android.net.NetworkSpecifier;
++import android.net.StaticIpConfiguration;
+ import android.os.Handler;
+ import android.os.RemoteException;
+ import android.util.Log;
+@@ -296,11 +298,33 @@ public class EthernetServiceImpl extends IEthernetManager.Stub {
+             maybeValidateEthernetTransport(iface, nc);
+         }
+ 
++        if (isHostDnsServers(request.getIpConfiguration(), nc)) {
++            mTracker.updateHostDnsServers(iface,
++                    request.getIpConfiguration().getStaticIpConfiguration().getDnsServers(),
++                    new EthernetCallback(cb));
++            return;
++        }
++
+         mTracker.updateConfiguration(
+                 iface, hostIpConfiguration(request.getIpConfiguration(), nc),
+                 nc, new EthernetCallback(cb));
+     }
+ 
++    /**
++     * On a PC host, DHCP together with a static configuration that has no address carries only the
++     * DNS servers the host uses now, for the mirrored network of hostIpConfiguration(). The
++     * interface keeps its configuration, whichever it has.
++     */
++    private boolean isHostDnsServers(@Nullable final IpConfiguration ipConfig,
++            @Nullable final NetworkCapabilities nc) {
++        if (ipConfig == null || nc != null || ipConfig.getIpAssignment() != IpAssignment.DHCP
++                || !isPcDevice()) {
++            return false;
++        }
++        final StaticIpConfiguration staticConfig = ipConfig.getStaticIpConfiguration();
++        return staticConfig != null && staticConfig.getIpAddress() == null;
++    }
++
+     /**
+      * Windows Subsystem for Android sets eth0 to the static address the host gives it while
+      * the host routes Android through NAT, and leaves the address out when the host mirrors its
+diff --git a/service-t/src/com/android/server/ethernet/EthernetTracker.java b/service-t/src/com/android/server/ethernet/EthernetTracker.java
+index 5228aab..96e64d8 100644
+--- a/service-t/src/com/android/server/ethernet/EthernetTracker.java
++++ b/service-t/src/com/android/server/ethernet/EthernetTracker.java
+@@ -380,6 +380,19 @@ public class EthernetTracker {
+         });
+     }
+ 
++    /**
++     * The DNS servers a PC host uses now, see EthernetServiceImpl.isHostDnsServers(). They are kept
++     * for the interface until the next ones, but not stored: the host sends them again.
++     */
++    void updateHostDnsServers(@NonNull final String iface,
++            @NonNull final List<InetAddress> dnsServers, @NonNull final EthernetCallback cb) {
++        Log.i(TAG, "updateHostDnsServers, iface: " + iface + ", DNS servers: " + dnsServers);
++        mHandler.post(() -> {
++            mFactory.updateHostDnsServers(iface, dnsServers);
++            cb.onResult(iface);
++        });
++    }
++
+     /** Configure the administrative state of ethernet interface by toggling IFF_UP. */
+     public void setInterfaceEnabled(String iface, boolean enabled, EthernetCallback cb) {
+         mHandler.post(() -> setInterfaceAdministrativeState(iface, enabled, cb));

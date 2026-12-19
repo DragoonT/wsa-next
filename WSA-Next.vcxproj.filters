@@ -158,8 +158,10 @@
     <ClCompile Include="src\proxy\ProxyBridge.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\proxy\Protocol.h"><Filter>Host</Filter></ClInclude>
     <ClInclude Include="src\proxy\ProxyBridge.h"><Filter>Host</Filter></ClInclude>
+    <ClCompile Include="src\wifi\NameServers.cpp"><Filter>Host</Filter></ClCompile>
     <ClCompile Include="src\wifi\WifiBridge.cpp"><Filter>Host</Filter></ClCompile>
     <ClInclude Include="src\wifi\Protocol.h"><Filter>Host</Filter></ClInclude>
+    <ClInclude Include="src\wifi\NameServers.h"><Filter>Host</Filter></ClInclude>
     <ClInclude Include="src\wifi\WifiBridge.h"><Filter>Host</Filter></ClInclude>
     <ClCompile Include="src\keymap\GameWindow.cpp"><Filter>Keymapper</Filter></ClCompile>
     <ClCompile Include="src\keymap\Mapper.cpp"><Filter>Keymapper</Filter></ClCompile>

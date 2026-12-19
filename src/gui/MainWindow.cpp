@@ -26,7 +26,22 @@ MainWindow::~MainWindow() {
 Result<bool> MainWindow::Create(int showCommand) {
     // One window per session: a second start brings the open one forward (also when it was hidden
     // or minimized) and ends quietly. It used to report "could not be created", which looked like
-    // a Direct2D failure.
+    // a Direct2D failure. Starts at the same moment (a double click on the tray icon) take turns, so
+    // the later one finds the first one's window instead of opening its own (discussion #240); the
+    // turn ends when Create returns, and Windows ends it for a process that died in between.
+    struct Turn {
+        KernelHandle mutex{CreateMutexW(nullptr, FALSE, L"Local\\WSA-Next.MainWindow")};
+        bool held = false;
+        Turn() {
+            const DWORD wait = mutex ? WaitForSingleObject(mutex.get(), INFINITE) : WAIT_FAILED;
+            held = wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
+        }
+        ~Turn() {
+            if (held) ReleaseMutex(mutex.get());
+        }
+        Turn(const Turn&) = delete;
+        Turn& operator=(const Turn&) = delete;
+    } const turn;
     if (HWND existing = FindWindowW(kClassName, nullptr)) {
         if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
         else if (!IsWindowVisible(existing)) ShowWindow(existing, SW_SHOW);

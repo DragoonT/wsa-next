@@ -9,6 +9,14 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.2 (2026-12-19)
+
+With Android `15.0.20261219`.
+
+- **Windows Hello Face in Android apps** - issue #27, reported and traced by @dungzual201. Since 0.2.0 a helper with your own rights asks Windows Hello, but WSA's window still owned the dialog, and with a window of another program as the owner Windows Hello Face answered "failed" on Windows 11 24H2. The owner is now a small invisible window of the helper. WSA's window owns that one in turn, so the dialog still opens above Android's prompt, as it has since #13.
+- **One WSA-Next window, also after a double click** - discussion #240, reported by @qaz1qazlol2. Starting WSA-Next while its window is open brings that window forward, but two starts at the same moment, such as a double click on the tray icon, could each miss the other and open a window of their own. They now take turns, so the second one finds the first one's window.
+- **Android follows Windows to another network** - with **Local network access** on in WSA Settings, Android had no Internet after Windows moved from one network to another, for example from Wi-Fi to a phone or a modem, until WSA was started again. WSA keeps telling Android the DNS server of the network it started on. The background host now sends Android the DNS servers Windows uses, at the start and whenever Windows' routes or network settings change, through Windows' notifications and without polling. Needs the Android image below.
+
 ### 0.5.1 (2026-12-18)
 
 With Android `15.0.20261218`, unchanged.
@@ -223,8 +231,13 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
-### Unreleased
+### 15.0.20261219 (2026-12-19)
 
+With WSA-Next `0.5.2`. Needs WSA-Next `0.4.1` or newer; following Windows to another network needs WSA-Next `0.5.2`. The ARM64 preview has the same changes under the same number.
+
+- **Local network access reaches the local network** - with that WSA setting on, Android could talk to the router and the Internet, but not to the other computers, printers and servers at home: WSA's network device answers for the router's address only. Android now reaches them through it, which works because Windows makes the connection itself. `packages/modules/Connectivity` patch 0003.
+- **Android follows Windows to another network** - Android's side of the change in WSA-Next `0.5.2`: the DNS servers Windows uses replace the ones WSA remembers from its start, so names work again right after Windows changed networks.
+- **Less chopped sound right after Android starts** - TikTok and other players that write sound through Java's `AudioTrack` and ask for the smallest buffer got 50 ms of it. In the first seconds after a cold start every core is busy, and the thread that writes the sound waits longer than that for locks other threads of the app hold (Android's runtime, the allocator, the ARM translator), so the sound broke off again and again. Such a player now gets 200 ms, and 500 ms after the first underrun. YouTube was never affected, it brings 500 ms itself. Games, calls, apps that ask for low latency and apps with 200 ms or more of their own keep what they had. `frameworks/av` patch 0005.
 - **MediaProvider no longer floods the kernel log** - with Windows folders shared, MediaProvider asks `statfs` about `/sdcard/Windows` and `/sdcard/PC` about once a second while it scans, and SELinux denied and logged every call: 641 of the 770 denials in ten minutes on my PC. A file system mounted with `context=` carries a file type, not a file system type, so Android's general rule for `statfs` missed it; MediaProvider is allowed that one call on it now.
 
 ### 15.0.20261218 (2026-12-18)

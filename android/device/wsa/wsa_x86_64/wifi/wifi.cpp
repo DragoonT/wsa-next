@@ -7,7 +7,9 @@
 //  * the access points of Windows' scans, kept here for the Wi-Fi service, which asks over
 //    /dev/socket/wsa_wifi, one request per connection: kScan gets the last list (kScan + records),
 //    kScanRequest has the host scan and is answered when the scan ends (kScan or kScanFailed, no
-//    payload). Requests that arrive while a scan runs wait for the same one.
+//    payload). Requests that arrive while a scan runs wait for the same one;
+//  * the DNS servers Windows uses now, published in sys.wsa.wifi.dns for system_server, which gives
+//    them to eth0 while WSA mirrors Windows' network (packages/modules/Connectivity patch 0003).
 // Everything waits in one poll: nothing polls on a timer.
 
 #define LOG_TAG "wsa-wifi"
@@ -36,6 +38,7 @@ namespace {
 constexpr char kBridgeProperty[] = "sys.wsa.wifi.bridge";
 constexpr char kSsidProperty[] = "sys.wsa.wifi.ssid";
 constexpr char kInfoProperty[] = "sys.wsa.wifi.info";
+constexpr char kDnsProperty[] = "sys.wsa.wifi.dns";
 constexpr char kSocketName[] = "wsa_wifi";
 
 bool RecvAll(int fd, void* data, size_t size) {
@@ -87,6 +90,23 @@ bool Publish(const Connection& connection) {
   SetProperty(kInfoProperty, info);
   SetProperty(kSsidProperty, ssid);
   SetProperty(kBridgeProperty, "1");
+  return true;
+}
+
+// "a.b.c.d" or "a.b.c.d,e.f.g.h". The host sends servers Android can reach, never 0.x, 127.x,
+// multicast or broadcast addresses.
+bool PublishNameServers(const std::vector<uint8_t>& payload) {
+  if (payload.empty() || payload.size() % 4 != 0 || payload.size() / 4 > kMaxNameServers) return false;
+  std::string servers;
+  for (size_t i = 0; i < payload.size(); i += 4) {
+    const uint8_t* a = payload.data() + i;
+    if (a[0] == 0 || a[0] == 127 || a[0] >= 224) return false;
+    char address[16];
+    snprintf(address, sizeof address, "%u.%u.%u.%u", a[0], a[1], a[2], a[3]);
+    if (!servers.empty()) servers += ',';
+    servers += address;
+  }
+  SetProperty(kDnsProperty, servers);
   return true;
 }
 
@@ -189,6 +209,9 @@ class Bridge {
         return true;
       case kScanFailed:
         AnswerWaiting(kScanFailed);
+        return true;
+      case kNameServers:
+        if (!PublishNameServers(payload)) ALOGW("Bad DNS servers from the host, ignored");
         return true;
       default:
         return true;  // a newer host's frame

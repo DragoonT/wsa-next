@@ -46,32 +46,6 @@ std::wstring StatusText(HelloStatus status) {
 
 namespace {
 
-// A desktop process has no CoreWindow: Windows Hello wants a window to own its dialog
-// (IUserConsentVerifierInterop). The background host has none either, so a small invisible
-// top-level window serves as the owner, centred on the primary monitor.
-class OwnerWindow {
-public:
-    OwnerWindow() {
-        const int x = GetSystemMetrics(SM_CXSCREEN) / 2, y = GetSystemMetrics(SM_CYSCREEN) / 2;
-        m_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"STATIC", L"WSA-Next", WS_POPUP, x, y, 1, 1,
-                                 nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (m_hwnd) {
-            SetLayeredWindowAttributes(m_hwnd, 0, 0, LWA_ALPHA);  // fully transparent
-            ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
-            SetForegroundWindow(m_hwnd);
-        }
-    }
-    ~OwnerWindow() {
-        if (m_hwnd) DestroyWindow(m_hwnd);
-    }
-    OwnerWindow(const OwnerWindow&) = delete;
-    OwnerWindow& operator=(const OwnerWindow&) = delete;
-    [[nodiscard]] HWND get() const { return m_hwnd; }
-
-private:
-    HWND m_hwnd = nullptr;
-};
-
 bool IsWsaClientWindow(HWND window) {
     DWORD pid = 0;
     if (!GetWindowThreadProcessId(window, &pid) || pid == 0) return false;
@@ -87,11 +61,8 @@ bool IsWsaClientWindow(HWND window) {
     return image.size() >= kClient.size() && _wcsicmp(image.substr(image.size() - kClient.size()).data(), kClient.data()) == 0;
 }
 
-// The topmost visible window of WSA: Android's prompt that asked for Windows Hello. WSA shows
-// Android's system dialogs as windows of their own, always on top and not activated, and the
-// biometric prompt covered two thirds of a Windows Hello dialog owned by the invisible window below,
-// and also of one owned by the app's window in front (#13): the PIN was typed blind. A dialog owned
-// by the prompt's window stays above it, centred on it. EnumWindows goes from the top of the Z order.
+// The topmost visible window of WSA: Android's prompt that asked for Windows Hello. EnumWindows goes
+// from the top of the Z order.
 HWND WsaWindowOnTop() {
     HWND found = nullptr;
     EnumWindows(
@@ -107,24 +78,54 @@ HWND WsaWindowOnTop() {
     return found;
 }
 
+// A desktop process has no CoreWindow: Windows Hello wants a window to own its dialog
+// (IUserConsentVerifierInterop), and it has to be one of this process: with WsaClient's window Windows
+// Hello Face answers "failed" on 24H2, PIN and fingerprint do not mind (#27). So a small invisible
+// window is the owner. WSA shows Android's system dialogs always on top, and the biometric prompt
+// covered two thirds of a Windows Hello dialog whose owner was below it (#13): the PIN was typed
+// blind. The invisible window is therefore owned by `wsa` itself and centred on it, which keeps it and
+// the dialog above that prompt; without a WSA window it stands in the middle of the primary monitor.
+class OwnerWindow {
+public:
+    explicit OwnerWindow(HWND wsa) {
+        RECT r{};
+        if (wsa && GetWindowRect(wsa, &r)) m_hwnd = Create((r.left + r.right) / 2, (r.top + r.bottom) / 2, wsa);
+        if (m_hwnd) return;
+        m_hwnd = Create(GetSystemMetrics(SM_CXSCREEN) / 2, GetSystemMetrics(SM_CYSCREEN) / 2, nullptr);
+        if (m_hwnd) SetForegroundWindow(m_hwnd);
+    }
+    ~OwnerWindow() {
+        if (m_hwnd) DestroyWindow(m_hwnd);
+    }
+    OwnerWindow(const OwnerWindow&) = delete;
+    OwnerWindow& operator=(const OwnerWindow&) = delete;
+    [[nodiscard]] HWND get() const { return m_hwnd; }
+
+private:
+    // On top only when WSA's window is, so the dialog does not stay above other programs' windows.
+    static HWND Create(int x, int y, HWND wsa) {
+        const DWORD top = !wsa || (GetWindowLongPtrW(wsa, GWL_EXSTYLE) & WS_EX_TOPMOST) ? WS_EX_TOPMOST : 0;
+        const HWND window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED | top, L"STATIC", L"WSA-Next", WS_POPUP, x, y, 1, 1, wsa,
+                                            nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (window) {
+            SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);  // fully transparent
+            ShowWindow(window, SW_SHOWNOACTIVATE);
+        }
+        return window;
+    }
+
+    HWND m_hwnd = nullptr;
+};
+
 // Waits for the dialog's answer; `cancel` closes the dialog (the answer is then "canceled").
 UserConsentVerificationResult Verify(const winrt::hstring& prompt, std::stop_token cancel) {
     winrt::Windows::Foundation::IAsyncOperation<UserConsentVerificationResult> operation;
     const auto interop = winrt::get_activation_factory<UserConsentVerifier, IUserConsentVerifierInterop>();
-    const auto request = [&](HWND owner) {
-        return interop->RequestVerificationForWindowAsync(owner, static_cast<HSTRING>(winrt::get_abi(prompt)),
-                                                          winrt::guid_of<decltype(operation)>(), winrt::put_abi(operation));
-    };
-    // Owned by WSA's topmost window; else, or if Windows Hello refuses that window, by an invisible
-    // window of this process.
-    std::unique_ptr<OwnerWindow> fallback;
-    const HWND wsa = WsaWindowOnTop();
-    if (!wsa || FAILED(request(wsa))) {
-        operation = nullptr;
-        fallback = std::make_unique<OwnerWindow>();
-        if (fallback->get()) winrt::check_hresult(request(fallback->get()));
-        else operation = UserConsentVerifier::RequestVerificationAsync(prompt);
-    }
+    const OwnerWindow owner(WsaWindowOnTop());
+    if (owner.get())
+        winrt::check_hresult(interop->RequestVerificationForWindowAsync(owner.get(), static_cast<HSTRING>(winrt::get_abi(prompt)),
+                                                                        winrt::guid_of<decltype(operation)>(), winrt::put_abi(operation)));
+    else operation = UserConsentVerifier::RequestVerificationAsync(prompt);
     const std::stop_callback onCancel(cancel, [operation] { operation.Cancel(); });
     // The owner window lives on this thread: keep its messages flowing until Windows Hello answers.
     // The completion handler owns the event too, so it never signals a closed (or reused) handle.

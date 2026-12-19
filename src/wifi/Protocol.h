@@ -3,7 +3,9 @@
 // "WSWF". Frames: a Header, then `length` bytes. The host sends the Wi-Fi connection Windows
 // reports (kConnection: a Connection) whenever it changes, and the access points Windows knows
 // after each scan (kScan: Bss records, each followed by its information elements) or kScanFailed.
-// Android asks for a scan with kScanRequest (no payload). Kept in step with
+// Android asks for a scan with kScanRequest (no payload). The host also sends the DNS servers Windows
+// uses now (kNameServers: 1 to kMaxNameServers IPv4 addresses in network byte order) whenever they
+// change; a wsa-wifi that does not know a type reads past it. Kept in step with
 // android/device/wsa/wsa_x86_64/wifi/protocol.h.
 #pragma once
 #include <cstdint>
@@ -16,8 +18,9 @@ inline constexpr std::uint16_t kVersion = 2;
 inline constexpr std::uint32_t kMaxBss = 256;
 inline constexpr std::uint32_t kMaxIeLength = 4096;
 inline constexpr std::uint32_t kMaxPayload = 1u << 20;
+inline constexpr std::uint32_t kMaxNameServers = 3;
 
-enum Type : std::uint16_t { kConnection = 1, kScan = 2, kScanRequest = 3, kScanFailed = 4 };
+enum Type : std::uint16_t { kConnection = 1, kScan = 2, kScanRequest = 3, kScanFailed = 4, kNameServers = 5 };
 
 struct Header {
     std::uint32_t magic = kMagic;

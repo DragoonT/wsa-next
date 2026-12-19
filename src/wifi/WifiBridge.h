@@ -5,7 +5,8 @@
 // reports through WlanApi (SSID, BSSID, signal, frequency, link speed, Wi-Fi standard), again
 // whenever WLAN AutoConfig reports a change; Android's Wi-Fi service then answers with it.
 // A PC without a Wi-Fi connection (on a cable) is reported as the network "VirtWifi", as Android's
-// emulator does, since Android still reaches the Internet over eth0. Read only: nothing changes a
+// emulator does, since Android still reaches the Internet over eth0. The DNS servers Windows uses go
+// the same way (see NameServers.h). Read only: nothing changes a
 // network, on either side.
 #pragma once
 #include <stop_token>

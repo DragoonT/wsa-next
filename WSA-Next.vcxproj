@@ -116,6 +116,7 @@
     <ClCompile Include="src\telephony\MmsRelay.cpp" />
     <ClCompile Include="src\telephony\ModemBridge.cpp" />
     <ClCompile Include="src\proxy\ProxyBridge.cpp" />
+    <ClCompile Include="src\wifi\NameServers.cpp" />
     <ClCompile Include="src\wifi\WifiBridge.cpp" />
     <ClCompile Include="src\install\Privacy.cpp" />
     <ClCompile Include="src\telephony\SimCard.cpp" />    <ClCompile Include="src\app\main.cpp" />
@@ -251,6 +252,7 @@
     <ClInclude Include="src\proxy\Protocol.h" />
     <ClInclude Include="src\proxy\ProxyBridge.h" />
     <ClInclude Include="src\wifi\Protocol.h" />
+    <ClInclude Include="src\wifi\NameServers.h" />
     <ClInclude Include="src\wifi\WifiBridge.h" />
     <ClInclude Include="src\install\Privacy.h" />
     <ClInclude Include="src\telephony\Protocol.h" />

@@ -1,0 +1,131 @@
+diff --git a/media/libaudioclient/AudioTrack.cpp b/media/libaudioclient/AudioTrack.cpp
+index 2202539..cfffd7e 100644
+--- a/media/libaudioclient/AudioTrack.cpp
++++ b/media/libaudioclient/AudioTrack.cpp
+@@ -1428,6 +1428,11 @@ ssize_t AudioTrack::setBufferSizeInFrames(size_t bufferSizeInFrames)
+ 
+     ssize_t originalBufferSize = mProxy->getBufferSizeInFrames();
+     ssize_t finalBufferSize  = mProxy->setBufferSizeInFrames((uint32_t) bufferSizeInFrames);
++    if (mReserveFrames != 0) {
++        // The app sizes its buffer itself from now on.
++        mReserveGrows = false;
++        mReserveFrames = finalBufferSize;
++    }
+     if (originalBufferSize != finalBufferSize) {
+         android::mediametrics::LogItem(mMetricsId)
+                 .set(AMEDIAMETRICS_PROP_EVENT, AMEDIAMETRICS_PROP_EVENT_VALUE_SETBUFFERSIZE)
+@@ -1836,6 +1841,42 @@ const char * AudioTrack::convertTransferToText(transfer_type transferType) {
+     }
+ }
+ 
++// WSA-Next: see createTrack_l().
++static constexpr uint32_t kReserveMs = 200;
++static constexpr uint32_t kReserveMaxMs = 500;
++static constexpr size_t kReserveMaxBytes = 192 * 1024;  // 500 ms of 48 kHz stereo float
++
++static size_t reserveFrames(uint32_t sampleRate, uint32_t ms) {
++    return (size_t)((uint64_t)sampleRate * ms / 1000);
++}
++
++void AudioTrack::applyReserve_l(float speed)
++{
++    // What the track would have without the reserve. Playback still starts once this much is written
++    // (a short sound may never fill the reserve), and getLatency() still reports this buffer.
++    mReserveFloor = std::min(mFrameCount, std::max(mReserveFloor,
++            AudioSystem::calculateMinFrameCount(
++                    mAfLatency, mAfFrameCount, mAfSampleRate, mSampleRate, speed)));
++    if (mReserveFrames == 0) {
++        mReserveFrames = std::max(mReserveFloor, reserveFrames(mSampleRate, kReserveMs));
++    }
++    mProxy->setMinimum(mReserveFloor / 2);
++    mProxy->setStartThresholdInFrames(mReserveFloor);
++    mProxy->setBufferSizeInFrames(mReserveFrames);
++    mReserveUnderruns = mProxy->getUnderrunCount();
++    mLatency = mAfLatency + (1000LL * mReserveFloor) / mSampleRate;
++}
++
++void AudioTrack::growReserveAfterUnderrun_l()
++{
++    if (!mReserveGrows || mProxy == 0 || mProxy->getUnderrunCount() == mReserveUnderruns) {
++        return;
++    }
++    mReserveGrows = false;
++    mReserveFrames = mProxy->setBufferSizeInFrames(mFrameCount);
++    ALOGI("%s(%d): underrun, buffer grows to %zu frames", __func__, mPortId, mReserveFrames);
++}
++
+ status_t AudioTrack::createTrack_l()
+ {
+     status_t status;
+@@ -1904,6 +1945,22 @@ status_t AudioTrack::createTrack_l()
+                         max(mMaxRequiredSpeed, mPlaybackRate.mSpeed);
+     }
+     input.flags = mFlags;
++    // WSA-Next: a media player that asks for the smallest buffer gets two mixer periods, 50 ms here.
++    // For the first seconds after Android starts every core is busy, and the thread that writes the
++    // audio waits longer than that for locks other threads of the app hold (ART, malloc, the ARM
++    // translator), which is heard as chopped sound. Such a track gets room for kReserveMaxMs, of
++    // which it uses kReserveMs (about what a phone's deep buffer output adds) until it underruns.
++    // Tracks that ask for low latency, games, calls and apps that bring 200 ms themselves keep theirs.
++    if (mAudioTrack == 0 && mSharedBuffer == 0 && mThreadCanCallJava && mTransfer == TRANSFER_SYNC
++            && audio_is_linear_pcm(mFormat) && mSampleRate != 0
++            && (mFlags & ~AUDIO_OUTPUT_FLAG_DEEP_BUFFER) == AUDIO_OUTPUT_FLAG_NONE
++            && (input.attr.usage == AUDIO_USAGE_MEDIA || input.attr.usage == AUDIO_USAGE_UNKNOWN)
++            && mReqFrameCount < reserveFrames(mSampleRate, kReserveMs)) {
++        mReserveFloor = mReqFrameCount;
++        mReqFrameCount = std::max(reserveFrames(mSampleRate, kReserveMs),
++                std::min(reserveFrames(mSampleRate, kReserveMaxMs), kReserveMaxBytes / mFrameSize));
++        mReserveGrows = true;
++    }
+     input.frameCount = mReqFrameCount;
+     input.notificationFrameCount = mNotificationFramesReq;
+     input.selectedDeviceId = mSelectedDeviceId;
+@@ -2080,6 +2137,9 @@ status_t AudioTrack::createTrack_l()
+     playbackRateTemp.mPitch = effectivePitch;
+     mProxy->setPlaybackRate(playbackRateTemp);
+     mProxy->setMinimum(mNotificationFramesAct);
++    if (mReserveGrows || mReserveFrames != 0) {
++        applyReserve_l(input.speed);
++    }
+ 
+     if (mDualMonoMode != AUDIO_DUAL_MONO_MODE_OFF) {
+         setDualMonoMode_l(mDualMonoMode);
+@@ -2356,6 +2416,11 @@ ssize_t AudioTrack::write(const void* buffer, size_t userSize, bool blocking)
+         return BAD_VALUE;
+     }
+ 
++    if (mReserveGrows) {
++        AutoMutex lock(mLock);
++        growReserveAfterUnderrun_l();
++    }
++
+     size_t written = 0;
+     Buffer audioBuffer;
+ 
+diff --git a/media/libaudioclient/include/media/AudioTrack.h b/media/libaudioclient/include/media/AudioTrack.h
+index 330b5ee..bfaced3 100644
+--- a/media/libaudioclient/include/media/AudioTrack.h
++++ b/media/libaudioclient/include/media/AudioTrack.h
+@@ -29,6 +29,7 @@
+ #include <utils/threads.h>
+ #include <android/content/AttributionSourceState.h>
+ 
++#include <atomic>
+ #include <chrono>
+ #include <string>
+ 
+@@ -1294,6 +1295,14 @@ public:
+     size_t                  mReqFrameCount;         // frame count to request the first or next time
+                                                     // a new IAudioTrack is needed, non-decreasing
+ 
++    // WSA-Next: the deeper buffer of media tracks that ask for the smallest one, see createTrack_l().
++    std::atomic<bool>       mReserveGrows{false};   // an underrun will make the whole buffer usable
++    size_t                  mReserveFloor = 0;      // frames the track would have without it
++    size_t                  mReserveFrames = 0;     // buffer size in use, 0: no reserve
++    uint32_t                mReserveUnderruns = 0;  // underruns before this IAudioTrack played
++            void applyReserve_l(float speed);
++            void growReserveAfterUnderrun_l();
++
+     // The following AudioFlinger server-side values are cached in createTrack_l().
+     // These values can be used for informational purposes until the track is invalidated,
+     // whereupon restoreTrack_l() calls createTrack_l() to update the values.

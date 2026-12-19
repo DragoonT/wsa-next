@@ -3,16 +3,20 @@
 #include <Windows.h>
 #include <wlanapi.h>
 #include "wifi/WifiBridge.h"
+#include "bluetooth/Log.h"
 #include "host/Guest.h"
 #include "support/Handle.h"
+#include "wifi/NameServers.h"
 #include "wifi/Protocol.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <format>
 #include <iterator>
 #include <optional>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -267,6 +271,16 @@ bool SendFrame(SOCKET s, Type type, const void* data, std::size_t size) {
     return SendAll(s, &header, sizeof header) && (size == 0 || SendAll(s, data, size));
 }
 
+// "192.168.0.1, 8.8.8.8", for the log.
+std::string ServersText(const std::vector<std::uint32_t>& servers) {
+    std::string text;
+    for (const std::uint32_t server : servers) {  // network byte order: the first byte is the lowest
+        if (!text.empty()) text += ", ";
+        text += std::format("{}.{}.{}.{}", server & 0xFF, (server >> 8) & 0xFF, (server >> 16) & 0xFF, server >> 24);
+    }
+    return text;
+}
+
 struct Events {
     HANDLE changed;     // the connection may have changed
     HANDLE scanned;     // Windows has a new list of access points
@@ -317,7 +331,10 @@ void RunSession(std::uintptr_t socket, std::stop_token) {
                                        nullptr, nullptr);
     Connection last;
     bool sent = false;
-    const HANDLE waits[] = {closed.get(), changed.get(), scanned.get(), scanFailed.get(), scanRequested.get()};
+    NameServerWatch nameServers;  // its events are set at the start too
+    std::vector<std::uint32_t> lastServers;
+    const HANDLE waits[] = {closed.get(),        changed.get(),         scanned.get(),          scanFailed.get(),
+                            scanRequested.get(), nameServers.Network(), nameServers.Settings()};
     for (bool ok = true; ok;) {
         switch (WaitForMultipleObjects(static_cast<DWORD>(std::size(waits)), waits, FALSE, INFINITE)) {
         case WAIT_OBJECT_0 + 1: {
@@ -343,6 +360,17 @@ void RunSession(std::uintptr_t socket, std::stop_token) {
             case ScanStart::Started: break;
             }
             break;
+        case WAIT_OBJECT_0 + 5:
+        case WAIT_OBJECT_0 + 6: {
+            nameServers.Arm();  // before reading, so that a change while reading is not missed
+            std::vector<std::uint32_t> servers = NameServers();
+            // Without any (no network now) Android keeps the last ones; the next network brings its own.
+            if (servers.empty() || servers == lastServers) break;
+            Bt::Log("wifi: DNS servers for Android: {}", ServersText(servers));
+            ok = SendFrame(host, kNameServers, servers.data(), servers.size() * sizeof servers[0]);
+            lastServers = std::move(servers);
+            break;
+        }
         default: ok = false; break;
         }
     }
