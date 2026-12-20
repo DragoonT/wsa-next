@@ -68,6 +68,10 @@ void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop)
 // The package manager's message ("Success").
 Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token stop);
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop);
+// Text or a link to an app as Android's Share does it (D#120), Android started first when it does not
+// run. A link goes to an app that takes no shared text as one to open.
+inline constexpr std::size_t kMaxSharedText = 64 * 1024;  // bytes of UTF-8
+Result<> ShareText(const std::wstring& package, const std::wstring& text, std::stop_token stop);
 // Google's answer for this device's ID at the check-in a refresh starts.
 struct GoogleAnswer {
     std::wstring id;          // the device ID that checked in; empty from an Android release that does not tell

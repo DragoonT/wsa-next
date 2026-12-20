@@ -10,6 +10,11 @@
 // with WinEvents. Apps in use keep their memory. Not at the end of the boot: Android loads its apps
 // right then and reads the cache straight back before Hyper-V takes the pages.
 //
+// With Android windows on the screen it is asked only while Windows itself is short of memory: when
+// the user goes from Android to a Windows program and less than an eighth of the PC's memory is
+// available, and when Windows announces low memory. At most once in five minutes, since Android
+// reads the cache it needs back.
+//
 // Android side: wsa-elevated, vsock port "WSMR" (device/wsa/wsa_x86_64/elevate/protocol.h), one
 // connection per start of WSA. Images without it never answer; the host keeps trying as for its
 // other bridges.

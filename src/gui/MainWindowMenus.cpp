@@ -91,6 +91,7 @@ void MainWindow::BuildMenus() {
     item(integration, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
     item(integration, CmdAppsFolder, IDS_MI_APPS_FOLDER);
     m.AddSeparator(integration);
+    item(integration, CmdShareClipboard, IDS_MI_SHARE_CLIPBOARD);
     item(integration, CmdAndroidProxy, IDS_MI_ANDROID_PROXY);
     m.AddSeparator(android);
 
@@ -120,7 +121,10 @@ void MainWindow::BuildMenus() {
     item(keymapper, CmdOpenScreenshots, IDS_MI_OPEN_SCREENSHOTS);
 
     HMENU background = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_BACKGROUND));
-    item(background, CmdKeepRunning, IDS_MI_KEEP_RUNNING);
+    item(background, CmdKeepRunning, IDS_MI_KEEP_RUNNING, L"", true);
+    item(background, CmdRunReady, IDS_MI_RUN_READY, L"", true);
+    item(background, CmdRunNeeded, IDS_MI_RUN_NEEDED, L"", true);
+    m.AddSeparator(background);
     item(background, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
     m.AddSeparator(background);
     item(background, CmdTray, IDS_MI_TRAY);
@@ -195,6 +199,7 @@ void MainWindow::BuildMenus() {
     // An app in the apps panel: its "More" button, a right click, Shift+F10.
     m_appMenu = m.CreatePopup();
     item(m_appMenu, CmdAppLaunch, IDS_MI_APP_LAUNCH, L"Enter");
+    item(m_appMenu, CmdAppSettings, IDS_MI_APP_SETTINGS);
     item(m_appMenu, CmdAppForLaunch, IDS_MI_APP_FOR_LAUNCH);
     item(m_appMenu, CmdAppStore, IDS_MI_APP_STORE);
     item(m_appMenu, CmdAppShortcut, IDS_MI_APP_SHORTCUT);
@@ -245,6 +250,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
     const std::wstring language = Text::Current();
     const std::uint32_t remember = Host::HelloRememberMinutes();
     const std::uint64_t memory = Install::VmMemory();
+    const Install::SubsystemResources running = Install::WsaSubsystemResources();
     const ThemeMode theme = GetThemeMode();
     if (menu == m_dataSizeMenu) m_dataDisk = Core::DataSize::Current();  // a read of the disk's header, WSA running or not
     for (int i = 0; i < GetMenuItemCount(menu); ++i) {
@@ -292,7 +298,9 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdTray: checked = Host::TrayEnabled(); break;
             case CmdStopWithLastWindow: checked = Host::StopWithLastWindowEnabled(); break;
             case CmdReturnMemory: checked = Host::ReturnMemoryEnabled(); break;
-            case CmdKeepRunning: checked = Host::KeepAndroidRunningEnabled(); break;
+            case CmdKeepRunning: checked = running == Install::SubsystemResources::Continuous; break;
+            case CmdRunReady: checked = running == Install::SubsystemResources::PartiallyRunning; break;
+            case CmdRunNeeded: checked = running == Install::SubsystemResources::AsNeeded; break;
             case CmdKeymapper: checked = Host::KeymapperEnabled(); break;
             case CmdNativeMouse: checked = Host::NativeMouseEnabled(); break;
             case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;

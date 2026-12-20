@@ -263,7 +263,8 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | ARM apps: 32-bit through Intel Houdini (WSA's vendor partition); 64-bit through Houdini, or Google's `ndk_translation` in the Google Play variant | works |
 | Current ARM64-only apps built on Chromium (Microsoft Edge 157, with its sandboxed renderers) | works in the Google Play variant |
 | Notifications as Windows toasts | works |
-| Clipboard Windows to Android | works |
+| Clipboard between Windows and Android | works both ways: text and pictures, and files copied in Windows |
+| Battery: Android shows the charge Windows shows, and knows whether the PC is plugged in | works from Android 15.0.20261220; a PC without a battery counts as plugged in and full |
 | Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Files and drives › Share Windows folders**; off by default) |
 | Android's storage as a drive in Windows (`Z:`) | works on Windows 11 24H2 and later: **Android › Files and drives › Android's storage as a drive in Windows** (`android-drive on`, off by default), see [Files and drives](#files-and-drives-in-both-directions) |
 | Windows drives and folders in Android (`/sdcard/PC`) | works on Windows 10 and 11: **Windows drives in Android** and **Windows folders in Android** in the same submenu (`windows-folders`), with the user's rights, not an administrator's |
@@ -283,7 +284,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Screen lock | optional PIN, password or pattern (from 0.4.0 and the Android release that comes with it, #172): Android locks with Windows and when it starts, unlocks with Windows when Windows Hello is linked, otherwise a WSA window asks for it; apps and work accounts that need a secure device accept it (WSA 2407 had no screen lock) |
 | NFC | the PC's contactless card reader as Android's NFC reader (from 0.3.9, **Android › Hardware › NFC reader for Android**, off by default): NFC tags and contactless cards, no tap-to-pay (WSA 2407 has no NFC) |
 | USB devices | one device at a time through **Android › USB devices** (Ctrl+U, from 0.3.9): USB serial adapters, FIDO security keys and WinUSB devices; tested with a CH341A serial adapter (WSA 2407 has no USB) |
-| SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
+| SIM, SMS and MMS | in testing: a PC with a mobile broadband modem gives Android its SIM, its phone number when Windows knows it, network, SMS and MMS (messages in Android's SMS app, such as Google Messages; codes read by apps that sign in with a phone number; pictures in and out through the operator's MMS access point, opened by Windows next to the PC's own connection). No calls and no mobile data in Android: the PC has its own network. Without a modem Android shows no SIM (WSA 2407 has no telephony) |
 | Root for apps | `0` - root is uid 0 - confirmed on Windows with Windows Hello for every request, off by default; no Magisk needed, the images stay signed and unchanged. Optional instead: the official Magisk, or **KernelSU-Next** (from 0.3.7, x64; ARM64 as a preview: `su`, App Profiles and modules, see [KernelSU-Next mode](#kernelsu-next-mode)) |
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; games that capture the cursor can get Android's own relative mouse (#140); `Ctrl+Shift+S` saves a screenshot at Android's resolution and `Ctrl+Shift+M` mutes WSA over any Android window (#216); managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
@@ -335,7 +336,7 @@ flowchart LR
 | Download | WinHTTP, resumed with HTTP range requests after an interruption or on the next start, up to five attempts, SHA-256 of every file; IPv6 falls back to IPv4 at once when the IPv6 route leads nowhere, and after a network error the next attempt switches between HTTP/2 and HTTP/1.1, as some proxies and security programs break HTTP/2 and the request only times out (WinHTTP 12002, #66) |
 | Unpack | each component while the next one downloads (from 0.4.0, #171), the biggest first: the order follows Johnson's rule for two stages in a row, so the disk work hides behind the network; one zstd stream per component (`--long=31`), every file to `<name>.new` next to the installed one, bounded by the size in the manifest and checked against its SHA-256 while it is written; the Windows part is a tar unpacked with checked paths (no `..`, drive letters or device names) |
 | Switch | only when every component has unpacked: WSA is stopped and all `.new` files are renamed over the installed ones, so a failure or a cancellation leaves the previous release untouched and WSA keeps running while the new one unpacks |
-| Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept |
+| Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept. Windows keeps a record of the capabilities the package may use apart from the registration, and refuses to start WSA without it (0x800701C4, #246): WSA-Next looks for it here and whenever it starts Android, and registers the package again when it is missing |
 
 The package keeps Microsoft's identity (`MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe`):
 `WsaClient` and `WsaService` depend on it for `wsa://` links, notifications, Start menu entries
@@ -383,8 +384,12 @@ WSA-Next.exe windows-folders [drives on|off | add <folder> | remove <folder>]
                                      Windows drives and folders in Android, at /sdcard/PC
 WSA-Next.exe share [--package <package>] <file>...
                                      hand files to an Android app (Explorer: Send to > Android app)
+WSA-Next.exe share [--package <package>] --text <text> | --clipboard
+                                     hand a link or other text to an Android app
 WSA-Next.exe auto-stop [on|off]      stop WSA as soon as the last Android window closes
-WSA-Next.exe keep-running [on|off]   keep Android running in the background until WSA is stopped
+WSA-Next.exe running [always|ready|needed]
+                                     how WSA runs without an Android window
+WSA-Next.exe keep-running [on|off]   the same as running always; off goes back to the mode before
 WSA-Next.exe proxy [on|off]          Android follows the proxy Windows uses (status: the proxy found now)
 WSA-Next.exe install-apk <file>      install or update an Android app from an .apk, .apks, .apkm or .xapk file
 WSA-Next.exe apk-info <file>         what install-apk would install: the app, its APKs and OBB files
@@ -485,8 +490,9 @@ and each time WSA's VM ends.
 **Android › Developer tools › Developer mode (adb)** turns adb on or off while Android runs, without a restart:
 WSA-Next sets WSA's own developer mode, Android takes it at once (Developer options and adb, as
 from WSA Settings), and the background host relays adb from this PC only, at `127.0.0.1:58526`
-(**Copy the adb address**); `adb connect` also starts Android when it is not running. WSA Settings'
-switch works side by side on the same setting, and the menu's check mark shows it.
+(**Copy the adb address**); `adb connect` also starts Android when it is not running. WSA ends an
+idle Android after about 10 minutes, with adb connected too; `adb connect` again brings it back, or
+choose **Keep Android running in the background** for longer work. WSA Settings' switch works side by side on the same setting, and the menu's check mark shows it.
 `developer-mode on|off` does the same from a terminal, `developer-mode settings` opens WSA
 Settings' developer page. **Android › Files and drives › Open the shared folder**
 opens the Windows folder Android sees as `/sdcard/Windows` while folders are shared.
@@ -506,7 +512,9 @@ WSA-Next asks Android (`wsa-elevated`, vsock port `WSMR`) to drop the clean file
 process maps and to compact its memory, and Hyper-V hands the free blocks back to Windows within
 half a minute: on a 6 GB VM, `vmmemWSA` went from 6.1 GB to 2.4 GB after the window was
 minimized, and the restored app went on where it was. Apps in use keep their memory, the code of
-running apps stays mapped, and nothing is asked while an Android window is on the screen.
+running apps stays mapped. While an Android window is on the screen, Android is asked only when
+Windows itself runs short: when you go from Android to a Windows program with less than an eighth of
+the PC's memory available, or when Windows announces low memory, at most once in five minutes.
 
 It gives back the most with **Android › Running in the background › Keep Android running in the
 background** (`keep-running on`): with every window closed, Android goes on (notifications, music,
@@ -527,8 +535,10 @@ size and the panel takes its share) and goes back to its size when the panel clo
 you installed are listed apart from the ones that came with Android, with their icons. Type to search; open, uninstall or clear an app's data, show it in Google Play, put a
 shortcut on the desktop or copy its package name; drop app files on it to install them. The
 list comes from WSA's Start menu entries and from Android (`cmd package list packages
---show-label`, a frameworks patch); the panel never starts Android, and while Android is off it
-remembers which apps were yours.
+--show-label`, a frameworks patch); opening or refreshing the list does not start Android, and
+while Android is off it remembers which apps were yours. Right-click an app or use its **More**
+button, then choose **App settings** to open that app's **App info** page directly in an Android
+Settings window. WSA starts Android if needed; developer mode and adb are not required.
 
 **View › Theme** follows the Windows app mode (light or dark, switching along with it) or pins
 Light or Dark.
@@ -563,15 +573,22 @@ and stops WSA when the last one closes. Android started without a window (an app
 Windows, the Google Play registration) keeps running. Closing the last window also ends music or
 Bluetooth audio an app plays in the background, which is why the option is off by default.
 
-The other way round, **Android › Running in the background › Keep Android running in the background** (or `keep-running on`,
-off by default) keeps apps without a window working: messengers, alarms, downloads and music go
-on after their window closes, until WSA is stopped, and WSA starts with Windows. It is WSA's own
-"Continuous" subsystem resources: the mode WSA Settings stores for WSA, which WsaClient checks
-before it ends an idle VM, and the startup task that goes with it, so WSA Settings shows the same
-choice. It takes effect at once, also while Android runs; earlier versions set only the startup
-task, and WSA still ended the VM after 10 minutes (D#117). Turning it off puts back
-the mode that was set before ("As needed" or "Partially running"). The two options exclude each
-other: turning one on turns the other off.
+The same menu (also in the tray icon's) has WSA's three modes, the "Subsystem resources" of WSA
+Settings, and `running always|ready|needed` sets them from a terminal:
+
+| Mode | Without an Android window | Starts with Windows | Memory meanwhile |
+|---|---|---|---|
+| **Keep Android running in the background** (`always`, "Continuous") | apps go on working: messengers, alarms, downloads, music | yes | what Android uses, see **Give unused memory back to Windows** above |
+| **Keep WSA ready, so apps open quicker** (`ready`, "Partially running") | Android stops after about 10 minutes, and a fresh one waits early in its start, so the next app opens quicker | yes | about 1 GB for nothing but the wait |
+| **Start WSA only when an app needs it** (`needed`, "As needed") | Android stops after about 10 minutes; the next app starts it from the beginning | no | none |
+
+As long as nobody has chosen one, WSA decides: `ready` on a PC with 16 GB of memory or more, `needed`
+below that. WSA-Next leaves that as it is and only shows which one it is. No app gets
+notifications in the last two modes once Android has stopped. A choice takes effect at once, also
+while Android runs: WSA-Next writes the mode WsaClient checks before it ends an idle VM and the
+startup task that goes with it, so WSA Settings shows the same choice. **Keep Android running in the background** and
+**Stop WSA when the last Android window closes** exclude each other: turning one on turns the other
+off.
 
 **Android › Windows integration › Android uses the Windows proxy** (or `proxy on`, off by default)
 gives Android the proxy Windows uses (see [Network](#network-the-windows-wi-fi-state-and-the-windows-proxy)).
@@ -739,7 +756,10 @@ flowchart LR
 | Your Windows user folder as `/sdcard/Windows` (**Share Windows folders**, `share-folders on`) | WSA's own "Share user folders" over virtiofs, off by default and hidden among WSA's experimental features. Android restarts to take it; **Open the shared folder** opens it in Explorer. |
 
 Explorer's **Send to › Android app** (or `share`) hands files to an Android app the way Android
-shares files.
+shares files. **Android › Windows integration › Send the clipboard's text or link to an Android
+app…** (or `share --clipboard`, `share --text <text>`) does the same with a link or other text. An app
+that takes no shared text but opens such links, as YouTube does, opens the link. This needs
+Android 15.0.20261220.
 
 ### Network: the Windows Wi-Fi state and the Windows proxy
 
@@ -803,6 +823,21 @@ The Windows part of WSA-Next's releases now carries that DLL with the callback r
 (`android/tools/patch-wsldevicehost.py`, one instruction for x64 and two for ARM64, checked by
 SHA-256 before and after). A request the device cannot read is then dropped as Microsoft's code
 intends, and the network and the shares keep running.
+
+#### An app no longer inherits the graphics of a closed one
+
+WSA's graphics host on Windows (`gfxstream_backend.dll` in WsaClient) knows an Android process by
+its virtio-gpu context number. Under that number it keeps the process's Vulkan objects and the
+number of its last Vulkan command, and it cleans up after a closed process on a separate thread.
+Linux gives the lowest free context number to the next process, so an app started right after
+another one had closed often got the number of the closed one, sometimes before the host was done
+with it. Its first Vulkan command is number 1, the host waited for, say, number 12518, and the app
+stayed on a black screen. Closing it then froze the graphics of all of Android, because the host
+waited for that thread. Or the late cleanup destroyed the new app's Vulkan objects and WsaClient
+crashed. A test program that starts one Vulkan process the moment the previous one ends brought
+WSA down within five starts. The kernel in Android `15.0.20261220` gives out the numbers in order
+and does not reuse them (`android/tools/kernel/patches/0006`), and the same test passes, 61 starts
+of 61.
 
 #### Hardware HEVC on x64
 
@@ -1582,6 +1617,7 @@ where possible.
 | `frameworks/base` 0017 PM: extract native libraries that run through a native bridge | Apps may keep their native libraries uncompressed in the APK (`extractNativeLibs=false`), and the package manager then leaves the app's library folder empty. ARM-only apps run through the translator, and loaders such as React Native's SoLoader look for their libraries in that folder, and inside the APK only under `lib/x86_64`: Memrise from Google Play died at start with "couldn't find DSO to load: libreactnative.so" (#184). Libraries of an ABI that runs through the native bridge are now extracted at install and on every update, whatever the APK asks for; x86_64 libraries keep the APK's choice, and the ARM64 build has no bridge, so nothing changes there. |
 | `frameworks/base` 0018 input: a mouse drag that starts away from text is a touch | WSA sends the left mouse button as a finger, but as a mouse while a text field has the input focus, wherever the pointer is, and many scrolling views do not scroll for a mouse drag: the song selector of Instagram's notes stopped scrolling left and right after the app was minimized (#131; found and first patched by yutaplug, #220). A left button gesture now goes to the app as a finger when the pointer is known to be away from text, which the app tells by asking for the text pointer icon; over text, or before an app has told, it stays a mouse's and selects. The finger carries no buttons, and a gesture keeps one source to its end. The other buttons, hover and the wheel are unchanged. |
 | `frameworks/base` 0019 input: tell WSA-Next when an app has pointer capture | A game that asks for the raw mouse (`requestPointerCapture`, shooters with mouse controls, remote desktops) gets it only from a mouse device, and WSA has none: WsaClient sends the Windows mouse as touches. `wsa-touch` makes a relative mouse while WSA-Next asks for it (#140); this patch sets `sys.wsa.mouse.capture` where the input manager grants and ends capture (`NativeInputManager::setPointerCapture`), so WSA-Next holds the Windows cursor in the game's window only while the game wants the mouse. |
+| `frameworks/base` 0020 BatteryService: the battery of the PC | Microsoft's health HAL reads the battery Hyper-V shows to the kernel and then reports constants: 100 %, full, AC and USB power. The charge, the state and the charger now come from `/sys/class/power_supply`; temperature, voltage and health stay the HAL's, and so does everything on a PC without a battery. "Not charging" on AC power counts as full, since Windows may hold a laptop at 80 % and Android leaves app updates for charging or full. |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
@@ -1700,6 +1736,10 @@ flowchart LR
   `onSIMReady`, which a reconnect can skip. `WSA-Next.exe modem` shows what Android will see,
   including the stored messages (index, status, time stamp, kind such as text, MMS notice or
   part i/n; no sender, no text).
+* The SIM card's number: Android reads it from the card's EF_MSISDN, which the bridge fills with
+  the number Windows has for the modem (`netsh mbn show readyinfo interface=*`). Many operators
+  store none on the card; Windows and Android then both show it as unknown. `WSA-Next.exe modem`
+  says whether Windows knows it, without showing it.
 * MMS: Android has no mobile data, so MmsService
   (`patches/packages/services/Mms`) asks for no cellular network when `/dev/socket/wsa_mms`
   exists. Each HTTP exchange goes through a loopback tunnel to the `wsa-mms` daemon

@@ -1,0 +1,152 @@
+BatteryService: the PC's battery instead of a constant one.
+
+Android in WSA always had 100 %, full, on AC and USB power at once. Hyper-V gives the kernel a
+virtual battery that follows Windows (/sys/class/power_supply/BAT1), and Microsoft's health HAL
+reads it, but its UpdateHealthInfo then overwrites the result with the constants of Cuttlefish's HAL
+(level 100, 3600 mV, 35 C, charge counter 1900000). On a laptop running from its battery Android
+did not know, so apps and Android's own background work never held back.
+
+HostBattery takes the charge, the state and the charger from the kernel and puts them into what
+the HAL reports: its callback, which comes with every change of the battery, getHealthInfo, and the
+capacity and status properties of BatteryManager. What Hyper-V does not know stays as the HAL has
+it. "Not charging" on AC power counts as full: Windows may hold a laptop's charge at 80 %, and
+Android leaves work such as app updates for charging or full. Without a battery nothing changes.
+
+--- a/services/core/java/com/android/server/health/HealthRegCallbackAidl.java
++++ b/services/core/java/com/android/server/health/HealthRegCallbackAidl.java
+@@ -113,7 +113,7 @@
+     private class HalInfoCallback extends IHealthInfoCallback.Stub {
+         @Override
+         public void healthInfoChanged(HealthInfo healthInfo) throws RemoteException {
+-            mServiceInfoCallback.update(healthInfo);
++            mServiceInfoCallback.update(HostBattery.apply(healthInfo));  // WSA-Next
+         }
+         @Override
+         public String getInterfaceHash() {
+--- a/services/core/java/com/android/server/health/HealthServiceWrapperAidl.java
++++ b/services/core/java/com/android/server/health/HealthServiceWrapperAidl.java
+@@ -116,6 +116,16 @@
+     private int getPropertyInternal(int id, BatteryProperty prop) throws RemoteException {
+         IHealth service = mLastService.get();
+         if (service == null) throw new RemoteException("no health service");
++        // WSA-Next: the PC's battery, which the HAL leaves out.
++        if (id == BatteryManager.BATTERY_PROPERTY_CAPACITY
++                || id == BatteryManager.BATTERY_PROPERTY_STATUS) {
++            final HostBattery battery = HostBattery.read();
++            if (battery != null) {
++                prop.setLong(id == BatteryManager.BATTERY_PROPERTY_CAPACITY
++                        ? battery.level() : battery.status());
++                return 0;
++            }
++        }
+         BatteryHealthData healthData;
+         try {
+             switch (id) {
+@@ -206,7 +216,7 @@
+         IHealth service = mLastService.get();
+         if (service == null) return null;
+         try {
+-            return service.getHealthInfo();
++            return HostBattery.apply(service.getHealthInfo());  // WSA-Next
+         } catch (UnsupportedOperationException | ServiceSpecificException ex) {
+             return null;
+         }
+--- /dev/null
++++ b/services/core/java/com/android/server/health/HostBattery.java
+@@ -0,0 +1,96 @@
++// WSA-Next © 2026 Marek Wesołowski - wesmar
++package com.android.server.health;
++
++import android.annotation.Nullable;
++import android.hardware.health.BatteryStatus;
++import android.hardware.health.HealthInfo;
++import android.os.FileUtils;
++
++import java.io.File;
++import java.io.IOException;
++
++/**
++ * The PC's battery, for a health HAL that reports a constant one.
++ *
++ * <p>Hyper-V gives WSA's kernel a virtual battery with the charge and the state Windows shows, and
++ * Microsoft's health HAL reads it, but then fills in Cuttlefish's constants: 100 %, full, on AC and
++ * USB power. The charge, the state and the charger come from the kernel here; what Hyper-V does not
++ * know (temperature, health, voltage) stays the HAL's. A PC without a battery keeps the HAL's values,
++ * since Android takes a missing battery for an empty one in places.
++ */
++final class HostBattery {
++    private static final File SUPPLIES = new File("/sys/class/power_supply");
++
++    private final int mLevel;
++    private final int mStatus;
++
++    private HostBattery(int level, int status) {
++        mLevel = level;
++        mStatus = status;
++    }
++
++    /** The battery as it is now; null without one. */
++    @Nullable
++    static HostBattery read() {
++        final String[] names = SUPPLIES.list((dir, name) -> name.startsWith("BAT"));
++        if (names == null) return null;
++        for (String name : names) {
++            final File battery = new File(SUPPLIES, name);
++            try {
++                if (!"1".equals(value(battery, "present"))) continue;
++                final int level = Integer.parseInt(value(battery, "capacity"));
++                final int status = status(value(battery, "status"));
++                if (level < 0 || level > 100 || status == BatteryStatus.UNKNOWN) continue;
++                return new HostBattery(level, status);
++            } catch (IOException | NumberFormatException e) {
++                // Not readable or not a number: the HAL's values stay.
++            }
++        }
++        return null;
++    }
++
++    private static String value(File battery, String name) throws IOException {
++        return FileUtils.readTextFile(new File(battery, name), 0, null).trim();
++    }
++
++    private static int status(String kernel) {
++        switch (kernel) {
++            case "Charging":
++                return BatteryStatus.CHARGING;
++            case "Discharging":
++                return BatteryStatus.DISCHARGING;
++            case "Full":
++            case "Not charging":
++                // On AC power and charged as far as Windows lets it be, which may be 80 %: Android
++                // counts only charging and full as power for the work it leaves for the charger.
++                return BatteryStatus.FULL;
++            default:
++                return BatteryStatus.UNKNOWN;
++        }
++    }
++
++    int level() {
++        return mLevel;
++    }
++
++    int status() {
++        return mStatus;
++    }
++
++    /** The HAL's info with the battery the PC has. */
++    static HealthInfo apply(HealthInfo info) {
++        final HostBattery battery = info != null ? read() : null;
++        if (battery == null) return info;
++        info.batteryPresent = true;
++        info.batteryLevel = battery.mLevel;
++        info.batteryStatus = battery.mStatus;
++        info.chargerAcOnline = battery.mStatus != BatteryStatus.DISCHARGING;
++        info.chargerUsbOnline = false;
++        info.batteryChargeCounterUah = chargeCounter(info.batteryFullChargeUah, battery.mLevel);
++        return info;
++    }
++
++    private static int chargeCounter(int fullUah, int level) {
++        return (int) ((long) fullUah * level / 100);
++    }
++}

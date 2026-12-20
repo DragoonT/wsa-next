@@ -3,6 +3,7 @@
 #include "apk/Transfer.h"
 #include "gui/Dialogs.h"
 #include "install/Package.h"
+#include "install/Traces.h"
 #include "support/Browser.h"
 #include "support/Config.h"
 #include "support/Settings.h"
@@ -410,6 +411,7 @@ bool AppsPanel::Can(AppAction action) const {
     if (!app) return false;
     switch (action) {
     case AppAction::Launch: return !app->shortcut.empty() && app->busy.empty();
+    case AppAction::Settings: return app->busy.empty() && Install::AndroidPackageName(app->package);
     case AppAction::Uninstall: return app->user && app->busy.empty() && !m_managing;
     case AppAction::ClearData: return app->busy.empty() && !m_managing;
     case AppAction::Shortcut:
@@ -435,6 +437,10 @@ void AppsPanel::Run(AppAction action) {
     case AppAction::Launch:
         log(Level::Info, Text::Format(IDS_LOG_APP_LAUNCH, label));
         if (auto r = Install::LaunchApp(package); !r) log(Level::Error, r.error());
+        break;
+    case AppAction::Settings:
+        log(Level::Info, Text::Format(IDS_LOG_APP_SETTINGS, label));
+        if (auto r = Install::OpenAppSettings(package); !r) log(Level::Error, r.error());
         break;
     case AppAction::Uninstall: Manage(true); break;
     case AppAction::ClearData: Manage(false); break;

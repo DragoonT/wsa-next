@@ -47,6 +47,7 @@ private:
     unsigned m_smsLength = 0;                              // TPDU octets announced by +CMGS
     unsigned m_messageReference = 0;
     std::optional<SimCard> m_sim;
+    std::string m_simNumber;                // the number m_sim was made with
     std::deque<unsigned> m_unacknowledged;  // store indexes of messages given to the RIL
     // What the RIL last heard unsolicited (registration, technology, signal).
     int m_lastRegistration = -1, m_lastTechnology = -1, m_lastRssi = -1;

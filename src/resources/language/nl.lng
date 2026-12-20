@@ -157,6 +157,7 @@
 13131=Ongebruikte ruimte vrijmaken
 13132=WSA stopt terwijl WSA-Next de schijven van Android doorloopt, die nu {} op het station innemen, en geeft de delen vrij die alleen nullen bevatten. In Android verandert niets, en Android start daarna weer als het draaide. Het duurt ongeveer een halve minuut per 40 GB op een snelle SSD, langer op een trager station.\n\nAndroid geeft wat het verwijdert al zelf vrij, dus een schijf die WSA bijhield levert weinig op. Een schijf die met Verkenner of een ander hulpmiddel is gekopieerd, of met WSA-Next van vóór 0.5.1 is teruggezet, kan veel opleveren.
 13133=Vrijmaken
+13134=beschadigd in Windows: druk op Herstellen
 
 # Status line
 14000=Release lezen…
@@ -451,6 +452,10 @@
 19138=Android-apps (.apk, .apks, .apkm, .xapk)
 19139=Deze app bevat geen native code voor ARM64. Kies een pakket met arm64-v8a.
 19140=Windows kent nog geen Android-apps. Start Android één keer en probeer het opnieuw.
+19141=Er staat geen tekst op het Windows-klembord.
+19142=De tekst is te lang: een Android-app kan 64 KB tegelijk krijgen.
+19143=De geïnstalleerde Android neemt nog geen tekst van Windows aan. Werk hem bij met WSA-Next.
+19144={} neemt geen tekst van andere apps aan en opent deze link niet.
 19200=Android-apps
 19201=Door jou geïnstalleerd
 19202=Meegeleverd met Android
@@ -481,6 +486,7 @@
 19227=De knop Starten start Android weer zoals vroeger.
 19228={} is niet meer geïnstalleerd: de knop Starten start Android zoals vroeger.
 19229=WSA-Next draait met de rechten van een standaardgebruiker van Windows: Android en alles wat WSA-Next ervoor doet werkt zoals gewoonlijk. Installeren, bijwerken, verwijderen, back-ups, Android-gegevens verplaatsen en Magisk of KernelSU-Next inschakelen vereisen een beheerder (in een opdrachtprompt als beheerder werkt WSA-Next.exe install --yes Android ook voor deze gebruiker bij).
+19230=Instellingen voor {} worden geopend.
 11047=Back-up maken…
 11048=Terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=Android op de achtergrond laten draaien
 17092=Android blijft op de achtergrond draaien: apps zonder venster blijven werken tot WSA wordt gestopt, en WSA start met Windows.
-17093=WSA stopt Android weer een tijdje nadat de laatste app is gesloten.
+17093=WSA stopt Android ongeveer 10 minuten nadat de laatste app is gesloten en start het met de volgende app, die dan langzamer opent. Daartussen draait er niets.
 
 # Android follows the Windows proxy
 11084=Android gebruikt de Windows-proxy
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Android-gegevens
 11107=Ongebruikte ruimte vrijmaken…
+11108=App-instellingen
+11109=WSA gereedhouden, zodat apps sneller openen
+11110=WSA alleen starten als een app het nodig heeft
+11111=Tekst of link van het klembord naar een Android-app sturen…
 15088=Android-gegevensschijf vergroten
 15089=De Android-gegevensschijf groeit van {0} naar {1}. Android neemt de nieuwe ruimte in gebruik bij het starten.\n\nHet bestand van de schijf in Windows is zo groot als wat Android erin bewaart (nu {2}) en groeit pas als Android meer opslaat. De schijf kan daarna niet meer kleiner worden. WSA stopt even en start opnieuw als het actief was.
 15090=Vergroten
@@ -782,7 +792,11 @@
 17113=Het Vulkan-stuurprogramma van WSA staat op {} (VulkanDriver), ingesteld door de WSA-instellingen of een andere WSA-build, niet door WSA-Next. Met Intel Arc-graphics sluit WSA daarmee af voordat Android start.
 17114=Ongebruikte ruimte in de schijven van Android vrijmaken: WSA stopt even.
 17115=De schijven van Android nemen nu {0} in, {1} minder.
+17116=Windows is kwijt wat WSA mag gebruiken en weigert het te starten (0x800701C4). WSA wordt opnieuw geregistreerd, uw Android-gegevens blijven.
+17117=WSA is opnieuw geregistreerd en Windows kan het starten.
+17118=WSA stopt Android ongeveer 10 minuten nadat de laatste app is gesloten, daarna wacht een nieuwe Android vroeg in het opstarten, zodat apps sneller openen. Dat kost intussen ongeveer 0,7 GB geheugen, en WSA start met Windows.
 18067=Er is nog geen Android-gegevensschijf: start Android eerst één keer.
 18068=De Android-gegevensschijf kan hoogstens {} zijn.
 18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.
 18070={} controleren
+18071=Windows weigert WSA te starten (0x800701C4): het is kwijt wat WSA mag gebruiken. Stop WSA, start Windows opnieuw op en druk dan op Herstellen. Uw Android-gegevens blijven.

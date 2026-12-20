@@ -157,6 +157,7 @@
 13131=Libera lo spazio inutilizzato
 13132=WSA si ferma mentre WSA-Next esamina i dischi di Android, che ora occupano {} sull'unità, e libera le parti che contengono solo zeri. In Android non cambia nulla, e Android si riavvia dopo se era in esecuzione. Ci vuole circa mezzo minuto ogni 40 GB su un SSD veloce, di più su un'unità più lenta.\n\nAndroid libera già ciò che elimina, quindi un disco gestito da WSA libera poco. Un disco copiato con Esplora file o un altro strumento, o ripristinato con WSA-Next prima della 0.5.1, può liberare molto.
 13133=Libera spazio
+13134=danneggiato in Windows: premi Ripara
 
 # Status line
 14000=Lettura della versione…
@@ -451,6 +452,10 @@
 19138=App Android (.apk, .apks, .apkm, .xapk)
 19139=Questa app non contiene codice nativo per ARM64. Scegli un pacchetto che includa arm64-v8a.
 19140=Windows non conosce ancora nessuna app Android. Avvia Android una volta, poi riprova.
+19141=Negli Appunti di Windows non c'è testo.
+19142=Il testo è troppo lungo: un'app Android può ricevere 64 KB alla volta.
+19143=L'Android installato non accetta ancora testo da Windows. Aggiornalo con WSA-Next.
+19144={} non accetta testo da altre app e non apre questo link.
 19200=App Android
 19201=Installate da te
 19202=Incluse in Android
@@ -481,6 +486,7 @@
 19227=Il pulsante Avvia avvia Android come prima.
 19228={} non è più installata: il pulsante Avvia avvia Android come prima.
 19229=WSA-Next è in esecuzione con i diritti di un utente standard di Windows: Android e tutto ciò che WSA-Next fa per lui funzionano come sempre. Installazione, aggiornamenti, rimozione, backup, spostamento dei dati Android e attivazione di Magisk o KernelSU-Next richiedono un amministratore (in un prompt dei comandi da amministratore, WSA-Next.exe install --yes aggiorna Android anche per questo utente).
+19230=Apertura delle impostazioni di {}.
 11047=Backup…
 11048=Ripristina…
 15041=Scegli dove salvare il backup dei dati Android
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=Mantieni Android in esecuzione in background
 17092=Android resta in esecuzione in background: le app senza finestra continuano a funzionare finché WSA non viene arrestato, e WSA si avvia con Windows.
-17093=WSA torna ad arrestare Android poco dopo la chiusura dell'ultima app.
+17093=WSA arresta Android circa 10 minuti dopo la chiusura dell'ultima app e lo avvia con la successiva, che si apre più lentamente. Nel mezzo non gira nulla.
 
 # Android follows the Windows proxy
 11084=Android usa il proxy di Windows
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Dati Android
 11107=Libera lo spazio inutilizzato…
+11108=Impostazioni dell’app
+11109=Tieni WSA pronto, così le app si aprono più in fretta
+11110=Avvia WSA solo quando serve a un'app
+11111=Invia il testo o il link degli Appunti a un'app Android…
 15088=Ingrandisci il disco dati di Android
 15089=Il disco dati di Android passa da {0} a {1}. Android usa il nuovo spazio all'avvio.\n\nIl file del disco su Windows è grande quanto ciò che Android ci tiene ({2} ora) e cresce solo quando Android salva di più. Il disco non si potrà più rimpicciolire. WSA si ferma un attimo e riparte, se era in esecuzione.
 15090=Ingrandisci
@@ -782,7 +792,11 @@
 17113=Il driver Vulkan di WSA è impostato su {} (VulkanDriver) dalle impostazioni di WSA o da un'altra build di WSA, non da WSA-Next. Con la grafica Intel Arc, WSA si chiude prima che Android si avvii.
 17114=Liberazione dello spazio inutilizzato nei dischi di Android: WSA si ferma un momento.
 17115=I dischi di Android ora occupano {0}, {1} in meno.
+17116=Windows ha perso la registrazione di ciò che WSA può usare e si rifiuta di avviarlo (0x800701C4). WSA viene registrato di nuovo, i dati Android restano.
+17117=WSA è di nuovo registrato e Windows può avviarlo.
+17118=WSA arresta Android circa 10 minuti dopo la chiusura dell'ultima app, poi un nuovo Android attende all'inizio dell'avvio, così le app si aprono più in fretta. Nel frattempo occupa circa 0,7 GB di memoria, e WSA si avvia con Windows.
 18067=Non c'è ancora un disco dati di Android: avvia prima Android una volta.
 18068=Il disco dati di Android può essere al massimo di {}.
 18069=Il disco dati di Android è già di {} e non si può rimpicciolire: scegli una dimensione maggiore.
 18070=Controllo di {}
+18071=Windows si rifiuta di avviare WSA (0x800701C4): ha perso la registrazione di ciò che WSA può usare. Arresta WSA, riavvia Windows, poi premi Ripara. I dati Android restano.

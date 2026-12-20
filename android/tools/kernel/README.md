@@ -18,7 +18,10 @@ package) is GPL-2.0 and is built from these sources:
      server started inside Android's mount namespace finds Android's storage (#90);
   5. `0005` exports for the optional KernelSU-Next module (`kernelsu/` below), each one only to a
      module named `kernelsu` (`EXPORT_SYMBOL_FOR_MODULES`). Nothing else changes: without the
-     module the kernel behaves as before.
+     module the kernel behaves as before;
+  6. `0006` virtio-gpu context ids are given out in order and not reused: WSA's graphics host
+     keeps a process's Vulkan state under its context id and cleans up late, so a new process
+     with the id of a dead one hung at its first Vulkan command or crashed WsaClient.
 * **`config-6.18-x86_64`**, **`config-6.18-arm64`**: the complete configurations of the released
   kernels. Each is Microsoft's WSA 2407 kernel configuration (built into that kernel, read with
   `scripts/extract-ikconfig`) merged with `wsa-next-6.18.fragment`, then `make olddefconfig`.
@@ -88,6 +91,8 @@ and `usbip-core.ko` / `vhci-hcd.ko` are at `/system_ext/etc/usbip/`:
 
 | Release | Kernel | SHA-256 |
 |---|---|---|
+| x64, `15.0.20261220` | `bzImage` | `53dce62ed2e7df3070a822cbf015c8ae862ad6ebbede01e9ca55bcd490280bcc` |
+| ARM64 preview, `15.0.20261220` | `Image` | `354f408faa3746a2708ac805a139a4647bc639a895861f174e0835ae2f93f8a9` |
 | x64, `15.0.20261211.2` | `bzImage` | `09d05c8da574dbcaf40832614a9e1fa20a933a5d28ca05a95d6876f1ca8ff255` |
 | x64, `15.0.20261211.2` | `kernelsu.ko` (in `system_ext`) | `6f4272a839d16b19610b2bd650738e5c281556fd82c75eb43084d462e4f97c7b` |
 | x64, `15.0.20261211.2` | `usbip-core.ko` (in `system_ext`) | `7020952586da7a35571689705bcb28b714d6f6816fd5a96199eb680e97c77972` |
@@ -96,6 +101,9 @@ and `usbip-core.ko` / `vhci-hcd.ko` are at `/system_ext/etc/usbip/`:
 | ARM64 preview, `15.0.20261211.2` | `kernelsu.ko` (in `system_ext`) | `6f86350b1432258a5f234776291a4f5efc2d8660c13307ddfc3674cefdb15f3e` |
 | ARM64 preview, `15.0.20261211.2` | `usbip-core.ko` (in `system_ext`) | `a38d7840c8266e0e2ba9665fca903b5be4e800d212134580d67e2d3ab2f72ea5` |
 | ARM64 preview, `15.0.20261211.2` | `vhci-hcd.ko` (in `system_ext`) | `cc267d8ce6775841fb06bc7f58567a87cb544b7453c6ad2f3c575eda04eea2b1` |
+
+The modules in `15.0.20261220` are the ones of `15.0.20261211.2`: patch 6 changes no symbol they use,
+and building them again gave the same files.
 
 A build from these sources reproduces the code but not the same bytes: the kernel embeds the
 build host, the user and the time.

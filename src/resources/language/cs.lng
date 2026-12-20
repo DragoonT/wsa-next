@@ -157,6 +157,7 @@
 13131=Uvolnit nevyužité místo
 13132=WSA se zastaví, zatímco WSA-Next projde disky Androidu, které teď zabírají {}, a uvolní části, ve kterých jsou jen nuly. V Androidu se nic nezmění a Android se potom znovu spustí, pokud běžel. Na rychlém SSD to trvá asi půl minuty na každých 40 GB, na pomalejším disku déle.\n\nAndroid uvolňuje to, co smaže, už sám, takže disk, o který se staral WSA, uvolní málo. Disk zkopírovaný Průzkumníkem nebo jiným nástrojem, nebo obnovený pomocí WSA-Next starším než 0.5.1, může uvolnit hodně.
 13133=Uvolnit místo
+13134=poškozen ve Windows: stiskněte Opravit
 
 # Status line
 14000=Načítání verze…
@@ -451,6 +452,10 @@
 19138=Aplikace pro Android (.apk, .apks, .apkm, .xapk)
 19139=Tato aplikace neobsahuje nativní kód pro ARM64. Vyberte balíček, který obsahuje arm64-v8a.
 19140=Windows zatím nezná žádné aplikace pro Android. Jednou spusťte Android a zkuste to znovu.
+19141=Ve schránce Windows není žádný text.
+19142=Text je příliš dlouhý: aplikace pro Android může dostat najednou 64 KB.
+19143=Nainstalovaný Android zatím text z Windows nepřijímá. Aktualizujte ho ve WSA-Next.
+19144={} nepřijímá text od jiných aplikací a tento odkaz neotevírá.
 19200=Aplikace pro Android
 19201=Nainstalované vámi
 19202=Součást Androidu
@@ -481,6 +486,7 @@
 19227=Tlačítko Spustit spouští Android jako dřív.
 19228={} už není nainstalovaná: tlačítko Spustit spouští Android jako dřív.
 19229=WSA-Next běží s oprávněními běžného uživatele Windows: Android a vše, co pro něj WSA-Next dělá, funguje jako obvykle. Instalace, aktualizace, odebrání, zálohy, přesun dat Androidu a zapnutí Magisku nebo KernelSU-Next vyžadují správce (v příkazovém řádku správce WSA-Next.exe install --yes aktualizuje Android i pro tohoto uživatele).
+19230=Otevírá se nastavení aplikace {}.
 11047=Zálohovat…
 11048=Obnovit…
 15041=Vyberte, kam se uloží záloha dat Androidu
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=Nechat Android běžet na pozadí
 17092=Android běží na pozadí: aplikace bez okna pracují dál, dokud se WSA nezastaví, a WSA se spouští s Windows.
-17093=WSA opět zastaví Android chvíli po zavření poslední aplikace.
+17093=WSA zastaví Android asi 10 minut po zavření poslední aplikace a spustí ho s další, která se otevře pomaleji. Mezitím neběží nic.
 
 # Android follows the Windows proxy
 11084=Android používá proxy Windows
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Data Androidu
 11107=Uvolnit nevyužité místo…
+11108=Nastavení aplikace
+11109=Držet WSA připravené, aby se aplikace otevíraly rychleji
+11110=Spouštět WSA, jen když ho aplikace potřebuje
+11111=Odeslat text nebo odkaz ze schránky do aplikace pro Android…
 15088=Zvětšení datového disku Androidu
 15089=Datový disk Androidu se zvětší z {0} na {1}. Android nové místo využije při spuštění.\n\nSoubor disku ve Windows je tak velký, kolik v něm Android uchovává (nyní {2}), a roste jen tehdy, když Android uloží víc. Disk už pak nepůjde zmenšit. WSA se na chvíli zastaví a znovu se spustí, pokud běžel.
 15090=Zvětšit
@@ -782,7 +792,11 @@
 17113=Ovladač Vulkan ve WSA je nastaven na {} (VulkanDriver) z Nastavení WSA nebo jiného sestavení WSA, ne z WSA-Next. S grafikou Intel Arc se s ním WSA zavře dřív, než Android nastartuje.
 17114=Uvolňování nevyužitého místa na discích Androidu: WSA se na chvíli zastaví.
 17115=Disky Androidu teď zabírají {0}, o {1} méně.
+17116=Windows ztratil záznam o tom, co smí WSA používat, a odmítá ho spustit (0x800701C4). WSA se znovu zaregistruje, data Androidu zůstanou.
+17117=WSA je znovu zaregistrován a Windows ho může spustit.
+17118=WSA zastaví Android asi 10 minut po zavření poslední aplikace a nový Android pak čeká na začátku svého startu, takže se aplikace otevírají rychleji. Zabírá přitom asi 0,7 GB paměti a WSA se spouští s Windows.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.
 18070=Kontrola {}
+18071=Windows odmítá spustit WSA (0x800701C4): ztratil záznam o tom, co smí WSA používat. Zastavte WSA, restartujte Windows a potom stiskněte Opravit. Data Androidu zůstanou.

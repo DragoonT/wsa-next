@@ -49,7 +49,11 @@ unsigned MncLength(const ModemState& s) { return s.operatorId.size() == 6 ? 3 : 
 }  // namespace
 
 const SimCard& AtModem::Sim(const ModemState& s) {
-    if (!m_sim) m_sim.emplace(s.iccid, MncLength(s));
+    // Windows may learn the number only after the card was first read.
+    if (!m_sim || m_simNumber != s.number) {
+        m_sim.emplace(s.iccid, MncLength(s), s.number);
+        m_simNumber = s.number;
+    }
     return *m_sim;
 }
 
@@ -174,7 +178,11 @@ std::vector<std::string> AtModem::Single(std::string_view c, bool& ok) {
         return {};
     }
     if (StartsWith(c, "+CMUT?")) return {"+CMUT: 0"};
-    if (StartsWith(c, "+CLCC") || StartsWith(c, "+CGACT?") || StartsWith(c, "+CGDCONT?") || StartsWith(c, "+CNUM")) return {};  // none
+    if (StartsWith(c, "+CNUM")) {
+        if (!s.simReady || s.number.empty()) return {};  // the card stores no number
+        return {std::format("+CNUM: ,\"{}\",{}", s.number, s.number.starts_with('+') ? 145 : 129)};
+    }
+    if (StartsWith(c, "+CLCC") || StartsWith(c, "+CGACT?") || StartsWith(c, "+CGDCONT?")) return {};  // none
     if (StartsWith(c, "+CUSATD?")) return {"+CUSATD: 0,0"};
 
     // Calls, packet data, CDMA, the card's channels and anything else: not this modem.

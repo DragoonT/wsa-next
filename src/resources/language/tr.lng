@@ -157,6 +157,7 @@
 13131=Kullanılmayan alanı boşalt
 13132=WSA-Next, şu anda sürücüde {} yer kaplayan Android disklerini tararken WSA durur ve yalnızca sıfır içeren kısımları geri verir. Android'de hiçbir şey değişmez; Android çalışıyorsa ardından yeniden başlar. Hızlı bir SSD'de her 40 GB için yaklaşık yarım dakika, daha yavaş bir sürücüde daha uzun sürer.\n\nAndroid sildiğini zaten kendisi geri verir, bu yüzden WSA'nın tuttuğu bir disk az yer açar. Dosya Gezgini veya başka bir araçla kopyalanmış ya da 0.5.1 öncesi WSA-Next ile geri yüklenmiş bir disk çok yer açabilir.
 13133=Alanı boşalt
+13134=Windows'ta bozulmuş: Onar'a basın
 
 # Status line
 14000=Sürüm okunuyor…
@@ -451,6 +452,10 @@
 19138=Android uygulamaları (.apk, .apks, .apkm, .xapk)
 19139=Bu uygulamada ARM64 için yerel kod yok. arm64-v8a içeren bir paket seçin.
 19140=Windows henüz hiçbir Android uygulamasını tanımıyor. Android'i bir kez başlatın, sonra yeniden deneyin.
+19141=Windows panosunda metin yok.
+19142=Metin çok uzun: bir Android uygulaması bir seferde 64 KB alabilir.
+19143=Yüklü Android henüz Windows'tan metin almıyor. WSA-Next ile güncelleyin.
+19144={} diğer uygulamalardan metin almıyor ve bu bağlantıyı açmıyor.
 19200=Android uygulamaları
 19201=Sizin yükledikleriniz
 19202=Android ile gelenler
@@ -481,6 +486,7 @@
 19227=Başlat düğmesi Android'i eskisi gibi başlatıyor.
 19228={} artık yüklü değil: Başlat düğmesi Android'i eskisi gibi başlatıyor.
 19229=WSA-Next standart bir Windows kullanıcısının haklarıyla çalışıyor: Android ve WSA-Next'in onun için yaptığı her şey her zamanki gibi çalışır. Yükleme, güncelleme, kaldırma, yedekler, Android verilerini taşıma ve Magisk ya da KernelSU-Next'i açma yönetici gerektirir (yönetici komut isteminde WSA-Next.exe install --yes bu kullanıcının Android'ini de günceller).
+19230={} için ayarlar açılıyor.
 11047=Yedekle…
 11048=Geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=Android'i arka planda çalışır tut
 17092=Android arka planda çalışmaya devam ediyor: penceresiz uygulamalar WSA durdurulana kadar çalışır ve WSA Windows ile başlar.
-17093=WSA, son uygulama kapandıktan bir süre sonra Android'i yeniden durdurur.
+17093=WSA, son uygulama kapandıktan yaklaşık 10 dakika sonra Android'i durdurur ve bir sonraki uygulamayla başlatır; o uygulama daha yavaş açılır. Arada hiçbir şey çalışmaz.
 
 # Android follows the Windows proxy
 11084=Android, Windows proxy'sini kullanır
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Android verileri
 11107=Kullanılmayan alanı boşalt…
+11108=Uygulama ayarları
+11109=Uygulamalar daha hızlı açılsın diye WSA'yı hazır tut
+11110=WSA'yı yalnızca bir uygulama gerektirdiğinde başlat
+11111=Panodaki metni veya bağlantıyı bir Android uygulamasına gönder…
 15088=Android veri diskini büyüt
 15089=Android veri diski {0} boyutundan {1} boyutuna büyüyecek. Android yeni alanı başlarken kullanır.\n\nDiskin Windows’taki dosyası, Android’in içinde tuttuğu kadar yer kaplar (şu an {2}) ve yalnızca Android daha fazla kaydettikçe büyür. Disk sonra küçültülemez. WSA kısa bir süre durur, çalışıyorduysa yeniden başlar.
 15090=Büyüt
@@ -782,7 +792,11 @@
 17113=WSA'nın Vulkan sürücüsü {} (VulkanDriver) olarak WSA Ayarları veya başka bir WSA derlemesi tarafından ayarlanmış, WSA-Next tarafından değil. Intel Arc grafikte WSA bununla Android başlamadan kapanır.
 17114=Android disklerindeki kullanılmayan alan boşaltılıyor: WSA kısa bir süre durur.
 17115=Android diskleri artık {0} yer kaplıyor, {1} daha az.
+17116=Windows, WSA'nın neleri kullanabileceğine dair kaydı kaybetti ve onu başlatmayı reddediyor (0x800701C4). WSA yeniden kaydediliyor, Android verileriniz kalır.
+17117=WSA yeniden kaydedildi ve Windows onu başlatabilir.
+17118=WSA, son uygulama kapandıktan yaklaşık 10 dakika sonra Android'i durdurur, ardından yeni bir Android başlangıcının ilk aşamasında bekler, böylece uygulamalar daha hızlı açılır. Bu sırada yaklaşık 0,7 GB bellek kullanır ve WSA Windows ile başlar.
 18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
 18068=Android veri diski en fazla {} olabilir.
 18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.
 18070={} denetleniyor
+18071=Windows, WSA'yı başlatmayı reddediyor (0x800701C4): WSA'nın neleri kullanabileceğine dair kaydı kaybetti. WSA'yı durdurun, Windows'u yeniden başlatın, ardından Onar'a basın. Android verileriniz kalır.

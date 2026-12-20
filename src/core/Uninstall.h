@@ -5,7 +5,7 @@
 //               user's profile (apps, accounts, files) and WSA-Next's settings stay, so the next
 //               installation continues where this one ended. WSA itself takes the Windows entries
 //               of Android apps (Start menu, Installed apps, associations) away with its package;
-//               the next start creates them again (see ForgetPopulatedApps in Uninstall.cpp).
+//               the next start creates them again (see ForgetPopulatedApps in install/Package.cpp).
 //   Everything  also the Android data, everything WSA left in Windows (install/Traces.h), the
 //               settings of WSA-Next, and developer mode / Virtual Machine Platform when WSA-Next
 //               turned them on. After WSA was removed through Windows Settings this still finds

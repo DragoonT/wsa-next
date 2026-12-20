@@ -1,0 +1,79 @@
+From 6fe807804c886e7bfdacbe62af606ac13d4ecfa1 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
+ <61203372+wesmar@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 04:01:25 +0100
+Subject: [PATCH] drm/virtio: do not reuse a context id soon after it is freed
+
+Every open of the render node gets the lowest free context id, so a
+process that starts right after another one has died usually gets the id
+of the dead one. WSA's graphics host (gfxstream) uses the context id as
+the process id. It keeps the number of the process's last Vulkan command
+and its Vulkan objects under it, and cleans up after a destroyed context
+on a thread of its own, not in the order of the control queue.
+
+A new process can therefore meet the state of the dead one:
+
+ - its first Vulkan command has number 1 while the host waits for, say,
+   number 12518. The host's render thread spins forever and the app never
+   gets past its start. When the app is closed, the control queue waits
+   for that thread and graphics stop for the whole of Android.
+ - or the late cleanup destroys the Vulkan objects of the new process
+   and the host aborts, which ends WSA.
+
+Hand the ids out in order instead and start again from the lowest ones
+only after about a billion opens.
+---
+ drivers/gpu/drm/virtio/virtgpu_drv.h |  1 +
+ drivers/gpu/drm/virtio/virtgpu_kms.c | 17 ++++++++++++++++-
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/virtio/virtgpu_drv.h b/drivers/gpu/drm/virtio/virtgpu_drv.h
+index d52f35a09..51abc5c04 100644
+--- a/drivers/gpu/drm/virtio/virtgpu_drv.h
++++ b/drivers/gpu/drm/virtio/virtgpu_drv.h
+@@ -275,6 +275,7 @@ struct virtio_gpu_device {
+ 	struct virtio_gpu_fence_driver fence_drv;
+ 
+ 	struct ida	ctx_id_ida;
++	atomic_t	ctx_id_next;
+ 
+ 	bool has_virgl_3d;
+ 	bool has_edid;
+diff --git a/drivers/gpu/drm/virtio/virtgpu_kms.c b/drivers/gpu/drm/virtio/virtgpu_kms.c
+index 01ea5cd5e..723bc70a7 100644
+--- a/drivers/gpu/drm/virtio/virtgpu_kms.c
++++ b/drivers/gpu/drm/virtio/virtgpu_kms.c
+@@ -308,6 +308,21 @@ void virtio_gpu_release(struct drm_device *dev)
+ 		drm_mm_takedown(&vgdev->host_visible_mm);
+ }
+ 
++/*
++ * A context id is not used again soon after it is freed. WSA's host (gfxstream) keeps the state
++ * of a process under its context id: the number of its last Vulkan command, its Vulkan objects.
++ * It cleans up after a destroyed context on a thread of its own, later than it handles the next
++ * commands of the control queue. A process that starts in between with the id of a dead one gets
++ * the dead one's state: the host then waits forever for a command number that has already passed,
++ * or destroys the new process's Vulkan objects while they are in use.
++ */
++static int virtio_gpu_ctx_id_alloc(struct virtio_gpu_device *vgdev)
++{
++	unsigned int min = (unsigned int)atomic_fetch_inc(&vgdev->ctx_id_next) & (INT_MAX >> 1);
++
++	return ida_alloc_min(&vgdev->ctx_id_ida, min, GFP_KERNEL);
++}
++
+ int virtio_gpu_driver_open(struct drm_device *dev, struct drm_file *file)
+ {
+ 	struct virtio_gpu_device *vgdev = dev->dev_private;
+@@ -325,7 +340,7 @@ int virtio_gpu_driver_open(struct drm_device *dev, struct drm_file *file)
+ 
+ 	mutex_init(&vfpriv->context_lock);
+ 
+-	handle = ida_alloc(&vgdev->ctx_id_ida, GFP_KERNEL);
++	handle = virtio_gpu_ctx_id_alloc(vgdev);
+ 	if (handle < 0) {
+ 		kfree(vfpriv);
+ 		return handle;
+-- 
+2.53.0
+

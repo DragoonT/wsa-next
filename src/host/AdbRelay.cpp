@@ -43,19 +43,41 @@ void Pump(SOCKET from, SOCKET to) {
     shutdown(to, SD_SEND);
 }
 
+std::mutex g_servedLock;
+GUID g_served{};  // the VM adb was connected to last
+
+bool Served(const GUID& vm) {
+    const std::scoped_lock guard(g_servedLock);
+    return IsEqualGUID(g_served, vm) != FALSE;
+}
+
 // One adb client: adbd in Android, then both directions. A stop request shuts both sockets down,
 // which ends the blocking calls.
 void Session(SOCKET client, std::stop_token stop) {
-    const bool running = Guest::FindWsaVm().has_value();
+    const auto before = Guest::FindWsaVm();
+    // Connected before in this VM: adbd starts again ("adb root"), or Android shuts down and adb's
+    // server, which keeps trying, must not bring it back. WSA ends an idle Android by itself, and
+    // with adb connected it would start anew every ten minutes.
+    const bool again = before && Served(before->id);
     // adbd starts before Android's boot pauses in a "partially running" VM (see ConnectWhenReady),
     // so it answers there while the rest of Android waits for an app: started here too.
-    if (running) (void)Install::StartAndroid();
-    const auto vm = static_cast<SOCKET>(Guest::ConnectWhenReady(kAdbdPort, stop, running ? kRunningLimitMs : kBootLimitMs, [] {
-        (void)Install::StartAndroid();  // "adb connect" starts Android as an app would
+    if (before && !again) (void)Install::StartAndroid();
+    const auto vm = static_cast<SOCKET>(Guest::ConnectWhenReady(kAdbdPort, stop, before ? kRunningLimitMs : kBootLimitMs, [again] {
+        if (!again) (void)Install::StartAndroid();  // "adb connect" starts Android as an app would
     }));
     if (vm == INVALID_SOCKET) {
         closesocket(client);
         return;
+    }
+    const auto now = Guest::FindWsaVm();
+    if (!now || (again && !IsEqualGUID(now->id, before->id))) {  // the VM ended meanwhile: nothing to go on with
+        closesocket(vm);
+        closesocket(client);
+        return;
+    }
+    {
+        const std::scoped_lock guard(g_servedLock);
+        g_served = now->id;
     }
     {
         const std::stop_callback end(stop, [client, vm] {

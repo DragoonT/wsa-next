@@ -46,8 +46,20 @@ Result<> Register(const std::filesystem::path& folder, const LogFn& log);
 //    that changes nothing - it can be turned on in WSA's settings.
 void DefaultWsaSettings();
 
-// Removes the package registration (`keepData`: the Android data disk in LocalCache stays).
+// Removes the package registration (`keepData`: the Android data disk in LocalCache stays, and WSA
+// creates the Windows entries of the Android apps again at its next start).
 Result<> Unregister(const PackageInfo& package, bool keepData);
+
+// When Windows registers a package it also writes down which capabilities the package may use, in a
+// place of its own. Without that record it refuses to start the package's programs (0x800701C4,
+// "The application has not been provisioned"), while everything else says that WSA is registered.
+// A registration that failed half way can leave it so (#246).
+[[nodiscard]] bool CapabilitiesLost(const PackageInfo& package);
+
+// Brings the record back: the package is registered again in place and, where that is not enough,
+// removed with the Android data kept and registered anew. Nothing to do when the record is there;
+// fails while WSA's VM runs. Takes a few seconds; any thread may call it, the UI's STA too.
+Result<> RestoreCapabilities(const LogFn& log);
 
 // Other packages of the current user registered in development mode (they need developer mode).
 std::vector<std::wstring> OtherDevelopmentPackages();
@@ -72,8 +84,8 @@ Guest::VmStop Stop();
 // Starts Android and shows its first app: the app chosen for the Launch button while WSA still
 // has it, else the Play Store on the Google Play variant and Android's Settings otherwise. Opening
 // WSA Settings would not start Android, and Windows learns of the Android apps (Start menu,
-// installed apps) only once Android has run.
-Result<> LaunchAndroid();
+// installed apps) only once Android has run. `log`: what had to be repaired first.
+Result<> LaunchAndroid(const LogFn& log = {});
 // The app chosen for the Launch button and "WSA-Next.exe launch" (setting "LaunchApp", #150): any
 // app WSA can open, a launcher such as Lawnchair too (its home screen opens in a window, the apps
 // started from it in windows of their own). Empty when none is chosen.
@@ -103,6 +115,8 @@ Result<> ShareWithAndroidApp(const std::wstring& package, const std::vector<std:
 [[nodiscard]] bool X64BuildOnArm64();
 // An Android app by its package name (starts Android first when it is not running).
 Result<> LaunchApp(const std::wstring& package);
+// Opens Android's App info for a package, starting Android if needed.
+Result<> OpenAppSettings(const std::wstring& package);
 // Starts Android without showing an app ("wsa://system"), for work that needs it running.
 Result<> StartAndroid();
 
@@ -137,9 +151,12 @@ Result<> SetVmMemory(std::uint64_t bytes);
 // keeps it ready with minimal resources. Two startup tasks of the package follow it, and WsaClient
 // sets them to match the value when it starts: ContinuousVirtualMachine (WsaClient /restart 0 at
 // sign-in) and PartiallyRunningVirtualMachine (/partiallyrunning). No value: WsaClient's default,
-// never Continuous.
+// Partially running on a PC with 16 GB of memory or more, As needed on one with less.
+// Partially running stops Android 600 s after the last window too, and WsaClient then starts a VM
+// anew whose Android waits early in its boot for the next app.
 enum class SubsystemResources { AsNeeded, PartiallyRunning, Continuous };
 [[nodiscard]] SubsystemResources WsaSubsystemResources();
+[[nodiscard]] bool WsaSubsystemResourcesChosen();  // false: WsaClient's default, nobody chose one
 Result<> SetWsaSubsystemResources(SubsystemResources resources);
 
 // "Keep Android running in the background" (D#117): WSA's "Continuous" resources, so apps without

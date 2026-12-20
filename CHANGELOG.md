@@ -9,6 +9,20 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.3 (2026-12-20)
+
+With Android `15.0.20261220`.
+
+- **App settings from the Android apps panel** - discussion #244, suggested by @DavidSu2006. Right-click an app or use its **More** button to open its **App info** page directly in Android Settings. This starts Android if needed and does not use adb.
+- **WSA starts again when Windows has lost its capability record** - issue #246, reported and traced by @rescjal. When Windows registers a package it also writes down which capabilities the package may use. A registration that failed half way can leave WSA without that record: `status` looked fine, but Windows refused to start WsaClient (0x800701C4) and Start only said error 1155. **Install**, **Repair**, **Start** and everything else in WSA-Next that starts Android now look for the record and register WSA again when it is missing. Android data stays. **This PC** and `status` show the damage too.
+- **Android apps stay in the Start menu when WSA is registered anew** - WSA removes its apps' shortcuts with the old registration and did not create them again when the Android data was kept. It now does at its next start, not only after an uninstall.
+- **A link or text to an Android app** - discussion #120, asked for by @gregko. **Android › Windows integration › Send the clipboard's text or link to an Android app…**, or `share --text <text>` and `share --clipboard` on the command line, hands it to the app you pick, the way Android's own Share does. An app that takes no shared text but opens such links, as YouTube does, opens the link. This needs Android `15.0.20261220`; WSA-Next says so on an older one.
+- **How WSA runs in the background is a choice of three** - WSA has three modes, and WSA-Next only had a switch for one of them. **Android › Running in the background**, the tray icon's menu and `running always|ready|needed` now have all three: keep Android running, keep WSA ready so apps open quicker, or start WSA only when an app needs it. The second one is WSA's own default on a PC with 16 GB of memory or more: WSA starts with Windows and holds about 1 GB for an Android that waits. Nobody's mode changes with the update, and `status` shows which one is set. Turning **Keep Android running** off also puts back WSA's start with Windows where that is the default; it was left off.
+- **adb no longer keeps starting Android** - with adb connected, WSA stopped the idle Android after about 10 minutes, adb's server connected again within seconds, and WSA-Next took that for a wish to have Android back. So Android started anew every 11 minutes for as long as adb's server ran. The background host now tells adb's server to forget Android when WSA's VM ends, and a connection that comes back on its own no longer starts Android. `adb connect` still does.
+- **Android gives memory back while Windows is short of it** - so far it was asked only when no Android window was left on the screen. With a window open, it is now also asked when you go from Android to a Windows program with less than an eighth of the PC's memory available, and when Windows announces low memory, at most once in five minutes.
+- **Android knows the SIM card's phone number** - issue #28, reported by @naoyan59. With a mobile broadband modem, Android showed the number as unknown even when Windows knew it, because WSA-Next never passed it on. It now does. When the operator stored no number on the card, Windows has none either and it stays unknown.
+- **The README undersold the clipboard** - it works both ways, with text and pictures, and takes files copied in Windows. That has been so all along, through WSA itself.
+
 ### 0.5.2 (2026-12-19)
 
 With Android `15.0.20261219`.
@@ -230,6 +244,14 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261220 (2026-12-20)
+
+With WSA-Next `0.5.3`. Needs WSA-Next `0.4.1` or newer; links and text from Windows need WSA-Next `0.5.3`. The ARM64 preview has the same changes under the same number.
+
+- **Android knows the PC's battery** - Android in WSA always had 100 %, full and plugged in. Microsoft's battery service reads the battery Hyper-V shows and then reports constants instead. Android now has the charge Windows shows and knows when the PC runs from its battery, so it and its apps hold back as they do on a phone: work that waits for a charger waits, and Android warns at 15 %. A PC without a battery stays plugged in and full. `frameworks/base` patch 0020.
+- **Links and text from Windows** - Android's side of `share --text` in WSA-Next.
+- **An app that starts right after another one closed no longer hangs or ends WSA** - the kernel gave a new app the graphics context number of the app that had just closed, while WSA's graphics host on Windows was still cleaning up after it. An app that uses Vulkan, as many games do, could then wait forever at its start, and closing it froze all of Android's graphics. Or WsaClient crashed and Android with it. Found with Counter Flame, the game from #238, started several times in a row. The numbers are not reused any more. Kernel patch 0006.
 
 ### 15.0.20261219 (2026-12-19)
 

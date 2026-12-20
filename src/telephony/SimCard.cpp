@@ -2,6 +2,7 @@
 #include "telephony/SimCard.h"
 #include <format>
 #include <string_view>
+#include <utility>
 
 namespace WN::Tel {
 namespace {
@@ -36,8 +37,8 @@ constexpr File kFiles[] = {
     {0x2FE2, Structure::Transparent, "62178202412183022FE28A01058B032F06038002000A880110", {}, 0},
     // EF_PL: no preferred languages.
     {0x2F05, Structure::Transparent, "62178202412183022F058A01058B032F060280020004880128", "FFFFFFFF", 0},
-    // EF_MSISDN: no number stored (Android lets the person enter theirs).
-    {0x6F40, Structure::LinearFixed, "621982054221001C0283026F408A01058B036F0605800200388800", kEmpty28, 1},
+    // EF_MSISDN: content from Windows (SimCard::m_msisdn), empty when the card stores no number.
+    {0x6F40, Structure::LinearFixed, "621982054221001C0283026F408A01058B036F0605800200388800", {}, 1},
     // EF_MBI, EF_MBDN: no voice mail.
     {0x6FC9, Structure::LinearFixed, "62198205422100050183026FC98A01058B036F0602800200058800", "0000000000", 1},
     {0x6FC7, Structure::LinearFixed, "621982054221001C0283026F408A01058B036F06058002003E8800", kEmpty28, 1},
@@ -63,16 +64,30 @@ constexpr std::string_view kDirRecords[] = {
 constexpr std::string_view kDirUnused =
     "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
 
+// Digits in BCD, each byte's nibbles swapped; padded with F (TS 102 221).
+std::string Bcd(std::string digits) {
+    if (digits.size() % 2) digits += 'F';
+    for (std::size_t i = 0; i + 1 < digits.size(); i += 2) std::swap(digits[i], digits[i + 1]);
+    return digits;
+}
+
+// EF_MSISDN's record (TS 31.102 4.2.26): 14 octets of name (none), the length of the number with
+// its type, the type (international or unknown), ten octets of BCD digits, no extension.
+std::string Msisdn(std::string_view number) {
+    const bool international = number.starts_with('+');
+    if (international) number.remove_prefix(1);
+    if (number.empty() || number.size() > 20) return std::string(kEmpty28);
+    const std::string bcd = Bcd(std::string(number));
+    std::string record(28, 'F');
+    record += std::format("{:02X}{}{}", bcd.size() / 2 + 1, international ? "91" : "81", bcd);
+    record.resize(kEmpty28.size(), 'F');
+    return record;
+}
+
 }  // namespace
 
-SimCard::SimCard(std::string iccid, unsigned mncLength) : m_mncLength(mncLength == 3 ? 3 : 2) {
-    // TS 102 221: ICCID digits in BCD, each byte's nibbles swapped; padded with F.
-    if (iccid.size() % 2) iccid += 'F';
-    for (std::size_t i = 0; i + 1 < iccid.size(); i += 2) {
-        m_iccidBcd += iccid[i + 1];
-        m_iccidBcd += iccid[i];
-    }
-}
+SimCard::SimCard(std::string iccid, unsigned mncLength, std::string_view number)
+    : m_iccidBcd(Bcd(std::move(iccid))), m_mncLength(mncLength == 3 ? 3 : 2), m_msisdn(Msisdn(number)) {}
 
 std::string SimCard::Command(int command, int fileId, int p1, int /*p2*/, int /*p3*/) const {
     const File* file = nullptr;
@@ -90,6 +105,7 @@ std::string SimCard::Command(int command, int fileId, int p1, int /*p2*/, int /*
     case kReadRecord:
         if (file->structure != Structure::LinearFixed) return std::string(kNotFound);
         if (p1 < 1 || p1 > file->records) return std::string(kNoRecord);
+        if (fileId == 0x6F40) return std::format("+CRSM: 144,0,{}", m_msisdn);
         if (fileId == 0x2F00)
             return std::format("+CRSM: 144,0,{}", p1 <= static_cast<int>(std::size(kDirRecords)) ? kDirRecords[p1 - 1] : kDirUnused);
         return std::format("+CRSM: 144,0,{}", file->content);

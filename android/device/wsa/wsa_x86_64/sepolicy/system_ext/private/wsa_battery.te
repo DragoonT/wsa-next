@@ -1,0 +1,6 @@
+# The PC's battery, as Hyper-V shows it to the kernel. Microsoft's health HAL reads it and then
+# reports a full one to Android; system_server takes the charge and the state from here instead
+# (patches/frameworks/base, HostBattery).
+type sysfs_wsa_battery, fs_type, sysfs_type;
+r_dir_file(system_server, sysfs_wsa_battery)
+r_dir_file(hal_health_server, sysfs_wsa_battery)

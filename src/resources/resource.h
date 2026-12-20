@@ -134,6 +134,10 @@
 #define IDS_MI_SIZE_TB                   11105
 #define IDS_MI_GROUP_DATA                11106
 #define IDS_MI_COMPACT                   11107
+#define IDS_MI_APP_SETTINGS              11108
+#define IDS_MI_RUN_READY                 11109
+#define IDS_MI_RUN_NEEDED                11110
+#define IDS_MI_SHARE_CLIPBOARD           11111
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -226,6 +230,7 @@
 #define IDS_COMPACT_HEADING              13131
 #define IDS_COMPACT_TEXT                 13132
 #define IDS_COMPACT_OK                   13133
+#define IDS_SYS_PKG_LOST                 13134
 
 // Status line
 #define IDS_STATUS_READING               14000
@@ -486,7 +491,7 @@
 #define IDS_LOG_WINDOWS_DRIVES_OFF       17090
 #define IDS_LOG_FILES_SHORTCUT           17091
 #define IDS_LOG_KEEP_RUNNING_ON          17092
-#define IDS_LOG_KEEP_RUNNING_OFF         17093
+#define IDS_LOG_RUN_NEEDED               17093
 #define IDS_LOG_PROXY_ON                 17094
 #define IDS_LOG_PROXY_OFF                17095
 #define IDS_LOG_KERNELSU_DOWNLOAD        17096
@@ -509,6 +514,9 @@
 #define IDS_LOG_VULKAN_DRIVER            17113
 #define IDS_LOG_COMPACT_START            17114
 #define IDS_LOG_COMPACT_DONE             17115
+#define IDS_LOG_CAPS_LOST                17116
+#define IDS_LOG_CAPS_BACK                17117
+#define IDS_LOG_RUN_READY                17118
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -572,6 +580,7 @@
 #define IDS_DATA_SIZE_LIMIT              18068
 #define IDS_DATA_SIZE_NOT_BIGGER         18069
 #define IDS_COMPACT_CHECKING             18070
+#define IDS_CAPS_FAILED                  18071
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001
@@ -649,6 +658,10 @@
 #define IDS_APK_FILTER                   19138
 #define IDS_APK_NO_ARM64                 19139
 #define IDS_SHARE_NO_APPS                19140
+#define IDS_SHARE_NO_TEXT                19141
+#define IDS_SHARE_TEXT_LONG              19142
+#define IDS_SHARE_TEXT_OLD               19143
+#define IDS_SHARE_TEXT_REFUSED           19144
 
 // The apps panel (gui/AppsPanel)
 #define IDS_APPS_TITLE                   19200
@@ -681,6 +694,7 @@
 #define IDS_LOG_LAUNCH_APP_DEFAULT       19227
 #define IDS_LOG_LAUNCH_APP_GONE          19228
 #define IDS_LOG_STANDARD_USER            19229
+#define IDS_LOG_APP_SETTINGS             19230
 
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300

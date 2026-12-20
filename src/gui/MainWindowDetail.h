@@ -53,6 +53,7 @@ enum Command : UINT {
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
     CmdElevationMagisk,  // Android > Magisk: root for apps through the official Magisk (core/Magisk.h)
     CmdElevationKernelSu,  // Android > KernelSU-Next: root for apps through KernelSU-Next (core/KernelSu.h)
+    CmdShareClipboard,   // Android > Windows integration > Send the clipboard's text to an Android app (D#120)
     CmdShareFolders,     // Android > Share Windows folders: WSA's "Share user folders" (/sdcard/Windows)
     CmdInstallApk,       // File > Install Android app: an .apk, .apks, .apkm or .xapk file (also dropped on the window)
     CmdOpenSharedFolder, // Android > Open the shared folder (while Windows folders are shared)
@@ -71,9 +72,9 @@ enum Command : UINT {
     CmdThemeLight,
     CmdThemeDark,
     CmdApps,             // View > Android apps and the "Apps" button: the apps panel (gui/AppsPanel.h)
-    CmdAppLaunch, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppForLaunch, CmdAppsRefresh,  // its context menu
+    CmdAppLaunch, CmdAppSettings, CmdAppUninstall, CmdAppClear, CmdAppStore, CmdAppShortcut, CmdAppCopy, CmdAppForLaunch, CmdAppsRefresh,  // its context menu
     CmdStopWithLastWindow,  // Android > Stop WSA when the last Android window closes (host/LastWindow.h)
-    CmdKeepRunning,         // Android > Keep Android running in the background (D#117)
+    CmdKeepRunning, CmdRunReady, CmdRunNeeded,  // Android > Running in the background: WSA's three modes (D#117)
     CmdKeymapper,           // Android > Keys and mouse in games > on/off (Host::SetKeymapper, keymap/Session.h)
     CmdKeymapperHelp,       // ... > How it works: the shortcuts
     CmdKeymapImport,        // ... > Import a key map (keymap/Profile.h)
@@ -94,10 +95,10 @@ enum Command : UINT {
     CmdNativeMouse,        // Android > Keys and mouse in games > Mouse for games that capture it (#140)
     CmdDataSizeFirst,      // File > Android data > Data disk size: one per Core::DataSize::kSizesGb (#129)
     CmdDataSizeLast = CmdDataSizeFirst + static_cast<UINT>(std::size(Core::DataSize::kSizesGb)) - 1,
-    CmdLanguageAuto = 1100, CmdLanguageFirst,  // View > language: automatic, then one per available language
-    CmdLanguageLast = 1199,
-    CmdWindowsFolderFirst = 1200,  // ... > Windows folders in Android: one per folder shared (a click removes it)
-    CmdWindowsFolderLast = 1263,
+    CmdLanguageAuto = 1150, CmdLanguageFirst,  // View > language: automatic, then one per available language
+    CmdLanguageLast = 1249,
+    CmdWindowsFolderFirst = 1250,  // ... > Windows folders in Android: one per folder shared (a click removes it)
+    CmdWindowsFolderLast = 1313,
 };
 static_assert(CmdDataSizeLast < CmdLanguageAuto);
 inline constexpr int kIdLog = 2001;
@@ -107,7 +108,7 @@ inline constexpr int kIdApps = 2002;
 inline constexpr std::pair<UINT, AppAction> kAppActions[] = {
     {CmdAppLaunch, AppAction::Launch},     {CmdAppUninstall, AppAction::Uninstall}, {CmdAppClear, AppAction::ClearData},
     {CmdAppStore, AppAction::Store},       {CmdAppShortcut, AppAction::Shortcut},   {CmdAppCopy, AppAction::CopyName},
-    {CmdAppForLaunch, AppAction::ForLaunch}, {CmdAppsRefresh, AppAction::Refresh},
+    {CmdAppForLaunch, AppAction::ForLaunch}, {CmdAppsRefresh, AppAction::Refresh}, {CmdAppSettings, AppAction::Settings},
 };
 
 struct LogMessage {
@@ -120,6 +121,7 @@ struct DoneMessage {
     bool removal = false, everything = false;  // an uninstallation (Core::Uninstall) instead of Core::Run
     std::size_t leftovers = 0;                 // removal: items that could not be removed
     std::optional<Guest::VmStop> stop;         // stopping WSA (Install::Stop) instead
+    bool registration = false;                 // WSA registered again (Install::RestoreCapabilities) instead
     bool setup = false;                        // WSA-Next's own update (Core::Update) instead
     bool magisk = false;                       // the Magisk download of Magisk mode instead
     bool kernelSu = false;                     // the manager download of KernelSU-Next mode instead

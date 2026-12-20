@@ -151,16 +151,6 @@ void RemoveHostCopy(const fs::path& folder, const Callbacks& cb, RemovalOutcome&
     else RemoveDirectoryW(host.c_str());
 }
 
-// When its package is removed, WSA deletes the Start menu shortcuts, "Installed apps" entries,
-// associations and icons of the Android apps, but keeps the marker that says it has created them
-// ("pl-PL;" - the languages they were created for). With the Android data kept, the next
-// installation would start without any of them. Without the marker WSA creates them again on its
-// first start.
-void ForgetPopulatedApps(const fs::path& data) {
-    std::error_code ec;
-    fs::remove(data / L"LocalState" / L"language_list_for_populated_apps", ec);
-}
-
 // HKCU\Software\KVC\WSA-Next, and HKCU\Software\KVC when no other KVC tool keeps anything in it.
 void RemoveSettings(const Callbacks& cb) {
     Release::ForgetDigests();  // the background host's digest cache (HKLM)
@@ -246,7 +236,6 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
         if (everything) {
             log(Level::Success, Text::Get(IDS_LOG_UNREGISTERED_ALL));
         } else {
-            if (!data.empty()) ForgetPopulatedApps(data);
             log(Level::Success, Text::Format(IDS_LOG_UNREGISTERED_KEEP, data.wstring(), FormatBytes(Install::FolderSize(data))));
         }
     }

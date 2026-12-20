@@ -22,6 +22,8 @@ struct SystemInfo {
     std::optional<Install::PackageInfo> package;
     // Without a package of its own: WSA registered for another Windows user (one user at a time).
     std::optional<Install::OtherRegistration> otherUser;
+    // Windows refuses to start the registered package until it is registered again (#246).
+    bool capabilitiesLost = false;
     // The registered package's WsaClient.exe carries WSAPatch (WSA-Next's releases ship it so).
     bool clientPatched = false;
     // The installed release's KernelSU-Next (core/KernelSu.h): KernelSU-Next mode is offered only then.

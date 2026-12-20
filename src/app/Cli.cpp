@@ -241,6 +241,26 @@ std::wstring DeviceAccessText(Install::Device device) {
     return L"not asked yet";
 }
 
+// How WSA runs without an Android window, as the running command names it.
+struct RunningMode {
+    Install::SubsystemResources mode;
+    const wchar_t* name;
+    const wchar_t* text;
+};
+constexpr RunningMode kRunningModes[] = {
+    {Install::SubsystemResources::Continuous, L"always", L"Android keeps running in the background until WSA is stopped"},
+    {Install::SubsystemResources::PartiallyRunning, L"ready", L"Android stops after about 10 minutes without a window, and a fresh one waits for the next app"},
+    {Install::SubsystemResources::AsNeeded, L"needed", L"Android stops after about 10 minutes without a window and starts with the next app"},
+};
+
+std::wstring RunningModeText() {
+    const Install::SubsystemResources now = Install::WsaSubsystemResources();
+    for (const RunningMode& mode : kRunningModes)
+        if (mode.mode == now)
+            return std::format(L"{}{}: {}", mode.name, Install::WsaSubsystemResourcesChosen() ? L"" : L" (WSA's default on this PC)", mode.text);
+    return L"unknown";
+}
+
 int Status(Console& con, const Args& args) {
     const Core::SystemInfo s = Core::Inspect();
     const Signature::Origin origin = Signature::Check();
@@ -260,6 +280,7 @@ int Status(Console& con, const Args& args) {
     if (s.package) {
         con.Line(std::format(L"WSA package               {} ({}{})", s.package->version, s.package->location.wstring(),
                              s.package->developmentMode ? L"" : L", Microsoft Store"));
+        if (s.capabilitiesLost) con.Line(L"WSA registration          DAMAGED: Windows refuses to start WSA (0x800701C4); \"WSA-Next.exe launch\" or Repair registers it again");
         const std::uint64_t vm = Install::VmMemory();
         con.Line(std::format(L"Memory for Android        {}", vm ? FormatBytes(vm) : std::wstring(L"WSA's default")));
         con.Line(std::format(L"Android                   {}", Guest::FindWsaVm() ? L"running" : L"not running"));
@@ -308,9 +329,10 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Windows Hello             {}", Bio::StatusText(Bio::CheckAvailability())));
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
-    con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off (WSA stops on its own after a while)"));
+    if (s.package) con.Line(std::format(L"Without a window          {}", RunningModeText()));
+    con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off"));
     con.Line(std::format(L"Mouse for games           {}", Host::NativeMouseEnabled() ? L"on (Android's own mouse while a game captures the cursor)" : L"off"));
-    con.Line(std::format(L"Memory back to Windows    {}", Host::ReturnMemoryEnabled() ? L"on (when no Android window is left on the screen)" : L"off"));
+    con.Line(std::format(L"Memory back to Windows    {}", Host::ReturnMemoryEnabled() ? L"on (when no Android window is left on the screen, or Windows is short of memory)" : L"off"));
     {
         const std::wstring shot = Host::ScreenshotKey(), mute = Host::MuteKey();
         con.Line(std::format(L"Screenshot key            {}", shot.empty() ? L"none" : std::format(L"{} (to {})", shot, Host::ScreenshotFolder())));
@@ -904,6 +926,8 @@ int ModemCheck(Console& con) {
         con.Line(L"Messages in the modem  no answer from the message store");
     }
     modem->Stop();
+    con.Line(std::format(L"The SIM card's number  {}",
+                         modem->State().number.empty() ? L"not known to Windows: Android shows it as unknown" : L"known to Windows, Android gets it"));
     Tel::AtModem at(*modem);
     for (const char* command : {"AT+CPIN?", "AT+COPS=3,0;+COPS?;+COPS=3,2;+COPS?", "AT+CREG=2", "AT+CREG?", "AT+CSQ", "AT+CSCA?",
                                 "AT+CRSM=192,28589,0,0,15", "AT+CRSM=176,28589,0,0,4", "ATD123;"}) {
@@ -1116,11 +1140,15 @@ std::vector<HelpRow> HelpRows() {
                 L"to get the cursor back for a moment"),
         command(L"return-memory [on|off]",
                 L"Android gives the memory it does not use back to Windows (on by default): whenever no Android window "
-                L"is left on the screen (all closed or minimized) it drops its file cache and compacts its memory, so "
-                L"vmmemWSA shrinks; apps in use keep theirs"),
+                L"is left on the screen (all closed or minimized), and while Windows is short of memory, it drops its file "
+                L"cache and compacts its memory, so vmmemWSA shrinks; apps in use keep theirs"),
+        command(L"running [always|ready|needed]",
+                L"how WSA runs without an Android window (WSA's own \"Subsystem resources\"). always: Android goes on until WSA "
+                L"is stopped; ready: Android stops after about 10 minutes, then a fresh one waits early in its start, so apps "
+                L"open quicker (about 0.7 GB of memory); both start WSA with Windows. needed: Android stops after about 10 "
+                L"minutes and starts with the next app. WSA's default is ready from 16 GB of memory, needed below"),
         command(L"keep-running [on|off]",
-                L"keep Android running in the background (off by default): apps without a window go on working until WSA "
-                L"is stopped, and WSA starts with Windows (WSA's \"Continuous\" subsystem resources; turns auto-stop off)"),
+                L"the same as running always, and off goes back to the mode it replaced; turns auto-stop off"),
         command(L"auto-stop [on|off]",
                 L"stop WSA as soon as the last Android window closes (off by default: WSA stops on its own after a while; "
                 L"music and Bluetooth audio from apps without a window would end too)"),
@@ -1149,6 +1177,9 @@ std::vector<HelpRow> HelpRows() {
         command(L"share [--package <package>] <file>...",
                 L"hand files to an Android app as Android shares files (a menu of the apps without --package; Explorer: "
                 L"Send to > Android app)"),
+        command(L"share [--package <package>] --text <text>",
+                L"the same with a link or other text; --clipboard instead of --text takes it from the Windows clipboard. An "
+                L"app that takes no shared text but opens such links (YouTube) opens the link"),
         command(L"apps-in-windows [on|off]",
                 L"Android apps in the Start menu and in Settings > Apps (on by default; off: they stay installed in Android "
                 L"and in WSA-Next's apps panel)"),
@@ -1492,6 +1523,24 @@ int Run(int argc, wchar_t** argv) {
         con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_RETURN_MEMORY_ON : IDS_LOG_RETURN_MEMORY_OFF));
         return kOk;
     }
+    if (args.command == L"running") {
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Running in the background  {}", RunningModeText()));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        for (const RunningMode& mode : kRunningModes) {
+            if (value != mode.name) continue;
+            if (auto r = Host::SetRunningMode(mode.mode); !r) {
+                con.Status(Level::Error, r.error());
+                return kFailed;
+            }
+            con.Status(Level::Success, mode.text);
+            return kOk;
+        }
+        con.Err(L"running: always, ready or needed\n");
+        return kUsage;
+    }
     if (args.command == L"keep-running") {
         if (args.positional.empty()) {
             con.Line(std::format(L"Keep Android running in the background  {}", Host::KeepAndroidRunningEnabled() ? L"on" : L"off"));
@@ -1507,7 +1556,7 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, value == L"on" ? L"Android keeps running in the background until WSA is stopped, and WSA starts with Windows"
-                                                  : L"WSA stops Android again a while after the last app closes");
+                                                  : L"WSA runs again as it did before (see running)");
         return kOk;
     }
     if (args.command == L"auto-stop") {
@@ -2079,7 +2128,7 @@ int Run(int argc, wchar_t** argv) {
         return kFailed;
     }
     if (args.command == L"share") {  // with files, main.cpp runs it without a console (gui/ShareMenu.h)
-        con.Err(L"share needs one or more files: share [--package <package>] <file>...\n");
+        con.Err(L"share needs files or text: share [--package <package>] <file>... | --text <text> | --clipboard\n");
         return kUsage;
     }
     if (args.command == L"launch-app") {
@@ -2106,7 +2155,7 @@ int Run(int argc, wchar_t** argv) {
         return kOk;
     }
     if (args.command == L"launch") {
-        if (auto r = Install::LaunchAndroid(); !r) {
+        if (auto r = Install::LaunchAndroid([&](std::wstring text) { con.Status(Level::Info, text); }); !r) {
             con.Status(Level::Error, r.error());
             return kFailed;
         }

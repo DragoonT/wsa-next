@@ -157,6 +157,7 @@
 13131=释放未使用的空间
 13132=WSA-Next 检查 Android 的磁盘（当前在驱动器上占用 {}）并释放只含零的部分时，WSA 会停止。Android 中的内容不会改变，如果 Android 之前在运行，之后会重新启动。在快速 SSD 上每 40 GB 大约需要半分钟，在较慢的驱动器上需要更久。\n\nAndroid 已经会自行释放删除的内容，因此由 WSA 维护的磁盘只能释放很少空间。用文件资源管理器或其他工具复制的磁盘，或由 0.5.1 之前的 WSA-Next 还原的磁盘，可能释放很多空间。
 13133=释放空间
+13134=在 Windows 中已损坏：请按“修复”
 
 # Status line
 14000=正在读取发行版…
@@ -451,6 +452,10 @@
 19138=Android 应用 (.apk, .apks, .apkm, .xapk)
 19139=此应用不包含 ARM64 原生代码。请选择包含 arm64-v8a 的软件包。
 19140=Windows 还不知道任何 Android 应用。请先启动一次 Android，然后重试。
+19141=Windows 剪贴板中没有文本。
+19142=文本太长：Android 应用一次最多接收 64 KB。
+19143=已安装的 Android 尚不能接收来自 Windows 的文本。请用 WSA-Next 更新。
+19144={} 不接收其他应用的文本，也不能打开此链接。
 19200=Android 应用
 19201=你安装的
 19202=Android 自带
@@ -481,6 +486,7 @@
 19227=“启动”按钮恢复为像以前一样启动 Android。
 19228={} 已不再安装：“启动”按钮像以前一样启动 Android。
 19229=WSA-Next 正以标准 Windows 用户的权限运行：Android 以及 WSA-Next 为它所做的一切照常工作。安装、更新、删除、备份、移动 Android 数据以及开启 Magisk 或 KernelSU-Next 需要管理员（在管理员命令提示符中，WSA-Next.exe install --yes 也会为此用户更新 Android）。
+19230=正在打开 {} 的设置。
 11047=备份…
 11048=还原…
 15041=选择 Android 数据备份的保存位置
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=让 Android 在后台保持运行
 17092=Android 在后台保持运行：没有窗口的应用会继续工作，直到 WSA 停止；WSA 会随 Windows 启动。
-17093=最后一个应用关闭一段时间后，WSA 会再次停止 Android。
+17093=最后一个应用关闭约 10 分钟后，WSA 会停止 Android，并在打开下一个应用时启动，该应用打开较慢。其间不运行任何内容。
 
 # Android follows the Windows proxy
 11084=Android 使用 Windows 代理
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Android 数据
 11107=释放未使用的空间…
+11108=应用设置
+11109=让 WSA 保持就绪，应用打开更快
+11110=仅在应用需要时启动 WSA
+11111=将剪贴板中的文本或链接发送到 Android 应用…
 15088=扩大 Android 数据磁盘
 15089=Android 数据磁盘将从 {0} 扩大到 {1}。Android 会在启动时使用新空间。\n\n磁盘在 Windows 上的文件只占用 Android 在其中保存的大小（现在为 {2}），只有 Android 保存更多内容时才会变大。磁盘之后无法再缩小。WSA 会短暂停止，如果之前在运行，之后会再次启动。
 15090=扩大
@@ -782,7 +792,11 @@
 17113=WSA 的 Vulkan 驱动为 {}（VulkanDriver），由 WSA 设置或其他 WSA 版本设置，而非 WSA-Next。在 Intel Arc 显卡上，WSA 会因此在 Android 启动前关闭。
 17114=正在释放 Android 磁盘中未使用的空间：WSA 会短暂停止。
 17115=Android 的磁盘现在占用 {0}，减少了 {1}。
+17116=Windows 丢失了 WSA 可使用哪些功能的记录，因此拒绝启动它 (0x800701C4)。正在重新注册 WSA，你的 Android 数据会保留。
+17117=WSA 已重新注册，Windows 可以启动它了。
+17118=最后一个应用关闭约 10 分钟后，WSA 会停止 Android，随后一个新的 Android 停在启动初期等待，因此应用打开更快。此时它占用约 0.7 GB 内存，并且 WSA 会随 Windows 启动。
 18067=还没有 Android 数据磁盘：请先启动一次 Android。
 18068=Android 数据磁盘最大为 {}。
 18069=Android 数据磁盘已经是 {}，且无法缩小：请选择更大的大小。
 18070=正在检查 {}
+18071=Windows 拒绝启动 WSA (0x800701C4)：它丢失了 WSA 可使用哪些功能的记录。请停止 WSA，重新启动 Windows，然后按“修复”。你的 Android 数据会保留。

@@ -35,7 +35,7 @@ std::vector<std::uint8_t> AndroidAppIcon(IWICImagingFactory* wic, const std::fil
                                          int index, int px);
 
 // ForLaunch: the Launch button opens the app from now on (#150), or again the default if it did.
-enum class AppAction { Launch, Uninstall, ClearData, Store, Shortcut, CopyName, ForLaunch, Refresh };
+enum class AppAction { Launch, Settings, Uninstall, ClearData, Store, Shortcut, CopyName, ForLaunch, Refresh };
 
 class AppsPanel : private Access::Content {
 public:

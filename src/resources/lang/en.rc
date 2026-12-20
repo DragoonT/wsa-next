@@ -131,6 +131,10 @@ BEGIN
     IDS_MI_SIZE_TB                   "{} TB"
     IDS_MI_GROUP_DATA                "Android data"
     IDS_MI_COMPACT                   "Free unused space…"
+    IDS_MI_APP_SETTINGS              "App settings"
+    IDS_MI_RUN_READY                 "Keep WSA ready, so apps open quicker"
+    IDS_MI_RUN_NEEDED                "Start WSA only when an app needs it"
+    IDS_MI_SHARE_CLIPBOARD           "Send the clipboard's text or link to an Android app…"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -223,6 +227,7 @@ BEGIN
     IDS_COMPACT_HEADING              "Free unused space"
     IDS_COMPACT_TEXT                 "WSA stops while WSA-Next looks through Android's disks, which take {} on the drive now, and gives back the parts that hold only zeros. Nothing in Android changes, and Android starts again afterwards if it ran. It takes about half a minute for every 40 GB on a fast SSD, longer on a slower drive.\n\nAndroid already gives back what it deletes, so a disk WSA kept frees little. A disk copied with Explorer or another tool, or put back by a restore in WSA-Next before 0.5.1, can free a lot."
     IDS_COMPACT_OK                   "Free space"
+    IDS_SYS_PKG_LOST                 "damaged in Windows: press Repair"
 
     // Status line
     IDS_STATUS_READING               "Reading the release…"
@@ -480,7 +485,7 @@ BEGIN
     IDS_LOG_WINDOWS_DRIVES_OFF       "The PC's drives are no longer in Android."
     IDS_LOG_FILES_SHORTCUT           "Android's file manager is in the Start menu: {}"
     IDS_LOG_KEEP_RUNNING_ON          "Android keeps running in the background: apps without a window go on working until WSA is stopped, and WSA starts with Windows."
-    IDS_LOG_KEEP_RUNNING_OFF         "WSA stops Android again a while after the last app closes."
+    IDS_LOG_RUN_NEEDED               "WSA stops Android about 10 minutes after the last app closes and starts it with the next app, which opens slower. Nothing runs in between."
     IDS_LOG_PROXY_ON                 "Android follows the Windows proxy: while Windows uses an HTTP proxy (set by hand, by a script or detected), Android's connections go through it."
     IDS_LOG_PROXY_OFF                "Android connects directly again, without the Windows proxy."
     IDS_LOG_KERNELSU_DOWNLOAD        "Downloading the KernelSU-Next app {} ({})"
@@ -503,6 +508,9 @@ BEGIN
     IDS_LOG_VULKAN_DRIVER            "WSA's Vulkan driver is {} (VulkanDriver), set by WSA Settings or another WSA build, not WSA-Next. On Intel Arc WSA closes with it before Android starts."
     IDS_LOG_COMPACT_START            "Freeing unused space in Android's disks: WSA stops for a moment."
     IDS_LOG_COMPACT_DONE             "Android's disks take {0} on the drive now, {1} less."
+    IDS_LOG_CAPS_LOST                "Windows has lost its record of what WSA may use and refuses to start it (0x800701C4). WSA is registered again, your Android data stays."
+    IDS_LOG_CAPS_BACK                "WSA is registered again, and Windows can start it."
+    IDS_LOG_RUN_READY                "WSA stops Android about 10 minutes after the last app closes, then a fresh Android waits early in its start, so apps open quicker. It takes about 0.7 GB of memory meanwhile, and WSA starts with Windows."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."
@@ -566,6 +574,7 @@ BEGIN
     IDS_DATA_SIZE_LIMIT              "Android's data disk can be {} at most."
     IDS_DATA_SIZE_NOT_BIGGER         "Android's data disk is {} already, and it cannot get smaller: choose a bigger size."
     IDS_COMPACT_CHECKING             "Checking {}"
+    IDS_CAPS_FAILED                  "Windows refuses to start WSA (0x800701C4): it has lost its record of what WSA may use. Stop WSA, restart Windows, then press Repair. Your Android data stays."
 
     // Android (prompts of the bridges)
     IDS_HELLO_PROMPT                 "Android in WSA-Next asks you to verify your identity."
@@ -633,6 +642,10 @@ BEGIN
     IDS_APK_OTHER_PACKAGE            "{0} belongs to another app ({1})."
     IDS_APK_NO_ARM64                 "This app has no native code for ARM64. Choose a package that includes arm64-v8a."
     IDS_SHARE_NO_APPS                "Windows doesn't know any Android apps yet. Start Android once, then try again."
+    IDS_SHARE_NO_TEXT                "There is no text on the Windows clipboard."
+    IDS_SHARE_TEXT_LONG              "The text is too long: an Android app can get 64 KB at once."
+    IDS_SHARE_TEXT_OLD               "The installed Android does not take text from Windows yet. Update it with WSA-Next."
+    IDS_SHARE_TEXT_REFUSED           "{} takes no text from other apps and does not open this link."
     IDS_APK_BUSY                     "Another app is being installed. Try again when it is done."
     IDS_APK_UPDATE_QUESTION          "Update {} on Android?"
     IDS_APK_SAME_QUESTION            "{} is already installed"
@@ -674,6 +687,7 @@ BEGIN
     IDS_LOG_LAUNCH_APP_DEFAULT       "The Launch button starts Android as before."
     IDS_LOG_LAUNCH_APP_GONE          "{} is not installed any more: the Launch button starts Android as before."
     IDS_LOG_STANDARD_USER            "WSA-Next runs with the rights of a standard Windows user: Android and all WSA-Next does for it work as usual. Installing, updating, removing, backups, moving Android's data and turning on Magisk or KernelSU-Next need an administrator (in an administrator's command prompt, WSA-Next.exe install --yes updates Android for this user too)."
+    IDS_LOG_APP_SETTINGS             "Opening settings for {}."
     IDS_ACC_PROGRESS                 "Progress"
     IDS_ACC_MORE                     "More actions"
     IDS_KM_TAP                       "Button"

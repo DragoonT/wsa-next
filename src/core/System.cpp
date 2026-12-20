@@ -138,6 +138,7 @@ SystemInfo Inspect() {
     info.developerMode = RegDword(kAppModelUnlock, L"AllowDevelopmentWithoutDevLicense", 0) != 0;
     info.package = Install::FindWsa();
     if (!info.package) info.otherUser = Install::FindWsaOfOtherUser();
+    info.capabilitiesLost = info.package && Install::CapabilitiesLost(*info.package);
     if (info.build >= Config::kPatchFromBuild && info.package && !info.package->location.empty())
         info.clientPatched = WsaClientPatched(info.package->location);
     if (info.package)

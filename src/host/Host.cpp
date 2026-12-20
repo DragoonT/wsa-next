@@ -288,8 +288,12 @@ int RunBackground() {
     }
     Bt::Log("host: started");
     // WSA's copies of verified APKs go when its VM is not running: now, and after each end of it.
+    // adb's server forgets Android then too: it would connect again within seconds and start it.
     if (!Guest::FindWsaVm()) RemoveVerifiedApkCopies();
-    Guest::SetVmEndedHandler([] { RemoveVerifiedApkCopies(); });
+    Guest::SetVmEndedHandler([] {
+        Adb::ForgetInAdbServer();
+        RemoveVerifiedApkCopies();
+    });
 
     // The bridges serve an official WSA-Next release only, as published: the WSA package's folder
     // must hold the publisher-signed manifest and every Android disk with the digest listed in it.
@@ -713,6 +717,11 @@ bool KeepAndroidRunningEnabled() { return Install::KeepAndroidRunning(); }
 Result<> SetKeepAndroidRunning(bool enabled) {
     if (auto r = Install::SetKeepAndroidRunning(enabled); !r) return r;
     return enabled && StopWithLastWindowEnabled() ? SetStopWithLastWindow(false) : Result<>{};
+}
+
+Result<> SetRunningMode(Install::SubsystemResources mode) {
+    if (mode == Install::SubsystemResources::Continuous) return SetKeepAndroidRunning(true);
+    return Install::SetWsaSubsystemResources(mode);
 }
 
 bool AndroidProxyEnabled() { return Settings::ReadDword(kAndroidProxySetting, 0) != 0; }

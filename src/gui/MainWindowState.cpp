@@ -256,7 +256,9 @@ bool MainWindow::Can(UINT command) const {
     case CmdUsbDevices: return !m_busy && !m_removing;  // inventory has no guest prerequisite
     case CmdAndroidSettings:
     case CmdAndroidFiles: return !m_busy && m_system && m_system->package;
-    case CmdKeepRunning: return !m_removing && m_system && m_system->package;  // WSA's own setting
+    case CmdKeepRunning: case CmdRunReady: case CmdRunNeeded:
+        return !m_removing && m_system && m_system->package;  // WSA's own setting
+    case CmdShareClipboard: return !m_busy && m_system && m_system->package && IsClipboardFormatAvailable(CF_UNICODETEXT);
     case CmdStopWsa: return !m_busy && m_system && m_system->package;
     case CmdOpenFolder: { std::error_code ec; return std::filesystem::exists(m_folder, ec); }
     case CmdChangeFolder:
@@ -265,7 +267,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdCopyLog: case CmdClearLog: return m_log.Count() > 0;
     case CmdApps: return !m_removing;
     case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy:
-    case CmdAppForLaunch: case CmdAppsRefresh:
+    case CmdAppForLaunch: case CmdAppsRefresh: case CmdAppSettings:
         for (const auto& [id, action] : kAppActions)
             if (id == command) return !m_removing && m_apps.Can(action);
         return false;

@@ -21,9 +21,10 @@ inline constexpr std::uint32_t kAdbdPort = 5555;   // adbd's vsock port in Andro
 void RunRelay(std::stop_token stop);
 
 // Asks this PC's adb server (127.0.0.1:5037), when one runs, to forget 127.0.0.1:58526 and
-// localhost:58526. Called before WSA is stopped: the server reconnects to a TCP device it knows, and
-// each connection starts Android again, so WSA would come back seconds after every stop. A later
-// "adb connect" is a new connection and starts Android as before. Without a server it returns at once.
+// localhost:58526. Called before WSA is stopped and after WSA ended its idle VM by itself: the server
+// reconnects to a TCP device it knows, and each connection to a WSA that does not run starts Android,
+// so it would come back seconds after every stop. A later "adb connect" is a new connection and
+// starts Android as before. Without a server it returns at once.
 void ForgetInAdbServer();
 
 }  // namespace WN::Adb

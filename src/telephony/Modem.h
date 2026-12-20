@@ -20,6 +20,7 @@ struct ModemState {
     int accessTechnology = 7;  // 27.007 <AcT>: 0 GSM, 2 UTRAN, 7 E-UTRAN, 13 NR (5G SA)
     int rssi = 99;             // 27.007 <rssi>: 0..31, 99 unknown
     std::string smsc;          // the service centre's number ("+" and digits); empty when unknown
+    std::string number;        // the card's own number as Windows has it; empty when Windows has none
 };
 
 enum class StoredStatus { Unread, Read, Draft, Sent };

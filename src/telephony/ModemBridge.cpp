@@ -144,7 +144,8 @@ void RunBridge(std::stop_token stop) {
         return;
     }
     const ModemState s = modem->State();
-    Bt::Log("modem: {} - SIM {}, network {} ({}), signal {}", s.imei.empty() ? "no IMEI" : "ready", s.simReady ? "ready" : "not ready",
+    Bt::Log("modem: {} - SIM {}, its number {}, network {} ({}), signal {}", s.imei.empty() ? "no IMEI" : "ready",
+            s.simReady ? "ready" : "not ready", s.number.empty() ? "not known to Windows" : "known to Windows",
             s.operatorName.empty() ? "none" : s.operatorName, s.operatorId, s.rssi);
     // MMS notices: Windows' SMS router takes them out of the modem's store; it hands them over.
     modem->ReceiveRoutedNotices();

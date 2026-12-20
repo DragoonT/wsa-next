@@ -157,6 +157,7 @@
 13131=Giải phóng dung lượng không dùng
 13132=WSA sẽ dừng trong khi WSA-Next duyệt các ổ đĩa của Android, hiện chiếm {} trên ổ, và trả lại những phần chỉ chứa số 0. Không có gì thay đổi trong Android, và Android sẽ khởi động lại sau đó nếu đang chạy. Mất khoảng nửa phút cho mỗi 40 GB trên SSD nhanh, lâu hơn trên ổ chậm hơn.\n\nAndroid đã tự trả lại những gì nó xóa, nên ổ đĩa do WSA quản lý chỉ giải phóng được ít. Ổ đĩa được sao chép bằng File Explorer hoặc công cụ khác, hoặc được khôi phục bằng WSA-Next trước 0.5.1, có thể giải phóng nhiều.
 13133=Giải phóng
+13134=bị hỏng trong Windows: nhấn Sửa chữa
 
 # Status line
 14000=Đang đọc bản phát hành…
@@ -451,6 +452,10 @@
 19138=Ứng dụng Android (.apk, .apks, .apkm, .xapk)
 19139=Ứng dụng này không có mã gốc cho ARM64. Hãy chọn gói có arm64-v8a.
 19140=Windows chưa biết ứng dụng Android nào. Hãy khởi động Android một lần rồi thử lại.
+19141=Bảng tạm của Windows không có văn bản.
+19142=Văn bản quá dài: ứng dụng Android nhận được 64 KB mỗi lần.
+19143=Android đã cài chưa nhận văn bản từ Windows. Hãy cập nhật bằng WSA-Next.
+19144={} không nhận văn bản từ ứng dụng khác và không mở liên kết này.
 19200=Ứng dụng Android
 19201=Do bạn cài đặt
 19202=Có sẵn trong Android
@@ -481,6 +486,7 @@
 19227=Nút Chạy khởi động Android như trước.
 19228={} không còn được cài đặt: nút Chạy khởi động Android như trước.
 19229=WSA-Next đang chạy với quyền của người dùng Windows tiêu chuẩn: Android và mọi thứ WSA-Next làm cho nó vẫn hoạt động như thường. Cài đặt, cập nhật, gỡ bỏ, sao lưu, di chuyển dữ liệu Android và bật Magisk hoặc KernelSU-Next cần quản trị viên (trong dấu nhắc lệnh của quản trị viên, WSA-Next.exe install --yes cũng cập nhật Android cho người dùng này).
+19230=Đang mở cài đặt của {}.
 11047=Sao lưu…
 11048=Khôi phục…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=Giữ Android chạy trong nền
 17092=Android tiếp tục chạy trong nền: ứng dụng không có cửa sổ vẫn hoạt động cho đến khi WSA dừng, và WSA khởi động cùng Windows.
-17093=WSA lại dừng Android một lúc sau khi ứng dụng cuối cùng đóng.
+17093=WSA dừng Android khoảng 10 phút sau khi ứng dụng cuối cùng đóng và khởi động lại cùng ứng dụng tiếp theo, ứng dụng đó sẽ mở chậm hơn. Giữa hai lần không có gì chạy.
 
 # Android follows the Windows proxy
 11084=Android dùng proxy của Windows
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Dữ liệu Android
 11107=Giải phóng dung lượng không dùng…
+11108=Cài đặt ứng dụng
+11109=Giữ WSA sẵn sàng để ứng dụng mở nhanh hơn
+11110=Chỉ khởi động WSA khi có ứng dụng cần
+11111=Gửi văn bản hoặc liên kết trong bảng tạm tới ứng dụng Android…
 15088=Mở rộng ổ dữ liệu Android
 15089=Ổ dữ liệu Android sẽ tăng từ {0} lên {1}. Android dùng dung lượng mới khi khởi động.\n\nTệp của ổ trên Windows chỉ lớn bằng những gì Android lưu trong đó (hiện là {2}) và chỉ tăng khi Android lưu thêm. Sau đó không thể thu nhỏ ổ lại. WSA dừng một lát và khởi động lại nếu trước đó đang chạy.
 15090=Mở rộng
@@ -782,7 +792,11 @@
 17113=Trình điều khiển Vulkan của WSA đang là {} (VulkanDriver), do Cài đặt WSA hoặc một bản dựng WSA khác đặt, không phải WSA-Next. Với đồ họa Intel Arc, WSA sẽ đóng trước khi Android khởi động.
 17114=Đang giải phóng dung lượng không dùng trong các ổ đĩa của Android: WSA sẽ dừng một lát.
 17115=Các ổ đĩa của Android hiện chiếm {0}, ít hơn {1}.
+17116=Windows đã mất bản ghi về những gì WSA được phép dùng và từ chối khởi động nó (0x800701C4). WSA đang được đăng ký lại, dữ liệu Android của bạn được giữ lại.
+17117=WSA đã được đăng ký lại và Windows có thể khởi động nó.
+17118=WSA dừng Android khoảng 10 phút sau khi ứng dụng cuối cùng đóng, rồi một Android mới chờ ở đầu quá trình khởi động nên ứng dụng mở nhanh hơn. Trong lúc đó nó dùng khoảng 0,7 GB bộ nhớ, và WSA khởi động cùng Windows.
 18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
 18068=Ổ dữ liệu Android tối đa là {}.
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.
 18070=Đang kiểm tra {}
+18071=Windows từ chối khởi động WSA (0x800701C4): đã mất bản ghi về những gì WSA được phép dùng. Hãy dừng WSA, khởi động lại Windows rồi nhấn Sửa chữa. Dữ liệu Android của bạn được giữ lại.

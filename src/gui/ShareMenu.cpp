@@ -3,6 +3,7 @@
 #include "apk/Transfer.h"
 #include "gui/AppsPanel.h"
 #include "install/Package.h"
+#include "install/Traces.h"
 #include "support/Config.h"
 #include "support/Text.h"
 #include <Windows.h>
@@ -113,24 +114,56 @@ std::optional<std::wstring> PickApp() {
     return chosen > 0 && static_cast<std::size_t>(chosen) <= apps.size() ? apps[static_cast<std::size_t>(chosen) - 1].package : std::wstring();
 }
 
+// The text on the Windows clipboard without the blanks around it, empty without any.
+std::wstring ClipboardText() {
+    std::wstring text;
+    if (!OpenClipboard(nullptr)) return text;
+    if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
+        if (const auto* chars = static_cast<const wchar_t*>(GlobalLock(data))) {
+            text.assign(chars, wcsnlen(chars, GlobalSize(data) / sizeof(wchar_t)));
+            GlobalUnlock(data);
+        }
+    }
+    CloseClipboard();
+    constexpr wchar_t kBlanks[] = L" \t\r\n";
+    const std::size_t first = text.find_first_not_of(kBlanks);
+    if (first == std::wstring::npos) return {};
+    return text.substr(first, text.find_last_not_of(kBlanks) - first + 1);
+}
+
 }  // namespace
 
 int ShareWithAndroid(int argc, wchar_t** argv) {
     std::wstring package;
+    std::optional<std::wstring> text;
     std::vector<fs::path> files;
     for (int i = 0; i < argc; ++i) {
         if (_wcsicmp(argv[i], L"--package") == 0 && i + 1 < argc && package.empty()) {
             package = argv[++i];
             continue;
         }
+        if (_wcsicmp(argv[i], L"--text") == 0 && i + 1 < argc && !text) {
+            text = argv[++i];
+            continue;
+        }
+        if (_wcsicmp(argv[i], L"--clipboard") == 0 && !text) {
+            text = ClipboardText();
+            continue;
+        }
         files.emplace_back(argv[i]);
     }
-    if (files.empty()) return Failed(L"WSA-Next.exe share [--package <package>] <file>...");
+    if (files.empty() == !text) return Failed(L"WSA-Next.exe share [--package <package>] <file>... | --text <text> | --clipboard");
+    if (text && text->empty()) return Failed(Text::Get(IDS_SHARE_NO_TEXT));
     if (package.empty()) {
         const auto picked = PickApp();
         if (!picked) return 1;
         if (picked->empty()) return 2;
         package = *picked;
+    }
+    if (text) {
+        if (!Install::AndroidPackageName(package)) return Failed(Text::Get(IDS_UNKNOWN_ERROR));
+        if (auto r = Apk::ShareText(package, *text, {}); !r) return Failed(r.error());
+        return 0;
     }
     if (auto r = Install::ShareWithAndroidApp(package, files); !r) return Failed(r.error());
     return 0;

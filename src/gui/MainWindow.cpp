@@ -362,6 +362,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         auto done = TakeOwned<DoneMessage>(lParam);
         if (m_worker.joinable()) m_worker.join();  // the worker has finished its job by now
         if (done->stop) OnStopDone(*done->stop);
+        else if (done->registration) OnRegistrationRestored(done->ok, done->error);
         else if (done->setup) OnSetupDone(done->ok, done->canceled, done->error);
         else if (done->backup || done->restore) OnBackupDone(done->ok, done->canceled, done->restore, done->backupFolder, done->error);
         else if (done->dataMove) OnDataMoved(done->ok, done->canceled, done->dataBack, done->backupFolder, done->error, done->leftover);

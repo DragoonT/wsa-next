@@ -641,6 +641,9 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         if (auto u = Install::Unregister(*current, true); !u) return Fail(u.error());
         if (auto again = Install::Register(folder, logFn); !again) return Fail(again.error());
     }
+    // Windows answers "registered" also when its record of the package's capabilities is missing,
+    // and then refuses to start WSA (#246).
+    if (auto r = Install::RestoreCapabilities(logFn); !r) log(Level::Warning, r.error());
     log(Level::Success, Text::Format(IDS_LOG_REGISTERED, manifest.version));
     Install::DefaultWsaSettings();  // a new WSA starts without its diagnostics question
     // The Windows part of WSA-Next's releases brings WsaClient.exe already patched.

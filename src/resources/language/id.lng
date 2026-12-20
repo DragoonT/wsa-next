@@ -157,6 +157,7 @@
 13131=Kosongkan ruang yang tidak terpakai
 13132=WSA berhenti selagi WSA-Next memeriksa disk Android, yang kini memakai {} di drive, dan mengembalikan bagian yang hanya berisi nol. Tidak ada yang berubah di Android, dan Android mulai lagi setelahnya jika tadi berjalan. Butuh sekitar setengah menit untuk setiap 40 GB di SSD yang cepat, lebih lama di drive yang lebih lambat.\n\nAndroid sudah mengembalikan apa yang dihapusnya, jadi disk yang dikelola WSA hanya membebaskan sedikit. Disk yang disalin dengan File Explorer atau alat lain, atau dipulihkan oleh WSA-Next sebelum 0.5.1, bisa membebaskan banyak.
 13133=Kosongkan ruang
+13134=rusak di Windows: tekan Perbaiki
 
 # Status line
 14000=Membaca rilis…
@@ -451,6 +452,10 @@
 19138=Aplikasi Android (.apk, .apks, .apkm, .xapk)
 19139=Aplikasi ini tidak memiliki kode native untuk ARM64. Pilih paket yang menyertakan arm64-v8a.
 19140=Windows belum mengenal aplikasi Android apa pun. Jalankan Android sekali, lalu coba lagi.
+19141=Tidak ada teks di papan klip Windows.
+19142=Teks terlalu panjang: aplikasi Android dapat menerima 64 KB sekaligus.
+19143=Android yang terpasang belum menerima teks dari Windows. Perbarui dengan WSA-Next.
+19144={} tidak menerima teks dari aplikasi lain dan tidak membuka tautan ini.
 19200=Aplikasi Android
 19201=Dipasang oleh Anda
 19202=Bawaan Android
@@ -481,6 +486,7 @@
 19227=Tombol Jalankan memulai Android seperti sebelumnya.
 19228={} tidak terpasang lagi: tombol Jalankan memulai Android seperti sebelumnya.
 19229=WSA-Next berjalan dengan hak pengguna Windows standar: Android dan semua yang dilakukan WSA-Next untuknya berfungsi seperti biasa. Memasang, memperbarui, menghapus, pencadangan, memindahkan data Android, dan menyalakan Magisk atau KernelSU-Next memerlukan administrator (di prompt perintah administrator, WSA-Next.exe install --yes juga memperbarui Android untuk pengguna ini).
+19230=Membuka setelan {}.
 11047=Cadangkan…
 11048=Pulihkan…
 15041=Pilih tempat cadangan data Android
@@ -641,7 +647,7 @@
 # Keep Android running in the background
 11083=Biarkan Android tetap berjalan di latar belakang
 17092=Android tetap berjalan di latar belakang: aplikasi tanpa jendela terus bekerja sampai WSA dihentikan, dan WSA dimulai bersama Windows.
-17093=WSA kembali menghentikan Android beberapa saat setelah aplikasi terakhir ditutup.
+17093=WSA menghentikan Android sekitar 10 menit setelah aplikasi terakhir ditutup dan menjalankannya bersama aplikasi berikutnya, yang terbuka lebih lambat. Di antaranya tidak ada yang berjalan.
 
 # Android follows the Windows proxy
 11084=Android memakai proxy Windows
@@ -773,6 +779,10 @@
 11105={} TB
 11106=Data Android
 11107=Kosongkan ruang yang tidak terpakai…
+11108=Setelan aplikasi
+11109=Jaga WSA tetap siap agar aplikasi terbuka lebih cepat
+11110=Jalankan WSA hanya saat dibutuhkan aplikasi
+11111=Kirim teks atau tautan dari papan klip ke aplikasi Android…
 15088=Perbesar disk data Android
 15089=Disk data Android akan bertambah dari {0} menjadi {1}. Android memakai ruang baru saat dimulai.\n\nFile disk di Windows hanya sebesar isi yang disimpan Android ({2} sekarang) dan baru bertambah saat Android menyimpan lebih banyak. Disk tidak bisa diperkecil lagi. WSA berhenti sebentar dan berjalan lagi jika sebelumnya berjalan.
 15090=Perbesar
@@ -782,7 +792,11 @@
 17113=Driver Vulkan WSA bernilai {} (VulkanDriver), diatur oleh Pengaturan WSA atau build WSA lain, bukan WSA-Next. Dengan grafis Intel Arc, WSA tertutup karenanya sebelum Android mulai.
 17114=Mengosongkan ruang tak terpakai di disk Android: WSA berhenti sebentar.
 17115=Disk Android kini memakai {0}, berkurang {1}.
+17116=Windows kehilangan catatan tentang apa yang boleh digunakan WSA dan menolak menjalankannya (0x800701C4). WSA didaftarkan ulang, data Android Anda tetap ada.
+17117=WSA sudah didaftarkan ulang dan Windows dapat menjalankannya.
+17118=WSA menghentikan Android sekitar 10 menit setelah aplikasi terakhir ditutup, lalu Android baru menunggu di awal proses mulainya sehingga aplikasi terbuka lebih cepat. Sementara itu ia memakai sekitar 0,7 GB memori, dan WSA dimulai bersama Windows.
 18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
 18068=Disk data Android paling besar {}.
 18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.
 18070=Memeriksa {}
+18071=Windows menolak menjalankan WSA (0x800701C4): catatan tentang apa yang boleh digunakan WSA hilang. Hentikan WSA, mulai ulang Windows, lalu tekan Perbaiki. Data Android Anda tetap ada.

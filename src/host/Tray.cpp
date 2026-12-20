@@ -36,7 +36,7 @@ constexpr UINT kRefresh = WM_APP + 2;      // from the host: the state changed
 constexpr UINT kNotice = WM_APP + 3;       // from a bridge: a notification to show
 constexpr UINT kRegistration = WM_APP + 4; // from the registration helper: offer Google Play registration
 
-enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdAndroidFiles, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdKeepRunning, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdAndroidProxy, CmdLog, CmdHide, CmdExit };
+enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdAndroidFiles, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdKeepRunning, CmdRunReady, CmdRunNeeded, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdAndroidProxy, CmdLog, CmdHide, CmdExit };
 
 struct Notice {
     std::wstring title, text, open;
@@ -344,8 +344,20 @@ void Tray::ShowMenu() {
     item(CmdSu, IDS_MI_ELEVATION_SU, ElevationSuEnabled(), root);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     item(CmdStopWsa, IDS_MI_STOP_WSA, false, android);
-    item(CmdKeepRunning, IDS_MI_KEEP_RUNNING, KeepAndroidRunningEnabled());
-    item(CmdLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW, StopWithLastWindowEnabled());
+    // As in the window's Android menu: WSA's three modes and the stop with the last window.
+    if (const HMENU background = CreatePopupMenu()) {
+        for (const auto& [id, text] : {std::pair<UINT, UINT>{CmdKeepRunning, IDS_MI_KEEP_RUNNING}, {CmdRunReady, IDS_MI_RUN_READY}, {CmdRunNeeded, IDS_MI_RUN_NEEDED}})
+            AppendMenuW(background, MF_STRING, id, Text::Get(text).c_str());
+        const Install::SubsystemResources mode = Install::WsaSubsystemResources();
+        CheckMenuRadioItem(background, CmdKeepRunning, CmdRunNeeded,
+                           mode == Install::SubsystemResources::Continuous         ? CmdKeepRunning
+                           : mode == Install::SubsystemResources::PartiallyRunning ? CmdRunReady
+                                                                                   : CmdRunNeeded,
+                           MF_BYCOMMAND);
+        AppendMenuW(background, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(background, MF_STRING | (StopWithLastWindowEnabled() ? MF_CHECKED : 0), CmdLastWindow, Text::Get(IDS_MI_STOP_WITH_LAST_WINDOW).c_str());
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(background), Text::Get(IDS_MI_GROUP_BACKGROUND).c_str());
+    }
     if (AndroidDriveSupported()) item(CmdAndroidDrive, IDS_MI_ANDROID_DRIVE, AndroidDriveEnabled());
     item(CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES, WindowsDrivesEnabled());
     item(CmdAndroidProxy, IDS_MI_ANDROID_PROXY, AndroidProxyEnabled());
@@ -392,7 +404,9 @@ void Tray::Command(UINT id) {
         // Up to half a minute: off the window's thread. The VM's end comes back as a change notice.
         std::thread([] { (void)Install::Stop(); }).detach();
         break;
-    case CmdKeepRunning: (void)SetKeepAndroidRunning(!KeepAndroidRunningEnabled()); break;
+    case CmdKeepRunning: (void)SetRunningMode(Install::SubsystemResources::Continuous); break;
+    case CmdRunReady: (void)SetRunningMode(Install::SubsystemResources::PartiallyRunning); break;
+    case CmdRunNeeded: (void)SetRunningMode(Install::SubsystemResources::AsNeeded); break;
     case CmdLastWindow: (void)SetStopWithLastWindow(!StopWithLastWindowEnabled()); break;
     case CmdAndroidDrive: (void)SetAndroidDrive(!AndroidDriveEnabled()); break;
     case CmdWindowsDrives: (void)SetWindowsDrives(!WindowsDrivesEnabled()); break;

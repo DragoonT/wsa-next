@@ -28,6 +28,7 @@
 #include <optional>
 #include <regex>
 #include <sstream>
+#include <thread>
 #include <vector>
 
 #pragma comment(lib, "windowsapp.lib")
@@ -213,10 +214,77 @@ Result<> Register(const fs::path& folder, const LogFn& log) {
                  Text::Get(IDS_CTX_REGISTER));
 }
 
+namespace {
+
+// When its package is removed, WSA deletes the Start menu shortcuts, "Installed apps" entries,
+// associations and icons of the Android apps, but keeps the marker that says it has created them
+// ("pl-PL;" - the languages they were created for). With the Android data kept, the next
+// registration would start without any of them. Without the marker WSA creates them again on its
+// first start.
+void ForgetPopulatedApps() {
+    const fs::path data = PackageDataFolder();
+    std::error_code ec;
+    if (!data.empty()) fs::remove(data / L"LocalState" / L"language_list_for_populated_apps", ec);
+}
+
+}  // namespace
+
 Result<> Unregister(const PackageInfo& package, bool keepData) {
     PackageManager manager;
-    return Await(manager.RemovePackageAsync(package.fullName, keepData ? RemovalOptions::PreserveApplicationData : RemovalOptions::None),
-                 Text::Get(IDS_CTX_UNREGISTER));
+    auto removed = Await(manager.RemovePackageAsync(package.fullName, keepData ? RemovalOptions::PreserveApplicationData : RemovalOptions::None),
+                         Text::Get(IDS_CTX_UNREGISTER));
+    if (removed && keepData) ForgetPopulatedApps();
+    return removed;
+}
+
+bool CapabilitiesLost(const PackageInfo& package) {
+    RegKey records, own;
+    // No such place in this Windows, or no right to read it: nothing can be said about the package.
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\SecurityManager\\CapAuthz\\ApplicationsEx", 0,
+                      KEY_READ | KEY_WOW64_64KEY, records.put()) != ERROR_SUCCESS)
+        return false;
+    return RegOpenKeyExW(records.get(), package.fullName.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, own.put()) == ERROR_FILE_NOT_FOUND;
+}
+
+namespace {
+
+Result<> RestoreCapabilitiesNow(const LogFn& log) {
+    const auto package = FindWsa();
+    if (!package || !CapabilitiesLost(*package)) return {};
+    auto failed = [](const std::wstring& why = {}) {
+        return Fail(why.empty() ? Text::Get(IDS_CAPS_FAILED) : std::format(L"{} ({})", Text::Get(IDS_CAPS_FAILED), why));
+    };
+    // The Store's package is not ours to register, and a running VM holds the package's files.
+    if (!package->developmentMode || package->location.empty() || Guest::FindWsaVm()) return failed();
+    log(Text::Get(IDS_LOG_CAPS_LOST));
+    auto back = [&] {
+        const auto now = FindWsa();
+        return now && !CapabilitiesLost(*now);
+    };
+    if (auto again = Register(package->location, log); !again || !back()) {
+        if (auto r = Unregister(*package, true); !r) return failed(r.error());
+        if (auto r = Register(package->location, log); !r) return failed(r.error());
+        if (!back()) return failed();
+    }
+    log(Text::Get(IDS_LOG_CAPS_BACK));
+    return {};
+}
+
+}  // namespace
+
+Result<> RestoreCapabilities(const LogFn& log) {
+    // The package manager's operations are waited for, which a single-threaded apartment must not do.
+    Result<> result;
+    std::thread([&] {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        try {
+            result = RestoreCapabilitiesNow(log ? log : LogFn([](std::wstring) {}));
+        } catch (const winrt::hresult_error& e) {
+            result = Fail(std::format(L"{} ({}, 0x{:08X})", Text::Get(IDS_CAPS_FAILED), std::wstring(e.message()), static_cast<unsigned>(e.code())));
+        }
+        if (SUCCEEDED(com)) CoUninitialize();
+    }).join();
+    return result;
 }
 
 std::vector<std::wstring> OtherDevelopmentPackages() {
@@ -514,7 +582,7 @@ Result<> SetVmMemory(std::uint64_t bytes) {
 namespace {
 // WsaClient's own record of "Subsystem resources", the one it goes by (D#117): the package's
 // LocalSettings value "VMLifeCycleMode", Int32: 0 Continuous, 1 As needed, 2 Partially running.
-// Missing, WsaClient takes its default (As needed, or Partially running on a PC with more memory).
+// Missing, WsaClient takes its default (DefaultLifeCycleMode).
 // Its idle check stops the VM 600 s after the last app window unless the mode is Continuous, and
 // when it starts it sets the two startup tasks below to match the mode.
 constexpr wchar_t kLifeCycleMode[] = L"VMLifeCycleMode";
@@ -545,6 +613,19 @@ std::optional<SubsystemResources> LifeCycleMode() {
     } catch (const winrt::hresult_error&) {
         return std::nullopt;
     }
+}
+
+// What WsaClient takes without a value of its own: the PC's (HKLM\Software\Microsoft\WSA
+// VMLifeCycleMode), else by the installed memory, rounded up to whole gigabytes.
+SubsystemResources DefaultLifeCycleMode() {
+    DWORD mode = 0;
+    DWORD size = sizeof mode;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\WSA", kLifeCycleMode, RRF_RT_DWORD, nullptr, &mode, &size) == ERROR_SUCCESS)
+        return mode == 0 ? SubsystemResources::Continuous : mode == 2 ? SubsystemResources::PartiallyRunning : SubsystemResources::AsNeeded;
+    MEMORYSTATUSEX memory{sizeof memory};
+    constexpr DWORDLONG kGb = 1ULL << 30;
+    const bool large = GlobalMemoryStatusEx(&memory) && (memory.ullTotalPhys + kGb - 1) / kGb >= 16;
+    return large ? SubsystemResources::PartiallyRunning : SubsystemResources::AsNeeded;
 }
 
 std::int32_t LifeCycleValue(SubsystemResources resources) {
@@ -582,21 +663,23 @@ Result<> SetStartupTasks(SubsystemResources resources) {
     return {};
 }
 
-// Back to WsaClient's default: the value removed and both tasks off, as on a new installation.
+// Back to WsaClient's default: the value removed, and the tasks as that default has them.
 Result<> ResetWsaSubsystemResources() {
     try {
         if (auto values = WsaLocalSettings(); values.HasKey(kLifeCycleMode)) values.Remove(kLifeCycleMode);
     } catch (const winrt::hresult_error& e) {
         return Fail(ErrorText(Text::Get(IDS_MI_KEEP_RUNNING), static_cast<unsigned long>(e.code())));
     }
-    return SetStartupTasks(SubsystemResources::AsNeeded);
+    return SetStartupTasks(DefaultLifeCycleMode());
 }
 }  // namespace
 
 SubsystemResources WsaSubsystemResources() {
-    // Missing: WsaClient's default, which is never Continuous.
-    return LifeCycleMode().value_or(SubsystemResources::AsNeeded);
+    const auto mode = LifeCycleMode();
+    return mode ? *mode : DefaultLifeCycleMode();
 }
+
+bool WsaSubsystemResourcesChosen() { return LifeCycleMode().has_value(); }
 
 Result<> SetWsaSubsystemResources(SubsystemResources resources) {
     // The value WsaClient goes by first, then the tasks it would set to match it at its next start.
@@ -714,30 +797,56 @@ bool VirtualizationOffInFirmware() {
 
 namespace {
 
-// An Android app through WsaClient's execution alias ("/launch wsa://<package>"), started in the
-// package folder; the shell's URI handler is the fallback. A code integrity policy that refuses
-// WsaClient.exe (Smart App Control: unsigned files without a reputation) is said as such: the
-// URI handler would only add "no application is associated" (1155) on top (#30).
-Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package) {
-    if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
-    if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));  // WsaClient would only spin
-    const std::wstring uri = L"wsa://" + package;
-    if (const fs::path client = WsaClientAlias(); !client.empty()) {
-        std::wstring command = std::format(L"\"{}\" /launch {}", client.wstring(), uri);
+// Why WsaClient did not start: Windows' error, and a text where there is more to say than that.
+struct Refusal {
+    DWORD error = ERROR_SUCCESS;
+    std::wstring text;
+};
+
+// Starts WsaClient through its execution alias, in the package folder when `folder` names it;
+// nullopt: it started. A code integrity policy that refuses WsaClient.exe (Smart App Control:
+// unsigned files without a reputation) is said as such (#30). When Windows refuses it for a lost
+// capability record (#246), the record is brought back first and WsaClient started then.
+std::optional<Refusal> StartClient(std::wstring_view arguments, const fs::path& folder, const LogFn& log) {
+    std::error_code ec;
+    const wchar_t* directory = !folder.empty() && fs::is_directory(folder, ec) ? folder.c_str() : nullptr;
+    auto start = [&]() -> DWORD {
+        const fs::path client = WsaClientAlias();
+        if (client.empty()) return ERROR_FILE_NOT_FOUND;
+        std::wstring command = std::format(L"\"{}\" {}", client.wstring(), arguments);
         STARTUPINFOW si{sizeof si};
         PROCESS_INFORMATION pi{};
-        std::error_code ec;
-        const wchar_t* directory = !folder.empty() && fs::is_directory(folder, ec) ? folder.c_str() : nullptr;
-        if (CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, directory, &si, &pi)) {
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-            return {};
-        }
-        if (GetLastError() == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION) return Fail(Text::Get(IDS_SAC_BLOCKED));
+        if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, directory, &si, &pi)) return GetLastError();
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return ERROR_SUCCESS;
+    };
+    DWORD error = start();
+    if (error == ERROR_SUCCESS) return std::nullopt;
+    if (error == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION) return Refusal{error, Text::Get(IDS_SAC_BLOCKED)};
+    if (const auto package = FindWsa(); package && CapabilitiesLost(*package)) {
+        if (auto r = RestoreCapabilities(log); !r) return Refusal{error, r.error()};
+        error = start();
+        if (error == ERROR_SUCCESS) return std::nullopt;
     }
+    return Refusal{error, {}};
+}
+
+// A link of WSA's, opened by WsaClient itself; the shell's URI handler is the fallback. Where the
+// reason is known, the handler would only add "no application is associated" (1155) on top.
+Result<> LaunchWsaUri(const fs::path& folder, std::wstring_view verb, const std::wstring& uri, const LogFn& log = {}) {
+    if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
+    if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));  // WsaClient would only spin
+    const auto refused = StartClient(std::format(L"{} {}", verb, uri), folder, log);
+    if (!refused) return {};
+    if (!refused->text.empty()) return Fail(refused->text);
     auto opened = OpenUri(uri);
     if (!opened && SmartAppControlOn()) return Fail(Text::Get(IDS_SAC_BLOCKED));
     return opened;
+}
+
+Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package, const LogFn& log = {}) {
+    return LaunchWsaUri(folder, L"/launch", L"wsa://" + package, log);
 }
 
 }  // namespace
@@ -757,7 +866,7 @@ bool SetLaunchButtonApp(const std::wstring& package) {
     return true;
 }
 
-Result<> LaunchAndroid() {
+Result<> LaunchAndroid(const LogFn& log) {
     // The installed release names its variant ("variant": "Google Play") in release.json.
     bool googlePlay = false;
     fs::path folder;
@@ -769,8 +878,8 @@ Result<> LaunchAndroid() {
         static const std::regex kVariant(R"re("variant"\s*:\s*"([^"]*)")re");
         googlePlay = std::regex_search(raw, variant, kVariant) && variant[1].str().find("Google") != std::string::npos;
     }
-    if (const std::wstring chosen = LaunchButtonApp(); !chosen.empty() && AndroidAppListed(chosen)) return LaunchAndroidApp(folder, chosen);
-    return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings");
+    if (const std::wstring chosen = LaunchButtonApp(); !chosen.empty() && AndroidAppListed(chosen)) return LaunchAndroidApp(folder, chosen, log);
+    return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings", log);
 }
 
 Result<> LaunchApp(const std::wstring& package) {
@@ -779,21 +888,21 @@ Result<> LaunchApp(const std::wstring& package) {
     return LaunchAndroidApp(folder, package);
 }
 
+Result<> OpenAppSettings(const std::wstring& package) {
+    if (!AndroidPackageName(package)) return Fail(Text::Get(IDS_UNKNOWN_ERROR));
+    const auto wsa = FindWsa();
+    if (!wsa) return Fail(Text::Get(IDS_APK_NO_WSA));
+    // Stock WSA Settings uses this link. WsaClient starts Android if needed and opens App info,
+    // including for packages without a launcher activity. No developer mode or adb is needed.
+    return LaunchWsaUri(wsa->location, L"/deeplink", L"wsa-client://app-settings?package=" + package);
+}
+
 Result<> StartAndroid() {
     if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
     if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));
-    const fs::path client = WsaClientAlias();
-    if (client.empty()) return Fail(Text::Get(IDS_APK_NO_WSA));
-    std::wstring command = std::format(L"\"{}\" /launch wsa://system", client.wstring());
-    STARTUPINFOW si{sizeof si};
-    PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        const DWORD error = GetLastError();
-        if (error == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION) return Fail(Text::Get(IDS_SAC_BLOCKED));
-        return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"wsa://system"), error));
-    }
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    if (WsaClientAlias().empty()) return Fail(Text::Get(IDS_APK_NO_WSA));
+    if (const auto refused = StartClient(L"/launch wsa://system", {}, {}))
+        return Fail(refused->text.empty() ? ErrorText(Text::Format(IDS_CTX_OPEN, L"wsa://system"), refused->error) : refused->text);
     return {};
 }
 
@@ -811,23 +920,17 @@ Result<> ShareWithAndroidApp(const std::wstring& package, const std::vector<fs::
     // WsaClient /share <package> <file>...: Android gets content://com.microsoft.windows.content.provider
     // URIs with read access in ACTION_SEND (ACTION_SEND_MULTIPLE for several), WSA's own file sharing;
     // WsaClient asks the app which file types it takes and tells the user about the ones it does not.
-    std::wstring command = std::format(L"\"{}\" /share {}", client.wstring(), package);
+    std::wstring arguments = L"/share " + package;
     for (const fs::path& file : files) {
         std::error_code ec;
         const fs::path full = fs::absolute(file, ec);
         if (ec || !fs::is_regular_file(full, ec)) return Fail(ErrorText(file.wstring(), ERROR_FILE_NOT_FOUND));
-        command += std::format(L" \"{}\"", full.wstring());  // file names hold no quotes
+        arguments += std::format(L" \"{}\"", full.wstring());  // file names hold no quotes
     }
-    if (command.size() >= 32767) return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"/share"), ERROR_FILENAME_EXCED_RANGE));
-    STARTUPINFOW si{sizeof si};
-    PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        const DWORD error = GetLastError();
-        if (error == ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION) return Fail(Text::Get(IDS_SAC_BLOCKED));
-        return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"/share"), error));
-    }
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    // The whole command line: the quoted alias, a space and the arguments.
+    if (client.native().size() + arguments.size() + 3 >= 32767) return Fail(ErrorText(Text::Format(IDS_CTX_OPEN, L"/share"), ERROR_FILENAME_EXCED_RANGE));
+    if (const auto refused = StartClient(arguments, {}, {}))
+        return Fail(refused->text.empty() ? ErrorText(Text::Format(IDS_CTX_OPEN, L"/share"), refused->error) : refused->text);
     return {};
 }
 

@@ -5,6 +5,10 @@
 // WSA's icons of them) opens at the mouse pointer, and the chosen app gets the files through
 // WsaClient /share (Install::ShareWithAndroidApp). With --package <package> they go to that app at
 // once, without the menu (scripts). Not elevated, no console.
+//
+// Text and links (D#120): share [--package <package>] --text <text>, or --clipboard for the text on the
+// Windows clipboard (the window's Android > Windows integration). WsaClient /share takes files only, so
+// the background host hands them to Android (Apk::ShareText), which sends them as its Share does.
 #pragma once
 
 namespace WN::Ui {

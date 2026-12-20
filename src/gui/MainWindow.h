@@ -126,6 +126,8 @@ private:
     void ToggleShareFolders();      // WSA's "Share user folders" (install/Package.h)
     void ToggleDeveloperMode();     // WSA's "Developer mode" (adb)
     void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
+    void SetRunningMode(Install::SubsystemResources mode, UINT said);  // WSA's "Subsystem resources"
+    void ShareClipboard();  // the clipboard's text to an Android app (gui/ShareMenu.h)
     void ToggleGraphics(bool vulkanForApps);  // OpenGL ES 3.1 / Vulkan for Android apps (experimental)
     void SetGraphics(bool vulkanForApps, bool enable);
     void WarnVulkanDriver();  // WSA's Vulkan driver set to one WSA-Next did not set (#239)
@@ -154,6 +156,8 @@ private:
     void EditCustomSource();
     void ChangeFolder();
     void Launch();
+    void RestoreRegistration();  // Windows refuses to start WSA (#246): registers it again, then Launch
+    void OnRegistrationRestored(bool ok, const std::wstring& error);
     void WatchLaunch();       // WSA ran without a window: wait for Android to show one
     void EndLaunchWatch();
     void OnLaunchSilent();    // no window came: offer to restart Android

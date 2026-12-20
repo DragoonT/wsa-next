@@ -1,3 +1,5 @@
 # The importer never writes detach: VHCI removes the device on stream shutdown.
 genfscon sysfs /devices/platform/vhci_hcd.0/attach u:object_r:sysfs_wsa_usb_attach:s0
 genfscon sysfs /devices/platform/vhci_hcd.0/status u:object_r:sysfs_wsa_usb_status:s0
+# Hyper-V's virtual battery, the PC's own (wsa_battery.te).
+genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/PNP0C0A:00/power_supply u:object_r:sysfs_wsa_battery:s0

@@ -40,6 +40,7 @@ constexpr std::uint32_t kClearMagic = 0x43415357;    // 'W','S','A','C'
 constexpr std::uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
 constexpr std::uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
 constexpr std::uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
+constexpr std::uint32_t kShareTextMagic = 0x54415357;  // 'W','S','A','T'
 constexpr std::uint32_t kInstallVersion = 1;
 constexpr char kReceived = 'R', kDone = 'O', kNotInstalled = 'N';
 // Client -> host on the pipe, first: what it wants. An installation may start Android; a query
@@ -389,8 +390,10 @@ std::optional<InstalledVersion> QueryInstalled(const std::wstring& package, bool
 namespace {
 
 // One request without files (a list, an uninstallation, clearing data): its answer's text.
-// `startAndroid` false: asked like a version query, only from an Android that runs now.
-Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, std::stop_token stop, bool startAndroid = true) {
+// `startAndroid` false: asked like a version query, only from an Android that runs now. `payload`
+// follows the package name, its size in the header's count.
+Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, std::stop_token stop, bool startAndroid = true,
+                             const std::string& payload = {}) {
     WSADATA wsa{};
     WSAStartup(MAKEWORD(2, 2), &wsa);
     struct WsaExit {
@@ -404,9 +407,10 @@ Result<std::wstring> Request(std::uint32_t magic, const std::wstring& package, s
     std::string head;
     PutU32(head, magic);
     PutU32(head, kInstallVersion);
-    PutU32(head, 0);
+    PutU32(head, static_cast<std::uint32_t>(payload.size()));
     PutU32(head, static_cast<std::uint32_t>(name.size()));
     head += name;
+    head += payload;
     if (!channel->Write(head.data(), head.size())) return Fail(Text::Get(stop.stop_requested() ? IDS_CANCELED : IDS_APK_LOST));
     return ReadAnswer(*channel, [](Stage, std::uint64_t, std::uint64_t) {}, 0);
 }
@@ -564,6 +568,18 @@ Result<std::wstring> UninstallApp(const std::wstring& package, std::stop_token s
 }
 
 Result<std::wstring> ClearAppData(const std::wstring& package, std::stop_token stop) { return Request(kClearMagic, package, stop); }
+
+Result<> ShareText(const std::wstring& package, const std::wstring& text, std::stop_token stop) {
+    const std::string payload = ToUtf8(text);
+    if (payload.empty()) return Fail(Text::Get(IDS_SHARE_NO_TEXT));
+    if (payload.size() > kMaxSharedText) return Fail(Text::Get(IDS_SHARE_TEXT_LONG));
+    if (const auto answer = Request(kShareTextMagic, package, stop, true, payload); !answer) {
+        if (answer.error() == L"Unsupported request") return Fail(Text::Get(IDS_SHARE_TEXT_OLD));  // an image from before it
+        if (answer.error() == L"no-activity") return Fail(Text::Format(IDS_SHARE_TEXT_REFUSED, package));
+        return Fail(answer.error());
+    }
+    return {};
+}
 
 Result<GoogleAnswer> RefreshGooglePlay(std::stop_token stop) {
     const auto text = Request(kRefreshGooglePlayMagic, {}, stop);

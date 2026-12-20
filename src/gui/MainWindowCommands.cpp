@@ -98,7 +98,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     case CmdVulkanApps: ToggleGraphics(true); break;
     case CmdApps: ToggleApps(); break;
     case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy:
-    case CmdAppForLaunch: case CmdAppsRefresh:
+    case CmdAppForLaunch: case CmdAppsRefresh: case CmdAppSettings:
         for (const auto& [command, action] : kAppActions)
             if (command == id) m_apps.Run(action);
         break;
@@ -128,12 +128,10 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
         else Log(Level::Success, Text::Get(on ? IDS_LOG_RETURN_MEMORY_ON : IDS_LOG_RETURN_MEMORY_OFF));
         break;
     }
-    case CmdKeepRunning: {
-        const bool on = !Host::KeepAndroidRunningEnabled();
-        if (auto r = Host::SetKeepAndroidRunning(on); !r) Log(Level::Error, r.error());
-        else Log(Level::Success, Text::Get(on ? IDS_LOG_KEEP_RUNNING_ON : IDS_LOG_KEEP_RUNNING_OFF));
-        break;
-    }
+    case CmdKeepRunning: SetRunningMode(Install::SubsystemResources::Continuous, IDS_LOG_KEEP_RUNNING_ON); break;
+    case CmdRunReady: SetRunningMode(Install::SubsystemResources::PartiallyRunning, IDS_LOG_RUN_READY); break;
+    case CmdRunNeeded: SetRunningMode(Install::SubsystemResources::AsNeeded, IDS_LOG_RUN_NEEDED); break;
+    case CmdShareClipboard: ShareClipboard(); break;
     case CmdKeymapper:
         if (auto r = Host::SetKeymapper(!Host::KeymapperEnabled()); !r) Log(Level::Error, r.error());
         break;
@@ -749,6 +747,21 @@ void MainWindow::SetVmMemory(std::uint64_t bytes) {
     }
 }
 
+void MainWindow::SetRunningMode(Install::SubsystemResources mode, UINT said) {
+    if (auto r = Host::SetRunningMode(mode); !r) {
+        Log(Level::Error, r.error());
+        return;
+    }
+    Log(Level::Success, Text::Get(said));
+}
+
+// A process of its own: its menu of apps waits for the user, and Android may have to start first.
+void MainWindow::ShareClipboard() {
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    ShellExecuteW(m_hwnd, L"open", exe, L"share --clipboard", nullptr, SW_SHOWNORMAL);
+}
+
 // OpenGL ES 3.1 (Install::Gles31) or Vulkan for Android apps (Install::VulkanForApps), both
 // experimental: read when Android starts, so a running Android restarts and opens again.
 void MainWindow::ToggleGraphics(bool vulkanForApps) {
@@ -1317,7 +1330,46 @@ std::set<HWND> AndroidWindowsNow() {
 
 }  // namespace
 
+void MainWindow::RestoreRegistration() {
+    BeginWork();
+    SetStatus(Level::Info, Text::Get(IDS_LOG_CAPS_LOST));
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd](std::stop_token) {
+        auto result = Install::RestoreCapabilities([hwnd](std::wstring text) {
+            PostOwned(hwnd, WM_APP_LOG, std::make_unique<LogMessage>(LogMessage{Level::Info, std::move(text)}));
+        });
+        auto done = std::make_unique<DoneMessage>();
+        done->registration = true;
+        done->ok = result.has_value();
+        if (!result) done->error = result.error();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnRegistrationRestored(bool ok, const std::wstring& error) {
+    m_busy = false;
+    m_failed = !ok;
+    m_finished = ok;
+    m_progress.permille = 1000;
+    StartAnimation();
+    SetTaskbar(ok ? TBPF_NOPROGRESS : TBPF_ERROR, 1000);
+    if (ok && m_system) m_system->capabilitiesLost = false;
+    UpdateControls();
+    InvalidateRect(m_hwnd, nullptr, FALSE);  // the package's row under "This PC"
+    if (ok) {
+        SetStatus(Level::Success, Text::Get(IDS_LOG_CAPS_BACK));  // the worker has logged it
+        Launch();
+        return;
+    }
+    Log(Level::Error, error);
+    SetStatus(Level::Error, error);
+}
+
 void MainWindow::Launch() {
+    if (const auto wsa = Install::FindWsa(); !m_busy && wsa && Install::CapabilitiesLost(*wsa)) {
+        RestoreRegistration();
+        return;
+    }
     Log(Level::Info, Text::Get(IDS_LOG_LAUNCH));
     // The app chosen for Launch (#150) that is gone meanwhile: said, and Android starts as before.
     if (const std::wstring chosen = Install::LaunchButtonApp(); !chosen.empty() && !Install::AndroidAppListed(chosen))

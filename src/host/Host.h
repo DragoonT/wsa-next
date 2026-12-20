@@ -27,6 +27,10 @@
 #include <string>
 #include <vector>
 
+namespace WN::Install {
+enum class SubsystemResources;
+}
+
 namespace WN::Host {
 
 inline constexpr wchar_t kAutostartTask[] = L"WSA-Next";
@@ -114,6 +118,8 @@ Result<> SetReturnMemory(bool enabled);
 // turning one on turns the other off.
 [[nodiscard]] bool KeepAndroidRunningEnabled();
 Result<> SetKeepAndroidRunning(bool enabled);
+// One of WSA's three modes (Install::SubsystemResources); Continuous is SetKeepAndroidRunning(true).
+Result<> SetRunningMode(Install::SubsystemResources mode);
 
 // The keymapper for games (setting "Keymapper", on by default; src/keymap/Session.h): applied to
 // the running host like Bluetooth. It does nothing for an app without a key map.

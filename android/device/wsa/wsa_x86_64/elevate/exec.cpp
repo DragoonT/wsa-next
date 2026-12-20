@@ -620,6 +620,42 @@ void WatchLock() {
   SendLock(&booted, 1);
 }
 
+// --- Text and links from Windows (protocol.h, kShareTextMagic) --------------------------------------
+
+// Starts an activity of the app; the activity manager's error, empty when it started.
+std::string StartActivity(const std::vector<std::string>& intent, const std::string& package) {
+  std::vector<std::string> args = {"/system/bin/cmd", "activity", "start", "--user", "0"};
+  args.insert(args.end(), intent.begin(), intent.end());
+  args.insert(args.end(), {"-p", package});
+  std::string output;
+  const int code = Run(args, output);
+  const size_t error = ("\n" + output).find("\nError");  // a line of its own: the intent's line may hold the word
+  if (code == 0 && error == std::string::npos) return {};
+  if (output.find("unable to resolve Intent") != std::string::npos) return kShareNoActivity;
+  return error == std::string::npos ? "The activity manager did not start the app" : Trimmed(output.substr(error));
+}
+
+bool WebLink(const std::string& text) {
+  const bool web = text.compare(0, 8, "https://") == 0 || text.compare(0, 7, "http://") == 0;
+  return web && std::none_of(text.begin(), text.end(), [](unsigned char c) { return c <= ' '; });
+}
+
+int AnswerShareText(const std::string& package, const std::string& text) {
+  // The boot counts as completed a moment before the user is unlocked, and until then Android finds
+  // no activity of nearly any app. SystemApp starts with the unlocked user, as the other apps do.
+  if (!android::base::WaitForProperty(kCeAvailable, "true", std::chrono::minutes(5))) {
+    Answer(kInstallFailed, "Android is still locked");
+    return 1;
+  }
+  WaitForSystemApp();
+  std::string error = StartActivity(
+      {"-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", text}, package);
+  if (error == kShareNoActivity && WebLink(text))
+    error = StartActivity({"-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", text}, package);
+  Answer(error.empty() ? kInstallDone : kInstallFailed, error);
+  return error.empty() ? 0 : 1;
+}
+
 // Clears a secret where the compiler cannot drop the stores (bionic has no explicit_bzero).
 void Wipe(std::string& text) {
   volatile char* p = text.data();
@@ -713,6 +749,7 @@ int InstallFromHost() {
   const bool query = header.magic == kQueryMagic, list = header.magic == kListMagic;
   const bool manage = header.magic == kUninstallMagic || header.magic == kClearMagic;
   const bool developer = header.magic == kDeveloperMagic;
+  const bool shareText = header.magic == kShareTextMagic && header.count > 0 && header.count <= kShareMaxText;
   if (header.magic == kRefreshGooglePlayMagic) {
     if (header.version != kInstallVersion || header.packageLength != 0 || header.count != 0) {
       Answer(kInstallInvalid, "Unsupported request");
@@ -745,7 +782,7 @@ int InstallFromHost() {
     }
     return AnswerDeveloper(header.count == 1);
   }
-  if (!query && !list && !manage && (header.magic != kInstallMagic || header.count == 0 || header.count > kInstallMaxFiles)) {
+  if (!query && !list && !manage && !shareText && (header.magic != kInstallMagic || header.count == 0 || header.count > kInstallMaxFiles)) {
     Answer(kInstallInvalid, "Unsupported request");
     return 1;
   }
@@ -759,12 +796,18 @@ int InstallFromHost() {
     return 1;
   }
   if (query) return AnswerQuery(package);
-  if (list || manage) {
+  std::string text(shareText ? header.count : 0, '\0');
+  if (shareText && (!ReadAll(0, text.data(), text.size()) || text.find('\0') != std::string::npos)) {
+    Answer(kInstallInvalid, "Invalid text");
+    return 1;
+  }
+  if (list || manage || shareText) {
     if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
       Answer(kInstallFailed, "Android did not finish starting");
       return 1;
     }
     if (list) return AnswerList();
+    if (shareText) return AnswerShareText(package, text);
     return AnswerManage(header.magic == kUninstallMagic ? "uninstall" : "clear", package);
   }
 

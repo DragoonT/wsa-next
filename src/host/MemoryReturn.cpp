@@ -52,15 +52,38 @@ bool LogAnswer(SOCKET socket) {
     return true;
 }
 
+// Windows is short of memory: less than an eighth of it is available.
+bool WindowsShortOfMemory() {
+    MEMORYSTATUSEX memory{sizeof memory};
+    return GlobalMemoryStatusEx(&memory) && memory.ullAvailPhys < memory.ullTotalPhys / 8;
+}
+
+// How long Android keeps its cache after one request made while its windows are on the screen.
+constexpr ULONGLONG kShortageRestMs = 5 * 60 * 1000;
+
 // The watch's state: WinEvent callbacks come on its thread, through its messages.
 struct Watch {
     std::set<HWND> shown;  // Android windows on the screen: shown and not minimized
     bool emptied = false;
+    HANDLE wanted = nullptr;     // set to ask Android for its memory
+    ULONGLONG lastShortage = 0;  // when it was last asked because Windows was short of memory
+
+    void Shortage() {
+        const ULONGLONG now = GetTickCount64();
+        if (lastShortage && now - lastShortage < kShortageRestMs) return;
+        lastShortage = now;
+        Bt::Log("memory: Windows is short of memory, Android is asked for what it does not use");
+        SetEvent(wanted);
+    }
 };
 thread_local Watch* t_watch = nullptr;
 
 void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, LONG child, DWORD, DWORD) {
     if (!t_watch || !window || object != OBJID_WINDOW || child != CHILDID_SELF) return;
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        if (!t_watch->shown.empty() && !AndroidWindow(window) && WindowsShortOfMemory()) t_watch->Shortage();
+        return;
+    }
     if (event == EVENT_OBJECT_SHOW || event == EVENT_SYSTEM_MINIMIZEEND) {
         // A window being restored may still count as minimized when this comes.
         if (AndroidWindow(window) && (event == EVENT_SYSTEM_MINIMIZEEND || !IsIconic(window))) t_watch->shown.insert(window);
@@ -113,11 +136,14 @@ void RunMemoryReturn(std::stop_token stop) {
     const DWORD thread = GetCurrentThreadId();
     std::stop_callback quit(stop, [thread] { PostThreadMessageW(thread, WM_QUIT, 0, 0); });
     Watch watch;
+    watch.wanted = wanted.get();
     t_watch = &watch;
     const HWINEVENTHOOK shown = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, OnWinEvent, 0, 0,
                                                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     const HWINEVENTHOOK minimized = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, OnWinEvent, 0, 0,
                                                     WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    const HWINEVENTHOOK foreground = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, OnWinEvent, 0, 0,
+                                                     WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     if (!shown || !minimized) Bt::Log("memory: cannot follow Android's windows (error {}): memory goes back only after a start", GetLastError());
     watch.shown = AndroidWindowsOnScreen();
     // Handles what is queued; false once the thread is asked to end.
@@ -128,8 +154,22 @@ void RunMemoryReturn(std::stop_token stop) {
         }
         return true;
     };
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        DispatchMessageW(&msg);
+    // Windows' own notice of low memory stays signaled as long as memory is low, so the end of the
+    // shortage is waited for before the next one.
+    const KernelHandle low(CreateMemoryResourceNotification(LowMemoryResourceNotification));
+    const KernelHandle high(CreateMemoryResourceNotification(HighMemoryResourceNotification));
+    bool isLow = false;
+    for (;;) {
+        const HANDLE notice = isLow ? high.get() : low.get();
+        const DWORD count = low && high ? 1 : 0;
+        const DWORD woken = MsgWaitForMultipleObjectsEx(count, &notice, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (woken == WAIT_FAILED) break;
+        if (count && woken == WAIT_OBJECT_0) {
+            isLow = !isLow;
+            if (isLow && !watch.shown.empty()) watch.Shortage();
+            continue;
+        }
+        if (!drain()) break;
         if (!watch.emptied) continue;
         watch.emptied = false;
         // The notices come after the fact: what is on screen decides (an app may have swapped one
@@ -140,6 +180,7 @@ void RunMemoryReturn(std::stop_token stop) {
     }
     if (shown) UnhookWinEvent(shown);
     if (minimized) UnhookWinEvent(minimized);
+    if (foreground) UnhookWinEvent(foreground);
     t_watch = nullptr;
     link = {};  // the stop ended Serve's connection; joins
 }

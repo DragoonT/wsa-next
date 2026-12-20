@@ -40,6 +40,23 @@ constexpr DWORD kSendTimeoutMs = 120'000;  // a guard: the network answers in se
 
 std::string Narrow(BSTR text) { return text ? ToUtf8(std::wstring_view(text, SysStringLen(text))) : std::string(); }
 
+// The first telephone number of a SAFEARRAY of strings: its digits, after "+" when it has one.
+std::string FirstNumber(SAFEARRAY* array) {
+    LONG low = 0, high = -1;
+    if (!array || FAILED(SafeArrayGetLBound(array, 1, &low)) || FAILED(SafeArrayGetUBound(array, 1, &high))) return {};
+    for (LONG i = low; i <= high; ++i) {
+        BSTR text = nullptr;
+        if (FAILED(SafeArrayGetElement(array, &i, &text))) continue;
+        const std::string stored = Narrow(text);
+        SysFreeString(text);
+        std::string number;
+        for (const char c : stored)
+            if ((c >= '0' && c <= '9') || (c == '+' && number.empty())) number += c;
+        if (number.find_first_of("0123456789") != std::string::npos) return number;
+    }
+    return {};
+}
+
 // 27.007 <AcT> from the modem's current data class.
 int AccessTechnology(ULONG dataClass) {
     if (dataClass & MBN_DATA_CLASS_5G_SA) return 11;
@@ -472,6 +489,9 @@ ModemState Modem::State() const {
         text = nullptr;
         if (SUCCEEDED(subscriber->get_SimIccID(&text))) s.iccid = Narrow(text);
         SysFreeString(text);
+        SAFEARRAY* numbers = nullptr;
+        if (SUCCEEDED(subscriber->get_TelephoneNumbers(&numbers))) s.number = FirstNumber(numbers);
+        SafeArrayDestroy(numbers);
     }
     if (m->registration) {
         MBN_REGISTER_STATE state = MBN_REGISTER_STATE_NONE;

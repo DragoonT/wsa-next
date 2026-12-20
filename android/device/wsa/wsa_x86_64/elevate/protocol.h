@@ -165,6 +165,16 @@ constexpr uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
 // starting: WSA applies its setting itself when it has), kInstallFailed with the message.
 constexpr uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
 
+// Text or a link handed to an app as Android's Share does it (WSA-Next.exe share --text): the same
+// header with this magic, `count` the text's size in bytes (UTF-8, without NUL), the package name,
+// then the text. It waits for the end of the boot as an installation does. The app gets
+// ACTION_SEND with EXTRA_TEXT; a web link that no activity of it takes that way is opened in it
+// (ACTION_VIEW). Answers: kInstallDone, kInstallFailed with kShareNoActivity when the app does
+// neither, or with the activity manager's message.
+constexpr uint32_t kShareTextMagic = 0x54415357;  // 'W','S','A','T'
+constexpr uint32_t kShareMaxText = 64 * 1024;
+constexpr char kShareNoActivity[] = "no-activity";
+
 // Android's start with a screen lock (#172). Until the user's PIN, password or pattern is entered
 // after a start, Android keeps the user locked and starts no app that is not direct-boot aware -
 // Microsoft's SystemApp among them, without which WSA shows no Android window at all. So the
