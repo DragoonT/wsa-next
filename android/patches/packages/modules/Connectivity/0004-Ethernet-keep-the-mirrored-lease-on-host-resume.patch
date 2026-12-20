@@ -1,0 +1,217 @@
+Ethernet: keep the mirrored lease across duplicate host configuration updates.
+
+Modern Standby can make WSA replay the same configuration while its DHCP device
+is still waking. Leave the existing lease alone. A separate PC host notification
+can retry an active mirrored DHCP client if it has no address yet. A real DNS
+change still replaces the old network as in 0003, so apps can reconnect.
+
+diff --git a/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java b/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java
+index cefc7f5..02dd720 100644
+--- a/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java
++++ b/service-t/src/com/android/server/ethernet/EthernetNetworkFactory.java
+@@ -226,6 +226,11 @@ public class EthernetNetworkFactory {
+         }
+     }
+ 
++    void onHostNetworkReady(@NonNull final String ifaceName) {
++        final NetworkInterfaceState iface = mTrackingInterfaces.get(ifaceName);
++        if (iface != null) iface.onHostNetworkReady();
++    }
++
+     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+     protected boolean removeInterface(String interfaceName) {
+         NetworkInterfaceState iface = mTrackingInterfaces.remove(interfaceName);
+@@ -477,6 +482,12 @@ public class EthernetNetworkFactory {
+                 );
+             }
+ 
++            // WSA can replay its current configuration when the PC resumes. Do not lose a
++            // working DHCP lease while the host's network device is still waking up.
++            if (isMirroredHostNetwork() && (ipConfig == null || mIpConfig.equals(ipConfig))
++                    && (capabilities == null || mCapabilities.equals(capabilities))) {
++                return;
++            }
+             if (null != ipConfig){
+                 mIpConfig = ipConfig;
+             }
+@@ -501,6 +512,17 @@ public class EthernetNetworkFactory {
+             maybeRestart();
+         }
+ 
++        void onHostNetworkReady() {
++            // Only kick a running client still waiting for its lease. Do not start a stopped
++            // interface or disturb a working network (or NAT). DHCP keeps its own retries if the
++            // host's device is not ready yet.
++            if (!mLinkUp || mIpClient == null || mNetworkAgent != null
++                    || mLinkProperties.hasIpv4Address()
++                    || !isMirroredHostNetwork()) return;
++            Log.i(TAG, "Host network came back: retrying DHCP on " + name);
++            maybeRestart();
++        }
++
+         /**
+          * The network a PC host mirrors into this interface (Ethernet and Wi-Fi transports, DHCP),
+          * see EthernetServiceImpl.hostIpConfiguration().
+diff --git a/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java b/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java
+index 10a3aa0..9beb66a 100644
+--- a/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java
++++ b/service-t/src/com/android/server/ethernet/EthernetServiceImpl.java
+@@ -33,6 +33,7 @@ import android.net.INetworkInterfaceOutcomeReceiver;
+ import android.net.ITetheredInterfaceCallback;
+ import android.net.IpConfiguration;
+ import android.net.IpConfiguration.IpAssignment;
++import android.net.IpConfiguration.ProxySettings;
+ import android.net.NetworkCapabilities;
+ import android.net.NetworkSpecifier;
+ import android.net.StaticIpConfiguration;
+@@ -298,10 +299,16 @@ public class EthernetServiceImpl extends IEthernetManager.Stub {
+             maybeValidateEthernetTransport(iface, nc);
+         }
+ 
+-        if (isHostDnsServers(request.getIpConfiguration(), nc)) {
+-            mTracker.updateHostDnsServers(iface,
+-                    request.getIpConfiguration().getStaticIpConfiguration().getDnsServers(),
+-                    new EthernetCallback(cb));
++        final IpConfiguration ipConfig = request.getIpConfiguration();
++        if (isHostDnsServers(ipConfig, nc)) {
++            final StaticIpConfiguration config = ipConfig.getStaticIpConfiguration();
++            if (ipConfig.getProxySettings() == ProxySettings.NONE && config.getGateway() == null
++                    && config.getDomains() == null && config.getDnsServers().isEmpty()) {
++                // The PC uses the empty carrier with explicit NONE for a network-ready hint.
++                mTracker.onHostNetworkReady(iface, new EthernetCallback(cb));
++            } else {
++                mTracker.updateHostDnsServers(iface, config.getDnsServers(), new EthernetCallback(cb));
++            }
+             return;
+         }
+ 
+diff --git a/service-t/src/com/android/server/ethernet/EthernetTracker.java b/service-t/src/com/android/server/ethernet/EthernetTracker.java
+index 96e64d8..180d240 100644
+--- a/service-t/src/com/android/server/ethernet/EthernetTracker.java
++++ b/service-t/src/com/android/server/ethernet/EthernetTracker.java
+@@ -393,6 +393,13 @@ public class EthernetTracker {
+         });
+     }
+ 
++    void onHostNetworkReady(@NonNull final String iface, @NonNull final EthernetCallback cb) {
++        mHandler.post(() -> {
++            mFactory.onHostNetworkReady(iface);
++            cb.onResult(iface);
++        });
++    }
++
+     /** Configure the administrative state of ethernet interface by toggling IFF_UP. */
+     public void setInterfaceEnabled(String iface, boolean enabled, EthernetCallback cb) {
+         mHandler.post(() -> setInterfaceAdministrativeState(iface, enabled, cb));
+diff --git a/tests/unit/java/com/android/server/ethernet/EthernetNetworkFactoryTest.java b/tests/unit/java/com/android/server/ethernet/EthernetNetworkFactoryTest.java
+index 70d4ad8..04a5261 100644
+--- a/tests/unit/java/com/android/server/ethernet/EthernetNetworkFactoryTest.java
++++ b/tests/unit/java/com/android/server/ethernet/EthernetNetworkFactoryTest.java
+@@ -37,6 +37,7 @@ import android.content.Context;
+ import android.content.res.Resources;
+ import android.net.ConnectivityManager;
+ import android.net.EthernetNetworkSpecifier;
++import android.net.InetAddresses;
+ import android.net.IpConfiguration;
+ import android.net.LinkAddress;
+ import android.net.LinkProperties;
+@@ -68,6 +69,7 @@ import org.mockito.ArgumentCaptor;
+ import org.mockito.Mock;
+ import org.mockito.MockitoAnnotations;
+ 
++import java.util.List;
+ import java.util.Objects;
+ 
+ @SmallTest
+@@ -232,6 +234,11 @@ public class EthernetNetworkFactoryTest {
+         final IpConfiguration ipConfig = createDefaultIpConfig();
+         mNetFactory.addInterface(iface, HW_ADDR, ipConfig,
+                 createInterfaceCapsBuilder(transportType).build());
++        requestProvisioning(iface, ipConfig);
++    }
++
++    private void requestProvisioning(@NonNull final String iface,
++            @NonNull final IpConfiguration ipConfig) {
+         assertTrue(mNetFactory.updateInterfaceLinkState(iface, true));
+ 
+         ArgumentCaptor<NetworkOfferCallback> captor = ArgumentCaptor.forClass(
+@@ -508,6 +515,79 @@ public class EthernetNetworkFactoryTest {
+         verifyRestart(ipConfiguration);
+     }
+ 
++    private NetworkCapabilities mirroredCapabilities() {
++        return createInterfaceCapsBuilder(NetworkCapabilities.TRANSPORT_ETHERNET)
++                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
++    }
++
++    private void createMirroredInterfaceUndergoingProvisioning(IpConfiguration config) {
++        // EthernetTracker adds a plain Ethernet interface first. The PC host then supplies the
++        // two transports without a specifier; a specifier is valid only for a single transport.
++        mNetFactory.addInterface(TEST_IFACE, HW_ADDR, config,
++                createInterfaceCapsBuilder(NetworkCapabilities.TRANSPORT_ETHERNET).build());
++        mNetFactory.updateInterface(TEST_IFACE, config, mirroredCapabilities());
++        requestProvisioning(TEST_IFACE, config);
++    }
++
++    @Test
++    public void testMirroredConfigReplayAndResumeKeepLease() throws Exception {
++        initEthernetNetworkFactory();
++        final IpConfiguration config = new IpConfiguration();
++        createMirroredInterfaceUndergoingProvisioning(config);
++        final var dns = List.of(InetAddresses.parseNumericAddress("192.0.2.53"));
++        mNetFactory.updateHostDnsServers(TEST_IFACE, dns);
++        triggerOnProvisioningSuccess();
++        clearInvocations(mNetworkAgent);
++        mNetFactory.updateInterface(TEST_IFACE, new IpConfiguration(), mirroredCapabilities());
++        mNetFactory.onHostNetworkReady(TEST_IFACE);
++        mNetFactory.updateHostDnsServers(TEST_IFACE, dns);
++        verifyNoStopOrStart();
++    }
++
++    @Test
++    public void testMirroredDnsChangeStillReplacesOldNetwork() throws Exception {
++        initEthernetNetworkFactory();
++        final IpConfiguration config = new IpConfiguration();
++        createMirroredInterfaceUndergoingProvisioning(config);
++        triggerOnProvisioningSuccess();
++        clearInvocations(mDeps);
++        final var dns = List.of(InetAddresses.parseNumericAddress("192.0.2.53"));
++        mNetFactory.updateHostDnsServers(TEST_IFACE, dns);
++        verifyRestart(config);
++        triggerOnProvisioningSuccess();
++        verify(mDeps).makeEthernetNetworkAgent(any(), any(), any(),
++                argThat(lp -> lp.getDnsServers().equals(dns)), any(), any(), any());
++    }
++
++    @Test
++    public void testHostNetworkReadyKicksOnlyPendingMirroredDhcp() throws Exception {
++        initEthernetNetworkFactory();
++        final IpConfiguration config = new IpConfiguration();
++        createMirroredInterfaceUndergoingProvisioning(config);
++        mNetFactory.onHostNetworkReady(TEST_IFACE);
++        verify(mIpClient).shutdown();
++        verify(mNetworkAgent, never()).unregister();
++        verifyStart(config);
++    }
++
++    @Test
++    public void testHostNetworkReadyDoesNotKickStaticNat() throws Exception {
++        initEthernetNetworkFactory();
++        createMirroredInterfaceUndergoingProvisioning(createStaticIpConfig());
++        mNetFactory.onHostNetworkReady(TEST_IFACE);
++        verifyNoStopOrStart();
++    }
++
++    @Test
++    public void testMirroredNetworkStillSwitchesToStatic() throws Exception {
++        initEthernetNetworkFactory();
++        createMirroredInterfaceUndergoingProvisioning(new IpConfiguration());
++        triggerOnProvisioningSuccess();
++        final IpConfiguration config = createStaticIpConfig();
++        mNetFactory.updateInterface(TEST_IFACE, config, mirroredCapabilities());
++        verifyRestart(config);
++    }
++
+     @Test
+     public void testUpdateInterfaceForNonExistingInterface() throws Exception {
+         initEthernetNetworkFactory();

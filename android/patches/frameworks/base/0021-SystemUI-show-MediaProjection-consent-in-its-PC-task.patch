@@ -1,0 +1,164 @@
+SystemUI: show the MediaProjection consent in its own PC task.
+
+A PC presents each Android task in a separate window. The status bar sub-panel
+has no task, leaving only the empty consent activity visible. Use a normal
+dialog attached to that activity on a PC. Keep the consent checks, obscured
+touch filter, overlay protection, screen-off dismissal and app selection.
+
+diff --git a/packages/SystemUI/src/com/android/systemui/mediaprojection/devicepolicy/ScreenCaptureDisabledDialogDelegate.kt b/packages/SystemUI/src/com/android/systemui/mediaprojection/devicepolicy/ScreenCaptureDisabledDialogDelegate.kt
+index d87b612..c9f4bfd 100644
+--- a/packages/SystemUI/src/com/android/systemui/mediaprojection/devicepolicy/ScreenCaptureDisabledDialogDelegate.kt
++++ b/packages/SystemUI/src/com/android/systemui/mediaprojection/devicepolicy/ScreenCaptureDisabledDialogDelegate.kt
+@@ -32,8 +32,9 @@ constructor(
+     @Main private val resources: Resources,
+ ) {
+ 
+-    fun createPlainDialog(): AlertDialog {
+-        return AlertDialog.Builder(context, R.style.Theme_SystemUI_Dialog).create().also {
++    @JvmOverloads
++    fun createPlainDialog(dialogContext: Context = context): AlertDialog {
++        return AlertDialog.Builder(dialogContext, R.style.Theme_SystemUI_Dialog).create().also {
+             initDialog(it)
+         }
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/mediaprojection/permission/MediaProjectionPermissionActivity.java b/packages/SystemUI/src/com/android/systemui/mediaprojection/permission/MediaProjectionPermissionActivity.java
+index d33ad8f..bc95dcc 100644
+--- a/packages/SystemUI/src/com/android/systemui/mediaprojection/permission/MediaProjectionPermissionActivity.java
++++ b/packages/SystemUI/src/com/android/systemui/mediaprojection/permission/MediaProjectionPermissionActivity.java
+@@ -24,6 +24,7 @@ import static android.media.projection.MediaProjectionManager.OVERRIDE_DISABLE_M
+ import static android.media.projection.ReviewGrantedConsentResult.RECORD_CANCEL;
+ import static android.media.projection.ReviewGrantedConsentResult.RECORD_CONTENT_DISPLAY;
+ import static android.os.UserHandle.USER_SYSTEM;
++import static android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+ import static android.view.WindowManager.LayoutParams.SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS;
+ 
+ import static com.android.systemui.mediaprojection.permission.ScreenShareOptionKt.ENTIRE_SCREEN;
+@@ -90,6 +91,7 @@ public class MediaProjectionPermissionActivity extends Activity {
+     private int mUid;
+ 
+     private AlertDialog mDialog;
++    private boolean mIsPc;
+ 
+     // Indicates if user must review already-granted consent that the MediaProjection app is
+     // attempting to re-use.
+@@ -142,6 +144,7 @@ public class MediaProjectionPermissionActivity extends Activity {
+         }
+ 
+         PackageManager packageManager = getPackageManager();
++        mIsPc = packageManager.hasSystemFeature(PackageManager.FEATURE_PC);
+         ApplicationInfo aInfo;
+         try {
+             aInfo = packageManager.getApplicationInfo(mPackageName, 0);
+@@ -186,7 +189,9 @@ public class MediaProjectionPermissionActivity extends Activity {
+         }
+ 
+         if (showScreenCaptureDisabledDialogIfNeeded()) {
+-            finishAsCancelled();
++            if (!mIsPc) {
++                finishAsCancelled();
++            }
+             return;
+         }
+ 
+@@ -195,9 +200,9 @@ public class MediaProjectionPermissionActivity extends Activity {
+                 MediaProjectionUtils.INSTANCE.packageHasCastingCapabilities(
+                         packageManager, mPackageName);
+ 
+-        // Using application context for the dialog, instead of the activity context, so we get
+-        // the correct screen width when in split screen.
+-        Context dialogContext = getApplicationContext();
++        // A PC presents each task in its own window, so the dialog needs the activity token.
++        // On other devices the application context gives the correct width in split screen.
++        Context dialogContext = mIsPc ? this : getApplicationContext();
+         BaseMediaProjectionPermissionDialogDelegate<AlertDialog> delegate =
+                 createPermissionDialogDelegate(appName, hasCastingCapabilities, dialogContext);
+         mDialog =
+@@ -219,7 +224,7 @@ public class MediaProjectionPermissionActivity extends Activity {
+         if (shouldDismissKeyguard && mKeyguardManager.isDeviceLocked()) {
+             requestDeviceUnlock();
+         } else {
+-            mDialog.show();
++            showDialog(mDialog);
+         }
+ 
+         if (savedInstanceState == null) {
+@@ -313,19 +318,22 @@ public class MediaProjectionPermissionActivity extends Activity {
+     protected void onDestroy() {
+         super.onDestroy();
+         if (mDialog != null) {
+-            mDialog.setOnDismissListener(null);
+             mDialog.setOnCancelListener(null);
+             mDialog.dismiss();
+         }
+     }
+ 
+     private void setUpDialog(AlertDialog dialog) {
+-        SystemUIDialog.registerDismissListener(dialog);
+-        SystemUIDialog.applyFlags(dialog, /* showWhenLocked= */ false);
+-        SystemUIDialog.setDialogSize(dialog);
++        if (mIsPc) {
++            // TYPE_STATUS_BAR_SUB_PANEL is outside the task and is not shown in the PC window.
++            // Keep the normal application window and size it in the activity's bounds.
++            dialog.getWindow().addFlags(FLAG_ALT_FOCUSABLE_IM);
++        } else {
++            SystemUIDialog.applyFlags(dialog, /* showWhenLocked= */ false);
++            SystemUIDialog.setDialogSize(dialog);
++        }
+ 
+         dialog.setOnCancelListener(this::onDialogDismissedOrCancelled);
+-        dialog.setOnDismissListener(this::onDialogDismissedOrCancelled);
+         dialog.create();
+         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+ 
+@@ -333,13 +341,29 @@ public class MediaProjectionPermissionActivity extends Activity {
+         w.addSystemFlags(SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS);
+     }
+ 
++    private void showDialog(AlertDialog dialog) {
++        // Keep the screen-off and system-dialog dismissal listener installed. Its callback also
++        // unregisters the broadcast receiver; do not replace it with an activity listener.
++        SystemUIDialog.registerDismissListener(dialog,
++                () -> onDialogDismissedOrCancelled(dialog));
++        dialog.show();
++    }
++
+     private boolean showScreenCaptureDisabledDialogIfNeeded() {
+         final UserHandle hostUserHandle = getHostUserHandle();
+         if (mScreenCaptureDevicePolicyResolver.get()
+                 .isScreenCaptureCompletelyDisabled(hostUserHandle)) {
+-            AlertDialog dialog = mScreenCaptureDisabledDialogDelegate.createPlainDialog();
++            final AlertDialog dialog = mIsPc
++                    ? mScreenCaptureDisabledDialogDelegate.createPlainDialog(this)
++                    : mScreenCaptureDisabledDialogDelegate.createPlainDialog();
++            if (mIsPc) {
++                // Keep the activity only to display the denial in its window. The request
++                // remains cancelled, even if the user later closes the window from the PC.
++                setResult(RESULT_CANCELED);
++                mDialog = dialog;
++            }
+             setUpDialog(dialog);
+-            dialog.show();
++            showDialog(dialog);
+             return true;
+         }
+ 
+@@ -366,7 +390,9 @@ public class MediaProjectionPermissionActivity extends Activity {
+ 
+                     @Override
+                     public void onDismissSucceeded() {
+-                        mDialog.show();
++                        if (!isFinishing() && !isDestroyed()) {
++                            showDialog(mDialog);
++                        }
+                     }
+                 });
+     }
+@@ -449,7 +475,7 @@ public class MediaProjectionPermissionActivity extends Activity {
+     }
+ 
+     private void onDialogDismissedOrCancelled(DialogInterface dialogInterface) {
+-        if (!isFinishing()) {
++        if (!isFinishing() && !isDestroyed() && !isChangingConfigurations()) {
+             finish();
+         }
+     }

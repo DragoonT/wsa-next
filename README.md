@@ -257,6 +257,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 |---|---|
 | Boot, SELinux enforcing, Linux 6.18.64.1 LTS kernel (`linux-msft-wsl-6.18.y` + ACK ports) | works; from Android 15.0.20261211.2 with kernel stack offset randomization, hardened slab freelists and unprivileged BPF off by default (PR #84) |
 | Android apps as Windows windows (open, move, resize, close) | works: Windows animates opening, closing and minimizing as for its own windows, and an app that starts through a launcher trampoline (the Play Store) opens as one window, where it was last |
+| Android screen sharing (MediaProjection) | the Android consent prompt opens in its own window, including when an app asks to share just one Android app (#253). It does not grant consent automatically or share the Windows desktop |
 | Launching apps from Windows (`wsa://package`), Start menu shortcuts after install | works |
 | APK install with Windows package verification | works |
 | Installing apps from Windows: a double click on an `.apk`, `.apks`, `.apkm` (split APKs) or `.xapk` file (with its OBB game data), without developer mode or adb | works from Android 15.0.20261130.10 and WSA-Next 0.1.5 (see [Android apps from Windows](#android-apps-from-windows)) |
@@ -775,8 +776,12 @@ With **Local network access** on in WSA Settings, eth0 looks like Windows' own n
 in WSA's network device, which hands every connection to Windows. That device keeps the address,
 gateway and DNS server of the network WSA started on, and answers ARP for the gateway only. So the
 host also sends the DNS servers Windows uses now, again whenever Windows' routes or network settings
-change, and Android takes them in place of the old ones: names keep working after Windows moved
-from Wi-Fi to a phone or a modem. The other computers of the local network are reached through the
+change, and Android takes them in place of the old ones: names keep working after Windows moves
+from Wi-Fi to a phone or a modem. A changed DNS list still replaces the old Android network
+so apps can reconnect and the new network is validated. After sleep, a repeat of the
+same configuration leaves eth0 alone. A Windows resume or network change can prompt Android to
+retry DHCP if it is still waiting for an address, even when the DNS servers are unchanged. This
+uses notifications, not a periodic check. The other computers of the local network are reached through the
 gateway (`packages/modules/Connectivity` 0003). Android's own address stays the one from WSA's start
 until WSA starts again, and broadcasts and multicast do not pass, so apps that search the network
 for devices may need the device's address typed in.

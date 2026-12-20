@@ -319,7 +319,9 @@ void RunSession(std::uintptr_t socket, std::stop_token) {
     const KernelHandle scanFailed(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     const KernelHandle scanRequested(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     const KernelHandle closed(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-    if (!changed || !scanned || !scanFailed || !scanRequested || !closed) return;
+    NameServerWatch nameServers;  // the network and settings events are set at the start too
+    if (!changed || !scanned || !scanFailed || !scanRequested || !closed ||
+        !nameServers.Network() || !nameServers.Settings() || !nameServers.Resume()) return;
     std::jthread reader([host, requested = scanRequested.get(), event = closed.get()] { ReadRequests(host, requested, event); });
 
     HANDLE wlan = nullptr;
@@ -331,12 +333,14 @@ void RunSession(std::uintptr_t socket, std::stop_token) {
                                        nullptr, nullptr);
     Connection last;
     bool sent = false;
-    NameServerWatch nameServers;  // its events are set at the start too
     std::vector<std::uint32_t> lastServers;
+    std::optional<HostRoute> lastRoute;
+    bool lastInternet = false, haveSnapshot = false;
     const HANDLE waits[] = {closed.get(),        changed.get(),         scanned.get(),          scanFailed.get(),
-                            scanRequested.get(), nameServers.Network(), nameServers.Settings()};
+                            scanRequested.get(), nameServers.Network(), nameServers.Settings(), nameServers.Resume()};
     for (bool ok = true; ok;) {
-        switch (WaitForMultipleObjects(static_cast<DWORD>(std::size(waits)), waits, FALSE, INFINITE)) {
+        const DWORD event = WaitForMultipleObjects(static_cast<DWORD>(std::size(waits)), waits, FALSE, INFINITE);
+        switch (event) {
         case WAIT_OBJECT_0 + 1: {
             const Connection now = CurrentConnection(wlan).value_or(WiredConnection());
             if (sent && !Changed(now, last)) break;
@@ -361,14 +365,27 @@ void RunSession(std::uintptr_t socket, std::stop_token) {
             }
             break;
         case WAIT_OBJECT_0 + 5:
-        case WAIT_OBJECT_0 + 6: {
+        case WAIT_OBJECT_0 + 6:
+        case WAIT_OBJECT_0 + 7: {
+            const bool resumed = event == WAIT_OBJECT_0 + 7 || WaitForSingleObject(nameServers.Resume(), 0) == WAIT_OBJECT_0;
             nameServers.Arm();  // before reading, so that a change while reading is not missed
-            std::vector<std::uint32_t> servers = NameServers();
-            // Without any (no network now) Android keeps the last ones; the next network brings its own.
-            if (servers.empty() || servers == lastServers) break;
-            Bt::Log("wifi: DNS servers for Android: {}", ServersText(servers));
-            ok = SendFrame(host, kNameServers, servers.data(), servers.size() * sizeof servers[0]);
-            lastServers = std::move(servers);
+            HostNetwork network = ReadHostNetwork();
+            if (!network.servers.empty() && network.servers != lastServers) {
+                Bt::Log("wifi: DNS servers for Android: {}", ServersText(network.servers));
+                ok = SendFrame(host, kNameServers, network.servers.data(), network.servers.size() * sizeof network.servers[0]);
+                lastServers = std::move(network.servers);
+            }
+            // A resume is a hint, not proof the virtual DHCP server is ready. A route or Internet
+            // coming back later can send another hint. DNS-only writes and duplicate notifications
+            // do not kick DHCP; neither does the first snapshot during normal guest boot.
+            if (ok && network.route &&
+                (resumed || (haveSnapshot && (network.route != lastRoute || (network.internet && !lastInternet))))) {
+                Bt::Log("wifi: host network {} (IPv4 route available)", resumed ? "checked after resume" : "changed");
+                ok = SendFrame(host, kNetworkReady, nullptr, 0);
+            }
+            lastRoute = network.route;
+            lastInternet = network.internet;
+            haveSnapshot = true;
             break;
         }
         default: ok = false; break;

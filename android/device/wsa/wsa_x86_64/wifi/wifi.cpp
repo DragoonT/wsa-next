@@ -9,7 +9,8 @@
 //    kScanRequest has the host scan and is answered when the scan ends (kScan or kScanFailed, no
 //    payload). Requests that arrive while a scan runs wait for the same one;
 //  * the DNS servers Windows uses now, published in sys.wsa.wifi.dns for system_server, which gives
-//    them to eth0 while WSA mirrors Windows' network (packages/modules/Connectivity patch 0003).
+//    them to eth0 while WSA mirrors Windows' network (Connectivity patch 0003);
+//  * a separate host network event, even when the DNS addresses did not change.
 // Everything waits in one poll: nothing polls on a timer.
 
 #define LOG_TAG "wsa-wifi"
@@ -25,6 +26,7 @@
 
 #include <linux/vm_sockets.h>
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -39,6 +41,7 @@ constexpr char kBridgeProperty[] = "sys.wsa.wifi.bridge";
 constexpr char kSsidProperty[] = "sys.wsa.wifi.ssid";
 constexpr char kInfoProperty[] = "sys.wsa.wifi.info";
 constexpr char kDnsProperty[] = "sys.wsa.wifi.dns";
+constexpr char kNetworkReadyProperty[] = "sys.wsa.wifi.network_ready";
 constexpr char kSocketName[] = "wsa_wifi";
 
 bool RecvAll(int fd, void* data, size_t size) {
@@ -212,6 +215,15 @@ class Bridge {
         return true;
       case kNameServers:
         if (!PublishNameServers(payload)) ALOGW("Bad DNS servers from the host, ignored");
+        return true;
+      case kNetworkReady:
+        if (payload.empty()) {
+          // A new value even when the route and DNS are unchanged, including across bridge restarts.
+          SetProperty(kNetworkReadyProperty,
+                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        } else {
+          ALOGW("Bad network notification from the host, ignored");
+        }
         return true;
       default:
         return true;  // a newer host's frame

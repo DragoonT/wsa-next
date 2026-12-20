@@ -5,7 +5,8 @@
 // after each scan (kScan: Bss records, each followed by its information elements) or kScanFailed.
 // Android asks for a scan with kScanRequest (no payload). The host also sends the DNS servers Windows
 // uses now (kNameServers: 1 to kMaxNameServers IPv4 addresses in network byte order) whenever they
-// change; a wsa-wifi that does not know a type reads past it. Kept in step with
+// change. kNetworkReady (no payload) hints that a usable host route appeared or Windows resumed.
+// A wsa-wifi that does not know a type reads past it. Kept in step with
 // android/device/wsa/wsa_x86_64/wifi/protocol.h.
 #pragma once
 #include <cstdint>
@@ -20,7 +21,7 @@ inline constexpr std::uint32_t kMaxIeLength = 4096;
 inline constexpr std::uint32_t kMaxPayload = 1u << 20;
 inline constexpr std::uint32_t kMaxNameServers = 3;
 
-enum Type : std::uint16_t { kConnection = 1, kScan = 2, kScanRequest = 3, kScanFailed = 4, kNameServers = 5 };
+enum Type : std::uint16_t { kConnection = 1, kScan = 2, kScanRequest = 3, kScanFailed = 4, kNameServers = 5, kNetworkReady = 6 };
 
 struct Header {
     std::uint32_t magic = kMagic;

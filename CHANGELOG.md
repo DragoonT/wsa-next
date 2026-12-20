@@ -9,6 +9,12 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.4 (2026-12-20)
+
+With Android `15.0.20261220.2`.
+
+- **Network recovery after sleep** - the Wi-Fi bridge watches resume and Windows network changes, and can tell Android that a route is available even when the DNS servers are the same. Uses notifications only. Needs Android `15.0.20261220.2`.
+
 ### 0.5.3 (2026-12-20)
 
 With Android `15.0.20261220`.
@@ -244,6 +250,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261220.2 (2026-12-20)
+
+With WSA-Next `0.5.4`. Needs WSA-Next `0.4.1` or newer; network recovery after sleep needs WSA-Next `0.5.4`. The ARM64 preview has the same changes under the same number.
+
+- **Keep the mirrored network up** - with **Local network access** on, Android keeps its lease when WSA repeats an unchanged configuration after sleep. A hint from the Windows host retries DHCP only while Android is still waiting for an address. A real DNS change still replaces the old network so apps can reconnect.
+- **Screen sharing consent is visible** - #253. The MediaProjection prompt now opens inside its Android task's window instead of leaving an empty System UI window. Android still asks for consent and applies its screen-capture policy.
 
 ### 15.0.20261220 (2026-12-20)
 
