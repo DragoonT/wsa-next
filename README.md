@@ -336,7 +336,7 @@ flowchart LR
     classDef done fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
 
     M(["manifest.json<br/>+ signed manifest.cat"]):::step --> V{"Signed by<br/>the publisher?"}:::check
-    V -->|"yes"| P(["Plan<br/>only what changed"]):::step
+    V -->|"yes"| P(["Plan<br/>Google Play or NoGApps<br/>only what changed"]):::step
     V -->|"no · built from sources"| W(["Warning"]):::step --> P
     V -->|"no · official exe"| X(["Refused"]):::stop
     P --> D(["Download<br/>WinHTTP · resume · SHA-256"]):::step
@@ -418,7 +418,6 @@ WSA-Next.exe uninstall-apk <package> --yes
                                      remove such an app; clear-data <package> --yes clears its data
 WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next start
 WSA-Next.exe return-memory [on|off]  Android gives unused memory back to Windows (on by default)
-WSA-Next.exe developer-mode [on|off|settings]
 WSA-Next.exe keymapper [on|off]      native /dev/uinput keymapper and live editor Ctrl+Shift+K
 WSA-Next.exe native-mouse [on|off]   Android's own mouse for games that capture the cursor (#140)
 WSA-Next.exe screenshot              PNG of the Android app in front at Android's own resolution
@@ -429,8 +428,8 @@ WSA-Next.exe apps-in-windows [on|off]
                                      show or hide Android apps in the Start menu and Windows Settings
 WSA-Next.exe apps-folder [<name>|off]
                                      keep the Start menu entries of Android apps in one Start menu folder
-WSA-Next.exe gles31 [on|off]           OpenGL ES 3.1 for Android apps (experimental), from Android's next start
-WSA-Next.exe vulkan-apps [on|off]      Vulkan for Android apps (experimental), from Android's next start
+WSA-Next.exe gles31 [on|off]         OpenGL ES 3.1 for Android apps (experimental), from Android's next start
+WSA-Next.exe vulkan-apps [on|off]    Vulkan for Android apps (experimental), from Android's next start
 WSA-Next.exe developer-mode [on|off|settings]
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
@@ -1296,7 +1295,9 @@ an update only adds what changed). The vendor image as the WSA tools unpack it c
 `init.windows_x86_64.rc.backup` next to the patched `init.windows_x86_64.rc`, and init parsed it
 as a second script (Microsoft's early-init and fs actions ran twice); the script removes it with
 `debugfs` and keeps the cleaned image per input digest, so the vendor disk of a release changes
-only when Microsoft's does. The publisher then adds WSA-Next Setup to the release: the signed
+only when Microsoft's does. With `--nogapps-webview` it also makes the NoGApps `system_ext` and
+`product` with `make-nogapps.py` and lists them under `noGapps` in the same manifest; they are made
+again only when the Google Play disks, the WebView or the script change. The publisher then adds WSA-Next Setup to the release: the signed
 `WSA-Next.msi` next to the manifest and an `app` entry in it (`version`, `url`, `size`,
 `sha256`, and optionally `minimum`, the oldest `WSA-Next.exe` that may install the release),
 which versions that do not know it read past. Then the manifest is signed (a catalog made with
@@ -1322,7 +1323,7 @@ flowchart LR
         CLIENT(["WsaClient · WsaService<br/>Microsoft, unchanged"]):::ms
     end
     subgraph VM["Hyper-V VM · Linux 6.18.64.1 LTS (WSA-Next)"]
-        SYS(["system · system_ext · product<br/>Android 15 · WSA-Next"]):::droid
+        SYS(["system · system_ext · product<br/>Android 15 · WSA-Next<br/>Google Play or NoGApps"]):::droid
         HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · RIL · wsa-mms · wsa-elevated<br/>wsa-smbd · wsa-folders · wsa-touch · wsa-wifi · wsa-proxy"]):::droid
         VEN(["vendor · Android 13 HALs<br/>Microsoft WSA 2407"]):::ms
         KSU(["kernelsu.ko · optional<br/>KernelSU-Next, loaded only in its mode"]):::hw
@@ -1336,8 +1337,8 @@ flowchart LR
 ```
 
 The background host connects to Android over Hyper-V sockets (vsock in the guest); each HAL or
-daemon listens on its own port, and the host connects as soon as WSA's VM is up. Fourteen bridges,
-plus the adb relay for developer mode:
+daemon listens on its own port, and the host connects as soon as WSA's VM is up. Seventeen bridges
+on nineteen ports, plus the adb relay for developer mode:
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "basis"}} }%%
@@ -1363,6 +1364,9 @@ flowchart LR
     HOST -->|"WSPX · WSPD"| PRX(["wsa-proxy<br/>Android follows the Windows proxy"]):::droid
     HOST -->|"WSNF · NCI 2.0"| NFC(["NFC HAL<br/>reader = the PC's contactless reader"]):::droid
     HOST -->|"WSUB · USB/IP"| USB(["wsa-usb · kernel VHCI<br/>one USB device from Windows"]):::droid
+    HOST -->|"WSID · at every start"| SER(["wsa-elevated<br/>this installation's own serial number"]):::droid
+    HOST -->|"WSLK · PIN, password or pattern"| LCK(["wsa-elevated<br/>Android's start with a screen lock"]):::droid
+    HOST -->|"WSMR · drop cache, compact"| MEM(["wsa-elevated<br/>unused memory back to Windows"]):::droid
     HOST -->|"vsock 5555 · adb from 127.0.0.1:58526"| ADB(["adbd<br/>while developer mode is on"]):::droid
 ```
 
@@ -1473,7 +1477,10 @@ android/                      everything that builds the Android images
                               build-kernel.sh, which builds it with KernelSU-Next's module
                               and the two USB/IP import modules
                               (kernelsu/: the KernelSU-Next release and our patches to it)
-    package-release.sh        compress release components with zstd and generate manifest.json
+    package-release.sh        compress release components with zstd and generate manifest.json;
+                              with --nogapps-webview also the NoGApps disks, listed under noGapps
+    make-nogapps.py           NoGApps system_ext and product from the Google Play ones: Google's
+                              apps and settings out, AOSP's WebView in, free blocks discarded
     dexmodel.py / dexcompat.py  DEX reader and Android 13 -> 15 API compatibility scanner
     split_ms_classes.py       split host-integration classes into reusable / to-port sets
   reports/                    scanner output (generated locally, not committed)
