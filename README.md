@@ -123,20 +123,19 @@ Developer mode** in the WSA settings; `adb` is in Google's SDK Platform-Tools):
 `adb root`, then
 `adb shell "grep -o 'android_id\">[0-9]*' /data/data/com.google.android.gms/shared_prefs/Checkin.xml"`.
 
-**Rather have Android without Google?** From 0.5.5 every release also comes as **NoGApps**: the
-same Android without Google's apps and services, so no Play services, Play Store, Chrome or Google
-WebView, and AOSP's own WebView in their place. Links open in the Windows browser as before, and the
-TalkBack screen reader that Microsoft built into WSA stays. 64-bit ARM apps still run on x64 through
-`ndk_translation`.
-Choose **Source › NoGApps (no Google apps)** in the window and press **Update**, or run
-`WSA-Next.exe install --nogapps --yes`. **Source › Google Play** or `--google-play` goes back. Only
-the `system_ext` and `product` disks differ, so a switch downloads just those two. Android keeps
-its data across a switch and WSA-Next asks first, because Google apps the Play Store had updated
-stay in the data as ordinary apps and may not work without Play services. For a clean Android
-without Google, uninstall WSA-Next without keeping Android data first, then install NoGApps.
-WSA-Next never puts Google Play in place of NoGApps by itself: when a source has no NoGApps, it
-says so and waits until you choose Google Play. Without Google there is no Google sign-in and
-nothing to register, and apps that need Play services do not run.
+**Rather have Android without Google?** From 0.5.5 every release also comes as **NoGApps**: the same
+Android without Google's apps and services, so no Play services, Play Store, Chrome or Google
+WebView, and AOSP's own WebView in their place. Links open in the Windows browser, as in Microsoft's
+WSA, and the TalkBack screen reader Microsoft built into WSA stays. 64-bit ARM apps still run on x64
+through `ndk_translation`. Choose **Source › NoGApps (no Google apps)** in the window and press
+**Update**, or run `WSA-Next.exe install --nogapps --yes`. **Source › Google Play** or
+`--google-play` goes back. Only the `system_ext` and `product` disks differ, so a switch downloads
+just those two. Android keeps its data across a switch and WSA-Next asks first, because Google apps
+the Play Store had updated stay in the data as ordinary apps and may not work without Play services.
+For a clean Android without Google, uninstall WSA-Next without keeping Android data first, then
+install NoGApps. WSA-Next never puts Google Play in place of NoGApps by itself: when a source has no
+NoGApps, it says so and waits until you choose Google Play. Without Google there is no Google
+sign-in and nothing to register, and apps that need Play services do not run.
 
 **2. Check Windows Hello** (fingerprint, face or PIN - used for Android's fingerprint sensor and
 for root). In a terminal:
