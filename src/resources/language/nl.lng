@@ -269,6 +269,8 @@
 16036=Deze bron biedt {0}, ouder dan de geïnstalleerde {1}. WSA-Next gaat alleen op verzoek terug naar een oudere release: Terugzetten in het venster, of install --older.
 16038=Release {0} is gebouwd voor {1}, deze WSA-Next voor {2}: kies de release voor deze pc.
 16039=Android is niet gestart: Slim app-beheer heeft WsaClient.exe van WSA geblokkeerd. Zolang het aan staat, start Windows alleen ondertekende of bekende programma's (Logboeken: Microsoft-Windows-CodeIntegrity/Operational, gebeurtenis 3077).
+16040=Release {0} heeft geen NoGApps, de variant die hier gekozen is. WSA-Next zet niet uit zichzelf Google Play in de plaats: kies Google Play (menu Bron, of install --google-play) om deze release te installeren.
+16041=De geïnstalleerde Android is de variant NoGApps: er is geen Google Play om te registreren of te vernieuwen.
 
 # Log
 17000={} {} gestart.
@@ -487,6 +489,8 @@
 19228={} is niet meer geïnstalleerd: de knop Starten start Android zoals vroeger.
 19229=WSA-Next draait met de rechten van een standaardgebruiker van Windows: Android en alles wat WSA-Next ervoor doet werkt zoals gewoonlijk. Installeren, bijwerken, verwijderen, back-ups, Android-gegevens verplaatsen en Magisk of KernelSU-Next inschakelen vereisen een beheerder (in een opdrachtprompt als beheerder werkt WSA-Next.exe install --yes Android ook voor deze gebruiker bij).
 19230=Instellingen voor {} worden geopend.
+19231=Windows heeft geen rechtenrecord (CapAuthz) voor WSA {0} en weigert het daarom te starten (0x800701C4).
+19232=Windows-logboek: {0}
 11047=Back-up maken…
 11048=Terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
@@ -783,10 +787,16 @@
 11109=WSA gereedhouden, zodat apps sneller openen
 11110=WSA alleen starten als een app het nodig heeft
 11111=Tekst of link van het klembord naar een Android-app sturen…
+11112=Google Play
+11113=NoGApps (zonder Google-apps)
 15088=Android-gegevensschijf vergroten
 15089=De Android-gegevensschijf groeit van {0} naar {1}. Android neemt de nieuwe ruimte in gebruik bij het starten.\n\nHet bestand van de schijf in Windows is zo groot als wat Android erin bewaart (nu {2}) en groeit pas als Android meer opslaat. De schijf kan daarna niet meer kleiner worden. WSA stopt even en start opnieuw als het actief was.
 15090=Vergroten
 15091=De nu geïnstalleerde Android gebruikt een grotere schijf nog niet: het houdt zijn grootte tot je het bijwerkt naar een nieuwere WSA-Next-release.
+15092=Android omzetten naar {0}?
+15093=Android houdt zijn gegevens. De Google-apps verdwijnen uit het systeem, maar de apps die de Play Store heeft bijgewerkt blijven als gewone apps in de gegevens staan en werken misschien niet zonder Google Play-services. Wil je een Android zonder iets van Google, verwijder WSA-Next dan eerst zonder de Android-gegevens te behouden.
+15094=Android houdt zijn gegevens en de Google-apps starten er voor het eerst op. Doet Google Play daarna vreemd, verwijder WSA-Next dan zonder de Android-gegevens te behouden en installeer het opnieuw.
+15095=Omzetten
 17111=Android-gegevensschijf vergroten: WSA stopt even.
 17112=De Android-gegevensschijf is nu {}; Android neemt de nieuwe ruimte in gebruik bij het starten.
 17113=Het Vulkan-stuurprogramma van WSA staat op {} (VulkanDriver), ingesteld door de WSA-instellingen of een andere WSA-build, niet door WSA-Next. Met Intel Arc-graphics sluit WSA daarmee af voordat Android start.

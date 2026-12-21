@@ -138,6 +138,8 @@
 #define IDS_MI_RUN_READY                 11109
 #define IDS_MI_RUN_NEEDED                11110
 #define IDS_MI_SHARE_CLIPBOARD           11111
+#define IDS_MI_VARIANT_GAPPS             11112
+#define IDS_MI_VARIANT_NOGAPPS           11113
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -362,6 +364,10 @@
 #define IDS_DATA_SIZE_TEXT               15089
 #define IDS_DATA_SIZE_OK                 15090
 #define IDS_DATA_SIZE_OLD_ANDROID        15091
+#define IDS_VARIANT_SWITCH_HEADING       15092
+#define IDS_VARIANT_TO_NOGAPPS           15093
+#define IDS_VARIANT_TO_GAPPS             15094
+#define IDS_VARIANT_SWITCH_OK            15095
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -396,6 +402,8 @@
 // 16037 is the Windows 10 build's own string (WSA-Next_W10)
 #define IDS_MANIFEST_OTHER_ARCH          16038
 #define IDS_SAC_BLOCKED                  16039
+#define IDS_NOGAPPS_UNAVAILABLE          16040
+#define IDS_NOGAPPS_NO_GOOGLE_PLAY       16041
 // Log
 #define IDS_LOG_STARTED                  17000
 #define IDS_LOG_MANIFEST                 17001
@@ -695,6 +703,8 @@
 #define IDS_LOG_LAUNCH_APP_GONE          19228
 #define IDS_LOG_STANDARD_USER            19229
 #define IDS_LOG_APP_SETTINGS             19230
+#define IDS_LOG_START_CAPAUTHZ           19231
+#define IDS_LOG_START_EVENT              19232
 
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300

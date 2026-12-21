@@ -56,6 +56,9 @@ void MainWindow::BuildMenus() {
     item(m_sourceMenu, CmdSourceLocal, IDS_MI_SRC_LOCAL, L"", true);
     item(m_sourceMenu, CmdSourceCustom, IDS_MI_SRC_CUSTOM, L"Ctrl+E", true);
     m.AddSeparator(m_sourceMenu);
+    item(m_sourceMenu, CmdVariantGapps, IDS_MI_VARIANT_GAPPS, L"", true);
+    item(m_sourceMenu, CmdVariantNoGapps, IDS_MI_VARIANT_NOGAPPS, L"", true);
+    m.AddSeparator(m_sourceMenu);
     item(m_sourceMenu, CmdReleases, IDS_MI_RELEASES);
 
     HMENU bluetooth = m.AddMenu(Text::Get(IDS_MENU_BLUETOOTH));
@@ -274,6 +277,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdSourceMirror: checked = source == L"mirror"; break;
             case CmdSourceLocal: checked = source == L"local"; break;
             case CmdSourceCustom: checked = source == L"custom"; break;
+            case CmdVariantGapps: checked = !WantNoGapps(); break;
+            case CmdVariantNoGapps: checked = WantNoGapps(); break;
             case CmdViewLog: checked = m_logVisible; break;
             case CmdApps: checked = m_apps.IsOpen(); break;
             case CmdAppForLaunch: checked = m_apps.SelectedIsLaunchButtonApp(); break;

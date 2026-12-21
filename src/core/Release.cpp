@@ -16,6 +16,7 @@
 #include <cwctype>
 #include <format>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <vector>
 
@@ -243,18 +244,27 @@ State VerifyInstalled(const fs::path& folder, const std::function<bool()>& cance
     const auto manifest = ParseManifest(raw, (folder / kInstalledManifest).wstring());
     if (!manifest) return State::Unsigned;
 
-    bool checked = false;
-    for (const Component& c : manifest->components) {
-        if (c.kind == ComponentKind::Archive) continue;  // Microsoft's part of the package
-        const fs::path file = folder / c.target;
-        if (c.optional && !fs::exists(file, ec)) continue;
-        if (c.sha256.empty()) return State::Unsigned;  // a release from before the digests
-        const std::wstring digest = FileDigest(file, canceled);
-        if (canceled && canceled()) return State::Unknown;
-        if (digest != c.sha256) return State::Modified;
-        checked = true;
-    }
-    return checked ? State::Official : State::Unsigned;
+    // The installed files must all be one variant of the signed manifest: Google Play or, when the
+    // release offers it, NoGApps; a mix of the two is no official release. Each file is digested
+    // once and compared with both.
+    std::map<std::wstring, std::wstring> digests;  // target -> SHA-256
+    auto check = [&](bool noGapps) -> State {
+        bool checked = false;
+        for (const Component& c : manifest->ComponentsFor(noGapps)) {
+            if (c.kind == ComponentKind::Archive) continue;  // Microsoft's part of the package
+            const fs::path file = folder / c.target;
+            if (c.optional && !fs::exists(file, ec)) continue;
+            if (c.sha256.empty()) return State::Unsigned;  // a release from before the digests
+            auto [it, fresh] = digests.try_emplace(c.target);
+            if (fresh) it->second = FileDigest(file, canceled);
+            if (canceled && canceled()) return State::Unknown;
+            if (it->second != c.sha256) return State::Modified;
+            checked = true;
+        }
+        return checked ? State::Official : State::Unsigned;
+    };
+    const State gapps = check(false);
+    return gapps == State::Modified && manifest->HasNoGapps() ? check(true) : gapps;
 }
 
 bool ForgetDigests() {

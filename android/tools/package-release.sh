@@ -23,12 +23,18 @@
 #               it to kernelsu.txt, e.g. "v3.4.2 33355"); written to the manifest as "kernelsu", so
 #               that WSA-Next offers KernelSU-Next mode and fetches that release's manager. Without
 #               it the mode is not offered for the release.
+#   --nogapps-webview  AOSP's prebuilt webview.apk (external/chromium-webview/<ver>/<arch>/webview.apk).
+#               When given, also builds system_ext-nogapps.vhdx.zst and product-nogapps.vhdx.zst
+#               and lists them under the optional top-level "noGapps" object in manifest.json.
+#               Older WSA-Next releases read past it unchanged.
 #
-# Unchanged components keep their file: a .zst whose source has not changed since the last run
-# (same size and SHA-256 recorded in <out>/.sources) is not compressed again.
+# Unchanged components keep their file: a .zst already in <out> that unpacks to exactly the source
+# (same SHA-256) is not compressed again. The check reads the .zst itself, so a file swapped in by
+# hand never goes out with another file's digests (0.5.4: a kept ARM64 kernel.zst against the
+# digest of the newer kernel input).
 set -euo pipefail
 
-IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO= KERNELSU=
+IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO= KERNELSU= NOGAPPS_WEBVIEW=
 while [[ $# -gt 0 ]]; do
     case $1 in
         --images) IMAGES=$2; shift 2 ;;
@@ -45,6 +51,7 @@ while [[ $# -gt 0 ]]; do
         --arch) ARCH=$2; shift 2 ;;
         --vendor-audio) VENDOR_AUDIO=$2; shift 2 ;;
         --kernelsu) KERNELSU=$2; shift 2 ;;
+        --nogapps-webview) NOGAPPS_WEBVIEW=$2; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -66,38 +73,40 @@ done
 log() { printf '[package] %s\n' "$*" >&2; }
 
 mkdir -p "$OUT"
-SOURCES=$OUT/.sources
-touch "$SOURCES"
+rm -f "$OUT/.sources"  # the stamps of older versions of this script
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 COMPONENTS=()
+
+# pack <id> <source file> <its SHA-256> <.zst>: compresses the source unless the .zst there unpacks to it.
+pack() {
+    local id=$1 src=$2 sum=$3 zst=$4
+    # A failed or partial unpack gives another digest, so the file is compressed again.
+    if [[ -f $zst && $(zstd -dcq --long=31 "$zst" 2>/dev/null | sha256sum | cut -d' ' -f1) == "$sum" ]]; then
+        log "$id: unchanged"
+        return
+    fi
+    log "$id: compressing $(numfmt --to=iec "$(stat -c %s "$src")")"
+    # A 2 GB window (--long=31, which the installer's decoder allows) for the best ratio. Every
+    # worker holds its own job buffers, so four workers keep the memory of a multi-gigabyte image
+    # well inside a 16 GB WSL; the ratio hardly depends on their number.
+    zstd -q -19 --long=31 -T4 -f "$src" -o "$zst.new"
+    mv -f "$zst.new" "$zst"
+}
 
 # component <id> <kind> <target> <source file> [optional]
 component() {
     local id=$1 kind=$2 target=$3 src=$4 optional=${5:-false}
     local zst="${target##*/}.zst"  # system.vhdx.zst, kernel.zst, initrd.img.zst
     [[ $kind == archive ]] && zst="$id.tar.zst"
-    local size sum stamp
+    local size sum
     size=$(stat -c %s "$src")
     sum=$(sha256sum "$src" | cut -d' ' -f1)
     if [[ -f $IMAGES/system_ext.vhdx.pair && ( $id == kernel || $id == system_ext ) ]]; then
         grep -Fxq "$sum  ${target##*/}" "$IMAGES/system_ext.vhdx.pair" ||
             { echo "$target does not match the system_ext kernel pair" >&2; exit 1; }
     fi
-    stamp="$id $size $sum"
-    if grep -qxF "$stamp" "$SOURCES" && [[ -f $OUT/$zst ]]; then
-        log "$id: unchanged"
-    else
-        log "$id: compressing $(numfmt --to=iec "$size")"
-        # A 2 GB window (--long=31, which the installer's decoder allows) for the best ratio.
-        # Every worker holds its own job buffers, so four workers keep the memory of a
-        # multi-gigabyte image well inside a 16 GB WSL; the ratio hardly depends on their number.
-        zstd -q -19 --long=31 -T4 -f "$src" -o "$OUT/$zst.new"
-        mv -f "$OUT/$zst.new" "$OUT/$zst"
-        grep -v "^$id " "$SOURCES" > "$SOURCES.new" || true
-        echo "$stamp" >> "$SOURCES.new"
-        mv -f "$SOURCES.new" "$SOURCES"
-    fi
+    pack "$id" "$src" "$sum" "$OUT/$zst"
     local packed packedSum
     packed=$(stat -c %s "$OUT/$zst")
     packedSum=$(sha256sum "$OUT/$zst" | cut -d' ' -f1)
@@ -320,12 +329,60 @@ component windows archive . "$WORK/windows.tar"
 [[ -f $WORK/userdata.vhdx ]] && component userdata disk userdata.vhdx "$WORK/userdata.vhdx"
 [[ -n $WSAPATCH ]] && component wsapatch file WSAPatch.exe "$WSAPATCH" true
 
+# Optional NoGApps variant: the same release with Google-free system_ext and product disks
+# (android/tools/make-nogapps.py: no Google apps, AOSP WebView), listed under "noGapps". The disks
+# are made again only when this build's system_ext or product, the WebView or the script changed;
+# <out>/.nogapps keeps that key and the disks' digests. They are made on this disk (F:), not in
+# WSL's own.
+NOGAPPS_JSON=
+if [[ -n $NOGAPPS_WEBVIEW ]]; then
+    [[ -f $NOGAPPS_WEBVIEW ]] || { echo "missing --nogapps-webview $NOGAPPS_WEBVIEW" >&2; exit 2; }
+    tool=$(dirname "${BASH_SOURCE[0]}")/make-nogapps.py
+    state=$OUT/.nogapps
+    mkdir -p "$state"
+    key=$(sha256sum "$IMAGES/system_ext.vhdx" "$IMAGES/product.vhdx" "$NOGAPPS_WEBVIEW" "$tool" | cut -d' ' -f1 | tr '\n' ' ')
+    current=
+    if [[ $(cat "$state/key" 2>/dev/null) == "$key" && $(wc -l < "$state/digests" 2>/dev/null) == 2 ]]; then
+        current=1
+        while read -r id size sum packed packedSum; do
+            [[ -f $OUT/$id-nogapps.vhdx.zst && $(sha256sum "$OUT/$id-nogapps.vhdx.zst" | cut -d' ' -f1) == "$packedSum" ]] || current=
+        done < "$state/digests"
+    fi
+    if [[ -n $current ]]; then
+        log "nogapps: system_ext and product unchanged"
+    else
+        rm -f "$state/key"
+        rm -rf "$state/work"
+        python3 -I "$tool" --system-ext "$IMAGES/system_ext.vhdx" --product "$IMAGES/product.vhdx" \
+            --webview "$NOGAPPS_WEBVIEW" --out-dir "$state/work"
+        : > "$state/digests.new"
+        for id in system_ext product; do
+            src=$state/work/$id-nogapps.vhdx
+            sum=$(sha256sum "$src" | cut -d' ' -f1)
+            pack "nogapps $id" "$src" "$sum" "$OUT/$id-nogapps.vhdx.zst"
+            echo "$id $(stat -c %s "$src") $sum $(stat -c %s "$OUT/$id-nogapps.vhdx.zst") $(sha256sum "$OUT/$id-nogapps.vhdx.zst" | cut -d' ' -f1)" >> "$state/digests.new"
+        done
+        rm -rf "$state/work"
+        mv -f "$state/digests.new" "$state/digests"
+        echo "$key" > "$state/key"
+    fi
+    # Written anew every time: the release's version and address are this run's.
+    entries=()
+    while read -r id size sum packed packedSum; do
+        log "nogapps $id: $(numfmt --to=iec "$size") -> $(numfmt --to=iec "$packed")"
+        entries+=("$(printf '      {\n        "id": "%s",\n        "kind": "disk",\n        "target": "%s.vhdx",\n        "url": "%s",\n        "packedSize": %s,\n        "packedSha256": "%s",\n        "size": %s,\n        "sha256": "%s",\n        "version": "%s"\n      }' \
+            "$id" "$id" "$BASE_URL$id-nogapps.vhdx.zst" "$packed" "$packedSum" "$size" "$sum" "$VERSION")")
+    done < "$state/digests"
+    NOGAPPS_JSON=$(printf '{\n    "components": [\n%s,\n%s\n    ]\n  }' "${entries[0]}" "${entries[1]}")
+fi
+
 {
     # "arch" only for arm64: x64 manifests stay as they were (absent means x64).
     # "growsData": fs_mgr grows /data to a bigger disk (android/patches/system/core 0004).
-    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s%s\n  "growsData": true,\n  "minWindowsBuild": 22000,\n  "components": [\n' \
+    printf '{\n  "format": 1,\n  "name": "WSA-Next",\n  "version": "%s",\n  "android": "%s",\n  "variant": "%s",%s%s%s\n  "growsData": true,\n  "minWindowsBuild": 22000,\n  "components": [\n' \
         "$VERSION" "$ANDROID" "$VARIANT" "$([[ $ARCH != x64 ]] && printf '\n  "arch": "%s",' "$ARCH")" \
-        "$([[ -n $KERNELSU ]] && printf '\n  "kernelsu": { "tag": "%s", "version": %s },' "${KERNELSU% *}" "${KERNELSU#* }")"
+        "$([[ -n $KERNELSU ]] && printf '\n  "kernelsu": { "tag": "%s", "version": %s },' "${KERNELSU% *}" "${KERNELSU#* }")" \
+        "$([[ -n ${NOGAPPS_JSON:-} ]] && printf '\n  "noGapps": %s,' "$NOGAPPS_JSON")"
     for i in "${!COMPONENTS[@]}"; do
         printf '%s' "${COMPONENTS[$i]}"
         [[ $i -lt $((${#COMPONENTS[@]} - 1)) ]] && printf ','

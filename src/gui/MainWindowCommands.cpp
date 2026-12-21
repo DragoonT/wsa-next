@@ -232,6 +232,17 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     case CmdSourceMirror: SetSource(L"mirror"); break;
     case CmdSourceLocal: SetSource(L"local"); break;
     case CmdSourceCustom: EditCustomSource(); break;
+    case CmdVariantGapps:
+    case CmdVariantNoGapps:
+        // Only a choice until Install puts it in place; the installed variant is in wsa-next.json.
+        m_variantChoice = id == CmdVariantNoGapps;
+        if (*m_variantChoice == m_state.noGapps) m_variantChoice.reset();
+        UpdatePlan();
+        StatusFromPlan();
+        Layout();
+        UpdateControls();
+        m_access.ChildrenChanged();
+        break;
     case CmdReleases: OpenInBrowser(std::format(L"https://github.com/{}/releases", Config::kGitHubRepo).c_str()); break;
     case CmdSupport: OpenInBrowser(Config::kSupportUrl); break;
     case CmdUpdateApp: UpdateApp(); break;
@@ -270,6 +281,12 @@ void MainWindow::StartInstall() {
     if (older && !Confirm(m_hwnd, Text::Get(IDS_ROLLBACK_HEADING), Text::Format(IDS_ROLLBACK_TEXT, m_state.version, m_manifest->version),
                           Text::Get(IDS_ROLLBACK_OK), true))
         return;
+    // Another variant over an installed Android: its data stays, so say what that means first.
+    const bool noGapps = WantNoGapps();
+    if (!m_state.components.empty() && noGapps != m_state.noGapps &&
+        !Confirm(m_hwnd, Text::Format(IDS_VARIANT_SWITCH_HEADING, noGapps ? L"NoGApps" : L"Google Play"),
+                 Text::Get(noGapps ? IDS_VARIANT_TO_NOGAPPS : IDS_VARIANT_TO_GAPPS), Text::Get(IDS_VARIANT_SWITCH_OK)))
+        return;
     m_removing = false;
     BeginWork();
 
@@ -277,6 +294,7 @@ void MainWindow::StartInstall() {
     Core::Options options;
     options.folder = m_folder;
     options.allowOlder = older;
+    options.noGapps = noGapps;
     m_worker = std::jthread([hwnd, manifest = *m_manifest, options](std::stop_token stop) {
         // The package manager's asynchronous operations block: a multithreaded apartment.
         const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -356,6 +374,7 @@ void MainWindow::OnInstallDone(bool ok, bool canceled, bool restart, const std::
     StartAnimation();
     SetTaskbar(ok ? TBPF_NOPROGRESS : canceled ? TBPF_NOPROGRESS : TBPF_ERROR, 1000);
     m_state = Core::ReadState(m_folder);
+    if (ok) m_variantChoice.reset();  // in place now
     // The outcome stays in the status line while the window reads the new state.
     const Level level = ok ? Level::Success : canceled ? Level::Warning : Level::Error;
     const std::wstring text = ok         ? Text::Format(restart ? IDS_STATUS_RESTART : IDS_STATUS_DONE, m_manifest ? m_manifest->version : L"")
@@ -486,6 +505,7 @@ void MainWindow::OnUninstallDone(bool ok, bool everything, bool restart, std::si
     SetTaskbar(clean ? TBPF_NOPROGRESS : TBPF_ERROR, 1000);
     if (ok && everything) m_forgetSettings = true;
     m_state = Core::ReadState(m_folder);
+    m_variantChoice.reset();
     const std::wstring text = !ok        ? Text::Format(IDS_STATUS_REMOVE_FAILED, error)
                               : everything ? Text::Get(IDS_STATUS_REMOVED_ALL)
                                            : Text::Get(IDS_STATUS_REMOVED);
@@ -1378,6 +1398,7 @@ void MainWindow::Launch() {
     const bool asleep = Guest::FindWsaVm().has_value() && !AnyAndroidWindow();
     if (auto r = Install::LaunchAndroid(); !r) {
         Log(Level::Error, r.error());
+        for (const std::wstring& detail : Install::StartupDiagnostics()) Log(Level::Warning, detail);
         SetStatus(Level::Error, r.error());
         if (Install::VirtualizationOffInFirmware()) Inform(m_hwnd, Text::Get(IDS_VIRT_OFF_TITLE), r.error());
         return;

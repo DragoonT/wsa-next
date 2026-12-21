@@ -1,4 +1,4 @@
-// WSA-Next © 2026 Marek Wesołowski - wesmar
+﻿// WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "app/Cli.h"
 #include "app/Console.h"
 #include "apk/Bundle.h"
@@ -80,7 +80,8 @@ struct Args {
     std::vector<std::wstring> positional;
     std::wstring source, dir, usbOp, usbId;
     bool yes = false, filesOnly = false, keepDownloads = false, noProgress = false, all = false, listVms = false,
-         helloCheck = false, helloTest = false, fromSetup = false, older = false, nfcList = false;
+         helloCheck = false, helloTest = false, fromSetup = false, older = false, nfcList = false,
+         noGapps = false, googlePlay = false;
 };
 
 std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
@@ -98,6 +99,8 @@ std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
         if (name == L"--files-only") { args.filesOnly = true; continue; }
         if (name == L"--keep-downloads") { args.keepDownloads = true; continue; }
         if (name == L"--older") { args.older = true; continue; }
+        if (name == L"--nogapps") { args.noGapps = true; continue; }
+        if (name == L"--google-play") { args.googlePlay = true; continue; }
         if (name == L"--no-progress") { args.noProgress = true; continue; }
         if (name == L"--all") { args.all = true; continue; }
         if (name == L"--from-setup") { args.fromSetup = true; continue; }
@@ -119,6 +122,7 @@ std::optional<std::wstring> Parse(std::span<wchar_t*> argv, Args& args) {
         if (args.command.empty()) args.command = name;
         else args.positional.push_back(word);
     }
+    if (args.noGapps && args.googlePlay) return std::wstring(L"use either --nogapps or --google-play, not both");
     return std::nullopt;
 }
 
@@ -296,6 +300,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Android data              {}", DataPlaceText()));
     con.Line(std::format(L"Android data disk         {}", DataDiskText()));
     con.Line(std::format(L"Installed release         {}", state.version.empty() ? std::wstring(L"none") : state.version));
+    if (!state.version.empty()) con.Line(std::format(L"Variant                   {}", state.noGapps ? L"NoGApps" : L"Google Play"));
     using Core::Release::State;
     const State verdict = Core::Release::HostVerdict();
     con.Line(std::format(L"Release check (host)      {}", verdict == State::Official   ? L"official release, unchanged"
@@ -307,8 +312,9 @@ int Status(Console& con, const Args& args) {
     const std::string serial = Host::DeviceSerial(false);
     con.Line(std::format(L"Android serial number     {}", serial.empty() ? std::wstring(L"made at the background host's next start")
                                                                            : std::wstring(serial.begin(), serial.end())));
-    // Google Play installations only: Android has handed a device ID over, or Google answered (#148).
-    if (!Settings::Read(kGooglePlayIdSetting).empty() || !Settings::Read(kGooglePlayAnswerSetting).empty()) {
+    // Google Play installations only: Android has handed a device ID over, or Google answered (#148). An answer kept
+    // from before a switch to NoGApps would only ask for a registration that variant cannot use.
+    if (!state.noGapps && (!Settings::Read(kGooglePlayIdSetting).empty() || !Settings::Read(kGooglePlayAnswerSetting).empty())) {
         const GooglePlayStatus google = ReadGooglePlayStatus();
         std::wstring text = google.state == GooglePlayState::Refused      ? L"device ID NOT allowed by Google (last refresh): register it"
                           : google.state == GooglePlayState::Registered   ? L"registered from this PC"
@@ -354,8 +360,13 @@ int Check(Console& con, const Args& args) {
     }
     const fs::path folder = FolderOf(args);
     const Core::InstalledState state = Core::ReadState(folder);
-    const Core::Plan plan = Core::MakePlan(*manifest, state, Core::Inspect(), folder);
-    con.Line(std::format(L"{} {}  {}  {}", manifest->name, manifest->version, manifest->android, manifest->variant));
+    const bool wantNoGapps = args.noGapps ? true : args.googlePlay ? false : state.noGapps;
+    const Core::Plan plan = Core::MakePlan(*manifest, state, Core::Inspect(), folder, wantNoGapps);
+    con.Line(std::format(L"{} {}  {}  {}", manifest->name, manifest->version, manifest->android,
+                         plan.noGapps ? L"NoGApps" : manifest->variant));
+    if (wantNoGapps && !manifest->HasNoGapps()) con.Status(Level::Warning, Text::Format(IDS_NOGAPPS_UNAVAILABLE, manifest->version));
+    else if (plan.noGapps) con.Line(L"Google Play also available (pass --google-play to check or install it)");
+    else if (manifest->HasNoGapps()) con.Line(L"NoGApps also available (pass --nogapps to check or install without Google apps)");
     con.Line(std::format(L"Source  {}", url));
     con.Line(std::format(L"Folder  {}", folder.wstring()));
     con.Line(std::format(L"Release {}", manifest->official      ? L"official (publisher signature)"
@@ -368,7 +379,7 @@ int Check(Console& con, const Args& args) {
         con.Line(std::format(L"Needs   WSA-Next {} or newer to install this release", manifest->app->minimum));
     con.Line();
     for (const Core::PlanItem& item : plan.items) {
-        const Core::Component& c = *item.component;
+        const Core::Component& c = item.component;
         con.Line(std::format(L"  {:<11} {:<22} {:>10} -> {:>10}  {}", c.id, c.target, FormatBytes(c.packedSize), FormatBytes(c.size),
                              item.needed ? L"download" : L"installed"));
     }
@@ -394,12 +405,17 @@ int Install(Console& con, const Args& args) {
         con.Status(Level::Error, manifest.error());
         return kUnavailable;
     }
+    // The installed variant unless asked for the other one; Core::Install refuses NoGApps from a
+    // release without it.
+    const Core::InstalledState state = Core::ReadState(FolderOf(args));
+    const bool wantNoGapps = args.noGapps ? true : args.googlePlay ? false : state.noGapps;
     con.set_progress_enabled(!args.noProgress);
     Core::Options options;
     options.folder = FolderOf(args);
     options.registerPackage = !args.filesOnly;
     options.keepDownloads = args.keepDownloads;
     options.allowOlder = args.older;
+    options.noGapps = wantNoGapps;
 
     Core::Callbacks cb;
     cb.progress = [&](const Core::Progress& p) {
@@ -1161,10 +1177,10 @@ std::vector<HelpRow> HelpRows() {
                 L"by a script or detected), Android's connections go through it; the status shows the proxy found now"),
         command(L"register",
                 L"register this PC with Google Play: the background host copies the device ID and opens Google's page "
-                L"(Android is started first when it has not handed the ID over yet)"),
+                L"(Android is started first when it has not handed the ID over yet); Google Play variant only"),
         command(L"refresh-google-play",
                 L"have Android check in with Google at once, say until when Google allows the device ID, and clear the "
-                L"cached verdict (exit code 1: not allowed)"),
+                L"cached verdict (exit code 1: not allowed); Google Play variant only"),
 
         heading(L"Android apps"),
         command(L"apps", L"the apps installed by the user: name, package, version code"),
@@ -1286,6 +1302,8 @@ std::vector<HelpRow> HelpRows() {
         command(L"--older",
                 L"install: go back to the source's release when it is older than the installed one (without it, an older "
                 L"release is not installed)"),
+        command(L"--nogapps", L"check/install: use the Google-free NoGApps variant (AOSP WebView) when the release offers it"),
+        command(L"--google-play", L"check/install: switch back to the Google Play variant"),
         command(L"--yes",
                 L"install: accept the questions (developer mode, Virtual Machine Platform, replacing WSA from the Microsoft "
                 L"Store); uninstall: confirm"),
@@ -2157,6 +2175,7 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"launch") {
         if (auto r = Install::LaunchAndroid([&](std::wstring text) { con.Status(Level::Info, text); }); !r) {
             con.Status(Level::Error, r.error());
+            for (const std::wstring& detail : Install::StartupDiagnostics()) con.Status(Level::Warning, detail);
             return kFailed;
         }
         return kOk;
@@ -2174,6 +2193,11 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         return kOk;
+    }
+    if ((args.command == L"refresh-google-play" || args.command == L"register") && args.positional.empty() &&
+        Core::ReadState(FolderOf(args)).noGapps) {
+        con.Status(Level::Error, Text::Get(IDS_NOGAPPS_NO_GOOGLE_PLAY));  // Android would never hand a device ID over
+        return kFailed;
     }
     if (args.command == L"refresh-google-play") {
         if (!args.positional.empty()) return kUsage;

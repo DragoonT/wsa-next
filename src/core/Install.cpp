@@ -106,6 +106,7 @@ Result<> WriteState(const fs::path& folder, const InstalledState& state) {
                       {L"source", Json::Value(state.source)},
                       {L"components", Json::Value(std::move(components))},
                       {L"entries", Json::Value(std::move(entries))}};
+    if (state.noGapps) root.emplace(L"variant", Json::Value(L"nogapps"));
     const std::string text = Json::Write(Json::Value(std::move(root)));
     const fs::path path = StatePath(folder), temp = fs::path(path).concat(L".new");
     {
@@ -266,6 +267,7 @@ InstalledState ReadState(const fs::path& folder) {
     if (!json) return state;
     state.version = json->StringOr(L"version");
     state.source = json->StringOr(L"source");
+    state.noGapps = _wcsicmp(json->StringOr(L"variant").c_str(), L"nogapps") == 0;
     for (const auto& [id, sha] : (*json)[L"components"].Members())
         if (auto s = sha.String()) state.components.emplace(id, *s);
     for (const auto& [id, list] : (*json)[L"entries"].Members()) {
@@ -280,14 +282,15 @@ bool InstalledState::EntriesComplete() const {
     return std::ranges::all_of(components, [this](const auto& c) { return entries.contains(c.first); });
 }
 
-Plan MakePlan(const Manifest& manifest, const InstalledState& state, const SystemInfo& system, const fs::path& folder) {
+Plan MakePlan(const Manifest& manifest, const InstalledState& state, const SystemInfo& system, const fs::path& folder, bool noGapps) {
     Plan plan;
     plan.older = !state.version.empty() && Update::CompareVersions(manifest.version, state.version) < 0;
-    for (const Component& c : manifest.components) {
+    plan.noGapps = noGapps && manifest.HasNoGapps();
+    for (const Component& c : manifest.ComponentsFor(plan.noGapps)) {
         if (c.optional && !(c.id == L"wsapatch" && system.NeedsPatch())) continue;
         const auto it = state.components.find(c.id);
         const bool same = it != state.components.end() && it->second == c.packedSha256 && Present(folder, c);
-        plan.items.push_back({&c, !same});
+        plan.items.push_back({c, !same});
         if (!same) {
             plan.downloadBytes += c.packedSize;
             plan.diskBytes += c.size;
@@ -317,8 +320,8 @@ std::vector<const Component*> JohnsonOrder(const Plan& plan) {
     std::vector<Job> first, last;
     for (const PlanItem& item : plan.items) {
         if (!item.needed) continue;
-        const Job job{item.component, static_cast<double>(item.component->packedSize) / kDownloadRate,
-                      static_cast<double>(item.component->size) / kUnpackRate};
+        const Job job{&item.component, static_cast<double>(item.component.packedSize) / kDownloadRate,
+                      static_cast<double>(item.component.size) / kUnpackRate};
         (job.a <= job.b ? first : last).push_back(job);
     }
     std::ranges::stable_sort(first, std::less<>{}, &Job::a);
@@ -357,8 +360,12 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
 
     InstalledState state = ReadState(folder);
     const bool update = !state.version.empty();
-    const Plan plan = MakePlan(manifest, state, system, folder);
+    // NoGApps chosen and a release without it: never Google's apps in its place unasked.
+    if (options.noGapps && !manifest.HasNoGapps()) return Fail(Text::Format(IDS_NOGAPPS_UNAVAILABLE, manifest.version));
+    const Plan plan = MakePlan(manifest, state, system, folder, options.noGapps);
     if (plan.older && !options.allowOlder) return Fail(Text::Format(IDS_RELEASE_OLDER, manifest.version, state.version));
+    if (!state.components.empty() && plan.noGapps != state.noGapps)
+        log(Level::Warning, Text::Get(plan.noGapps ? IDS_VARIANT_TO_NOGAPPS : IDS_VARIANT_TO_GAPPS));
     if (plan.UpToDate()) log(Level::Info, Text::Format(IDS_LOG_UP_TO_DATE, manifest.version));
     else log(Level::Info, Text::Format(IDS_LOG_PLAN, manifest.version, FormatBytes(plan.downloadBytes), FormatBytes(plan.diskBytes)));
 
@@ -557,18 +564,19 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     }
     for (const PlanItem& item : plan.items) {
         if (!item.needed) continue;
-        const Component& c = *item.component;
+        const Component& c = item.component;
         state.entries[c.id] = std::move(entries[c.id]);
         state.components[c.id] = c.packedSha256;
         ++outcome.installed;
     }
     state.version = manifest.version;
     state.source = manifest.source;
+    state.noGapps = plan.noGapps;
     if (auto w = WriteState(folder, state); !w) return Fail(w.error());  // the files have switched
     if (!options.keepDownloads) {
         std::error_code ec;
         for (const PlanItem& item : plan.items)
-            if (item.needed) fs::remove(downloads / (item.component->id + L".zst"), ec);
+            if (item.needed) fs::remove(downloads / (item.component.id + L".zst"), ec);
         fs::remove(downloads, ec);  // only when empty
     }
     // The signed manifest stays with the release: the background host checks the images by it.

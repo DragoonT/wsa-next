@@ -269,6 +269,8 @@
 16036=Bu kaynak, yüklü {1} sürümünden daha eski olan {0} sürümünü sunuyor. WSA-Next yalnızca istendiğinde eski bir sürüme döner: penceredeki Eski sürüme dön veya install --older.
 16038={0} sürümü {1} için derlenmiş, bu WSA-Next ise {2} için: bu bilgisayara uygun sürümü seçin.
 16039=Android başlatılamadı: Akıllı Uygulama Denetimi WSA'nın WsaClient.exe dosyasını engelledi. Açık olduğu sürece Windows yalnızca imzalı veya bilinen programları başlatır (Olay Görüntüleyicisi: Microsoft-Windows-CodeIntegrity/Operational, olay 3077).
+16040={0} sürümünde burada seçili olan NoGApps varyantı yok. WSA-Next onun yerine kendiliğinden Google Play koymaz: bu sürümü yüklemek için Google Play'i seçin (Kaynak menüsü veya install --google-play).
+16041=Yüklü Android, NoGApps sürümü: kaydedilecek veya yenilenecek Google Play yok.
 
 # Log
 17000={} {} başlatıldı.
@@ -487,6 +489,8 @@
 19228={} artık yüklü değil: Başlat düğmesi Android'i eskisi gibi başlatıyor.
 19229=WSA-Next standart bir Windows kullanıcısının haklarıyla çalışıyor: Android ve WSA-Next'in onun için yaptığı her şey her zamanki gibi çalışır. Yükleme, güncelleme, kaldırma, yedekler, Android verilerini taşıma ve Magisk ya da KernelSU-Next'i açma yönetici gerektirir (yönetici komut isteminde WSA-Next.exe install --yes bu kullanıcının Android'ini de günceller).
 19230={} için ayarlar açılıyor.
+19231=Windows'ta WSA {0} için yetenek kaydı (CapAuthz) yok, bu yüzden başlatmayı reddediyor (0x800701C4).
+19232=Windows olay günlüğü: {0}
 11047=Yedekle…
 11048=Geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
@@ -783,10 +787,16 @@
 11109=Uygulamalar daha hızlı açılsın diye WSA'yı hazır tut
 11110=WSA'yı yalnızca bir uygulama gerektirdiğinde başlat
 11111=Panodaki metni veya bağlantıyı bir Android uygulamasına gönder…
+11112=Google Play
+11113=NoGApps (Google uygulamaları olmadan)
 15088=Android veri diskini büyüt
 15089=Android veri diski {0} boyutundan {1} boyutuna büyüyecek. Android yeni alanı başlarken kullanır.\n\nDiskin Windows’taki dosyası, Android’in içinde tuttuğu kadar yer kaplar (şu an {2}) ve yalnızca Android daha fazla kaydettikçe büyür. Disk sonra küçültülemez. WSA kısa bir süre durur, çalışıyorduysa yeniden başlar.
 15090=Büyüt
 15091=Şu an kurulu Android daha büyük bir diski henüz kullanmaz: daha yeni bir WSA-Next sürümüne güncelleyene kadar mevcut boyutunu korur.
+15092=Android {0} varyantına geçirilsin mi?
+15093=Android verilerini korur. Google uygulamaları sistemden çıkar, ancak Play Store'un güncellediği uygulamalar verilerde sıradan uygulamalar olarak kalır ve Google Play hizmetleri olmadan çalışmayabilir. Google'dan hiçbir şey içermeyen bir Android için önce WSA-Next'i Android verilerini korumadan kaldırın.
+15094=Android verilerini korur ve Google uygulamaları bu veriler üzerinde ilk kez başlar. Sonrasında Google Play sorun çıkarırsa WSA-Next'i Android verilerini korumadan kaldırıp yeniden yükleyin.
+15095=Geç
 17111=Android veri diski büyütülüyor: WSA kısa bir süre durur.
 17112=Android veri diski artık {}; Android yeni alanı başlarken kullanır.
 17113=WSA'nın Vulkan sürücüsü {} (VulkanDriver) olarak WSA Ayarları veya başka bir WSA derlemesi tarafından ayarlanmış, WSA-Next tarafından değil. Intel Arc grafikte WSA bununla Android başlamadan kapanır.

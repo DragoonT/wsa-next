@@ -269,6 +269,8 @@
 16036=Este origen ofrece la {0}, anterior a la {1} instalada. WSA-Next solo vuelve a una versión anterior cuando se le pide: Revertir en la ventana, o install --older.
 16038=La versión {0} está compilada para {1} y este WSA-Next para {2}: elige la versión para este PC.
 16039=Android no se inició: el Control inteligente de aplicaciones bloqueó WsaClient.exe de WSA. Mientras está activado, Windows solo inicia programas firmados o conocidos (Visor de eventos: Microsoft-Windows-CodeIntegrity/Operational, evento 3077).
+16040=La versión {0} no incluye NoGApps, la variante elegida aquí. WSA-Next no pondrá Google Play en su lugar por su cuenta: elige Google Play (menú Origen, o install --google-play) para instalar esta versión.
+16041=El Android instalado es la variante NoGApps: no tiene Google Play que registrar ni actualizar.
 
 # Log
 17000=Se inició {} {}.
@@ -487,6 +489,8 @@
 19228={} ya no está instalada: el botón Iniciar inicia Android como antes.
 19229=WSA-Next se ejecuta con los permisos de un usuario estándar de Windows: Android y todo lo que WSA-Next hace por él funcionan como siempre. Instalar, actualizar, quitar, las copias de seguridad, mover los datos de Android y activar Magisk o KernelSU-Next requieren un administrador (en un símbolo del sistema de administrador, WSA-Next.exe install --yes también actualiza Android para este usuario).
 19230=Abriendo los ajustes de {}.
+19231=Windows no tiene el registro de capacidades (CapAuthz) de WSA {0}, así que se niega a iniciarlo (0x800701C4).
+19232=Registro de eventos de Windows: {0}
 11047=Copia de seguridad…
 11048=Restaurar…
 15041=Elige dónde guardar la copia de los datos de Android
@@ -783,10 +787,16 @@
 11109=Mantener WSA preparado para que las aplicaciones se abran antes
 11110=Iniciar WSA solo cuando una aplicación lo necesite
 11111=Enviar el texto o enlace del portapapeles a una aplicación de Android…
+11112=Google Play
+11113=NoGApps (sin apps de Google)
 15088=Ampliar el disco de datos de Android
 15089=El disco de datos de Android crecerá de {0} a {1}. Android usa el espacio nuevo al iniciarse.\n\nEl archivo del disco en Windows ocupa lo que Android guarda en él ({2} ahora) y solo crece cuando Android guarda más. El disco no se puede volver a reducir. WSA se detiene un momento y vuelve a iniciarse si estaba en marcha.
 15090=Ampliar
 15091=El Android instalado ahora aún no usa un disco más grande: mantiene su tamaño hasta que lo actualices a una versión más reciente de WSA-Next.
+15092=¿Cambiar Android a {0}?
+15093=Android conserva sus datos. Las apps de Google salen del sistema, pero las que actualizó Play Store se quedan en los datos como apps normales y puede que no funcionen sin los servicios de Google Play. Para un Android sin nada de Google, desinstala primero WSA-Next sin conservar los datos de Android.
+15094=Android conserva sus datos y las apps de Google arrancan sobre ellos por primera vez. Si después Google Play da problemas, desinstala WSA-Next sin conservar los datos de Android y vuelve a instalarlo.
+15095=Cambiar
 17111=Ampliando el disco de datos de Android: WSA se detiene un momento.
 17112=El disco de datos de Android tiene ahora {}; Android usa el espacio nuevo al iniciarse.
 17113=El controlador Vulkan de WSA está en {} (VulkanDriver), puesto por la configuración de WSA u otra compilación de WSA, no por WSA-Next. Con gráficos Intel Arc, WSA se cierra con él antes de que Android arranque.

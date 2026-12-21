@@ -269,6 +269,8 @@
 16036=Sumber ini menawarkan {0}, lebih lama daripada {1} yang terpasang. WSA-Next kembali ke rilis yang lebih lama hanya jika diminta: Kembalikan versi di jendela, atau install --older.
 16038=Rilis {0} dibuat untuk {1}, sedangkan WSA-Next ini untuk {2}: pilih rilis untuk PC ini.
 16039=Android tidak dimulai: Kontrol Aplikasi Cerdas memblokir WsaClient.exe milik WSA. Selama aktif, Windows hanya menjalankan program yang ditandatangani atau dikenal (Penampil Peristiwa: Microsoft-Windows-CodeIntegrity/Operational, peristiwa 3077).
+16040=Rilis {0} tidak memiliki NoGApps, varian yang dipilih di sini. WSA-Next tidak akan menggantinya dengan Google Play sendiri: pilih Google Play (menu Sumber, atau install --google-play) untuk memasang rilis ini.
+16041=Android yang terpasang adalah varian NoGApps: tidak ada Google Play yang bisa didaftarkan atau diperbarui.
 
 # Log
 17000={} {} dimulai.
@@ -487,6 +489,8 @@
 19228={} tidak terpasang lagi: tombol Jalankan memulai Android seperti sebelumnya.
 19229=WSA-Next berjalan dengan hak pengguna Windows standar: Android dan semua yang dilakukan WSA-Next untuknya berfungsi seperti biasa. Memasang, memperbarui, menghapus, pencadangan, memindahkan data Android, dan menyalakan Magisk atau KernelSU-Next memerlukan administrator (di prompt perintah administrator, WSA-Next.exe install --yes juga memperbarui Android untuk pengguna ini).
 19230=Membuka setelan {}.
+19231=Windows tidak memiliki catatan kemampuan (CapAuthz) untuk WSA {0}, jadi Windows menolak menjalankannya (0x800701C4).
+19232=Log peristiwa Windows: {0}
 11047=Cadangkan…
 11048=Pulihkan…
 15041=Pilih tempat cadangan data Android
@@ -783,10 +787,16 @@
 11109=Jaga WSA tetap siap agar aplikasi terbuka lebih cepat
 11110=Jalankan WSA hanya saat dibutuhkan aplikasi
 11111=Kirim teks atau tautan dari papan klip ke aplikasi Android…
+11112=Google Play
+11113=NoGApps (tanpa aplikasi Google)
 15088=Perbesar disk data Android
 15089=Disk data Android akan bertambah dari {0} menjadi {1}. Android memakai ruang baru saat dimulai.\n\nFile disk di Windows hanya sebesar isi yang disimpan Android ({2} sekarang) dan baru bertambah saat Android menyimpan lebih banyak. Disk tidak bisa diperkecil lagi. WSA berhenti sebentar dan berjalan lagi jika sebelumnya berjalan.
 15090=Perbesar
 15091=Android yang terpasang sekarang belum memakai disk yang lebih besar: ukurannya tetap sampai Anda memperbaruinya ke rilis WSA-Next yang lebih baru.
+15092=Ganti Android ke {0}?
+15093=Android menyimpan datanya. Aplikasi Google keluar dari sistem, tetapi aplikasi yang diperbarui Play Store tetap ada di data sebagai aplikasi biasa dan mungkin tidak berfungsi tanpa layanan Google Play. Untuk Android tanpa apa pun dari Google, copot WSA-Next terlebih dahulu tanpa menyimpan data Android.
+15094=Android menyimpan datanya dan aplikasi Google berjalan di atasnya untuk pertama kali. Jika setelah itu Google Play bermasalah, copot WSA-Next tanpa menyimpan data Android lalu pasang lagi.
+15095=Ganti
 17111=Memperbesar disk data Android: WSA berhenti sebentar.
 17112=Disk data Android sekarang {}; Android memakai ruang baru saat dimulai.
 17113=Driver Vulkan WSA bernilai {} (VulkanDriver), diatur oleh Pengaturan WSA atau build WSA lain, bukan WSA-Next. Dengan grafis Intel Arc, WSA tertutup karenanya sebelum Android mulai.

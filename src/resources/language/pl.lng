@@ -269,6 +269,8 @@
 16036=To źródło oferuje {0}, starsze niż zainstalowane {1}. WSA-Next wraca do starszego wydania tylko na życzenie: Cofnij wersję w oknie albo install --older.
 16038=Wydanie {0} jest zbudowane dla {1}, a ten WSA-Next dla {2}: wybierz wydanie dla tego komputera.
 16039=Android się nie uruchomił: Inteligentna kontrola aplikacji zablokowała WsaClient.exe z WSA. Gdy jest włączona, Windows uruchamia tylko programy podpisane lub dobrze znane (Podgląd zdarzeń: Microsoft-Windows-CodeIntegrity/Operational, zdarzenie 3077).
+16040=Wydanie {0} nie ma NoGApps, wariantu wybranego tutaj. WSA-Next nie podstawi sam Google Play: wybierz Google Play (menu Źródło albo install --google-play), żeby zainstalować to wydanie.
+16041=Zainstalowany Android to wariant NoGApps: nie ma w nim Google Play do zarejestrowania ani odświeżenia.
 
 # Log
 17000=Uruchomiono {} {}.
@@ -487,6 +489,8 @@
 19228=Aplikacji {} już nie ma, więc przycisk Uruchom uruchamia Androida jak dawniej.
 19229=WSA-Next działa z uprawnieniami zwykłego użytkownika Windows: Android i wszystko, co WSA-Next dla niego robi, działa normalnie. Instalacja, aktualizacje, usuwanie, kopie zapasowe, przenoszenie danych Androida i włączanie Magiska lub KernelSU-Next wymagają administratora (w wierszu poleceń administratora WSA-Next.exe install --yes aktualizuje Androida także dla tego użytkownika).
 19230=Otwieranie ustawień aplikacji {}.
+19231=Windows nie ma zapisu uprawnień (CapAuthz) dla WSA {0}, więc odmawia jego uruchomienia (0x800701C4).
+19232=Dziennik zdarzeń Windows: {0}
 11047=Kopia zapasowa…
 11048=Przywróć…
 15041=Wybierz, gdzie zapisać kopię danych Androida
@@ -783,10 +787,16 @@
 11109=Trzymaj WSA w gotowości, żeby aplikacje otwierały się szybciej
 11110=Uruchamiaj WSA tylko wtedy, gdy potrzebuje go aplikacja
 11111=Wyślij tekst lub link ze schowka do aplikacji Androida…
+11112=Google Play
+11113=NoGApps (bez aplikacji Google)
 15088=Powiększanie dysku danych Androida
 15089=Dysk danych Androida urośnie z {0} do {1}. Android zajmie nowe miejsce przy starcie.\n\nPlik dysku w Windows jest tak duży, jak to, co Android w nim trzyma (teraz {2}), i rośnie dopiero wtedy, gdy Android zapisuje więcej. Dysku nie da się potem zmniejszyć. WSA zatrzyma się na chwilę i uruchomi ponownie, jeśli działał.
 15090=Powiększ
 15091=Zainstalowany teraz Android nie korzysta jeszcze z większego dysku: zachowa obecny rozmiar, dopóki nie zaktualizujesz go do nowszego wydania WSA-Next.
+15092=Przełączyć Androida na {0}?
+15093=Android zachowa swoje dane. Aplikacje Google znikną z systemu, ale te, które zaktualizował Sklep Play, zostaną w danych jako zwykłe aplikacje i bez usług Google Play mogą nie działać. Jeśli chcesz Androida bez niczego od Google, najpierw odinstaluj WSA-Next bez zachowywania danych Androida.
+15094=Android zachowa swoje dane, a aplikacje Google uruchomią się na nich pierwszy raz. Jeśli potem Google Play będzie sprawiać kłopoty, odinstaluj WSA-Next bez zachowywania danych Androida i zainstaluj go ponownie.
+15095=Przełącz
 17111=Powiększanie dysku danych Androida: WSA zatrzyma się na chwilę.
 17112=Dysk danych Androida ma teraz {}; Android zajmie nowe miejsce przy starcie.
 17113=Sterownik Vulkan w WSA ma wartość {} (VulkanDriver), ustawioną przez Ustawienia WSA albo inną kompilację WSA, nie przez WSA-Next. Na grafice Intel Arc WSA zamyka się z nią, zanim Android wystartuje.

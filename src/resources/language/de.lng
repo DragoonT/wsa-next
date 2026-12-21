@@ -269,6 +269,8 @@
 16036=Diese Quelle bietet {0}, älter als das installierte {1}. WSA-Next kehrt nur auf Wunsch zu einem älteren Release zurück: Zurückstufen im Fenster oder install --older.
 16038=Das Release {0} ist für {1} gebaut, dieses WSA-Next für {2}: Wählen Sie das Release für diesen PC.
 16039=Android wurde nicht gestartet: Die intelligente App-Steuerung hat WsaClient.exe von WSA blockiert. Solange sie aktiv ist, startet Windows nur signierte oder bekannte Programme (Ereignisanzeige: Microsoft-Windows-CodeIntegrity/Operational, Ereignis 3077).
+16040=Release {0} hat kein NoGApps, die hier gewählte Variante. WSA-Next setzt nicht von sich aus Google Play ein: Wählen Sie Google Play (Menü Quelle oder install --google-play), um dieses Release zu installieren.
+16041=Das installierte Android ist die Variante NoGApps: Es hat kein Google Play, das sich registrieren oder auffrischen ließe.
 
 # Log
 17000={} {} gestartet.
@@ -487,6 +489,8 @@
 19228={} ist nicht mehr installiert: Die Schaltfläche Starten startet Android wie zuvor.
 19229=WSA-Next läuft mit den Rechten eines Standardbenutzers von Windows: Android und alles, was WSA-Next dafür tut, funktioniert wie gewohnt. Installieren, Aktualisieren, Entfernen, Sicherungen, das Verschieben der Android-Daten und das Einschalten von Magisk oder KernelSU-Next brauchen einen Administrator (in einer Administrator-Eingabeaufforderung aktualisiert WSA-Next.exe install --yes Android auch für diesen Benutzer).
 19230=Die Einstellungen für {} werden geöffnet.
+19231=Windows hat keinen Berechtigungseintrag (CapAuthz) für WSA {0} und verweigert deshalb den Start (0x800701C4).
+19232=Windows-Ereignisprotokoll: {0}
 11047=Sichern…
 11048=Wiederherstellen…
 15041=Wählen Sie den Ort für die Sicherung der Android-Daten
@@ -783,10 +787,16 @@
 11109=WSA bereithalten, damit Apps schneller öffnen
 11110=WSA nur starten, wenn eine App es braucht
 11111=Text oder Link aus der Zwischenablage an eine Android-App senden…
+11112=Google Play
+11113=NoGApps (ohne Google-Apps)
 15088=Datenträger für Android-Daten vergrößern
 15089=Der Datenträger für Android-Daten wächst von {0} auf {1}. Android nutzt den neuen Platz beim Start.\n\nDie Datei des Datenträgers unter Windows ist so groß wie das, was Android darin speichert (jetzt {2}), und wächst erst, wenn Android mehr speichert. Der Datenträger lässt sich danach nicht mehr verkleinern. WSA wird kurz beendet und wieder gestartet, falls es lief.
 15090=Vergrößern
 15091=Das jetzt installierte Android nutzt einen größeren Datenträger noch nicht: Es behält seine Größe, bis Sie es auf eine neuere WSA-Next-Version aktualisieren.
+15092=Android auf {0} umstellen?
+15093=Android behält seine Daten. Die Google-Apps verschwinden aus dem System, aber die vom Play Store aktualisierten bleiben als normale Apps in den Daten und funktionieren ohne Google Play-Dienste womöglich nicht. Für ein Android ganz ohne Google deinstallieren Sie WSA-Next zuerst, ohne die Android-Daten zu behalten.
+15094=Android behält seine Daten, und die Google-Apps starten zum ersten Mal darauf. Wenn Google Play danach Probleme macht, deinstallieren Sie WSA-Next, ohne die Android-Daten zu behalten, und installieren Sie es neu.
+15095=Umstellen
 17111=Der Datenträger für Android-Daten wird vergrößert: WSA wird kurz beendet.
 17112=Der Datenträger für Android-Daten hat jetzt {}; Android nutzt den neuen Platz beim Start.
 17113=Der Vulkan-Treiber von WSA steht auf {} (VulkanDriver), gesetzt von den WSA-Einstellungen oder einem anderen WSA-Build, nicht von WSA-Next. Mit Intel-Arc-Grafik schließt sich WSA damit, bevor Android startet.

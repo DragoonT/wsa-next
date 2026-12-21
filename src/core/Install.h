@@ -35,6 +35,7 @@ using ProgressSink = std::function<void(const Progress&)>;
 // Installed state (wsa-next.json).
 struct InstalledState {
     std::wstring version, source;
+    bool noGapps = false;  // true when the NoGApps variant ("variant": "nogapps") is installed
     std::map<std::wstring, std::wstring, std::less<>> components;  // id -> packedSha256
     // id -> the top-level names it wrote into the install folder ("Tools", "AppxManifest.xml" ...):
     // a removal deletes these and nothing else of a folder the person may share with other files.
@@ -51,8 +52,8 @@ std::filesystem::path DefaultFolder();  // %ProgramFiles%\WSA-Next
 inline std::filesystem::path HostFolder() { return DefaultFolder(); }
 
 struct PlanItem {
-    const Component* component;
-    bool needed;  // false: already installed with the same content
+    Component component;  // copied from Manifest::ComponentsFor so it outlives temporary vectors
+    bool needed;          // false: already installed with the same content
 };
 struct Plan {
     std::vector<PlanItem> items;
@@ -60,16 +61,19 @@ struct Plan {
     // The source offers an older release than the installed one (a mirror not synced yet, a local
     // test release replaced): not an update, and installed only when asked for (Options::allowOlder).
     bool older = false;
+    bool noGapps = false;  // the variant this plan installs
     [[nodiscard]] bool UpToDate() const;
 };
 // What has to be downloaded into `folder`. Optional components (wsapatch) only when `system` needs them.
-Plan MakePlan(const Manifest& manifest, const InstalledState& state, const SystemInfo& system, const std::filesystem::path& folder);
+Plan MakePlan(const Manifest& manifest, const InstalledState& state, const SystemInfo& system, const std::filesystem::path& folder,
+              bool noGapps = false);
 
 struct Options {
     std::filesystem::path folder;
     bool registerPackage = true;   // false: files only (tests, offline preparation)
     bool keepDownloads = false;    // keep the .zst files after unpacking
     bool allowOlder = false;       // install a release older than the installed one (Roll back, --older)
+    bool noGapps = false;          // install the Google-free variant when the manifest provides it
 };
 
 // Callbacks of a running installation. `confirm` asks the person (UI thread); false = stop.

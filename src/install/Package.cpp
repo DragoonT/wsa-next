@@ -10,8 +10,10 @@
 #include <Windows.h>
 #include <ShlObj.h>
 #include <RestartManager.h>
+#include <winevt.h>
 #include <algorithm>
 #pragma comment(lib, "rstrtmgr.lib")
+#pragma comment(lib, "wevtapi.lib")
 #include <sddl.h>
 #include <shellapi.h>
 #include <intrin.h>
@@ -867,19 +869,124 @@ bool SetLaunchButtonApp(const std::wstring& package) {
 }
 
 Result<> LaunchAndroid(const LogFn& log) {
-    // The installed release names its variant ("variant": "Google Play") in release.json.
+    // Check wsa-next.json first so a NoGApps install opens Android Settings even though the shared
+    // release.json still carries "variant": "Google Play".
     bool googlePlay = false;
     fs::path folder;
     if (const auto package = FindWsa()) {
         folder = package->location;
-        std::ifstream file(folder / L"release.json", std::ios::binary);
-        const std::string raw((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        std::smatch variant;
         static const std::regex kVariant(R"re("variant"\s*:\s*"([^"]*)")re");
-        googlePlay = std::regex_search(raw, variant, kVariant) && variant[1].str().find("Google") != std::string::npos;
+        auto readVariant = [&](const wchar_t* name) -> std::optional<std::string> {
+            std::ifstream file(folder / name, std::ios::binary);
+            if (!file) return std::nullopt;
+            const std::string raw((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            std::smatch m;
+            if (std::regex_search(raw, m, kVariant)) return m[1].str();
+            return std::nullopt;
+        };
+        if (const auto v = readVariant(Config::kStateFile)) {
+            googlePlay = _stricmp(v->c_str(), "nogapps") != 0;
+        } else if (const auto r = readVariant(L"release.json")) {
+            googlePlay = r->find("Google") != std::string::npos;
+        }
     }
     if (const std::wstring chosen = LaunchButtonApp(); !chosen.empty() && AndroidAppListed(chosen)) return LaunchAndroidApp(folder, chosen, log);
     return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings", log);
+}
+
+namespace {
+
+struct EvtDeleter {
+    void operator()(EVT_HANDLE h) const noexcept {
+        if (h) EvtClose(h);
+    }
+};
+using EvtPtr = std::unique_ptr<void, EvtDeleter>;
+
+std::wstring FormatEvent(EVT_HANDLE event) {
+    DWORD needed = 0;
+    EvtRender(nullptr, event, EvtRenderEventXml, 0, nullptr, &needed, nullptr);
+    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || needed == 0 || needed > (128u << 10)) return {};
+    std::wstring xml(needed / sizeof(wchar_t), L'\0');
+    DWORD props = 0;
+    if (!EvtRender(nullptr, event, EvtRenderEventXml, needed, xml.data(), &needed, &props)) return {};
+    while (!xml.empty() && xml.back() == L'\0') xml.pop_back();
+    if (xml.find(L"WsaClient") == std::wstring::npos && xml.find(L"WindowsSubsystemForAndroid") == std::wstring::npos) return {};
+
+    // The text of the element that starts at `at` (<Name attributes...>text</Name>), XML escapes undone.
+    auto text = [&](std::size_t at, std::wstring_view close, std::size_t* end = nullptr) -> std::wstring {
+        const std::size_t gt = xml.find(L'>', at);
+        if (gt == std::wstring::npos || xml[gt - 1] == L'/') return {};  // <Data Name='x'/> is empty
+        const std::size_t stop = xml.find(close, gt + 1);
+        if (stop == std::wstring::npos) return {};
+        if (end) *end = stop + close.size();
+        std::wstring out;
+        for (std::size_t i = gt + 1; i < stop; ++i) {
+            static constexpr std::pair<std::wstring_view, wchar_t> kEscapes[] = {
+                {L"&amp;", L'&'}, {L"&lt;", L'<'}, {L"&gt;", L'>'}, {L"&apos;", L'\''}, {L"&quot;", L'"'}};
+            const auto escape = std::ranges::find_if(kEscapes, [&](const auto& e) { return xml.compare(i, e.first.size(), e.first) == 0; });
+            if (xml[i] == L'&' && escape != std::end(kEscapes)) {
+                out += escape->second;
+                i += escape->first.size() - 1;
+            } else {
+                out += xml[i];
+            }
+        }
+        return out;
+    };
+    std::wstring eventId;  // <EventID> or <EventID Qualifiers='...'>
+    if (const std::size_t id = xml.find(L"<EventID"); id != std::wstring::npos) eventId = text(id, L"</EventID>");
+    std::wstring provider;
+    if (const std::size_t p = xml.find(L"Provider Name='"); p != std::wstring::npos) {
+        const std::size_t end = xml.find(L'\'', p + 15);
+        if (end != std::wstring::npos) provider = xml.substr(p + 15, end - p - 15);
+    }
+    // The first few short data fields: the error code, the module, the package.
+    std::wstring detail;
+    int taken = 0;
+    for (std::size_t pos = xml.find(L"<Data"); taken < 4 && pos != std::wstring::npos; pos = xml.find(L"<Data", pos + 1)) {
+        std::size_t end = pos;
+        const std::wstring value = text(pos, L"</Data>", &end);
+        pos = std::max(pos, end - 1);
+        if (value.empty() || value.size() > 120) continue;
+        if (!detail.empty()) detail += L", ";
+        detail += value;
+        ++taken;
+    }
+    if (provider.empty() && eventId.empty()) return {};
+    return detail.empty() ? std::format(L"{} #{}", provider, eventId) : std::format(L"{} #{}: {}", provider, eventId, detail);
+}
+
+// Up to `limit` of the newest events of `channel` matching `query` that concern WSA.
+void AppendRecentEvents(std::vector<std::wstring>& out, const wchar_t* channel, const wchar_t* query, int limit) {
+    const EvtPtr results(EvtQuery(nullptr, channel, query, EvtQueryChannelPath | EvtQueryReverseDirection));
+    if (!results) return;
+    int kept = 0;
+    for (int scanned = 0; scanned < 40 && kept < limit; ++scanned) {
+        EVT_HANDLE raw = nullptr;
+        DWORD got = 0;
+        if (!EvtNext(results.get(), 1, &raw, 500, 0, &got) || got == 0) break;
+        const EvtPtr ev(raw);
+        if (std::wstring line = FormatEvent(ev.get()); !line.empty()) {
+            out.push_back(std::move(line));
+            ++kept;
+        }
+    }
+}
+
+}  // namespace
+
+std::vector<std::wstring> StartupDiagnostics() {
+    std::vector<std::wstring> lines;
+    if (const auto wsa = FindWsa(); wsa && CapabilitiesLost(*wsa)) lines.push_back(Text::Format(IDS_LOG_START_CAPAUTHZ, wsa->fullName));
+    // The last 10 minutes only: older entries belong to other starts.
+    std::vector<std::wstring> events;
+    AppendRecentEvents(events, L"Microsoft-Windows-AppModel-Runtime/Admin",
+                       L"*[System[(Level=1 or Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= 600000]]]", 2);
+    AppendRecentEvents(events, L"Application",
+                       L"*[System[(EventID=1000 or EventID=1001) and TimeCreated[timediff(@SystemTime) <= 600000]]]", 2);
+    for (const std::wstring& e : events) lines.push_back(Text::Format(IDS_LOG_START_EVENT, e));
+    return lines;
 }
 
 Result<> LaunchApp(const std::wstring& package) {

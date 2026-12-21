@@ -109,7 +109,7 @@ void MainWindow::AccessElements(std::vector<Access::Element>& out) {
         add(kComponentList, kComponents, Access::Role::List, Text::Get(IDS_CARD_COMPONENTS), {cleft, y, cright, m_componentsCard.bottom - f.F(6)});
         index = 0;
         for (const Core::PlanItem& item : m_plan.items) {
-            const Core::Component& comp = *item.component;
+            const Core::Component& comp = item.component;
             auto& e = add(kComponentFirst + index, kComponentList, Access::Role::ListItem,
                           std::format(L"{}, {}, {}", ComponentName(comp), FormatBytes(comp.packedSize), Text::Get(ComponentState(item))),
                           {cleft, y, cright, y + f.F(kComponentRowH)});

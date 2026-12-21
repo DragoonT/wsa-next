@@ -269,6 +269,8 @@
 16036=Tento zdroj nabízí {0}, starší než nainstalované {1}. WSA-Next se ke staršímu vydání vrací jen na požádání: Vrátit verzi v okně, nebo install --older.
 16038=Vydání {0} je sestaveno pro {1}, tento WSA-Next pro {2}: vyberte vydání pro tento počítač.
 16039=Android se nespustil: Inteligentní řízení aplikací zablokovalo WsaClient.exe z WSA. Dokud je zapnuté, Windows spouští jen podepsané nebo známé programy (Prohlížeč událostí: Microsoft-Windows-CodeIntegrity/Operational, událost 3077).
+16040=Vydání {0} nemá NoGApps, variantu zvolenou zde. WSA-Next místo ní sám nedosadí Google Play: chcete-li toto vydání nainstalovat, zvolte Google Play (nabídka Zdroj nebo install --google-play).
+16041=Nainstalovaný Android je varianta NoGApps: nemá Google Play, který by šel zaregistrovat nebo obnovit.
 
 # Log
 17000={} {} spuštěn.
@@ -487,6 +489,8 @@
 19228={} už není nainstalovaná: tlačítko Spustit spouští Android jako dřív.
 19229=WSA-Next běží s oprávněními běžného uživatele Windows: Android a vše, co pro něj WSA-Next dělá, funguje jako obvykle. Instalace, aktualizace, odebrání, zálohy, přesun dat Androidu a zapnutí Magisku nebo KernelSU-Next vyžadují správce (v příkazovém řádku správce WSA-Next.exe install --yes aktualizuje Android i pro tohoto uživatele).
 19230=Otevírá se nastavení aplikace {}.
+19231=Windows nemá záznam oprávnění (CapAuthz) pro WSA {0}, a proto ho odmítá spustit (0x800701C4).
+19232=Protokol událostí Windows: {0}
 11047=Zálohovat…
 11048=Obnovit…
 15041=Vyberte, kam se uloží záloha dat Androidu
@@ -783,10 +787,16 @@
 11109=Držet WSA připravené, aby se aplikace otevíraly rychleji
 11110=Spouštět WSA, jen když ho aplikace potřebuje
 11111=Odeslat text nebo odkaz ze schránky do aplikace pro Android…
+11112=Google Play
+11113=NoGApps (bez aplikací Google)
 15088=Zvětšení datového disku Androidu
 15089=Datový disk Androidu se zvětší z {0} na {1}. Android nové místo využije při spuštění.\n\nSoubor disku ve Windows je tak velký, kolik v něm Android uchovává (nyní {2}), a roste jen tehdy, když Android uloží víc. Disk už pak nepůjde zmenšit. WSA se na chvíli zastaví a znovu se spustí, pokud běžel.
 15090=Zvětšit
 15091=Nyní nainstalovaný Android větší disk zatím nevyužije: ponechá si svou velikost, dokud ho neaktualizujete na novější vydání WSA-Next.
+15092=Přepnout Android na {0}?
+15093=Android si ponechá svá data. Aplikace Google zmizí ze systému, ale ty, které aktualizoval Obchod Play, zůstanou v datech jako běžné aplikace a bez služeb Google Play nemusí fungovat. Pokud chcete Android bez čehokoli od Googlu, nejprve odinstalujte WSA-Next bez zachování dat Androidu.
+15094=Android si ponechá svá data a aplikace Google se na nich spustí poprvé. Pokud pak Google Play nebude fungovat správně, odinstalujte WSA-Next bez zachování dat Androidu a nainstalujte ho znovu.
+15095=Přepnout
 17111=Zvětšování datového disku Androidu: WSA se na chvíli zastaví.
 17112=Datový disk Androidu má nyní {}; Android nové místo využije při spuštění.
 17113=Ovladač Vulkan ve WSA je nastaven na {} (VulkanDriver) z Nastavení WSA nebo jiného sestavení WSA, ne z WSA-Next. S grafikou Intel Arc se s ním WSA zavře dřív, než Android nastartuje.

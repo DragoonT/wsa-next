@@ -149,8 +149,9 @@ void MainWindow::Layout() {
 }
 
 bool MainWindow::ShowsGooglePlay() const {
-    // An installed WSA-Next whose release (as the source offers it) carries Google's apps.
-    return m_system && m_system->package && (!m_manifest || m_manifest->variant.find(L"Google") != std::wstring::npos);
+    // An installed WSA-Next whose release (as the source offers it) carries Google's apps, and not
+    // its NoGApps variant.
+    return m_system && m_system->package && !m_state.noGapps && (!m_manifest || m_manifest->variant.find(L"Google") != std::wstring::npos);
 }
 
 void MainWindow::SetLogVisible(bool visible, bool resizeWindow) {
@@ -515,7 +516,7 @@ std::wstring MainWindow::SummaryText() const {
 
 UINT MainWindow::ComponentState(const Core::PlanItem& item) const {
     if (!item.needed) return IDS_COMP_INSTALLED;
-    return m_state.components.contains(item.component->id) ? IDS_COMP_UPDATE : IDS_COMP_NEW;
+    return m_state.components.contains(item.component.id) ? IDS_COMP_UPDATE : IDS_COMP_NEW;
 }
 
 void MainWindow::PaintComponentsCard(Canvas& c) {
@@ -537,7 +538,7 @@ void MainWindow::PaintComponentsCard(Canvas& c) {
     for (const UINT id : {IDS_COMP_INSTALLED, IDS_COMP_UPDATE, IDS_COMP_NEW}) badgeW = std::max(badgeW, c.Width(Text::Get(id), Font::Caption) + f.F(16));
     const float sizeW = f.F(70);
     for (const Core::PlanItem& item : m_plan.items) {
-        const Core::Component& comp = *item.component;
+        const Core::Component& comp = item.component;
         const UINT stateId = ComponentState(item);
         const D2D1_COLOR_F stateColor = stateId == IDS_COMP_INSTALLED ? Color::Success : stateId == IDS_COMP_UPDATE ? Color::AccentText : Color::Text2;
         const D2D1_RECT_F rowRect{left, y, right, y + f.F(kComponentRowH)};

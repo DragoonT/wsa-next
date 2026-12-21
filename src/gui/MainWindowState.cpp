@@ -134,7 +134,7 @@ void MainWindow::OnRefreshed(Core::SystemInfo system, std::optional<Core::Manife
 }
 
 void MainWindow::UpdatePlan() {
-    m_plan = m_manifest && m_system ? Core::MakePlan(*m_manifest, m_state, *m_system, m_folder) : Core::Plan{};
+    m_plan = m_manifest && m_system ? Core::MakePlan(*m_manifest, m_state, *m_system, m_folder, WantNoGapps()) : Core::Plan{};
     const bool installedBefore = !m_state.components.empty();
     const bool upToDate = installedBefore && m_plan.UpToDate();
     // An older release from the source is no update: nothing to do unless asked for (Roll back).
@@ -170,6 +170,8 @@ void MainWindow::StatusFromPlan() {
         SetStatus(Level::Error, Text::Get(IDS_STATUS_NO_RELEASE));  // the reason is shown in the card
     } else if (Core::Update::AppTooOld(*m_manifest)) {
         SetStatus(Level::Warning, Text::Format(IDS_APP_TOO_OLD, m_manifest->version, m_manifest->app->minimum));
+    } else if (NoGappsUnavailable()) {
+        SetStatus(Level::Warning, Text::Format(IDS_NOGAPPS_UNAVAILABLE, m_manifest->version));
     } else if (m_plan.UpToDate()) {
         SetStatus(Level::Success, Text::Format(IDS_STATUS_UPTODATE, m_manifest->version));
     } else if (!m_state.components.empty() && m_plan.older) {
@@ -189,7 +191,9 @@ bool MainWindow::Can(UINT command) const {
         return !m_busy && !StandardUser() && m_system && m_system->package && m_dataDisk && size > m_dataDisk->size;
     }
     switch (command) {
-    case CmdInstall: return idle && !StandardUser() && m_manifest && m_system && m_system->Supported() && !Core::Update::AppTooOld(*m_manifest);
+    case CmdInstall:
+        return idle && !StandardUser() && m_manifest && m_system && m_system->Supported() && !Core::Update::AppTooOld(*m_manifest) &&
+               !NoGappsUnavailable();
     case CmdUpdateApp: return idle && !StandardUser() && !m_appUpdate.empty();  // Setup is downloaded into Program Files
     case CmdUpdateCheck: return Signature::OfficialFeatures();  // the background host looks
     case CmdCancel: return m_busy && !m_removing;
@@ -264,6 +268,8 @@ bool MainWindow::Can(UINT command) const {
     case CmdChangeFolder:
     case CmdSourceMenu:
     case CmdSourceLocal: case CmdSourceMirror: case CmdSourceGitHub: case CmdSourceCustom: return idle;
+    case CmdVariantGapps: return idle;
+    case CmdVariantNoGapps: return idle && m_manifest && m_manifest->HasNoGapps();
     case CmdCopyLog: case CmdClearLog: return m_log.Count() > 0;
     case CmdApps: return !m_removing;
     case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy:

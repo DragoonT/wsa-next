@@ -32,11 +32,54 @@ bool SafeTarget(const std::wstring& path) {
     return true;
 }
 
+Result<Component> ParseComponent(const Json::Value& item, const std::wstring& baseUrl) {
+    Component c;
+    auto field = [&](std::wstring_view key) -> Result<std::wstring> { return item.RequireString(key); };
+    auto id = field(L"id");
+    auto kind = field(L"kind");
+    auto target = field(L"target");
+    auto link = field(L"url");
+    auto sha = field(L"packedSha256");
+    auto packed = item.RequireUInt(L"packedSize");
+    for (const auto* r : {&id, &kind, &target, &link, &sha})
+        if (!*r) return Fail(Text::Format(IDS_MANIFEST_INVALID, r->error()));
+    if (!packed) return Fail(Text::Format(IDS_MANIFEST_INVALID, packed.error()));
+
+    c.id = std::move(*id);
+    if (*kind == L"disk") c.kind = ComponentKind::Disk;
+    else if (*kind == L"file") c.kind = ComponentKind::File;
+    else if (*kind == L"archive") c.kind = ComponentKind::Archive;
+    else return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"unknown kind \"{}\" of \"{}\"", *kind, c.id)));
+    c.target = std::move(*target);
+    if (!SafeTarget(c.target) && !(c.kind == ComponentKind::Archive && c.target == L"."))
+        return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"unsafe target \"{}\"", c.target)));
+    c.url = ResolveUrl(baseUrl, *link);
+    c.packedSha256 = std::move(*sha);
+    std::ranges::transform(c.packedSha256, c.packedSha256.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+    if (!IsHex64(c.packedSha256)) return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"bad packedSha256 of \"{}\"", c.id)));
+    c.packedSize = *packed;
+    c.sha256 = item.StringOr(L"sha256");
+    std::ranges::transform(c.sha256, c.sha256.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+    if (!c.sha256.empty() && !IsHex64(c.sha256)) return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"bad sha256 of \"{}\"", c.id)));
+    c.size = item[L"size"].UInt().value_or(0);
+    c.optional = item[L"optional"].Bool().value_or(false);
+    return c;
+}
+
 }  // namespace
 
 const Component* Manifest::Find(std::wstring_view id) const {
     const auto it = std::ranges::find_if(components, [&](const Component& c) { return c.id == id; });
     return it != components.end() ? &*it : nullptr;
+}
+
+std::vector<Component> Manifest::ComponentsFor(bool noGapps) const {
+    std::vector<Component> out = components;
+    if (!noGapps || noGappsComponents.empty()) return out;
+    // ParseManifest lets in only replacements of listed components.
+    for (const Component& alt : noGappsComponents)
+        if (auto it = std::ranges::find_if(out, [&](const Component& c) { return c.id == alt.id; }); it != out.end()) *it = alt;
+    return out;
 }
 
 std::wstring ResolveUrl(const std::wstring& base, const std::wstring& relative) {
@@ -73,41 +116,33 @@ Result<Manifest> ParseManifest(std::string_view utf8, const std::wstring& url) {
     if (_wcsicmp(m.arch.c_str(), Config::kArch) != 0) return Fail(Text::Format(IDS_MANIFEST_OTHER_ARCH, m.version, m.arch, Config::kArch));
 
     for (const Json::Value& item : root[L"components"].Items()) {
-        Component c;
-        auto field = [&](std::wstring_view key) -> Result<std::wstring> { return item.RequireString(key); };
-        auto id = field(L"id");
-        auto kind = field(L"kind");
-        auto target = field(L"target");
-        auto link = field(L"url");
-        auto sha = field(L"packedSha256");
-        auto packed = item.RequireUInt(L"packedSize");
-        for (const auto* r : {&id, &kind, &target, &link, &sha})
-            if (!*r) return Fail(Text::Format(IDS_MANIFEST_INVALID, r->error()));
-        if (!packed) return Fail(Text::Format(IDS_MANIFEST_INVALID, packed.error()));
-
-        c.id = std::move(*id);
-        if (*kind == L"disk") c.kind = ComponentKind::Disk;
-        else if (*kind == L"file") c.kind = ComponentKind::File;
-        else if (*kind == L"archive") c.kind = ComponentKind::Archive;
-        else return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"unknown kind \"{}\" of \"{}\"", *kind, c.id)));
-        c.target = std::move(*target);
-        if (!SafeTarget(c.target) && !(c.kind == ComponentKind::Archive && c.target == L"."))
-            return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"unsafe target \"{}\"", c.target)));
-        c.url = ResolveUrl(url, *link);
-        c.packedSha256 = std::move(*sha);
-        std::ranges::transform(c.packedSha256, c.packedSha256.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
-        if (!IsHex64(c.packedSha256)) return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"bad packedSha256 of \"{}\"", c.id)));
-        c.packedSize = *packed;
-        c.sha256 = item.StringOr(L"sha256");
-        std::ranges::transform(c.sha256, c.sha256.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
-        if (!c.sha256.empty() && !IsHex64(c.sha256)) return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"bad sha256 of \"{}\"", c.id)));
-        c.size = item[L"size"].UInt().value_or(0);
-        c.version = item.StringOr(L"version", m.version);
-        c.optional = item[L"optional"].Bool().value_or(false);
-        if (m.Find(c.id)) return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"component \"{}\" listed twice", c.id)));
-        m.components.push_back(std::move(c));
+        auto c = ParseComponent(item, url);
+        if (!c) return Fail(c.error());
+        c->version = item.StringOr(L"version", m.version);
+        if (m.Find(c->id)) return Fail(Text::Format(IDS_MANIFEST_INVALID, std::format(L"component \"{}\" listed twice", c->id)));
+        m.components.push_back(std::move(*c));
     }
     if (m.components.empty()) return Fail(Text::Format(IDS_MANIFEST_INVALID, L"no components"));
+
+    // Optional Google-free variant ("noGapps"): replacements for components of the list above, each
+    // the same kind of file at the same place, so the two variants differ only in those files. A
+    // block that does not hold to that is ignored and the release stays the Google Play one.
+    if (const Json::Value& ng = root[L"noGapps"]; ng.IsObject()) {
+        std::vector<Component> parsed;
+        bool valid = true;
+        for (const Json::Value& item : ng[L"components"].Items()) {
+            auto c = ParseComponent(item, url);
+            const Component* base = c ? m.Find(c->id) : nullptr;
+            if (!base || base->kind != c->kind || base->target != c->target || base->optional != c->optional ||
+                std::ranges::any_of(parsed, [&](const Component& p) { return p.id == c->id; })) {
+                valid = false;
+                break;
+            }
+            c->version = item.StringOr(L"version", m.version);
+            parsed.push_back(std::move(*c));
+        }
+        if (valid && !parsed.empty()) m.noGappsComponents = std::move(parsed);
+    }
 
     // WSA-Next Setup: an entry that is not complete is left out, the release itself stays usable.
     if (const Json::Value& app = root[L"app"]; app.IsObject()) {

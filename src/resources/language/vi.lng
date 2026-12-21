@@ -269,6 +269,8 @@
 16036=Nguồn này cung cấp {0}, cũ hơn bản {1} đã cài. WSA-Next chỉ quay lại bản phát hành cũ hơn khi được yêu cầu: Quay lại bản cũ trong cửa sổ, hoặc install --older.
 16038=Bản phát hành {0} được dựng cho {1}, còn WSA-Next này cho {2}: hãy chọn bản phát hành cho máy này.
 16039=Android không khởi động được: Kiểm soát Ứng dụng Thông minh đã chặn WsaClient.exe của WSA. Khi tính năng này bật, Windows chỉ chạy các chương trình đã ký hoặc được biết đến (Trình xem Sự kiện: Microsoft-Windows-CodeIntegrity/Operational, sự kiện 3077).
+16040=Bản phát hành {0} không có NoGApps, biến thể đang được chọn ở đây. WSA-Next sẽ không tự thay bằng Google Play: hãy chọn Google Play (menu Nguồn, hoặc install --google-play) để cài bản phát hành này.
+16041=Android đã cài là biến thể NoGApps: không có Google Play để đăng ký hoặc làm mới.
 
 # Log
 17000={} {} đã khởi động.
@@ -487,6 +489,8 @@
 19228={} không còn được cài đặt: nút Chạy khởi động Android như trước.
 19229=WSA-Next đang chạy với quyền của người dùng Windows tiêu chuẩn: Android và mọi thứ WSA-Next làm cho nó vẫn hoạt động như thường. Cài đặt, cập nhật, gỡ bỏ, sao lưu, di chuyển dữ liệu Android và bật Magisk hoặc KernelSU-Next cần quản trị viên (trong dấu nhắc lệnh của quản trị viên, WSA-Next.exe install --yes cũng cập nhật Android cho người dùng này).
 19230=Đang mở cài đặt của {}.
+19231=Windows không có bản ghi quyền (CapAuthz) cho WSA {0}, vì vậy từ chối khởi động nó (0x800701C4).
+19232=Nhật ký sự kiện Windows: {0}
 11047=Sao lưu…
 11048=Khôi phục…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
@@ -783,10 +787,16 @@
 11109=Giữ WSA sẵn sàng để ứng dụng mở nhanh hơn
 11110=Chỉ khởi động WSA khi có ứng dụng cần
 11111=Gửi văn bản hoặc liên kết trong bảng tạm tới ứng dụng Android…
+11112=Google Play
+11113=NoGApps (không có ứng dụng Google)
 15088=Mở rộng ổ dữ liệu Android
 15089=Ổ dữ liệu Android sẽ tăng từ {0} lên {1}. Android dùng dung lượng mới khi khởi động.\n\nTệp của ổ trên Windows chỉ lớn bằng những gì Android lưu trong đó (hiện là {2}) và chỉ tăng khi Android lưu thêm. Sau đó không thể thu nhỏ ổ lại. WSA dừng một lát và khởi động lại nếu trước đó đang chạy.
 15090=Mở rộng
 15091=Android đang cài đặt chưa dùng được ổ lớn hơn: nó giữ kích thước hiện tại cho đến khi bạn cập nhật lên bản phát hành WSA-Next mới hơn.
+15092=Chuyển Android sang {0}?
+15093=Android giữ nguyên dữ liệu. Các ứng dụng Google rời khỏi hệ thống, nhưng những ứng dụng mà Cửa hàng Play đã cập nhật vẫn nằm trong dữ liệu như ứng dụng thường và có thể không chạy được nếu thiếu dịch vụ Google Play. Muốn Android không có gì của Google, hãy gỡ cài đặt WSA-Next trước mà không giữ dữ liệu Android.
+15094=Android giữ nguyên dữ liệu và các ứng dụng Google khởi động trên đó lần đầu tiên. Nếu sau đó Google Play gặp trục trặc, hãy gỡ cài đặt WSA-Next mà không giữ dữ liệu Android rồi cài lại.
+15095=Chuyển
 17111=Đang mở rộng ổ dữ liệu Android: WSA dừng một lát.
 17112=Ổ dữ liệu Android giờ là {}; Android dùng dung lượng mới khi khởi động.
 17113=Trình điều khiển Vulkan của WSA đang là {} (VulkanDriver), do Cài đặt WSA hoặc một bản dựng WSA khác đặt, không phải WSA-Next. Với đồ họa Intel Arc, WSA sẽ đóng trước khi Android khởi động.

@@ -123,6 +123,21 @@ Developer mode** in the WSA settings; `adb` is in Google's SDK Platform-Tools):
 `adb root`, then
 `adb shell "grep -o 'android_id\">[0-9]*' /data/data/com.google.android.gms/shared_prefs/Checkin.xml"`.
 
+**Rather have Android without Google?** From 0.5.5 every release also comes as **NoGApps**: the
+same Android without Google's apps and services, so no Play services, Play Store, Chrome or Google
+WebView, and AOSP's own WebView in their place. Links open in the Windows browser as before, and the
+TalkBack screen reader that Microsoft built into WSA stays. 64-bit ARM apps still run on x64 through
+`ndk_translation`.
+Choose **Source › NoGApps (no Google apps)** in the window and press **Update**, or run
+`WSA-Next.exe install --nogapps --yes`. **Source › Google Play** or `--google-play` goes back. Only
+the `system_ext` and `product` disks differ, so a switch downloads just those two. Android keeps
+its data across a switch and WSA-Next asks first, because Google apps the Play Store had updated
+stay in the data as ordinary apps and may not work without Play services. For a clean Android
+without Google, uninstall WSA-Next without keeping Android data first, then install NoGApps.
+WSA-Next never puts Google Play in place of NoGApps by itself: when a source has no NoGApps, it
+says so and waits until you choose Google Play. Without Google there is no Google sign-in and
+nothing to register, and apps that need Play services do not run.
+
 **2. Check Windows Hello** (fingerprint, face or PIN - used for Android's fingerprint sensor and
 for root). In a terminal:
 
@@ -261,7 +276,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Launching apps from Windows (`wsa://package`), Start menu shortcuts after install | works |
 | APK install with Windows package verification | works |
 | Installing apps from Windows: a double click on an `.apk`, `.apks`, `.apkm` (split APKs) or `.xapk` file (with its OBB game data), without developer mode or adb | works from Android 15.0.20261130.10 and WSA-Next 0.1.5 (see [Android apps from Windows](#android-apps-from-windows)) |
-| ARM apps: 32-bit through Intel Houdini (WSA's vendor partition); 64-bit through Houdini, or Google's `ndk_translation` in the Google Play variant | works |
+| ARM apps: 32-bit through Intel Houdini (WSA's vendor partition); 64-bit through Houdini, or Google's `ndk_translation` in both variants | works |
 | Current ARM64-only apps built on Chromium (Microsoft Edge 157, with its sandboxed renderers) | works in the Google Play variant |
 | Notifications as Windows toasts | works |
 | Clipboard between Windows and Android | works both ways: text and pictures, and files copied in Windows |
@@ -279,6 +294,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Screen reader: WSA's own TalkBack, turned on and off with Windows Logo Key + Ctrl + T in any Android window, speaking with the voices of Windows | works (missing from the Android releases before 15.0.20261130.2) |
 | Crash reports and ANR traces in WSA's Windows diagnostics folder | works |
 | Google Play variant: Play services, Play Store, Chrome and Google WebView (x86 and x86_64), all kept current by Google Play; sign-in and new accounts; Google Password Manager for autofill and passkeys; font and emoji updates from Google | works |
+| NoGApps variant: the same Android without Google's apps and services, with AOSP's WebView 128 in place of Google's (from 0.5.5, **Source › NoGApps**, `install --nogapps`) | works; apps that need Play services do not |
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
 | Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0), and the helper's own window owns the dialog, because Face can refuse another program's window too (#27) |
@@ -333,11 +349,11 @@ flowchart LR
 | Step | What happens |
 |---|---|
 | Release | `manifest.json` from GitHub Releases, the kvc.pl mirror, a local test server or any URL (HTTPS; plain HTTP only for `localhost`) |
-| Plan | each component (`system`, `system_ext`, `product`, `vendor`, kernel, initrd, the Windows part, the metadata and user data templates) is compared with `wsa-next.json` in the install folder; unchanged ones are not downloaded |
+| Plan | each component (`system`, `system_ext`, `product`, `vendor`, kernel, initrd, the Windows part, the metadata and user data templates) is compared with `wsa-next.json` in the install folder; unchanged ones are not downloaded; with NoGApps chosen, the manifest's `noGapps` disks take the place of `system_ext` and `product` |
 | Download | WinHTTP, resumed with HTTP range requests after an interruption or on the next start, up to five attempts, SHA-256 of every file; IPv6 falls back to IPv4 at once when the IPv6 route leads nowhere, and after a network error the next attempt switches between HTTP/2 and HTTP/1.1, as some proxies and security programs break HTTP/2 and the request only times out (WinHTTP 12002, #66) |
 | Unpack | each component while the next one downloads (from 0.4.0, #171), the biggest first: the order follows Johnson's rule for two stages in a row, so the disk work hides behind the network; one zstd stream per component (`--long=31`), every file to `<name>.new` next to the installed one, bounded by the size in the manifest and checked against its SHA-256 while it is written; the Windows part is a tar unpacked with checked paths (no `..`, drive letters or device names) |
 | Switch | only when every component has unpacked: WSA is stopped and all `.new` files are renamed over the installed ones, so a failure or a cancellation leaves the previous release untouched and WSA keeps running while the new one unpacks |
-| Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept. Windows keeps a record of the capabilities the package may use apart from the registration, and refuses to start WSA without it (0x800701C4, #246): WSA-Next looks for it here and whenever it starts Android, and registers the package again when it is missing |
+| Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept. Windows keeps a record of the capabilities the package may use apart from the registration, and refuses to start WSA without it (0x800701C4, #246): WSA-Next looks for it here and whenever it starts Android, and registers the package again when it is missing. When Android still does not start, WSA-Next writes below the error what Windows logged about WSA in the last 10 minutes, such as AppModel errors and WsaClient crashes (from 0.5.5) |
 
 The package keeps Microsoft's identity (`MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe`):
 `WsaClient` and `WsaService` depend on it for `wsa://` links, notifications, Start menu entries
@@ -361,8 +377,12 @@ WSA-Next.exe status                  Windows, Virtual Machine Platform, develope
 WSA-Next.exe check  [--source s]     what the release offers and what would be downloaded, and
                                      whether a newer WSA-Next is out
 WSA-Next.exe install [--source s] [--dir folder] [--yes] [--files-only] [--keep-downloads] [--older]
+                     [--nogapps|--google-play]
                                      --older: go back to a release older than the installed one
                                      (without it an older source is reported, not installed)
+                                     --nogapps, --google-play: the variant without Google apps, or
+                                     back to Google Play (check takes them too); without them the
+                                     installed variant stays
 WSA-Next.exe uninstall [--all] --yes remove WSA-Next (keeping the Android data, or everything)
 WSA-Next.exe stop                    stop WSA and free its memory; nothing is removed
 WSA-Next.exe verify [folder]         check that the installed Android is an official release, unchanged
@@ -985,7 +1005,9 @@ is remembered with the file's identity (volume, file ID, size, change time) in a
 registry key only administrators can write, so the disks are read only after they changed and
 no ordinary process can vouch for a changed disk. The installer takes the digests while it
 writes the disks, so the host's first check reads nothing again. A repackaged image (other branding, other files) is a different
-image, and the bridges do not serve it. `status` shows the host's latest verdict.
+image, and the bridges do not serve it. Both variants of a release count as official, since the
+signed manifest holds the digests of the Google Play disks and of the NoGApps ones; a mix of the two
+does not. `status` shows the host's latest verdict and the installed variant.
 
 The official catalog check pins Certum's root keys (the SHA-256 of their public keys), not only
 their names, and holds the catalog open without write sharing while it is checked, so the bytes

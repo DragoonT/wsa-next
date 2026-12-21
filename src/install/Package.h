@@ -86,6 +86,10 @@ Guest::VmStop Stop();
 // WSA Settings would not start Android, and Windows learns of the Android apps (Start menu,
 // installed apps) only once Android has run. `log`: what had to be repaired first.
 Result<> LaunchAndroid(const LogFn& log = {});
+// What Windows says about a WSA start that failed (#225, #234, #246), as log lines: the package's
+// CapAuthz record missing, and WSA's errors from the last 10 minutes in the event logs
+// (AppModel-Runtime/Admin, Application events 1000/1001). Empty when Windows says nothing.
+std::vector<std::wstring> StartupDiagnostics();
 // The app chosen for the Launch button and "WSA-Next.exe launch" (setting "LaunchApp", #150): any
 // app WSA can open, a launcher such as Lawnchair too (its home screen opens in a window, the apps
 // started from it in windows of their own). Empty when none is chosen.

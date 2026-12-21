@@ -152,6 +152,10 @@ private:
     void OnCompacted(bool ok, bool canceled, std::uint64_t before, std::uint64_t after, const std::wstring& error);
     void OnSetupDone(bool ok, bool canceled, const std::wstring& error);
     [[nodiscard]] bool ShowsGooglePlay() const;  // the "This PC" card has the Google Play row
+    // The variant Install puts in place: the one chosen in the Source menu, else the installed one.
+    [[nodiscard]] bool WantNoGapps() const { return m_variantChoice.value_or(m_state.noGapps); }
+    // NoGApps wanted from a release without it: Install waits for Google Play to be chosen.
+    [[nodiscard]] bool NoGappsUnavailable() const { return WantNoGapps() && m_manifest && !m_manifest->HasNoGapps(); }
     void SetSource(const std::wstring& key);
     void EditCustomSource();
     void ChangeFolder();
@@ -222,6 +226,7 @@ private:
     std::filesystem::path m_folder;
     Core::InstalledState m_state;
     Core::Plan m_plan;
+    std::optional<bool> m_variantChoice;  // NoGApps (true) or Google Play chosen and not installed yet
     bool m_refreshing = false;
     bool m_virtualizationTold = false;  // the BIOS/UEFI message was shown in this window
     bool m_vulkanDriverTold = false;    // the same for a Vulkan driver WSA-Next did not set

@@ -38,6 +38,12 @@
 // keeps the size it had until an update.
 //
 //     "growsData": true
+//
+// Optional: Google-free disks ("NoGApps") that replace the matching ids in "components" while
+// sharing system, vendor, kernel, initrd and Windows (android/tools/make-nogapps.py). Versions of
+// WSA-Next that do not know it read past it unchanged.
+//
+//     "noGapps": { "components": [ { "id": "system_ext", ... }, { "id": "product", ... } ] }
 #pragma once
 #include "support/Common.h"
 #include <cstdint>
@@ -84,6 +90,7 @@ struct Manifest {
     std::wstring arch;  // "x64" (when not named) or "arm64": a build installs only its own (Config::kArch)
     std::uint32_t minWindowsBuild = 0;
     std::vector<Component> components;
+    std::vector<Component> noGappsComponents;  // overrides matching ids when NoGApps is chosen
     std::optional<AppRelease> app;  // absent, or not usable as listed
     std::optional<KernelSuRelease> kernelsu;  // absent: no KernelSU-Next mode with this release
     bool growsData = false;                   // Android takes a bigger data disk (core/DataSize.h)
@@ -92,6 +99,8 @@ struct Manifest {
     bool official = false;  // the catalog is signed by WSA-Next's publisher and lists the manifest
 
     [[nodiscard]] const Component* Find(std::wstring_view id) const;
+    [[nodiscard]] bool HasNoGapps() const { return !noGappsComponents.empty(); }
+    [[nodiscard]] std::vector<Component> ComponentsFor(bool noGapps) const;
 };
 
 // Resolves `relative` against the URL of the manifest ("a/b/manifest.json" + "x.zst" = "a/b/x.zst").

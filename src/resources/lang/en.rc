@@ -135,6 +135,8 @@ BEGIN
     IDS_MI_RUN_READY                 "Keep WSA ready, so apps open quicker"
     IDS_MI_RUN_NEEDED                "Start WSA only when an app needs it"
     IDS_MI_SHARE_CLIPBOARD           "Send the clipboard's text or link to an Android app…"
+    IDS_MI_VARIANT_GAPPS             "Google Play"
+    IDS_MI_VARIANT_NOGAPPS           "NoGApps (no Google apps)"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -358,6 +360,10 @@ BEGIN
     IDS_DATA_SIZE_TEXT               "Android's data disk grows from {0} to {1}. Android takes the new space as it starts.\n\nThe disk's file on Windows stays as big as what Android keeps in it ({2} now) and grows only as Android stores more. The disk cannot get smaller again. WSA stops for a moment and starts again if it was running."
     IDS_DATA_SIZE_OK                 "Make it bigger"
     IDS_DATA_SIZE_OLD_ANDROID        "The Android installed now does not take a bigger disk yet: it keeps the size it has until you update it to a newer WSA-Next release."
+    IDS_VARIANT_SWITCH_HEADING       "Switch Android to {0}?"
+    IDS_VARIANT_TO_NOGAPPS           "Android keeps its data. Google's apps leave the system, but the ones the Play Store updated stay in the data as ordinary apps and may not work without Google Play services. For an Android with nothing from Google, uninstall WSA-Next without keeping Android data first."
+    IDS_VARIANT_TO_GAPPS             "Android keeps its data and Google's apps start on it for the first time. If Google Play acts up afterwards, uninstall WSA-Next without keeping Android data and install it again."
+    IDS_VARIANT_SWITCH_OK            "Switch"
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -391,6 +397,8 @@ BEGIN
     IDS_RELEASE_OLDER                "This source offers {0}, older than the installed {1}. WSA-Next goes back to an older release only when asked to: Roll back in the window, or install --older."
     IDS_MANIFEST_OTHER_ARCH          "Release {0} is built for {1}, this WSA-Next for {2}: pick the release for this PC."
     IDS_SAC_BLOCKED                  "Android did not start: Smart App Control blocked WSA's WsaClient.exe. While it is on, Windows starts only signed or well-known programs (Event Viewer: Microsoft-Windows-CodeIntegrity/Operational, event 3077)."
+    IDS_NOGAPPS_UNAVAILABLE          "Release {0} comes without NoGApps, the variant chosen here. WSA-Next won't swap in Google Play by itself: pick Google Play (Source menu, or install --google-play) to install this release."
+    IDS_NOGAPPS_NO_GOOGLE_PLAY       "The installed Android is the NoGApps variant: it has no Google Play to register or refresh."
     // Log
     IDS_LOG_STARTED                  "{} {} started."
     IDS_LOG_MANIFEST                 "Release {0} ({1}, {2}) from {3}"
@@ -688,6 +696,8 @@ BEGIN
     IDS_LOG_LAUNCH_APP_GONE          "{} is not installed any more: the Launch button starts Android as before."
     IDS_LOG_STANDARD_USER            "WSA-Next runs with the rights of a standard Windows user: Android and all WSA-Next does for it work as usual. Installing, updating, removing, backups, moving Android's data and turning on Magisk or KernelSU-Next need an administrator (in an administrator's command prompt, WSA-Next.exe install --yes updates Android for this user too)."
     IDS_LOG_APP_SETTINGS             "Opening settings for {}."
+    IDS_LOG_START_CAPAUTHZ           "Windows has no capability record (CapAuthz) for WSA {0}, so it refuses to start it (0x800701C4)."
+    IDS_LOG_START_EVENT              "Windows event log: {0}"
     IDS_ACC_PROGRESS                 "Progress"
     IDS_ACC_MORE                     "More actions"
     IDS_KM_TAP                       "Button"

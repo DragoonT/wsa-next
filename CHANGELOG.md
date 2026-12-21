@@ -9,6 +9,13 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.5 (2026-12-22)
+
+With Android `15.0.20261222`.
+
+- **Android without Google: the NoGApps variant** - every release now also comes without Google's apps and services: no Play services, Play Store, Chrome or Google WebView, and AOSP's own WebView in their place. Links open in the Windows browser as before, and the TalkBack screen reader Microsoft built into WSA stays. Choose **Source › NoGApps (no Google apps)** and press **Update**, or run `install --nogapps`. **Source › Google Play** or `--google-play` goes back. Only the `system_ext` and `product` disks differ, so a switch downloads just those two. Android keeps its data across a switch, and WSA-Next asks first and says what that means: Google apps the Play Store had updated stay in the data as ordinary apps. WSA-Next never puts Google Play in place of NoGApps by itself. When a release has no NoGApps, the window says so and waits until you choose Google Play. `status` shows the installed variant, the Google Play row and registration go away with NoGApps, and the release check accepts either variant, never a mix.
+- **What Windows says when WSA does not start** - issues #225, #234 and #246. When Android does not start, WSA-Next now writes below the error what Windows logged about WSA in the last 10 minutes, such as AppModel errors and WsaClient crashes, and whether WSA's capability record is missing. In the window's log and on the command line.
+
 ### 0.5.4 (2026-12-20)
 
 With Android `15.0.20261220.2`.
@@ -250,6 +257,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261222 (2026-12-22)
+
+With WSA-Next `0.5.5`. Needs WSA-Next `0.4.1` or newer; the NoGApps variant needs WSA-Next `0.5.5`, as older versions install the Google Play variant as before. The ARM64 preview has the same changes under the same number.
+
+- **NoGApps variant** - the same release with Google-free `system_ext` and `product` disks, made from the Google Play ones at packaging: Google's apps, overlays, permissions and settings and the Play registration helper are gone, and AOSP's WebView 128 for both ABIs takes the place of Google's. ARM apps on x64 still run through `ndk_translation`. The space the removed apps leave behind is freed, so the disks pack small.
+- **The Google Play variant is unchanged** - the same disks and kernel as `15.0.20261220.2`, only packaged again.
 
 ### 15.0.20261220.2 (2026-12-20)
 

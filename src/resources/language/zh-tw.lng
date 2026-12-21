@@ -269,6 +269,8 @@
 16036=此來源提供 {0}，比已安裝的 {1} 舊。WSA-Next 只會在要求時回到舊版本：視窗中的「回復舊版」，或 install --older。
 16038=版本 {0} 是為 {1} 建置，而此 WSA-Next 是為 {2} 建置：請選擇適用於此電腦的版本。
 16039=Android 未能啟動：智慧型應用程式控制封鎖了 WSA 的 WsaClient.exe。開啟時，Windows 只執行已簽署或廣為人知的程式（事件檢視器：Microsoft-Windows-CodeIntegrity/Operational，事件 3077）。
+16040=版本 {0} 沒有此處選擇的 NoGApps 變體。WSA-Next 不會自行換成 Google Play：若要安裝此版本，請選擇 Google Play（「來源」選單，或 install --google-play）。
+16041=已安裝的 Android 是 NoGApps 變體：沒有可註冊或重新整理的 Google Play。
 
 # Log
 17000={} {} 已啟動。
@@ -487,6 +489,8 @@
 19228={} 已不再安裝：「啟動」按鈕會像以前一樣啟動 Android。
 19229=WSA-Next 正以標準 Windows 使用者的權限執行：Android 以及 WSA-Next 為它所做的一切照常運作。安裝、更新、移除、備份、移動 Android 資料以及開啟 Magisk 或 KernelSU-Next 需要系統管理員（在系統管理員命令提示字元中，WSA-Next.exe install --yes 也會為此使用者更新 Android）。
 19230=正在開啟 {} 的設定。
+19231=Windows 沒有 WSA {0} 的功能記錄 (CapAuthz)，因此拒絕啟動它 (0x800701C4)。
+19232=Windows 事件記錄：{0}
 11047=備份…
 11048=還原…
 15041=選擇 Android 資料備份的儲存位置
@@ -783,10 +787,16 @@
 11109=讓 WSA 保持就緒，應用程式開啟更快
 11110=僅在應用程式需要時啟動 WSA
 11111=將剪貼簿中的文字或連結傳送到 Android 應用程式…
+11112=Google Play
+11113=NoGApps（不含 Google 應用程式）
 15088=擴大 Android 資料磁碟
 15089=Android 資料磁碟將從 {0} 擴大到 {1}。Android 會在啟動時使用新空間。\n\n磁碟在 Windows 上的檔案只佔用 Android 在其中儲存的大小（目前為 {2}），只有 Android 儲存更多內容時才會變大。磁碟之後無法再縮小。WSA 會短暫停止，如果之前正在執行，之後會再次啟動。
 15090=擴大
 15091=目前安裝的 Android 還無法使用更大的磁碟：在你將其更新到較新的 WSA-Next 版本之前，它會保持現有大小。
+15092=將 Android 切換到 {0}？
+15093=Android 會保留其資料。Google 應用程式會從系統中移除，但 Play 商店更新過的應用程式會以一般應用程式的形式留在資料中，沒有 Google Play 服務可能無法執行。若想要完全不含 Google 的 Android，請先在不保留 Android 資料的情況下解除安裝 WSA-Next。
+15094=Android 會保留其資料，Google 應用程式將第一次在這些資料上啟動。若之後 Google Play 運作不正常，請在不保留 Android 資料的情況下解除安裝 WSA-Next，然後重新安裝。
+15095=切換
 17111=正在擴大 Android 資料磁碟：WSA 會短暫停止。
 17112=Android 資料磁碟現在為 {}；Android 會在啟動時使用新空間。
 17113=WSA 的 Vulkan 驅動程式為 {}（VulkanDriver），由 WSA 設定或其他 WSA 版本設定，而非 WSA-Next。在 Intel Arc 顯示卡上，WSA 會因此在 Android 啟動前關閉。

@@ -39,6 +39,7 @@ inline constexpr std::uint32_t kMemorySizesGb[] = {4, 6, 8, 12, 16};
 enum Command : UINT {
     CmdInstall = 1000, CmdCancel, CmdLaunch, CmdCheck, CmdOpenFolder, CmdChangeFolder, CmdExit,
     CmdSourceMenu, CmdSourceLocal, CmdSourceMirror, CmdSourceGitHub, CmdSourceCustom, CmdReleases,
+    CmdVariantGapps, CmdVariantNoGapps,
     CmdViewLog, CmdCopyLog, CmdClearLog, CmdExpand,
     CmdHelpCli, CmdAbout, CmdUninstall,
     CmdBtStart, CmdBtStop, CmdBtToggle, CmdBtAutostart, CmdBtLog, CmdStopWsa, CmdElevation, CmdElevationSu, CmdTray,
