@@ -1,0 +1,276 @@
+From: Marek Wesolowski (wesmar) - WSA-Next
+Subject: [PATCH] dzn: keep gfxstream's Vulkan backing of CPU-written video frames current
+
+WSA 2407's gfxstream (FrameBuffer::updateColorBuffer) sends a CPU upload only to the GL backing
+of a color buffer that has both backings, and refreshes the Vulkan backing only at the first
+import of an Android hardware buffer. Video frames come from a small pool of reused buffers, so
+a Vulkan app sampled the frame each buffer held when it was first imported: the video jumped
+back every few frames (Stick War, #205, clearly on NVIDIA). Dozen, loaded into the same process
+for the guest's Vulkan, redirects that call site (exact byte check of gfxstream_backend.dll,
+x64 only) and forwards whole YV12 frames (2026-12-15) and whole RGBA8 frames (GL_RGBA,
+GL_UNSIGNED_BYTE; 2026-12-22, Android's software renderer gives Vulkan apps RGBA since
+frameworks/av 0004) to the Vulkan backing too.
+
+diff --git a/src/microsoft/vulkan/dzn_dxcore.cpp b/src/microsoft/vulkan/dzn_dxcore.cpp
+--- a/src/microsoft/vulkan/dzn_dxcore.cpp
++++ b/src/microsoft/vulkan/dzn_dxcore.cpp
+@@ -30,6 +30,7 @@
+ 
+ #include "util/u_dl.h"
+ #include "util/log.h"
++#include "dzn_wsa_video_upload.h"
+ 
+ #ifdef WSA_DZN_DIAG
+ void
+@@ -305,6 +306,9 @@
+    if (for_gfxstream) {
+       dzn_wsa_uncap_gfxstream_heaps();
+       dzn_wsa_gfxstream_ycbcr_emulation();
++#if defined(_M_AMD64)
++      install_wsa_video_upload();
++#endif
+    }
+    WSA_DZN_LOG("dxcore enumeration: %u adapters, preferred %d (luid %08lx:%08lx), icd '%s', only preferred %d",
+                adapter_count, have_preferred, (unsigned long)preferred.HighPart, (unsigned long)preferred.LowPart,
+diff --git a/src/microsoft/vulkan/dzn_wsa_video_upload.h b/src/microsoft/vulkan/dzn_wsa_video_upload.h
+new file mode 100644
+--- /dev/null
++++ b/src/microsoft/vulkan/dzn_wsa_video_upload.h
+@@ -0,0 +1,237 @@
++/* SPDX-License-Identifier: MIT */
++#pragma once
++
++#if defined(_M_AMD64)
++#include <cstdint>
++#include <cstring>
++#include <memory>
++#include <new>
++
++namespace {
++
++// WSA 2407 x64, gfxstream_backend.dll 27714f31b4771a375fbf98e70e9018c20...
++//
++// FrameBuffer::updateColorBuffer sends CPU uploads to the GL backing only
++// when both backings exist. The Vulkan backing is refreshed at initial AHB
++// import, not when a decoder reuses that AHB. In particular, MediaCodec's
++// CPU-writable YV12 output already has the correct data in the host YUV
++// cache; synchronise it before returning the updated buffer to the guest.
++// The same holds for whole RGBA8 frames: Android's software renderer hands a
++// Vulkan app (Stick War, #205) RGBA frames from a small pool of buffers, and
++// without this the app sampled whatever frame a buffer held when it was first
++// imported, so the video jumped back every few frames.
++constexpr uintptr_t kUpdateSite = 0x589c1;
++constexpr uintptr_t kUpdate = 0xf14d0;
++constexpr uintptr_t kImportSite = 0xf1e3a;
++constexpr uintptr_t kUploadBytes = 0x1871d0;
++constexpr uintptr_t kUploadVector = 0x1871c0;
++constexpr unsigned kFrameworkGlCompatible = 0;
++constexpr unsigned kFrameworkYv12 = 1;
++constexpr unsigned kGlRgba = 0x1908;
++constexpr unsigned kGlUnsignedByte = 0x1401;
++
++using Update = void (*)(void *, int, int, int, int, unsigned, unsigned, const void *);
++using UploadBytes = bool (*)(void *, unsigned, unsigned, unsigned, unsigned, const void *);
++// Read-only view of the existing MSVC std::vector<uint8_t> passed by gfxstream.
++struct CachedYuv { const uint8_t *begin, *end, *capacity; };
++using UploadVector = bool (*)(void *, const CachedYuv *);
++Update original_update;
++UploadBytes upload_bytes;
++UploadVector upload_vector;
++
++template<typename T>
++T color_field(const void *p, uintptr_t offset)
++{
++   T value;
++   std::memcpy(&value, static_cast<const uint8_t *>(p) + offset, sizeof(value));
++   return value;
++}
++
++constexpr unsigned align_yv12(unsigned w) { return (w + 15) & ~15u; }
++
++bool valid_yv12_size(unsigned w, unsigned h)
++{
++   return w && h && w <= 8192 && h <= 8192 && ((w | h) & 1) == 0;
++}
++
++bool upload_yv12(void *vk_buffer, unsigned w, unsigned h, const uint8_t *pixels)
++{
++   const auto y_stride = align_yv12(w);
++   const auto uv_stride = align_yv12(y_stride / 2);
++   const auto gfx_y_stride = (w + 31u) & ~31u;
++   const auto gfx_uv_stride = gfx_y_stride / 2;
++   if (y_stride == gfx_y_stride && uv_stride == gfx_uv_stride)
++      return upload_bytes(vk_buffer, 0, 0, w, h, pixels);
++
++   // Android YV12 aligns Y/UV strides to 16, while gfxstream
++   // VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM computes alignedWidth = align_up(w, 32)
++   // and reads Y at alignedWidth and V/U at alignedWidth / 2 per row.
++   const size_t plane_bytes = size_t{gfx_y_stride + gfx_uv_stride} * h;
++   auto packed = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[plane_bytes]{});
++   if (!packed)
++      return false;
++   auto *dst = packed.get();
++   auto *src = pixels;
++   for (unsigned plane = 0; plane < 3; ++plane) {
++      const auto rows = plane ? h / 2 : h;
++      const auto cols = plane ? w / 2 : w;
++      const auto src_stride = plane ? uv_stride : y_stride;
++      const auto dst_stride = plane ? gfx_uv_stride : gfx_y_stride;
++      for (unsigned row = 0; row < rows; ++row, src += src_stride, dst += dst_stride)
++         std::memcpy(dst, src, cols);
++   }
++   return upload_bytes(vk_buffer, 0, 0, w, h, packed.get());
++}
++
++void update_video_backing(void *buffer, int x, int y, int width, int height,
++                          unsigned format, unsigned type, const void *pixels)
++{
++   original_update(buffer, x, y, width, height, format, type, pixels);
++   auto *vk_buffer = color_field<void *>(buffer, 0x30);
++   if (!pixels || x || y || width <= 0 || height <= 0 || width > 8192 || height > 8192 ||
++       color_field<int>(buffer, 0x14) != width || color_field<int>(buffer, 0x18) != height ||
++       !color_field<void *>(buffer, 0x28) || !vk_buffer ||
++       color_field<bool>(buffer, 0x38))
++      return;
++
++   // The original caller holds FrameBuffer's mutex. Forward the same upload
++   // to the Vulkan backing before the producer can hand the image to the app.
++   // No GL readback and no conversion of the decoded pixel values.
++   const auto framework = color_field<unsigned>(buffer, 0x20);
++   if (framework == kFrameworkYv12 && valid_yv12_size(unsigned(width), unsigned(height))) {
++      const bool ok = upload_yv12(vk_buffer, unsigned(width), unsigned(height),
++                                  static_cast<const uint8_t *>(pixels));
++      WSA_DZN_LOG("YV12 Vulkan upload: %ux%u %s", unsigned(width), unsigned(height), ok ? "ok" : "failed");
++      (void)ok;
++   } else if (framework == kFrameworkGlCompatible && format == kGlRgba && type == kGlUnsignedByte) {
++      // A whole RGBA8 frame is laid out as the backing's R8G8B8A8 image: same bytes.
++      const bool ok = upload_bytes(vk_buffer, 0, 0, unsigned(width), unsigned(height), pixels);
++      WSA_DZN_LOG("RGBA Vulkan upload: %ux%u %s", unsigned(width), unsigned(height), ok ? "ok" : "failed");
++      (void)ok;
++   }
++}
++
++bool import_video_backing(void *buffer, const CachedYuv *pixels)
++{
++   auto *vk_buffer = color_field<void *>(buffer, 0x30);
++   const auto w = color_field<unsigned>(buffer, 0x14);
++   const auto h = color_field<unsigned>(buffer, 0x18);
++   if (color_field<unsigned>(buffer, 0x20) == kFrameworkYv12 && valid_yv12_size(w, h)) {
++      const auto y_stride = align_yv12(w);
++      const auto uv_stride = align_yv12(y_stride / 2);
++      const auto padded_size = size_t{y_stride + uv_stride} * h;
++      const auto gfx_y_stride = (w + 31u) & ~31u;
++      const auto gfx_uv_stride = gfx_y_stride / 2;
++      const auto gfx_size = size_t{gfx_y_stride + gfx_uv_stride} * h;
++      if (gfx_size != padded_size && pixels->begin &&
++          size_t(pixels->end - pixels->begin) == padded_size)
++         return upload_yv12(vk_buffer, w, h, pixels->begin);
++   }
++   return upload_vector(vk_buffer, pixels);
++}
++
++template<typename Fn>
++void write_upload_relay(uint8_t *ptr, Fn hook)
++{
++   constexpr uint8_t jump[] = {0xff, 0x25, 0, 0, 0, 0}; // jmp [rip]
++   std::memcpy(ptr, jump, sizeof(jump));
++   std::memcpy(ptr + sizeof(jump), &hook, sizeof(hook));
++}
++
++void redirect_upload_call(uint8_t *call, const uint8_t *relay)
++{
++   const auto displacement = static_cast<int32_t>(reinterpret_cast<intptr_t>(relay) -
++                                                  reinterpret_cast<intptr_t>(call + 5));
++   std::memcpy(call + 1, &displacement, sizeof(displacement));
++}
++
++bool redirect_video_upload(HMODULE module)
++{
++   auto *base = reinterpret_cast<uint8_t *>(module);
++   const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
++   if (dos->e_magic != IMAGE_DOS_SIGNATURE)
++      return false;
++   const auto *nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
++   if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.SizeOfImage != 0x654000 ||
++       nt->FileHeader.TimeDateStamp != 0x65960dcb)
++      return false;
++   auto *call = base + kUpdateSite;
++   auto *initial = base + kImportSite;
++   // mov edx,ebx; mov r8d,edi; mov r9d,r14d; call ColorBuffer::updateFromBytes
++   constexpr uint8_t before[] = {0x89, 0xda, 0x41, 0x89, 0xf8, 0x45, 0x89, 0xf1,
++                                  0xe8, 0x0a, 0x8b, 0x09, 0x00, 0x48, 0x8b, 0x7d, 0xf0};
++   // mov rcx,[rsi+30h]; lea rdx,[rbp-30h]; call ColorBufferVk::updateFromBytes(vector)
++   constexpr uint8_t before_import[] = {0x48, 0x8b, 0x4e, 0x30, 0x48, 0x8d, 0x55, 0xd0,
++                                         0xe8, 0x79, 0x53, 0x09, 0x00, 0x40, 0xb7, 0x01};
++   if (std::memcmp(call - 8, before, sizeof(before)) != 0 ||
++       std::memcmp(initial, before_import, sizeof(before_import)) != 0)
++      return false;
++
++   // Keep the original CALL ABI/unwind information. The relay is a leaf tail
++   // jump to a normal C++ function, reached through a direct rel32 CALL.
++   using Allocate = decltype(&VirtualAlloc2);
++   const auto kernelbase = GetModuleHandleW(L"KernelBase.dll");
++   const auto allocate = kernelbase ?
++      reinterpret_cast<Allocate>(GetProcAddress(kernelbase, "VirtualAlloc2")) : nullptr;
++   if (!allocate)
++      return false;
++   constexpr uintptr_t reach = 0x40000000;
++   const auto addr = reinterpret_cast<uintptr_t>(base);
++   MEM_ADDRESS_REQUIREMENTS range{};
++   range.LowestStartingAddress = reinterpret_cast<void *>(addr - reach);
++   range.HighestEndingAddress = reinterpret_cast<void *>(addr + reach - 1);
++   MEM_EXTENDED_PARAMETER param{};
++   param.Type = MemExtendedParameterAddressRequirements;
++   param.Pointer = &range;
++   auto *relay = static_cast<uint8_t *>(allocate(GetCurrentProcess(), nullptr, 4096,
++                                                MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE, &param, 1));
++   if (!relay)
++      return false;
++
++   constexpr auto second = 16;
++   write_upload_relay(relay, &update_video_backing);
++   write_upload_relay(relay + second, &import_video_backing);
++   DWORD protection;
++   if (!VirtualProtect(relay, 4096, PAGE_EXECUTE_READ, &protection)) {
++      VirtualFree(relay, 0, MEM_RELEASE);
++      return false;
++   }
++   FlushInstructionCache(GetCurrentProcess(), relay, 2 * second);
++
++   if (!VirtualProtect(call, 5, PAGE_EXECUTE_READWRITE, &protection)) {
++      VirtualFree(relay, 0, MEM_RELEASE);
++      return false;
++   }
++   DWORD protection_initial, ignored;
++   if (!VirtualProtect(initial, 13, PAGE_EXECUTE_READWRITE, &protection_initial)) {
++      VirtualProtect(call, 5, protection, &ignored);
++      VirtualFree(relay, 0, MEM_RELEASE);
++      return false;
++   }
++   original_update = reinterpret_cast<Update>(base + kUpdate);
++   upload_bytes = reinterpret_cast<UploadBytes>(base + kUploadBytes);
++   upload_vector = reinterpret_cast<UploadVector>(base + kUploadVector);
++   // Pass ColorBuffer (RSI) instead of ColorBufferVk for initial import.
++   constexpr uint8_t pass_color_buffer[] = {0x48, 0x89, 0xf1, 0x90};
++   std::memcpy(initial, pass_color_buffer, sizeof(pass_color_buffer));
++   redirect_upload_call(call, relay);
++   redirect_upload_call(initial + 8, relay + second);
++   FlushInstructionCache(GetCurrentProcess(), call, 5);
++   FlushInstructionCache(GetCurrentProcess(), initial, 13);
++   VirtualProtect(call, 5, protection, &ignored);
++   VirtualProtect(initial, 13, protection_initial, &ignored);
++   return true;
++}
++
++void install_wsa_video_upload()
++{
++   static const bool installed = [] {
++      const auto module = GetModuleHandleW(L"gfxstream_backend.dll");
++      return module && redirect_video_upload(module);
++   }();
++   WSA_DZN_LOG("YV12 Vulkan upload: %s", installed ? "active" : "not installed");
++   (void)installed;
++}
++
++} // namespace
++#endif

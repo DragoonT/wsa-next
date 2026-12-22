@@ -262,6 +262,7 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
     // WsaClient removes only the entries it made itself.
     Install::RemoveSystemAppShortcut(Install::kAndroidSettingsPackage);
     Install::RemoveSystemAppShortcut(Install::kAndroidFilesPackage);
+    Settings::WriteDword(Config::kSettingsShortcutSetting, 0);
     Settings::WriteDword(Config::kFilesShortcutSetting, 0);
     Install::RemoveSendToShortcut();
     Settings::WriteDword(Config::kSendToSetting, 0);
@@ -283,6 +284,7 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
             else warn(r.error());
         }
         if (!other) {
+            Install::DropAppRecords();  // copies kept by an earlier removal with the data kept
             const Install::TraceReport report = Install::RemoveTraces(folder, warn);
             log(Level::Success, Text::Format(IDS_LOG_TRACES, report.shortcuts, report.keys, report.values));
         }
@@ -309,8 +311,9 @@ Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const 
     }
 
     // WSA's Vulkan driver choice that "Vulkan for Android apps" made (Install::VulkanForApps): a later
-    // WSA without WSA-Next's Dozen would load Microsoft's, which crashes in Vulkan games.
-    if (Install::VulkanForApps()) (void)Install::SetVulkanForApps(false);
+    // WSA without WSA-Next's Dozen would load Microsoft's, which crashes in Vulkan games. Its "off"
+    // (0) goes too, so WSA reads its own WSA Settings choice again.
+    Install::ResetVulkanDriver();
     if (Install::Gles31()) (void)Install::SetGles31(false);
 
     // 6. What the bridges left: Hyper-V socket service registrations of test builds, the log folder.

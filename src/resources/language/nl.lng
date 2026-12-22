@@ -491,6 +491,7 @@
 19230=Instellingen voor {} worden geopend.
 19231=Windows heeft geen rechtenrecord (CapAuthz) voor WSA {0} en weigert het daarom te starten (0x800701C4).
 19232=Windows-logboek: {0}
+19233=De netwerkadapter "{0}" beslaat de hele IPv4-ruimte ({1}/0). Windows vindt dan geen adressen voor het netwerk van WSA, en WSA sluit tijdens het starten. Schakel de adapter uit tot Android is gestart en daarna weer in; na een herstart van Windows kan dat opnieuw nodig zijn.
 11047=Back-up maken…
 11048=Terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt

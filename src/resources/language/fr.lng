@@ -491,6 +491,7 @@
 19230=Ouverture des paramètres de {}.
 19231=Windows n’a pas d’enregistrement de capacités (CapAuthz) pour WSA {0} et refuse donc de le démarrer (0x800701C4).
 19232=Journal des événements Windows : {0}
+19233=La carte réseau « {0} » occupe tout l'espace IPv4 ({1}/0). Windows ne trouve alors aucune adresse pour le réseau de WSA, et WSA se ferme au démarrage. Désactivez la carte jusqu'au démarrage d'Android, puis réactivez-la ; après un redémarrage de Windows, cela peut être de nouveau nécessaire.
 11047=Sauvegarder…
 11048=Restaurer…
 15041=Choisissez où enregistrer la sauvegarde des données Android

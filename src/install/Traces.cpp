@@ -503,6 +503,183 @@ unsigned HideAndroidAppEntries(bool hide) {
     return changed;
 }
 
+// --- WsaClient's records across a removal that keeps the data (#226) --------------------------
+
+namespace {
+
+constexpr wchar_t kKept[] = L"Software\\KVC\\WSA-Next\\KeptApps";
+
+fs::path KeptFolder() {
+    const fs::path local = KnownFolder(FOLDERID_LocalAppData);
+    return local.empty() ? fs::path() : local / L"WSA-Next" / L"Kept apps";
+}
+
+bool KeyExists(const std::wstring& path) {
+    RegKey key;
+    return RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_QUERY_VALUE, key.put()) == ERROR_SUCCESS;
+}
+
+// The key `from` with its values and subkeys into `to` (created, or merged into).
+bool CopyKey(const std::wstring& from, const std::wstring& to) {
+    RegKey source, target;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, from.c_str(), 0, KEY_READ, source.put()) != ERROR_SUCCESS) return false;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, to.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, target.put(), nullptr) != ERROR_SUCCESS)
+        return false;
+    return RegCopyTreeW(source.get(), nullptr, target.get()) == ERROR_SUCCESS;
+}
+
+// One value as it is (type and bytes), from one key to another.
+bool CopyValue(const std::wstring& from, const std::wstring& to, const std::wstring& name) {
+    DWORD type = 0, bytes = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, from.c_str(), name.c_str(), RRF_RT_ANY | RRF_NOEXPAND, &type, nullptr, &bytes) != ERROR_SUCCESS)
+        return false;
+    std::vector<BYTE> data(std::max<DWORD>(bytes, 1));
+    if (RegGetValueW(HKEY_CURRENT_USER, from.c_str(), name.c_str(), RRF_RT_ANY | RRF_NOEXPAND, &type, data.data(), &bytes) != ERROR_SUCCESS)
+        return false;
+    return RegSetKeyValueW(HKEY_CURRENT_USER, to.c_str(), name.c_str(), type, data.data(), bytes) == ERROR_SUCCESS;
+}
+
+bool ValueExists(const std::wstring& path, const std::wstring& name) {
+    return RegGetValueW(HKEY_CURRENT_USER, path.c_str(), name.c_str(), RRF_RT_ANY | RRF_NOEXPAND, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+}
+
+// IShellLink needs COM; the callers run on threads with and without it.
+struct ComScope {
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    ComScope() = default;
+    ComScope(const ComScope&) = delete;
+    ComScope& operator=(const ComScope&) = delete;
+    ~ComScope() {
+        if (SUCCEEDED(hr)) CoUninitialize();
+    }
+};
+
+}  // namespace
+
+bool KeepAppRecords() {
+    const ComScope com;
+    bool found = false;  // WsaClient's records of apps: it had made them
+    const std::wstring cv = kCurrentVersion;
+    const std::wstring uninstall = cv + L"\\Uninstall";
+    const std::wstring keep = kKept;
+    const std::wstring family(kFamily);
+
+    // "Installed apps" entries (their link associations are under Capabilities) and the Default
+    // apps values that point to them.
+    const auto apps = AndroidAppEntries();
+    for (const auto& app : apps) found |= CopyKey(uninstall + L"\\" + app, keep + L"\\Uninstall\\" + app);
+    const std::wstring prefix = uninstall + L"\\";
+    for (const auto& name : ValueNames(kRegisteredApplications)) {
+        const std::wstring target = StringValue(kRegisteredApplications, name.c_str());
+        if (!StartsWith(target, prefix)) continue;
+        const std::wstring app = target.substr(prefix.size(), target.find(L'\\', prefix.size()) - prefix.size());
+        if (apps.contains(app)) SetString((keep + L"\\RegisteredApplications").c_str(), name, target);
+    }
+
+    // Link and file associations: the wsa.* ProgIDs and the "Open with" references to them.
+    const std::wstring classes = L"Software\\Classes";
+    const auto classKeys = SubKeys(classes);
+    std::set<std::wstring> progIds;
+    for (const auto& name : classKeys) {
+        if (!StartsWith(name, L"wsa.") || !IsPackageName(LaunchedPackage(StringValue(classes + L"\\" + name + L"\\Shell\\Open\\Command", nullptr))))
+            continue;
+        if (CopyKey(classes + L"\\" + name, keep + L"\\Classes\\" + name)) progIds.insert(name);
+    }
+    if (!progIds.empty()) {
+        for (const auto& type : classKeys) {
+            if (!type.starts_with(L'.')) continue;
+            const std::wstring openWith = classes + L"\\" + type + L"\\OpenWithProgids";
+            for (const auto& name : ValueNames(openWith))
+                if (progIds.contains(name)) CopyValue(openWith, keep + L"\\OpenWith\\" + type, name);
+        }
+    }
+
+    // What the user allowed WSA or refused it: microphone, camera, location.
+    const std::wstring consent = cv + L"\\CapabilityAccessManager\\ConsentStore";
+    for (const auto& capability : SubKeys(consent)) {
+        const std::wstring value = StringValue(consent + L"\\" + capability + L"\\" + family, L"Value");
+        if (!value.empty()) SetString((keep + L"\\Consent").c_str(), capability, value);
+    }
+
+    // WsaClient's Start menu shortcuts (those WSA-Next moved elsewhere stay where they are) and the
+    // apps' icons in WSA's package data.
+    const fs::path folder = KeptFolder();
+    if (folder.empty()) return found;
+    std::error_code ec;
+    if (const fs::path programs = KnownFolder(FOLDERID_Programs); !programs.empty()) {
+        for (fs::directory_iterator it(programs, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code e;
+            if (!it->is_regular_file(e) || _wcsicmp(it->path().extension().c_str(), L".lnk") != 0 || !StartsWsa(it->path(), {})) continue;
+            fs::create_directories(folder / L"Start menu", e);
+            fs::copy_file(it->path(), folder / L"Start menu" / it->path().filename(), fs::copy_options::overwrite_existing, e);
+        }
+    }
+    if (const fs::path data = PackageDataFolder(); !data.empty()) {
+        ec.clear();
+        for (fs::directory_iterator it(data / L"LocalState", fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+             it.increment(ec)) {
+            std::error_code e;
+            const fs::path& path = it->path();
+            const bool icon = it->is_regular_file(e) && (_wcsicmp(path.extension().c_str(), L".ico") == 0 || _wcsicmp(path.extension().c_str(), L".png") == 0) &&
+                              IsPackageName(path.stem().wstring());
+            const bool jumpList = it->is_directory(e) && IsPackageName(path.filename().wstring());  // "<package>\": jump list icons
+            if (!icon && !jumpList) continue;
+            fs::create_directories(folder / L"LocalState", e);
+            fs::copy(path, folder / L"LocalState" / path.filename(), fs::copy_options::overwrite_existing | fs::copy_options::recursive, e);
+        }
+    }
+    return found;
+}
+
+void RestoreAppRecords() {
+    const std::wstring kept = kKept;
+    const fs::path folder = KeptFolder();
+    std::error_code ec;
+    const bool files = !folder.empty() && fs::exists(folder, ec);
+    if (!KeyExists(kept) && !files) return;
+    const std::wstring cv = kCurrentVersion;
+    const std::wstring uninstall = cv + L"\\Uninstall";
+    const std::wstring family(kFamily);
+    // Only what is missing: WsaClient may have written an app's records again meanwhile.
+    for (const auto& app : SubKeys(kept + L"\\Uninstall"))
+        if (IsPackageName(app) && !KeyExists(uninstall + L"\\" + app)) CopyKey(kept + L"\\Uninstall\\" + app, uninstall + L"\\" + app);
+    for (const auto& name : ValueNames(kept + L"\\RegisteredApplications"))
+        if (StringValue(kRegisteredApplications, name.c_str()).empty())
+            SetString(kRegisteredApplications, name, StringValue(kept + L"\\RegisteredApplications", name.c_str()));
+    const std::wstring classes = L"Software\\Classes";
+    for (const auto& name : SubKeys(kept + L"\\Classes"))
+        if (StartsWith(name, L"wsa.") && !KeyExists(classes + L"\\" + name)) CopyKey(kept + L"\\Classes\\" + name, classes + L"\\" + name);
+    for (const auto& type : SubKeys(kept + L"\\OpenWith")) {
+        const std::wstring openWith = classes + L"\\" + type + L"\\OpenWithProgids";
+        for (const auto& name : ValueNames(kept + L"\\OpenWith\\" + type))
+            if (!ValueExists(openWith, name)) CopyValue(kept + L"\\OpenWith\\" + type, openWith, name);
+    }
+    // The user's own choice, as it was before the removal reset it.
+    const std::wstring consent = cv + L"\\CapabilityAccessManager\\ConsentStore";
+    for (const auto& capability : ValueNames(kept + L"\\Consent")) {
+        const std::wstring value = StringValue(kept + L"\\Consent", capability.c_str());
+        if (!value.empty()) SetString((consent + L"\\" + capability + L"\\" + family).c_str(), L"Value", value);
+    }
+    if (files) {
+        // The host moves restored shortcuts on to the folder chosen for them, or out of the Start menu.
+        if (const fs::path programs = KnownFolder(FOLDERID_Programs); !programs.empty())
+            fs::copy(folder / L"Start menu", programs, fs::copy_options::skip_existing | fs::copy_options::recursive, ec);
+        if (const fs::path data = PackageDataFolder(); !data.empty())
+            fs::copy(folder / L"LocalState", data / L"LocalState", fs::copy_options::skip_existing | fs::copy_options::recursive, ec);
+    }
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    DropAppRecords();
+}
+
+void DropAppRecords() {
+    RegDeleteTreeW(HKEY_CURRENT_USER, kKept);
+    RegDeleteKeyW(HKEY_CURRENT_USER, kKept);
+    if (const fs::path folder = KeptFolder(); !folder.empty()) {
+        std::error_code ec;
+        fs::remove_all(folder, ec);
+    }
+}
+
 namespace {
 
 // PKEY_AppUserModel_ID ({9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}, 5), without linking propsys.lib.
@@ -572,6 +749,8 @@ Result<> CreateSystemAppShortcut(const std::wstring& package, const std::wstring
     SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, lnk.c_str(), nullptr);
     return {};
 }
+
+bool HasSystemAppShortcut(const std::wstring& package) { return !SystemAppShortcuts(package).empty(); }
 
 void RemoveSystemAppShortcut(const std::wstring& package) {
     for (const auto& lnk : SystemAppShortcuts(package)) {

@@ -491,6 +491,7 @@
 19230=Otwieranie ustawień aplikacji {}.
 19231=Windows nie ma zapisu uprawnień (CapAuthz) dla WSA {0}, więc odmawia jego uruchomienia (0x800701C4).
 19232=Dziennik zdarzeń Windows: {0}
+19233=Karta sieciowa „{0}” zajmuje całą przestrzeń IPv4 ({1}/0). Windows nie znajduje wtedy adresów dla sieci WSA i WSA zamyka się podczas startu. Wyłącz tę kartę, aż Android się uruchomi, a potem włącz ją z powrotem; po ponownym uruchomieniu Windows może to być potrzebne znowu.
 11047=Kopia zapasowa…
 11048=Przywróć…
 15041=Wybierz, gdzie zapisać kopię danych Androida

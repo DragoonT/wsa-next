@@ -491,6 +491,7 @@
 19230={} için ayarlar açılıyor.
 19231=Windows'ta WSA {0} için yetenek kaydı (CapAuthz) yok, bu yüzden başlatmayı reddediyor (0x800701C4).
 19232=Windows olay günlüğü: {0}
+19233="{0}" ağ bağdaştırıcısı tüm IPv4 alanını kaplıyor ({1}/0). Windows bu durumda WSA ağı için adres bulamıyor ve WSA başlarken kapanıyor. Android başlayana kadar bağdaştırıcıyı devre dışı bırakın, sonra yeniden etkinleştirin; Windows yeniden başlatıldıktan sonra bu tekrar gerekebilir.
 11047=Yedekle…
 11048=Geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin

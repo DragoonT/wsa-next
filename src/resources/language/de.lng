@@ -491,6 +491,7 @@
 19230=Die Einstellungen für {} werden geöffnet.
 19231=Windows hat keinen Berechtigungseintrag (CapAuthz) für WSA {0} und verweigert deshalb den Start (0x800701C4).
 19232=Windows-Ereignisprotokoll: {0}
+19233=Der Netzwerkadapter „{0}“ belegt den gesamten IPv4-Adressraum ({1}/0). Windows findet dann keine Adressen für das Netzwerk von WSA, und WSA schließt sich beim Start. Deaktivieren Sie den Adapter, bis Android gestartet ist, und aktivieren Sie ihn dann wieder; nach einem Neustart von Windows kann das erneut nötig sein.
 11047=Sichern…
 11048=Wiederherstellen…
 15041=Wählen Sie den Ort für die Sicherung der Android-Daten

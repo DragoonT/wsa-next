@@ -2,12 +2,19 @@
 #include "apk/AppsInWindows.h"
 #include "apk/Transfer.h"
 #include "bluetooth/Log.h"
+#include "host/Guest.h"
 #include "install/Traces.h"
+#include "resources/resource.h"
+#include "support/Config.h"
 #include "support/Handle.h"
+#include "support/Settings.h"
+#include "support/Text.h"
 #include <Windows.h>
 #include <ShlObj.h>
 #include <array>
+#include <cstdint>
 #include <filesystem>
+#include <string>
 #include <system_error>
 #include <vector>
 
@@ -59,6 +66,53 @@ bool PlaceShortcut(const fs::path& lnk, const fs::path& to) {
     SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, lnk.c_str(), nullptr);
     SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, target.c_str(), nullptr);
     return true;
+}
+
+// WsaClient's record that it made the Android apps' entries, for the languages in it. Its last
+// write time, under this value of WSA-Next's settings, says which making the host has answered.
+constexpr wchar_t kPopulatedMarker[] = L"language_list_for_populated_apps";
+constexpr wchar_t kPopulatedSeenSetting[] = L"PopulatedAppsSeen";
+
+struct ChangeFindTraits {  // FindFirstChangeNotification reports failure as INVALID_HANDLE_VALUE
+    using Type = HANDLE;
+    static Type Invalid() noexcept { return INVALID_HANDLE_VALUE; }
+    static void Close(Type h) noexcept { FindCloseChangeNotification(h); }
+};
+using ChangeFind = Unique<ChangeFindTraits>;
+
+// Set by WsaVmEnded, for RunSystemAppShortcuts.
+HANDLE VmEndedEvent() {
+    static const KernelHandle event(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+    return event.get();
+}
+
+// The marker's last write, as text; empty while there is none.
+std::wstring MarkerTime(const fs::path& localState) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW((localState / kPopulatedMarker).c_str(), GetFileExInfoStandard, &data)) return {};
+    return std::to_wstring((std::uint64_t{data.ftLastWriteTime.dwHighDateTime} << 32) | data.ftLastWriteTime.dwLowDateTime);
+}
+
+// WSA-Next's entries for Android's Settings and Files that WSA-Next made and that are now nowhere:
+// not in the Start menu, the apps' folder or the hidden folder. How many were made again.
+unsigned MakeSystemAppShortcutsAgain(const fs::path& iconFile) {
+    struct Entry {
+        const wchar_t* package;
+        const wchar_t* setting;
+        DWORD made;  // the setting's value when it is missing
+        UINT name;
+        int icon;
+    };
+    static constexpr Entry kEntries[] = {
+        {Install::kAndroidSettingsPackage, Config::kSettingsShortcutSetting, 1, IDS_START_ANDROID_SETTINGS, 1},
+        {Install::kAndroidFilesPackage, Config::kFilesShortcutSetting, 0, IDS_START_ANDROID_FILES, 2},
+    };
+    unsigned made = 0;
+    for (const Entry& entry : kEntries) {
+        if (Settings::ReadDword(entry.setting, entry.made) == 0 || Install::HasSystemAppShortcut(entry.package)) continue;
+        if (Install::CreateSystemAppShortcut(entry.package, Text::Get(entry.name), iconFile, entry.icon)) ++made;
+    }
+    return made;
 }
 
 }  // namespace
@@ -155,6 +209,65 @@ void RunAppsPlacing(std::stop_token stop, bool hide) {
         DWORD bytes = 0;
         GetOverlappedResult(folder.get(), &overlapped, &bytes, TRUE);
     }
+}
+
+void RunSystemAppShortcuts(std::stop_token stop, const fs::path& iconFile) {
+    const ComForShortcuts com;
+    const KernelHandle stopped(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    const HANDLE vmEnded = VmEndedEvent();
+    if (!stopped || !vmEnded) return;
+    const std::stop_callback onStop(stop, [event = stopped.get()] { SetEvent(event); });
+    const fs::path data = Install::PackageDataFolder();
+    const fs::path start = StartMenuFolder();
+    if (data.empty() || start.empty()) return;
+    const fs::path localState = data / L"LocalState";
+    // From a making until the end of that VM: WsaClient goes over its entries again while the new
+    // Android settles (seen half a minute after the making) and takes WSA-Next's away each time.
+    bool guarding = false;
+    for (;;) {
+        // The nearest of LocalState, the package's data folder and Packages that is there: a new
+        // registration makes them at WSA's first start. Armed before anything is read, so that
+        // nothing written meanwhile is missed.
+        std::error_code ec;
+        fs::path watched = localState;
+        DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE;
+        if (!fs::is_directory(watched, ec)) {
+            watched = data;
+            filter = FILE_NOTIFY_CHANGE_DIR_NAME;
+        }
+        if (!fs::is_directory(watched, ec)) watched = data.parent_path();
+        const ChangeFind changed(FindFirstChangeNotificationW(watched.c_str(), FALSE, filter));
+        if (!changed) return;
+        const ChangeFind entries(guarding ? FindFirstChangeNotificationW(start.c_str(), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME) : INVALID_HANDLE_VALUE);
+
+        unsigned made = 0;
+        const std::wstring marker = MarkerTime(localState);
+        if (!Settings::Exists(kPopulatedSeenSetting)) {
+            // The first look of this host: a marker already there is from a making nobody answered,
+            // and an entry missing then may be one the user deleted. No marker yet: the next is new.
+            Settings::Write(kPopulatedSeenSetting, marker);
+        } else if (!marker.empty() && marker != Settings::Read(kPopulatedSeenSetting)) {
+            Settings::Write(kPopulatedSeenSetting, marker);
+            made = MakeSystemAppShortcutsAgain(iconFile);
+            guarding = Guest::FindWsaVm().has_value();
+        } else if (guarding) {
+            made = MakeSystemAppShortcutsAgain(iconFile);
+        }
+        if (made)
+            Bt::Log("apps in Windows: WSA made the Android apps' entries anew and took {} of WSA-Next's away (Android Settings, "
+                    "Android Files); made again",
+                    made);
+        if (guarding && !entries) continue;  // armed again, with the Start menu
+
+        const HANDLE events[] = {stopped.get(), vmEnded, changed.get(), entries.get()};
+        const DWORD wait = WaitForMultipleObjects(entries ? 4 : 3, events, FALSE, INFINITE);  // no handle twice
+        if (wait == WAIT_OBJECT_0 + 1) guarding = false;
+        else if (wait != WAIT_OBJECT_0 + 2 && wait != WAIT_OBJECT_0 + 3) break;  // stopped, or the wait failed
+    }
+}
+
+void WsaVmEnded() {
+    if (const HANDLE event = VmEndedEvent()) SetEvent(event);
 }
 
 }  // namespace WN::Apk

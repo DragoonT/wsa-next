@@ -56,6 +56,9 @@ inline constexpr wchar_t kAndroidFilesPackage[] = L"com.android.documentsui";
 // language) is replaced. Removed by RemoveSystemAppShortcut, found by its target, whatever its name.
 Result<> CreateSystemAppShortcut(const std::wstring& package, const std::wstring& name, const std::filesystem::path& iconFile, int iconIndex);
 void RemoveSystemAppShortcut(const std::wstring& package);
+// Whether this user has such an entry: in the Start menu, the folder of Android apps or among the
+// hidden ones.
+[[nodiscard]] bool HasSystemAppShortcut(const std::wstring& package);
 
 // "Send to > <name>" for this user (#93): `exe` share, to which Explorer adds the selected files, all
 // of them in one process; WSA-Next then asks for the Android app (gui/ShareMenu.h). An earlier entry
@@ -95,6 +98,19 @@ bool IsAppsFolderName(std::wstring_view name);
 // call took. Returns how many entries and values changed.
 unsigned HideAndroidAppEntries(bool hide);
 
+// Removing WSA's package takes WsaClient's records of the Android apps with it, also when the data
+// stays: Windows deletes what a packaged app wrote (the Start menu shortcuts, "Installed apps"
+// entries, link and file associations, the apps' icons in the package data) and the package's
+// privacy consent (microphone, camera, location). Told to (ForgetPopulatedApps), WsaClient writes
+// them again only for the apps the user installed, not for Android's own such as Google Play
+// (#226). KeepAppRecords copies them under WSA-Next's settings and to %LOCALAPPDATA%\WSA-Next\Kept
+// apps before such a removal; RestoreAppRecords puts back what is missing after the next
+// registration and drops the copies; DropAppRecords drops them when the data goes too.
+// KeepAppRecords says whether WsaClient had made "Installed apps" entries, a sign it had made the
+// other records too.
+bool KeepAppRecords();
+void RestoreAppRecords();
+void DropAppRecords();
 // Total size of the files below `folder` (0 when it does not exist).
 std::uint64_t FolderSize(const std::filesystem::path& folder);
 

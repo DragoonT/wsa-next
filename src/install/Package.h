@@ -20,6 +20,8 @@ struct PackageInfo {
 
 // The WSA package of the current user, if any.
 std::optional<PackageInfo> FindWsa();
+// WSA is registered, from a folder that exists and is not `folder`.
+[[nodiscard]] bool RegisteredElsewhere(const std::filesystem::path& folder);
 
 // WSA registered for another Windows user of this PC and not for the current one: that user's
 // account name and the folder it was registered from. Windows lets one user at a time register
@@ -90,6 +92,10 @@ Result<> LaunchAndroid(const LogFn& log = {});
 // CapAuthz record missing, and WSA's errors from the last 10 minutes in the event logs
 // (AppModel-Runtime/Admin, Application events 1000/1001). Empty when Windows says nothing.
 std::vector<std::wstring> StartupDiagnostics();
+// One log line for every network adapter that claims all of IPv4, with which WSA closes while it
+// starts (#36, Wifi::WholeIpv4Adapters). Said before a start while WSA's VM is not running: WsaClient
+// ends a few seconds in, after WSA-Next has handed the start over.
+std::vector<std::wstring> NetworkWarnings();
 // The app chosen for the Launch button and "WSA-Next.exe launch" (setting "LaunchApp", #150): any
 // app WSA can open, a launcher such as Lawnchair too (its home screen opens in a window, the apps
 // started from it in windows of their own). Empty when none is chosen.
@@ -178,18 +184,23 @@ Result<> SetGles31(bool enabled);
 
 // Vulkan for Android apps (#8, experimental, off by default): WSA's own D3D12 path through
 // WSA-Next's Dozen, WSA's "Vulkan driver" (WSA Settings > Advanced settings > Experimental features)
-// set to D3D12, which WsaClient reads from HKCU\Software\Microsoft\WSA VulkanDriver (0 none, WSA's
-// default; 1 system default; 2 D3D12) when Android starts. Off removes WSA's choice. Separate from
-// OpenGL ES 3.1: with Vulkan present Chrome draws through it on every GPU but Intel's, and its
-// videos stay black through Dozen, so Vulkan is for the games and benchmarks that need it.
+// set to D3D12, which WsaClient reads from HKCU\Software\Microsoft\WSA VulkanDriver (0 none; 1
+// system default; 2 D3D12) when Android starts. Off writes 0: without a value there WsaClient takes
+// WSA Settings' own choice from the package's LocalSettings, so a Vulkan driver once chosen in
+// Microsoft's WSA stayed on. Separate from OpenGL ES 3.1: with Vulkan present Chrome draws through
+// it on every GPU but Intel's, and its videos stay black through Dozen, so Vulkan is for the games
+// and benchmarks that need it.
 [[nodiscard]] bool VulkanForApps();
 Result<> SetVulkanForApps(bool enabled);
+// Uninstall: WSA-Next's own value (0 or 2) goes, so WSA reads WSA Settings' choice again.
+void ResetVulkanDriver();
 
-// WSA's Vulkan driver as WsaClient reads it, 0 when there is no value. WSA-Next sets only 2 or
-// none; 1 ("system default", the GPU's own Vulkan driver) comes from WSA Settings or another WSA
-// build. On Intel Arc WsaClient then closes before Android starts (#239: gfxstream finds no memory
-// type for its color buffers on Intel's driver), on NVIDIA it works. So it is shown as it is and
-// warned about, never changed without asking.
+// WSA's Vulkan driver as WsaClient reads it: HKCU first, then WSA Settings' value in the package's
+// LocalSettings, 0 when neither has one. WSA-Next sets only 0 or 2; 1 ("system default", the
+// GPU's own Vulkan driver) comes from WSA Settings or another WSA build. On Intel Arc WsaClient then
+// closes before Android starts (#239: gfxstream finds no memory type for its color buffers on
+// Intel's driver), on NVIDIA it works. So it is shown as it is and warned about, never changed
+// without asking.
 [[nodiscard]] unsigned long VulkanDriver();
 // A value WSA-Next did not set: anything but none and D3D12.
 [[nodiscard]] bool VulkanDriverForeign();

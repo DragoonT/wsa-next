@@ -491,6 +491,7 @@
 19230=Abrindo as configurações de {}.
 19231=O Windows não tem o registro de recursos (CapAuthz) do WSA {0}, por isso se recusa a iniciá-lo (0x800701C4).
 19232=Log de eventos do Windows: {0}
+19233=O adaptador de rede "{0}" ocupa todo o espaço IPv4 ({1}/0). O Windows não encontra então endereços para a rede do WSA, e o WSA fecha ao iniciar. Desative o adaptador até o Android ter iniciado e depois volte a ativá-lo; depois de reiniciar o Windows, pode ser preciso outra vez.
 11047=Fazer backup…
 11048=Restaurar…
 15041=Escolha onde salvar o backup dos dados do Android

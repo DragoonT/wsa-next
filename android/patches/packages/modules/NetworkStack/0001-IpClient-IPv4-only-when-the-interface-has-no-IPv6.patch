@@ -1,0 +1,61 @@
+IpClient: IPv4 only when the interface has no IPv6 at all.
+
+The kernel removes /proc/sys/net/ipv6/conf/<iface> while an interface's MTU
+is below 1280, IPv6's minimum. WSA's Hyper-V NIC can come up like that on
+some PCs (#262): every IPv6 sysctl then fails with ENOENT or EREMOTEIO, IpClient
+reports ERROR_STARTING_IPV6, clears the static IPv4 address and starts again,
+about every 50 ms, and Android has no network. Go on with IPv4 when IPv6 has no
+state on the interface; other IPv6 start errors still fail as before.
+
+diff --git a/src/android/net/ip/IpClient.java b/src/android/net/ip/IpClient.java
+index 7447fc5..69f8e2c 100644
+--- a/src/android/net/ip/IpClient.java
++++ b/src/android/net/ip/IpClient.java
+@@ -67,6 +67,7 @@ import static android.stats.connectivity.NetworkQuirkEvent.QE_DHCP6_PD_PROVISION
+ import static android.system.OsConstants.AF_PACKET;
+ import static android.system.OsConstants.ARPHRD_ETHER;
+ import static android.system.OsConstants.ETH_P_ARP;
++import static android.system.OsConstants.ENOENT;
+ import static android.system.OsConstants.ETH_P_IPV6;
+ import static android.system.OsConstants.IFA_F_NODAD;
+ import static android.system.OsConstants.RT_SCOPE_UNIVERSE;
+@@ -1793,6 +1794,19 @@ public class IpClient extends StateMachine {
+         }
+     }
+ 
++    // Whether "/proc/sys/net/ipv6/conf/${iface}" is there: the kernel removes it while the
++    // interface's MTU is below 1280.
++    private boolean hasIpv6State() {
++        try {
++            mNetd.getProcSysNet(INetd.IPV6, INetd.CONF, mInterfaceName, "disable_ipv6");
++            return true;
++        } catch (ServiceSpecificException e) {
++            return e.errorCode != ENOENT;
++        } catch (RemoteException e) {
++            return true;
++        }
++    }
++
+     // Read "/proc/sys/net/ipv6/conf/${iface}/${name}".
+     private Integer getIpv6Sysctl(@NonNull final String name) {
+         try {
+@@ -3357,9 +3371,16 @@ public class IpClient extends StateMachine {
+             if (mPacketTracker != null) mPacketTracker.start(mConfiguration.mDisplayName);
+ 
+             if (isIpv6Enabled() && !startIPv6(1 /* acceptRaDefrtr */)) {
+-                doImmediateProvisioningFailure(IpManagerEvent.ERROR_STARTING_IPV6);
+-                enqueueJumpToStoppingState(DisconnectCode.DC_ERROR_STARTING_IPV6);
+-                return;
++                // The kernel keeps no IPv6 state for an interface whose MTU is below 1280, IPv6's
++                // minimum, so IPv6 cannot start there at all. WSA's Hyper-V NIC can come up like
++                // that; IPv4 still works on it, so go on without IPv6 instead of failing and
++                // starting again forever.
++                if (!isIpv4Enabled() || hasIpv6State()) {
++                    doImmediateProvisioningFailure(IpManagerEvent.ERROR_STARTING_IPV6);
++                    enqueueJumpToStoppingState(DisconnectCode.DC_ERROR_STARTING_IPV6);
++                    return;
++                }
++                logError("No IPv6 on %s (MTU below 1280?): IPv4 only", mInterfaceName);
+             }
+ 
+             if (isIpv4Enabled() && !isUsingPreconnection() && !startIPv4()) {

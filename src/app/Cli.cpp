@@ -34,6 +34,7 @@
 #include "install/Privacy.h"
 #include "install/Setup.h"
 #include "install/Traces.h"
+#include "wifi/NameServers.h"
 #include "support/Config.h"
 #include "support/Handle.h"
 #include "support/HostEvents.h"
@@ -153,9 +154,9 @@ std::wstring VulkanText() {
     case 2: return L"on (experimental)";
     case 1:
         return L"the GPU's own Vulkan driver (WSA's VulkanDriver 1, set by WSA Settings or another WSA build): on Intel Arc WSA closes "
-               L"before Android starts; \"vulkan-apps on\" uses D3D12, \"off\" removes it";
+               L"before Android starts; \"vulkan-apps on\" uses D3D12, \"off\" turns it off";
     default:
-        return std::format(L"WSA's VulkanDriver {}, unknown to WSA-Next: \"vulkan-apps on\" uses D3D12, \"off\" removes it", driver);
+        return std::format(L"WSA's VulkanDriver {}, unknown to WSA-Next: \"vulkan-apps on\" uses D3D12, \"off\" turns it off", driver);
     }
 }
 
@@ -291,6 +292,8 @@ int Status(Console& con, const Args& args) {
     } else {
         con.Line(L"WSA package               not registered");
     }
+    for (const auto& adapter : Wifi::WholeIpv4Adapters())
+        con.Line(std::format(L"Network adapter           \"{}\" claims all of IPv4 ({}/0): WSA closes while it starts with it on (#36)", adapter.name, adapter.address));
     con.Line(std::format(L"GPU for Android           {}", AndroidGpuText()));
     con.Line(std::format(L"Microphone for Android    {}", DeviceAccessText(Install::Device::Microphone)));
     con.Line(std::format(L"Camera for Android        {}", DeviceAccessText(Install::Device::Camera)));
@@ -2173,6 +2176,8 @@ int Run(int argc, wchar_t** argv) {
         return kOk;
     }
     if (args.command == L"launch") {
+        if (!Guest::FindWsaVm())
+            for (const std::wstring& warning : Install::NetworkWarnings()) con.Status(Level::Warning, warning);
         if (auto r = Install::LaunchAndroid([&](std::wstring text) { con.Status(Level::Info, text); }); !r) {
             con.Status(Level::Error, r.error());
             for (const std::wstring& detail : Install::StartupDiagnostics()) con.Status(Level::Warning, detail);

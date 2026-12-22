@@ -1,0 +1,71 @@
+Adb: confirm a key again once the user is unlocked.
+
+WSA's confirmation component, Microsoft's AdbPromptRedirector, is not direct
+boot aware, so it is "not found" before the user is unlocked. adbd sends a new
+key once and asks for no other while that one waits for an answer, so a
+computer that connected early in the start (an adb server reconnecting) stayed
+unauthorized until Android started again (#262). When the confirmation cannot
+start because the user is still locked, start it again on ACTION_USER_UNLOCKED
+if adbd still waits for that key.
+
+diff --git a/services/core/java/com/android/server/adb/AdbDebuggingManager.java b/services/core/java/com/android/server/adb/AdbDebuggingManager.java
+index a73a991..d9382ba 100644
+--- a/services/core/java/com/android/server/adb/AdbDebuggingManager.java
++++ b/services/core/java/com/android/server/adb/AdbDebuggingManager.java
+@@ -1562,10 +1562,56 @@ public class AdbDebuggingManager {
+                         extras)) {
+             return;
+         }
++        // A component that is not direct boot aware is not there before the user is unlocked,
++        // and adbd asks for no other key while this one waits for an answer: a computer that
++        // connects early in the start would stay unauthorized until Android starts again.
++        if (!mContext.getSystemService(UserManager.class)
++                .isUserUnlocked(userInfo.getUserHandle())) {
++            Slog.w(TAG, "user " + currentUserId + " is locked: the adb key waits for the unlock");
++            new ConfirmationWhenUnlocked(key, fingerprints).register(userInfo.getUserHandle());
++            return;
++        }
+         Slog.e(TAG, "unable to start customAdbPublicKeyConfirmation[SecondaryUser]Component "
+                 + componentString + " as an Activity or a Service");
+     }
+ 
++    /** Starts the key's confirmation again once the user is unlocked, if adbd still waits. */
++    private final class ConfirmationWhenUnlocked extends BroadcastReceiver implements Runnable {
++        private final String mKey;
++        private final String mKeyFingerprints;
++        private boolean mDone;
++
++        ConfirmationWhenUnlocked(String key, String fingerprints) {
++            mKey = key;
++            mKeyFingerprints = fingerprints;
++        }
++
++        void register(UserHandle user) {
++            mContext.registerReceiverAsUser(this, user,
++                    new IntentFilter(Intent.ACTION_USER_UNLOCKED), null, mHandler);
++            // Unlocked meanwhile: the broadcast may have gone out before the registration.
++            if (mContext.getSystemService(UserManager.class).isUserUnlocked(user)) {
++                mHandler.post(this);
++            }
++        }
++
++        @Override
++        public void onReceive(Context context, Intent intent) {
++            run();
++        }
++
++        @Override
++        public void run() {
++            if (mDone) return;
++            mDone = true;
++            mContext.unregisterReceiver(this);
++            // A newer key has its own confirmation.
++            if (mKeyFingerprints.equals(mFingerprints)) {
++                startConfirmationForKey(mKey, mKeyFingerprints);
++            }
++        }
++    }
++
+     /**
+      * @return true if the componentName led to an Activity that was started.
+      */

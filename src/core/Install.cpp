@@ -639,13 +639,20 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     }
     auto logFn = [&](std::wstring t) { log(Level::Info, std::move(t)); };
     if (auto r = Install::InstallDependencies(folder, logFn); !r) return Fail(r.error());
-    if (auto r = Install::Register(folder, logFn); !r) {
-        // Windows may refuse to move a registration to another folder. Then the old registration is
-        // removed with its data kept (a development package keeps LocalCache) and ours registered.
+    if (auto r = Install::Register(folder, logFn); !r || Install::RegisteredElsewhere(folder)) {
+        // Windows may refuse to move a registration to another folder, or answer "registered" and
+        // leave it where it was: it does so for the same version of the package, and every WSA-Next
+        // release has the same Windows part. Then the old registration is removed with its data kept
+        // (a development package keeps LocalCache, KeepAppRecords the apps' records) and ours registered.
         const auto current = Install::FindWsa();
         std::error_code ec;
-        if (!current || !current->developmentMode || fs::equivalent(current->location, folder, ec)) return Fail(r.error());
-        log(Level::Warning, Text::Format(IDS_LOG_REREGISTER, r.error()));
+        if (!current || !current->developmentMode || fs::equivalent(current->location, folder, ec)) {
+            if (!r) return Fail(r.error());
+            if (!current) return Fail(Text::Get(IDS_UNKNOWN_ERROR));
+            // "Registered", and still the Microsoft Store's or another build's WSA, which stays.
+            return Fail(Text::Format(IDS_LOG_FOREIGN_PACKAGE, current->version, current->location.wstring()));
+        }
+        log(Level::Warning, Text::Format(IDS_LOG_REREGISTER, r ? current->location.wstring() : r.error()));
         if (auto u = Install::Unregister(*current, true); !u) return Fail(u.error());
         if (auto again = Install::Register(folder, logFn); !again) return Fail(again.error());
     }
@@ -668,10 +675,12 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         const fs::path hostExe = HostFolder() / Config::kExeName;
         const fs::path iconFile = fs::exists(hostExe, ec) ? hostExe : fs::path(ModulePath());
         const std::wstring name = Text::Get(IDS_START_ANDROID_SETTINGS);
-        if (auto r = Install::CreateSystemAppShortcut(Install::kAndroidSettingsPackage, name, iconFile, 1); r)
+        if (auto r = Install::CreateSystemAppShortcut(Install::kAndroidSettingsPackage, name, iconFile, 1); r) {
+            Settings::WriteDword(Config::kSettingsShortcutSetting, 1);
             log(Level::Info, Text::Format(IDS_LOG_SETTINGS_SHORTCUT, name));
-        else
+        } else {
             log(Level::Warning, r.error());
+        }
         const std::wstring files = Text::Get(IDS_START_ANDROID_FILES);
         if (auto r = Install::CreateSystemAppShortcut(Install::kAndroidFilesPackage, files, iconFile, 2); r) {
             Settings::WriteDword(Config::kFilesShortcutSetting, 1);

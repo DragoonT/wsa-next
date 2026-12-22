@@ -491,6 +491,7 @@
 19230=Membuka setelan {}.
 19231=Windows tidak memiliki catatan kemampuan (CapAuthz) untuk WSA {0}, jadi Windows menolak menjalankannya (0x800701C4).
 19232=Log peristiwa Windows: {0}
+19233=Adaptor jaringan "{0}" menempati seluruh ruang IPv4 ({1}/0). Windows lalu tidak menemukan alamat untuk jaringan WSA, dan WSA tertutup saat dimulai. Nonaktifkan adaptor sampai Android selesai dimulai, lalu aktifkan lagi; setelah Windows dimulai ulang, ini mungkin perlu dilakukan lagi.
 11047=Cadangkan…
 11048=Pulihkan…
 15041=Pilih tempat cadangan data Android

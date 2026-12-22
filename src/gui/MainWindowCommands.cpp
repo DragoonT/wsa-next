@@ -1395,7 +1395,10 @@ void MainWindow::Launch() {
     if (const std::wstring chosen = Install::LaunchButtonApp(); !chosen.empty() && !Install::AndroidAppListed(chosen))
         Log(Level::Warning, Text::Format(IDS_LOG_LAUNCH_APP_GONE, chosen));
     // WSA running with no Android window: Android sleeps, and Microsoft's side wakes it for the app.
-    const bool asleep = Guest::FindWsaVm().has_value() && !AnyAndroidWindow();
+    const bool running = Guest::FindWsaVm().has_value();
+    const bool asleep = running && !AnyAndroidWindow();
+    if (!running)
+        for (const std::wstring& warning : Install::NetworkWarnings()) Log(Level::Warning, warning);
     if (auto r = Install::LaunchAndroid(); !r) {
         Log(Level::Error, r.error());
         for (const std::wstring& detail : Install::StartupDiagnostics()) Log(Level::Warning, detail);

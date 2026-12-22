@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Same captive portal probe as WSA 2407 -->
-    <string name="config_captive_portal_http_url" translatable="false">http://edge.microsoft.com/captiveportal/generate_204</string>
+    <!-- Microsoft's captive portal probe, the one Edge uses (edge.microsoft.com answers 400 there).
+         The HTTPS probe stays AOSP's, so a network where this one is not reachable still
+         validates through HTTPS as before. -->
+    <string name="config_captive_portal_http_url" translatable="false">http://edge-http.microsoft.com/captiveportal/generate_204</string>
 </resources>

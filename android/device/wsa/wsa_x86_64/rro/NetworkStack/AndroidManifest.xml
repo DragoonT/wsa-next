@@ -2,5 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.wsanext.overlay.networkstack">
     <overlay android:targetPackage="com.android.networkstack"
+        android:targetName="NetworkStackConfig"
         android:isStatic="true" android:priority="10" />
 </manifest>

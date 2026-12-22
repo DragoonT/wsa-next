@@ -698,6 +698,7 @@ BEGIN
     IDS_LOG_APP_SETTINGS             "Opening settings for {}."
     IDS_LOG_START_CAPAUTHZ           "Windows has no capability record (CapAuthz) for WSA {0}, so it refuses to start it (0x800701C4)."
     IDS_LOG_START_EVENT              "Windows event log: {0}"
+    IDS_LOG_WHOLE_IPV4_ADAPTER       "The network adapter “{0}” claims all of IPv4 ({1}/0). Windows then finds no addresses for WSA's network, and WSA closes while it starts. Turn the adapter off until Android has started, then on again; after Windows restarts it may be needed again."
     IDS_ACC_PROGRESS                 "Progress"
     IDS_ACC_MORE                     "More actions"
     IDS_KM_TAP                       "Button"

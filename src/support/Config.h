@@ -10,7 +10,7 @@ inline constexpr wchar_t kAppTitle[] = L"WSA-Next";
 // Major.minor.patch, compared field by field (core/Update.h) and as WSA-Next Setup's ProductVersion
 // (Windows Installer compares three fields, the third at most 65535): every published build of
 // WSA-Next.exe raises the patch number, or the update does not reach anyone.
-inline constexpr wchar_t kAppVersion[] = L"0.5.5";
+inline constexpr wchar_t kAppVersion[] = L"0.5.6";
 inline constexpr wchar_t kCopyright[] = L"© 2026 Marek Wesołowski - wesmar";
 inline constexpr wchar_t kExeName[] = L"WSA-Next.exe";
 inline constexpr wchar_t kRegKey[] = L"Software\\KVC\\WSA-Next";
@@ -27,6 +27,9 @@ inline constexpr wchar_t kSendToSetting[] = L"SendToShortcut";
 // Value under kRegKey: 1 once WSA-Next made this user's Start menu entry for Android's Files
 // (D#103), the same way.
 inline constexpr wchar_t kFilesShortcutSetting[] = L"FilesShortcut";
+// Value under kRegKey: 0 after an uninstallation; the entry for Android's Settings is made by every
+// installation (also by those from before this value), so a missing value means 1.
+inline constexpr wchar_t kSettingsShortcutSetting[] = L"SettingsShortcut";
 // Value under kRegKey: the WSA Vulkan driver value the user chose to keep when the window asked
 // about one WSA-Next did not set (#239), so that it asks again only about another value.
 inline constexpr wchar_t kVulkanDriverKeptSetting[] = L"VulkanDriverKept";

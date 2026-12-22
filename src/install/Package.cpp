@@ -3,6 +3,7 @@
 #include "install/Traces.h"
 #include "host/AdbRelay.h"
 #include "host/Guest.h"
+#include "wifi/NameServers.h"
 #include "support/Config.h"
 #include "support/Handle.h"
 #include "support/Settings.h"
@@ -122,6 +123,12 @@ std::optional<PackageInfo> FindWsa() {
     return std::nullopt;
 }
 
+bool RegisteredElsewhere(const fs::path& folder) {
+    const auto package = FindWsa();
+    std::error_code ec;
+    return package && !package->location.empty() && fs::exists(package->location, ec) && !fs::equivalent(package->location, folder, ec);
+}
+
 namespace {
 
 // The current user's SID as text ("S-1-5-21-...").
@@ -210,19 +217,23 @@ Result<> Register(const fs::path& folder, const LogFn& log) {
     PackageManager manager;
     const fs::path manifest = folder / Config::kPackageManifest;
     log(Text::Format(IDS_LOG_REGISTER, manifest.wstring()));
-    return Await(manager.RegisterPackageAsync(Uri(manifest.wstring()), nullptr,
-                                              DeploymentOptions::DevelopmentMode | DeploymentOptions::ForceApplicationShutdown |
-                                                  DeploymentOptions::ForceUpdateFromAnyVersion),
-                 Text::Get(IDS_CTX_REGISTER));
+    auto registered = Await(manager.RegisterPackageAsync(Uri(manifest.wstring()), nullptr,
+                                                         DeploymentOptions::DevelopmentMode | DeploymentOptions::ForceApplicationShutdown |
+                                                             DeploymentOptions::ForceUpdateFromAnyVersion),
+                            Text::Get(IDS_CTX_REGISTER));
+    if (registered) RestoreAppRecords();  // kept by an earlier removal with the data kept
+    return registered;
 }
 
 namespace {
 
-// When its package is removed, WSA deletes the Start menu shortcuts, "Installed apps" entries,
-// associations and icons of the Android apps, but keeps the marker that says it has created them
-// ("pl-PL;" - the languages they were created for). With the Android data kept, the next
-// registration would start without any of them. Without the marker WSA creates them again on its
-// first start.
+// When its package is removed, Windows deletes the Start menu shortcuts, "Installed apps" entries,
+// associations and icons of the Android apps, but keeps the marker that says WSA has created them
+// ("pl-PL;" - the languages they were created for). KeepAppRecords keeps them for the next
+// registration (#226), and the marker stays true. Without the marker WsaClient makes them again at
+// its next start, but only for the apps the user installed: it drops every other app's shortcut,
+// Google Play's and WSA-Next's own for Android's Settings and Files among them. So the marker goes
+// only when WsaClient had no records to keep, made never or lost before.
 void ForgetPopulatedApps() {
     const fs::path data = PackageDataFolder();
     std::error_code ec;
@@ -233,9 +244,11 @@ void ForgetPopulatedApps() {
 
 Result<> Unregister(const PackageInfo& package, bool keepData) {
     PackageManager manager;
+    const bool kept = keepData && KeepAppRecords();
     auto removed = Await(manager.RemovePackageAsync(package.fullName, keepData ? RemovalOptions::PreserveApplicationData : RemovalOptions::None),
                          Text::Get(IDS_CTX_UNREGISTER));
-    if (removed && keepData) ForgetPopulatedApps();
+    if (removed && keepData && !kept) ForgetPopulatedApps();
+    if (removed && !keepData) DropAppRecords();  // the data went: nothing to bring back
     return removed;
 }
 
@@ -715,9 +728,18 @@ Result<> SetKeepAndroidRunning(bool enabled) {
 
 namespace {
 constexpr wchar_t kWsaClientKey[] = L"Software\\Microsoft\\WSA";  // WsaClient's own settings (HKCU)
-constexpr wchar_t kVulkanDriver[] = L"VulkanDriver";
+constexpr wchar_t kVulkanDriver[] = L"VulkanDriver";  // the same name in HKCU and in WSA Settings' store
+constexpr DWORD kVulkanDriverOff = 0;
 constexpr DWORD kVulkanDriverD3D12 = 2;
 constexpr wchar_t kGraphicsBackend[] = L"GraphicsBackend";  // read by WSA-Next's libGLESv2.dll
+
+std::optional<DWORD> WsaClientVulkanDriver() {
+    DWORD driver = 0;
+    DWORD size = sizeof driver;
+    if (RegGetValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, RRF_RT_REG_DWORD, nullptr, &driver, &size) != ERROR_SUCCESS)
+        return std::nullopt;
+    return driver;
+}
 }  // namespace
 
 bool Gles31() { return _wcsicmp(Settings::Read(kGraphicsBackend).c_str(), L"vulkan") == 0; }
@@ -730,31 +752,42 @@ Result<> SetGles31(bool enabled) {
     return {};
 }
 
+// WsaClient (RVA 0x155d0) reads HKCU first and, without a value there, WSA Settings' choice from the
+// package's LocalSettings (an Int32). A PC that once had Vulkan chosen in Microsoft's WSA keeps it
+// there for years: the XPS still had D3D12 from 2025, so "off" was not off.
 unsigned long VulkanDriver() {
-    DWORD driver = 0;
-    DWORD size = sizeof driver;
-    if (RegGetValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, RRF_RT_REG_DWORD, nullptr, &driver, &size) != ERROR_SUCCESS) return 0;
-    return driver;
+    if (const auto driver = WsaClientVulkanDriver()) return *driver;
+    try {
+        const auto values = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily)
+                                .LocalSettings()
+                                .Values();
+        if (values.HasKey(kVulkanDriver))
+            return static_cast<unsigned long>(winrt::unbox_value_or<int32_t>(values.Lookup(kVulkanDriver), 0));
+    } catch (const winrt::hresult_error&) {
+        // WSA not installed for this user: nothing chosen
+    }
+    return kVulkanDriverOff;
 }
 
 bool VulkanDriverForeign() {
     const unsigned long driver = VulkanDriver();
-    return driver != 0 && driver != kVulkanDriverD3D12;
+    return driver != kVulkanDriverOff && driver != kVulkanDriverD3D12;
 }
 
 bool VulkanForApps() { return VulkanDriver() == kVulkanDriverD3D12; }
 
 Result<> SetVulkanForApps(bool enabled) {
-    LSTATUS status = ERROR_SUCCESS;
-    if (enabled) {
-        const DWORD d3d12 = kVulkanDriverD3D12;
-        status = RegSetKeyValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, REG_DWORD, &d3d12, sizeof d3d12);
-    } else {
-        status = RegDeleteKeyValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver);
-        if (status == ERROR_FILE_NOT_FOUND) status = ERROR_SUCCESS;  // already WSA's default
-    }
+    // Off is an explicit 0: a missing value lets WSA Settings' old choice through (see VulkanDriver).
+    const DWORD driver = enabled ? kVulkanDriverD3D12 : kVulkanDriverOff;
+    const LSTATUS status = RegSetKeyValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver, REG_DWORD, &driver, sizeof driver);
     if (status != ERROR_SUCCESS) return Fail(ErrorText(Text::Get(IDS_MI_VULKAN_APPS), static_cast<unsigned long>(status)));
     return {};
+}
+
+void ResetVulkanDriver() {
+    const auto driver = WsaClientVulkanDriver();
+    if (driver && (*driver == kVulkanDriverOff || *driver == kVulkanDriverD3D12))
+        (void)RegDeleteKeyValueW(HKEY_CURRENT_USER, kWsaClientKey, kVulkanDriver);
 }
 
 bool SmartAppControlOn() {
@@ -975,6 +1008,12 @@ void AppendRecentEvents(std::vector<std::wstring>& out, const wchar_t* channel, 
 }
 
 }  // namespace
+
+std::vector<std::wstring> NetworkWarnings() {
+    std::vector<std::wstring> lines;
+    for (const auto& adapter : Wifi::WholeIpv4Adapters()) lines.push_back(Text::Format(IDS_LOG_WHOLE_IPV4_ADAPTER, adapter.name, adapter.address));
+    return lines;
+}
 
 std::vector<std::wstring> StartupDiagnostics() {
     std::vector<std::wstring> lines;

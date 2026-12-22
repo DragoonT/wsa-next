@@ -491,6 +491,7 @@
 19230=Otevírá se nastavení aplikace {}.
 19231=Windows nemá záznam oprávnění (CapAuthz) pro WSA {0}, a proto ho odmítá spustit (0x800701C4).
 19232=Protokol událostí Windows: {0}
+19233=Síťový adaptér „{0}“ zabírá celý prostor IPv4 ({1}/0). Windows pak nenajde adresy pro síť WSA a WSA se při spuštění zavře. Vypněte adaptér, dokud se Android nespustí, a pak ho znovu zapněte; po restartu Windows to může být potřeba znovu.
 11047=Zálohovat…
 11048=Obnovit…
 15041=Vyberte, kam se uloží záloha dat Androidu

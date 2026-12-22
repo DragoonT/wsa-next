@@ -250,10 +250,12 @@ int RunBackground() {
     });
     // Run from the installed copy: a deletion at the next start that an older WSA-Next scheduled for
     // these files (removed, then installed again before a restart) must not take them.
+    bool installedCopy = false;
     {
         std::error_code ec;
         const std::filesystem::path folder = Core::HostFolder();
         if (std::filesystem::equivalent(ModulePath(), folder / Config::kExeName, ec)) {
+            installedCopy = true;
             Install::CancelPendingDeletions(folder);
             NotifyFileTypes(folder / Config::kExeName);
             // "Send to > Android app" (#93) once for this user: WSA-Next Setup, which brings app
@@ -277,9 +279,9 @@ int RunBackground() {
     // A Vulkan driver WSA-Next did not set (#239), said by any build since it can keep WSA from
     // starting; never changed here (on NVIDIA it works).
     if (Install::VulkanDriverForeign())
-        Bt::Log("host: WSA's Vulkan driver is {} (HKCU\\Software\\Microsoft\\WSA VulkanDriver), set by WSA Settings or another WSA "
-                "build, not WSA-Next: 1 is the GPU's own driver, with which WsaClient closes before Android starts on Intel Arc. "
-                "\"WSA-Next.exe vulkan-apps off\" removes it, \"on\" uses D3D12; no administrator needed",
+        Bt::Log("host: WSA's Vulkan driver is {} (VulkanDriver, from HKCU\\Software\\Microsoft\\WSA or WSA Settings), set by WSA "
+                "Settings or another WSA build, not WSA-Next: 1 is the GPU's own driver, with which WsaClient closes before Android "
+                "starts on Intel Arc. \"WSA-Next.exe vulkan-apps off\" turns it off, \"on\" uses D3D12; no administrator needed",
                 Install::VulkanDriver());
     if (!Signature::OfficialFeatures()) {
         Bt::Log("host: this WSA-Next.exe is not an official build (no publisher signature): "
@@ -287,12 +289,18 @@ int RunBackground() {
         return 3;
     }
     Bt::Log("host: started");
+    // WSA-Next's entries for Android's Settings and Files, again whenever WsaClient makes the
+    // Android apps' entries anew and takes them away (apk/AppsInWindows.h).
+    std::jthread systemShortcuts;
+    if (installedCopy)
+        systemShortcuts = StartBridge([icon = Core::HostFolder() / Config::kExeName](std::stop_token stop) { Apk::RunSystemAppShortcuts(stop, icon); });
     // WSA's copies of verified APKs go when its VM is not running: now, and after each end of it.
     // adb's server forgets Android then too: it would connect again within seconds and start it.
     if (!Guest::FindWsaVm()) RemoveVerifiedApkCopies();
     Guest::SetVmEndedHandler([] {
         Adb::ForgetInAdbServer();
         RemoveVerifiedApkCopies();
+        Apk::WsaVmEnded();
     });
 
     // The bridges serve an official WSA-Next release only, as published: the WSA package's folder

@@ -8,6 +8,7 @@
 #include <Windows.h>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace WN::Wifi {
@@ -30,6 +31,16 @@ struct HostNetwork {
 };
 
 [[nodiscard]] HostNetwork ReadHostNetwork();
+
+// Adapters that are up and claim all of IPv4: an address with a /0 prefix, as the "Topaz Loopback"
+// adapter of the security module many Brazilian banks require. Windows' network service (HNS) then
+// finds no free address range for WSA's network ("Pool is FULL"), and WsaClient ends while WSA
+// starts (#36). A network WSA got earlier lasts until Windows restarts.
+struct WholeIpv4Adapter {
+    std::wstring name;     // as Windows' network settings show it
+    std::wstring address;  // "54.232.189.113"
+};
+[[nodiscard]] std::vector<WholeIpv4Adapter> WholeIpv4Adapters();
 
 // Events that tell when ReadHostNetwork() may have changed. To be used by one
 // thread: the registry ends a notification with the thread that asked for it.

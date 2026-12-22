@@ -283,7 +283,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Files and drives › Share Windows folders**; off by default) |
 | Android's storage as a drive in Windows (`Z:`) | works on Windows 11 24H2 and later: **Android › Files and drives › Android's storage as a drive in Windows** (`android-drive on`, off by default), see [Files and drives](#files-and-drives-in-both-directions) |
 | Windows drives and folders in Android (`/sdcard/PC`) | works on Windows 10 and 11: **Windows drives in Android** and **Windows folders in Android** in the same submenu (`windows-folders`), with the user's rights, not an administrator's |
-| Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works |
+| Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works. A network adapter with an IPv4 address and a /0 prefix (some VPN and loopback drivers) leaves Windows no addresses for WSA's network, and WSA closes while it starts (#36): WSA-Next names the adapter before a start and in `status`; turn it off until Android has started |
 | Wi-Fi as Windows sees it | works, read-only: apps see the Wi-Fi network Windows is connected to (`VirtWifi` on a cable) and the access points of Windows' scans (see [Network](#network-the-windows-wi-fi-state-and-the-windows-proxy)) |
 | The Windows proxy for Android's apps | works: **Android › Windows integration › Android uses the Windows proxy** (`proxy on`, off by default), also a proxy that listens only on the PC |
 | GPU: OpenGL ES 3.0 through gfxstream and ANGLE M154 (built from source) to Direct3D 11 | works |
@@ -804,6 +804,13 @@ gateway (`packages/modules/Connectivity` 0003). Android's own address stays the 
 until WSA starts again, and broadcasts and multicast do not pass, so apps that search the network
 for devices may need the device's address typed in.
 
+Without Local network access, WSA routes Android through NAT and gives eth0 a static address. On
+some PCs WSA's network device comes up with an MTU below 1280, IPv6's minimum, and the kernel then
+has no IPv6 on eth0 at all. From Android 15.0.20261222.2 Android works with IPv4 alone there instead
+of starting eth0 again and again without a network (#262, `packages/modules/NetworkStack` 0001).
+Android checks the connection with Microsoft's probe, the one Edge uses
+(`edge-http.microsoft.com/captiveportal/generate_204`), together with AOSP's HTTPS probe.
+
 WSA's network goes around a proxy set in Windows, so behind a company proxy, or where only a
 proxy reaches Google, Android's apps stayed offline. **Android › Windows integration › Android
 uses the Windows proxy** (or `proxy on`, off by default) changes that:
@@ -882,6 +889,17 @@ part of WSA-Next's releases now carries that DLL with the new output type taking
 own display area (`android/tools/patch-wsacodecs.py`, x64, checked by SHA-256 before and after).
 This covers H.264, HEVC and VP9 alike, up, down and rotated, also at 1920x1080 with its
 1088-line coded height; a steady video is drawn exactly as before.
+
+Closing a hardware decoder did not free it on the Windows side. For each decoder Android opens,
+Microsoft's `gfxstream_backend.dll` creates a telemetry plugin that in turn creates the real
+decoder (`WSACodecPlugin`, with its Media Foundation decoder, video processor and GPU surfaces).
+The telemetry plugin forwards every call to it but never deletes it, so every closed decoder
+stayed in WsaClient, about 135 MB each. A Unity game with Vulkan for Android apps reopens its
+decoder every few seconds and took WsaClient to 8 GB in five minutes (#205). The Windows part
+of WSA-Next's releases now carries that DLL with the telemetry plugin's `destroyContext`
+deleting the decoder it created (`android/tools/patch-gfxstream.py`, x64, checked by SHA-256
+before and after). ARM64 decodes with Codec2 and does not use it. The same script fixes three
+faults of gfxstream that only Vulkan games meet, described under Vulkan for Android apps below.
 
 ### Keys and mouse in games (keymapper)
 
@@ -1227,8 +1245,8 @@ module too. This set was checked on an x64 release (December 2026):
 | WSA package registration | removed | removed |
 | Install folder | only what the installer wrote there (`wsa-next.json` lists it), then the folder if empty | same |
 | Android data disk (apps, accounts, files) in `%LOCALAPPDATA%\Packages\…` | **kept**, used again by the next installation | deleted |
-| Start menu entries, "Installed apps" entries, file and link associations of Android apps | removed by WSA with its package, created again by the next installation | removed, including what an earlier removal left behind |
-| WSA-Next's Start menu entries **Android Settings** and **Android Files** (WsaClient lists Android's Settings and Files nowhere) | removed | removed |
+| Start menu entries, "Installed apps" entries, file and link associations and icons of Android apps, and the microphone, camera and location consent | removed by Windows with the package; WSA-Next keeps a copy (`HKCU\Software\KVC\WSA-Next\KeptApps`, `%LOCALAPPDATA%\WSA-Next\Kept apps`) and the next installation puts it back (from 0.5.6, #226: WSA itself makes them again only for apps you installed) | removed, including what an earlier removal left behind |
+| WSA-Next's Start menu entries **Android Settings** and **Android Files** (WsaClient lists Android's Settings and Files nowhere, and deletes such entries when it makes its own anew; the background host makes them again then) | removed | removed |
 | Notification settings, tiles, privacy consent, Windows caches of the package and the install folder | kept | removed |
 | WSA-Next settings (`HKCU\Software\KVC\WSA-Next`) and the host's digest cache (`HKLM\Software\KVC\WSA-Next\Digests`) | kept | removed |
 | Background host with the Bluetooth and Windows Hello bridges | stopped, no longer starts with Windows, its copy in `%ProgramFiles%\WSA-Next` removed | same, and also the Hyper-V socket service registrations of test builds and the log |
@@ -1465,6 +1483,8 @@ android/                      everything that builds the Android images
                               cannot read, which took Android's network down with it
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
     patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189)
+    patch-gfxstream.py        closed video decoders freed, whole ETC2 textures, no old frames and
+                              ASTC unpacked on the CPU in Vulkan games (#205)
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -1531,13 +1551,36 @@ are tested:
   `GraphicsPreference`), and lifts gfxstream's 2 GB cap on every Vulkan memory heap (in memory,
   after an exact byte check), which made big games fail with "could not get memory for an image".
   ANGLE keeps OpenGL ES on the GPU's own Vulkan driver at the same time.
+  gfxstream refreshes the Vulkan copy of a reused hardware buffer only when an app first imports
+  it, so video frames Android writes with the CPU reached a Vulkan game from a stale pool and the
+  video jumped back every few frames (#205). Dozen sends those whole frames to the Vulkan copy
+  too ([graphics/patches/mesa-wsa-gfxstream-video-upload.patch](graphics/patches/mesa-wsa-gfxstream-video-upload.patch)).
+* **Textures and frames in Vulkan games** (#205, `android/tools/patch-gfxstream.py`). The GPU has
+  neither ETC2 nor ASTC textures, so gfxstream unpacks them for it, and Microsoft's build got
+  three things wrong. The compute shaders for ETC2 with alpha are built with a 1x1x1 workgroup
+  while gfxstream dispatches them as 8x8 groups of blocks, so one block in 64 was unpacked and
+  Stick War's units were invisible: the shaders now have 8x8x1, like the other ETC2 ones. The
+  guest was offered `ANDROID_EMU_vulkan_async_qsri`, whose fence can signal before the host has
+  copied a frame into the buffer SurfaceFlinger shows, so older frames came back (loading bars
+  going back and forth, red frames during loading): the host no longer offers it, and frames go
+  over the synchronous way. ASTC was unpacked on the GPU at about 10 megapixels a second with real
+  game textures under Dozen, more than a second for a 4096x4096 texture while the window stood
+  still, so Stick War took 38 to 49 seconds to its menu: gfxstream's own CPU unpacker (astcenc,
+  worker threads) does it in about a sixth of the time, menu after 20 seconds on Intel and 24 on
+  NVIDIA, as with OpenGL ES. The unpacked copy of each ASTC texture stays in WsaClient while the
+  texture lives, about 550 MB for Stick War. ARM64 gets the first two fixes; its ASTC stays on the
+  GPU until it can be tested on Snapdragon.
 * **A Vulkan driver WSA-Next did not set** (#239). WSA Settings and other WSA builds can leave
   `VulkanDriver` at `1`, the "system default", which runs Android's Vulkan on the GPU's own driver.
   On NVIDIA that works. On Intel Arc gfxstream picks a host-visible memory type for its color
   buffers that Intel's driver refuses to export, and WsaClient closes before Android starts.
   WSA-Next never changes the value on its own: `status` shows it as it is, the background host
   writes a warning to its log, and the window asks once per value whether to use D3D12, turn
-  Vulkan off, or keep it. `vulkan-apps off` removes it, no administrator needed.
+  Vulkan off, or keep it. `vulkan-apps off` writes `0`, no administrator needed.
+  WsaClient reads `VulkanDriver` from the registry first and, without a value there, from WSA
+  Settings' own store in the package's LocalSettings (`Settings\settings.dat`), where a choice
+  made in Microsoft's WSA stays for years. So "off" is an explicit `0`, not a missing value, and
+  WSA-Next reads both places the same way.
 * **Why two switches: Chrome.** With Vulkan present, Chrome on Android draws through it on every
   GPU but Intel's, and then requires `samplerYcbcrConversion`, which Dozen lacks: its GPU process
   failed in a loop and most of Chrome stayed black on NVIDIA. gfxstream has the Android Emulator's
@@ -1558,7 +1601,7 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 | `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
 | `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [graphics/patches/mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
-| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; two answers patched in memory only, as described above |
+| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU) and two answers patched in memory, as described above |
 
 gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
 threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per
@@ -1609,6 +1652,7 @@ where possible.
 | `packages/modules/Connectivity` 0001 Ethernet capabilities on PC devices | WSA mirrors the host network into eth0 (Wi-Fi transport for app compatibility, metered, roaming). Android 14 limited this to automotive devices and a single transport. Restored for `FEATURE_PC` devices. |
 | `packages/modules/Connectivity` 0002 Ethernet: no IP configuration from the host means DHCP | WSA's SystemApp gives eth0 a static address while the host routes Android through NAT, and none while the host mirrors its own network into eth0 (WSA Settings › Local network access), where eth0 gets the host's address by DHCP. Android 15 kept the stored NAT address, and Android had no network with local network access on (#26). |
 | `packages/modules/Connectivity` 0003 Ethernet: DNS servers and neighbors of a mirrored host network | With local network access, WSA's network device answers DHCP with the network Windows had when WSA started and ARP for the gateway only. The DNS servers Windows uses now, sent by `WSA-Next.exe`, replace DHCP's, and the rest of the local network is reached through the gateway. |
+| `packages/modules/NetworkStack` 0001 IpClient: IPv4 only when the interface has no IPv6 | The kernel keeps no IPv6 state for an interface whose MTU is below 1280, IPv6's minimum, and WSA's network device can come up like that on some PCs (#262). Every IPv6 setting then failed, IpClient cleared eth0's address and started again about every 50 ms, and Android had no network at all. It now goes on with IPv4 when the interface has no IPv6; other IPv6 errors fail as before. |
 | `packages/modules/Wifi` 0001-0003 Wi-Fi through the Windows host | WSA has no Wi-Fi adapter, and apps that check Wi-Fi found none. `wsa-wifi` gets the Wi-Fi connection Windows reports and the access points of Windows' scans from `WSA-Next.exe` over vsock `WSWF`; `WifiManager` reports that connection (or `VirtWifi` on a wired PC), `startScan` asks Windows for a scan, and `getScanResults` returns its access points with their raw 802.11 information elements and positive timestamps. Read-only: nothing in Android changes Windows' Wi-Fi. |
 | `art` 0001 settle the JNI id type in translated child zygotes | A child zygote (an app's app zygote) returned from post-fork setup before choosing its final JNI id type, so it preloaded guest libraries with one JNI function table and its children switched to another one that the native bridge had never made callable from guest code. Chromium's sandboxed renderers crashed on their first JNI call. |
 | `art` 0002 nativeloader: an app on a system partition loads its own libraries | A class loader an app makes itself gets an isolated linker namespace that may load anything under `/data` and `/mnt/expand` (AOSP's workaround for apps that call `System.load()` with absolute paths). An app on a system partition keeps its libraries in its folder there: Chrome, which makes the class loaders of its isolated splits itself, crashed at start when integrated into `/product` (`libelements.so ... is not accessible for the namespace`) although its base loaded `libchrome.so` from the same APK. Such a namespace now also permits the folder of the calling APK when that is an app folder on a system partition - the app's own files and nothing else. |
@@ -1651,6 +1695,8 @@ where possible.
 | `frameworks/base` 0018 input: a mouse drag that starts away from text is a touch | WSA sends the left mouse button as a finger, but as a mouse while a text field has the input focus, wherever the pointer is, and many scrolling views do not scroll for a mouse drag: the song selector of Instagram's notes stopped scrolling left and right after the app was minimized (#131; found and first patched by yutaplug, #220). A left button gesture now goes to the app as a finger when the pointer is known to be away from text, which the app tells by asking for the text pointer icon; over text, or before an app has told, it stays a mouse's and selects. The finger carries no buttons, and a gesture keeps one source to its end. The other buttons, hover and the wheel are unchanged. |
 | `frameworks/base` 0019 input: tell WSA-Next when an app has pointer capture | A game that asks for the raw mouse (`requestPointerCapture`, shooters with mouse controls, remote desktops) gets it only from a mouse device, and WSA has none: WsaClient sends the Windows mouse as touches. `wsa-touch` makes a relative mouse while WSA-Next asks for it (#140); this patch sets `sys.wsa.mouse.capture` where the input manager grants and ends capture (`NativeInputManager::setPointerCapture`), so WSA-Next holds the Windows cursor in the game's window only while the game wants the mouse. |
 | `frameworks/base` 0020 BatteryService: the battery of the PC | Microsoft's health HAL reads the battery Hyper-V shows to the kernel and then reports constants: 100 %, full, AC and USB power. The charge, the state and the charger now come from `/sys/class/power_supply`; temperature, voltage and health stay the HAL's, and so does everything on a PC without a battery. "Not charging" on AC power counts as full, since Windows may hold a laptop at 80 % and Android leaves app updates for charging or full. |
+| `frameworks/base` 0021 SystemUI: the MediaProjection consent in its own PC task | Each Android task is a separate window on a PC, and the status bar panel that held the screen sharing consent has no task: only an empty window showed (#253). On a PC the consent is a normal dialog on its own activity; the consent checks, the obscured touch filter, the overlay protection and the app selection stay. |
+| `frameworks/base` 0022 adb: confirm a key again once the user is unlocked | WSA's confirmation component, Microsoft's `AdbPromptRedirector`, is not there before the user is unlocked, and adbd asks for no other key while one waits. A computer whose adb server connected early in the start stayed unauthorized until Android started again (#262). Such a confirmation now starts again when the user is unlocked. |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |

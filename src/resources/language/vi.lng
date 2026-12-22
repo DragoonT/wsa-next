@@ -491,6 +491,7 @@
 19230=Đang mở cài đặt của {}.
 19231=Windows không có bản ghi quyền (CapAuthz) cho WSA {0}, vì vậy từ chối khởi động nó (0x800701C4).
 19232=Nhật ký sự kiện Windows: {0}
+19233=Bộ điều hợp mạng "{0}" chiếm toàn bộ không gian IPv4 ({1}/0). Khi đó Windows không tìm được địa chỉ cho mạng của WSA và WSA đóng lại khi khởi động. Hãy tắt bộ điều hợp cho đến khi Android khởi động xong, rồi bật lại; sau khi khởi động lại Windows có thể cần làm lại.
 11047=Sao lưu…
 11048=Khôi phục…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android

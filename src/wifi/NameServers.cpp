@@ -58,6 +58,35 @@ ULONG CALLBACK OnPower(PVOID context, ULONG type, PVOID) {
 
 }  // namespace
 
+std::vector<WholeIpv4Adapter> WholeIpv4Adapters() {
+    std::vector<WholeIpv4Adapter> found;
+    constexpr ULONG kFlags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    ULONG size = 32 * 1024;
+    std::unique_ptr<std::byte[]> buffer;
+    for (int attempt = 0; attempt < 4; ++attempt) {  // the list can grow between two calls
+        buffer = std::make_unique<std::byte[]>(size);
+        const ULONG error = GetAdaptersAddresses(AF_INET, kFlags, nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.get()), &size);
+        if (error == ERROR_SUCCESS) break;
+        buffer.reset();
+        if (error != ERROR_BUFFER_OVERFLOW) break;
+    }
+    if (!buffer) return found;
+    for (auto* adapter = reinterpret_cast<const IP_ADAPTER_ADDRESSES*>(buffer.get()); adapter; adapter = adapter->Next) {
+        if (adapter->OperStatus != IfOperStatusUp) continue;
+        for (const auto* unicast = adapter->FirstUnicastAddress; unicast; unicast = unicast->Next) {
+            const sockaddr* address = unicast->Address.lpSockaddr;
+            if (!address || address->sa_family != AF_INET || unicast->OnLinkPrefixLength != 0) continue;
+            const in_addr& ipv4 = reinterpret_cast<const sockaddr_in*>(address)->sin_addr;
+            if (ipv4.s_net == 127) continue;  // loopback, never WSA's concern
+            wchar_t text[INET_ADDRSTRLEN]{};
+            InetNtopW(AF_INET, &ipv4, text, std::size(text));
+            found.push_back({adapter->FriendlyName ? adapter->FriendlyName : L"", text});
+            break;
+        }
+    }
+    return found;
+}
+
 HostNetwork ReadHostNetwork() {
     const auto buffer = Adapters();
     if (!buffer) return {};
