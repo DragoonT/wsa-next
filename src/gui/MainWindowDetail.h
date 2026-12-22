@@ -92,6 +92,7 @@ enum Command : UINT {
     CmdMuteKey,            // ... > Mute key
     CmdScreenshotFolder,   // ... > Screenshot folder
     CmdOpenScreenshots,    // ... > Open the screenshot folder
+    CmdWebLinks,           // Android > Windows integration > Open web links in Android apps (Install::SetWebLinks, D#267)
     CmdReturnMemory,       // Android > Performance > Give unused memory back to Windows (host/MemoryReturn.h)
     CmdNativeMouse,        // Android > Keys and mouse in games > Mouse for games that capture it (#140)
     CmdDataSizeFirst,      // File > Android data > Data disk size: one per Core::DataSize::kSizesGb (#129)
@@ -123,6 +124,8 @@ struct DoneMessage {
     std::size_t leftovers = 0;                 // removal: items that could not be removed
     std::optional<Guest::VmStop> stop;         // stopping WSA (Install::Stop) instead
     bool registration = false;                 // WSA registered again (Install::RestoreCapabilities) instead
+    std::optional<bool> webLinks;              // web links switched on or off (Install::SetWebLinks) instead
+    bool relaunch = false;                     // webLinks: Android ran before and opens again
     bool setup = false;                        // WSA-Next's own update (Core::Update) instead
     bool magisk = false;                       // the Magisk download of Magisk mode instead
     bool kernelSu = false;                     // the manager download of KernelSU-Next mode instead

@@ -543,6 +543,7 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     if (unpackError) return Fail(*unpackError);
 
     // --- The switch: WSA must not use the disks while they are replaced ----------------------
+    bool webLinks = true;
     if (steps) {
         // WSA shuts down the way its own settings do it, and the VM's end is awaited (HCS
         // notification; terminated after 30 s): until then the VM holds the disks. WsaClient (one
@@ -556,7 +557,11 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         }
         Install::ReleaseFolder(folder);
         meter.Phase(Text::Get(IDS_PHASE_SWITCH), kDownloadShare + kUnpackShare);
+        // Web links kept out of Android (D#267) stay so: the release's own manifest has them on.
+        webLinks = Install::WebLinks(folder);
         if (auto r = staged.Commit(); !r) return Fail(r.error());
+        if (!webLinks)
+            if (auto r = Install::WriteWebLinks(folder, false); !r) log(Level::Warning, r.error());
         // The host checks the installed disks by their digests, taken here while unpacking. They
         // are handed on only where nobody but an administrator could have changed the files since.
         if (AdminOnlyFolder(folder))
@@ -659,6 +664,11 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     // Windows answers "registered" also when its record of the package's capabilities is missing,
     // and then refuses to start WSA (#246).
     if (auto r = Install::RestoreCapabilities(logFn); !r) log(Level::Warning, r.error());
+    // Links taken out of the manifest by hand have left their sites with Windows and WsaClient; the
+    // switch takes them back, for which the links have to be on first.
+    if (!webLinks)
+        for (const bool on : {true, false})
+            if (auto r = Install::SetWebLinks(on); !r) log(Level::Warning, r.error());
     log(Level::Success, Text::Format(IDS_LOG_REGISTERED, manifest.version));
     Install::DefaultWsaSettings();  // a new WSA starts without its diagnostics question
     // The Windows part of WSA-Next's releases brings WsaClient.exe already patched.

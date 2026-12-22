@@ -40,6 +40,23 @@ Result<> InstallDependencies(const std::filesystem::path& folder, const LogFn& l
 // an existing registration is updated in place and the user's data stays).
 Result<> Register(const std::filesystem::path& folder, const LogFn& log);
 
+// Web links in Windows (#135, D#267). WsaClient hands Windows the sites the installed Android apps
+// open (youtube.com, google.com...: 146 on one PC), and Windows then opens every such link in WSA
+// without asking, also with WSA turned off in Settings > Apps > Apps for websites, which knows only
+// the package's one fixed host. All of them hang on one extension of the package's manifest
+// (windows.appUriHandler): off puts it in a comment of <folder>\AppxManifest.xml, and Windows knows
+// no app for these sites. The file is the setting, so an update asks it before its own manifest
+// replaces it. True without a manifest.
+[[nodiscard]] bool WebLinks(const std::filesystem::path& folder);
+// Only the file, for the installer, which registers the package after it.
+Result<> WriteWebLinks(const std::filesystem::path& folder, bool enabled);
+// The file and the registration of the WSA in use, and for off what Windows and WsaClient remember of
+// the sites; WSA is stopped first. Needs an administrator.
+Result<> SetWebLinks(bool enabled);
+// "WSA-Next.exe web-links-sites", which SetWebLinks(false) starts with the package's identity: Windows
+// lets nobody else change the package's list of sites. The exit code is an HRESULT.
+int RunWebLinkSites();
+
 // Defaults for a WSA that has no settings yet (a new installation); a choice already made in
 // WSA's settings stays:
 //  - developer mode off, as in the Microsoft Store version (WSA Settings showed it on);

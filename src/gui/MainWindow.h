@@ -108,6 +108,8 @@ private:
     void OnUninstallDone(bool ok, bool everything, bool restart, std::size_t leftovers, const std::wstring& error);
     void StopWsa();
     void OnStopDone(Guest::VmStop result);
+    void ToggleWebLinks();  // Android > Windows integration > Open web links in Android apps
+    void OnWebLinksDone(bool ok, bool enabled, bool relaunch, const std::wstring& error);
     void BeginWork();  // busy state, progress animation, taskbar
     void BluetoothStart();
     void BluetoothStop();

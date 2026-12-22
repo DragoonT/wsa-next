@@ -2,11 +2,11 @@
 // Connections from the Windows host into WSA's Android over Hyper-V sockets (vsock in the guest).
 //
 // Android's HALs listen on vsock ports; the bridges here connect to them as soon as WSA's VM is
-// up, so nothing on either side polls while both run. Finding the VM is the only place that
-// needs a timed wait: the Host Compute Service has no notification for a new compute system, so
-// it is looked for every few seconds while WSA is not running; the end of the VM is a
-// notification. While Android boots, its HAL may not listen yet: the connect timeout paces the
-// attempts. Connecting needs no registration in the registry (only listening on the host does).
+// up, so nothing on either side polls. The Host Compute Service has no notification for a new
+// compute system, but it writes the VM's keys into the registry while it makes it and takes them
+// away as the VM ends, and Windows tells of both. While Android boots, its HAL may not listen yet:
+// the connect timeout paces the attempts. Connecting needs no registration in the registry (only
+// listening on the host does).
 #pragma once
 #include <guiddef.h>
 #include <cstdint>
@@ -39,8 +39,22 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
 // that saw it end. Set once, before the bridges start.
 void SetVmEndedHandler(std::function<void()> handler);
 
+// While it lives, the log says why WSA's VM ended (discussion #58: Android that never finishes
+// booting): what Hyper-V's worker process writes into the Windows event log, as it writes it. Only
+// administrators may read that log; for others it does nothing.
+class VmEndLog {
+public:
+    VmEndLog();
+    ~VmEndLog();
+    VmEndLog(const VmEndLog&) = delete;
+    VmEndLog& operator=(const VmEndLog&) = delete;
+
+private:
+    void* m_subscription = nullptr;  // EVT_HANDLE
+};
+
 // One connection to the guest's vsock `port` (a SOCKET; INVALID_SOCKET when `stop` is requested or
-// `limitMs` passes): waits for WSA's VM, looked for every few seconds, and for Android to listen
+// `limitMs` passes): waits for WSA's VM, told by the registry, and for Android to listen
 // there, the attempts paced by the connect timeout. `start` runs once, to start Android: when the
 // VM is not running, or when it runs but nothing listens on `port` yet. WSA's "partially running"
 // mode keeps a VM started ahead with Android held early in its boot until an app opens, so in that
@@ -53,10 +67,12 @@ std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsign
 std::uintptr_t ConnectOnce(const GUID& vm, std::uint32_t port);
 
 // Ends WSA's VM. `request` asks Android to shut down (without waiting for it); the end of the VM
-// is an HCS notification. A VM still running after `graceMs` is terminated (like a power cut).
-// A standard user, without HCS, learns the end from the registry and cannot terminate.
+// is an HCS notification. When the VM still runs after `graceMs`, `endPrograms` ends WSA's own
+// programs: Android notices that and shuts itself down, and one that no longer can is terminated
+// (like a power cut). A standard user, without HCS, learns the end from the registry and cannot
+// terminate.
 enum class VmStop { NotRunning, ShutDown, Terminated, Failed };
-VmStop StopVm(const std::function<void()>& request, unsigned graceMs);
+VmStop StopVm(const std::function<void()>& request, unsigned graceMs, const std::function<void()>& endPrograms);
 
 // Removes the Hyper-V socket service registration that test builds of 2026-11-20 made for
 // listening on the host (total removal of WSA-Next); true when there was one.

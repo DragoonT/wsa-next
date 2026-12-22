@@ -155,7 +155,8 @@ log "windows: $patched"
 # gfxstream: a closed hardware video decoder kept its Media Foundation pipeline in WsaClient (about
 # 135 MB each, #205, x64); the ETC2 RGBA8 decoder filled one block in 64 (invisible sprites); the
 # async frame handoff let SurfaceFlinger show old frames; ASTC decoded on the GPU stalled Vulkan
-# games for seconds per texture, so it is decoded on the CPU (x64). See the script.
+# games for seconds per texture, so it is decoded on the CPU (x64); WsaClient crashed when a program
+# shared by two OpenGL ES contexts was deleted while one still used it (discussion #24). See the script.
 patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/patch-gfxstream.py" "$STAGE/gfxstream_backend.dll")
 log "windows: $patched"
 tar --format=pax --sort=name --owner=0 --group=0 --numeric-owner --mtime='2024-07-01 00:00Z' \

@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 #pragma once
 #include <stop_token>
 

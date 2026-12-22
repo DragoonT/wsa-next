@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // Synthetic PnP tree. All discovery calls below are local substitutes; no physical USB access.
 #include "support/Handle.h"
 #include <cfgmgr32.h>

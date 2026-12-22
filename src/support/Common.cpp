@@ -68,6 +68,15 @@ std::wstring FromUtf8(std::string_view text) {
     return out;
 }
 
+bool SameUser(void* token) {
+    alignas(TOKEN_USER) BYTE mine[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
+    alignas(TOKEN_USER) BYTE theirs[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
+    DWORD size = 0;
+    return GetTokenInformation(GetCurrentProcessToken(), TokenUser, mine, sizeof mine, &size) &&
+           GetTokenInformation(token, TokenUser, theirs, sizeof theirs, &size) &&
+           EqualSid(reinterpret_cast<TOKEN_USER*>(mine)->User.Sid, reinterpret_cast<TOKEN_USER*>(theirs)->User.Sid);
+}
+
 std::wstring ModulePath() {
     std::wstring path(MAX_PATH, L'\0');
     for (;;) {

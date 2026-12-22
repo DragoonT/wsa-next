@@ -4,6 +4,7 @@
 #include "host/AdbRelay.h"
 #include "host/Guest.h"
 #include "wifi/NameServers.h"
+#include "support/Common.h"
 #include "support/Config.h"
 #include "support/Handle.h"
 #include "support/Settings.h"
@@ -11,8 +12,10 @@
 #include <Windows.h>
 #include <ShlObj.h>
 #include <RestartManager.h>
+#include <TlHelp32.h>
 #include <winevt.h>
 #include <algorithm>
+#include <charconv>
 #pragma comment(lib, "rstrtmgr.lib")
 #pragma comment(lib, "wevtapi.lib")
 #include <sddl.h>
@@ -252,6 +255,209 @@ Result<> Unregister(const PackageInfo& package, bool keepData) {
     return removed;
 }
 
+namespace {
+
+constexpr std::string_view kLinksStart = "<uap3:Extension Category=\"windows.appUriHandler\"";
+constexpr std::string_view kLinksEnd = "</uap3:Extension>";
+// "<!-- WSA-Next: web links off, version 2407.40000.4.0 <uap3:Extension ...></uap3:Extension>-->":
+// the package's own version comes back with the extension.
+constexpr std::string_view kLinksOff = "<!-- WSA-Next: web links off, version ";
+constexpr std::string_view kCommentEnd = "-->";
+
+std::optional<std::string> ReadPackageManifest(const fs::path& folder) {
+    std::ifstream in(folder / Config::kPackageManifest, std::ios::binary);
+    if (!in) return std::nullopt;
+    std::stringstream text;
+    text << in.rdbuf();
+    return text.str();
+}
+
+Result<> WritePackageManifest(const fs::path& folder, const std::string& text) {
+    const fs::path path = folder / Config::kPackageManifest;
+    const fs::path temp = fs::path(path).concat(L".tmp");
+    DWORD error = ERROR_SUCCESS;
+    {
+        const FileHandle file(CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+        DWORD written = 0;
+        if (!file || !WriteFile(file.get(), text.data(), static_cast<DWORD>(text.size()), &written, nullptr) || !FlushFileBuffers(file.get()))
+            error = GetLastError();
+    }
+    if (error == ERROR_SUCCESS && !MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) error = GetLastError();
+    if (error == ERROR_SUCCESS) return {};
+    DeleteFileW(temp.c_str());
+    return Fail(ErrorText(path.wstring(), error));
+}
+
+bool WebLinksIn(const std::string& manifest) {
+    return manifest.contains(kLinksStart) && !manifest.contains(kLinksOff);
+}
+
+// The manifest with the web links on or off; nothing when it does not look as expected. Windows
+// refuses a changed manifest under the version it has registered (0x80073CFB), so the manifest
+// without the links gets a revision of its own: not the next one, which those who changed it by hand
+// have given theirs (D#267).
+constexpr unsigned kLinksOffRevision = 100;
+
+std::optional<std::string> WithWebLinks(std::string text, bool enabled) {
+    constexpr auto npos = std::string::npos;
+    constexpr std::string_view kVersion = " Version=\"";
+    if (WebLinksIn(text) == enabled) return text;
+    const std::size_t identity = text.find("<Identity");
+    std::size_t version = identity == npos ? npos : text.find(kVersion, identity);
+    if (version == npos || version > text.find('>', identity)) return std::nullopt;
+    version += kVersion.size();
+    const std::string number = text.substr(version, text.find('"', version) - version);
+    // The extension stands far below the package's identity: it is changed first, the version's
+    // place stays the same.
+    if (enabled) {
+        const std::size_t start = text.find(kLinksOff);
+        if (start == npos || start < version) return std::nullopt;
+        const std::size_t own = start + kLinksOff.size();
+        const std::size_t extension = text.find(' ', own);
+        const std::size_t end = text.find(kCommentEnd, own);
+        if (extension == npos || end == npos || extension > end) return std::nullopt;
+        const std::string before = text.substr(own, extension - own);
+        text.replace(start, end + kCommentEnd.size() - start, text.substr(extension + 1, end - extension - 1));
+        return text.replace(version, number.size(), before);
+    }
+    const std::size_t start = text.find(kLinksStart);
+    const std::size_t end = start == npos ? npos : text.find(kLinksEnd, start);
+    const std::size_t dot = number.rfind('.');
+    if (end == npos || start < version || dot == npos) return std::nullopt;
+    const std::string extension = text.substr(start, end + kLinksEnd.size() - start);
+    unsigned revision = 0;
+    const char* const last = number.data() + number.size();
+    if (std::from_chars(number.data() + dot + 1, last, revision).ptr != last) return std::nullopt;
+    if (extension.contains("--") || revision > 0xFFFF - kLinksOffRevision) return std::nullopt;  // "--" would end the comment
+    text.replace(start, extension.size(), std::format("{}{} {}{}", kLinksOff, number, extension, kCommentEnd));
+    return text.replace(version, number.size(), std::format("{}.{}", number.substr(0, dot), revision + kLinksOffRevision));
+}
+
+// What starts a program with a package's identity: Windows' own class behind PowerShell's
+// Invoke-CommandInDesktopPackage, in no header of the SDK. Its interface got a new id and more
+// methods at the end since Windows 10; these two are the same in both.
+struct __declspec(novtable) IDesktopAppXActivator : ::IUnknown {
+    virtual HRESULT __stdcall Activate(PCWSTR app, PCWSTR executable, PCWSTR arguments, HANDLE* process) = 0;
+    virtual HRESULT __stdcall ActivateWithOptions(PCWSTR app, PCWSTR executable, PCWSTR arguments, UINT32 options, UINT32 parent, HANDLE* process) = 0;
+};
+constexpr GUID kDesktopAppXActivator{0x168EB462, 0x775F, 0x42AE, {0x91, 0x11, 0xD7, 0x14, 0xB2, 0x30, 0x6C, 0x2E}};
+constexpr GUID kActivatorInterfaces[] = {
+    {0xF158268A, 0xD5A5, 0x45CE, {0x99, 0xCF, 0x00, 0xD6, 0xC3, 0xF3, 0xFC, 0x0A}},
+    {0x72E3A5B0, 0x8FEA, 0x485C, {0x9F, 0x8B, 0x82, 0x2B, 0x16, 0xDB, 0xA1, 0x7F}},  // Windows 10
+};
+constexpr UINT32 kNonPackagedExe = 0x2, kNoErrorUi = 0x8;
+
+// Windows keeps the sites WsaClient has given it even without the extension, and then asks about
+// each of them which app is to open it, with the browser as the only choice. They go while the
+// extension is still there.
+Result<> TakeBackWebLinkSites() {
+    winrt::com_ptr<IDesktopAppXActivator> activator;
+    HANDLE started = nullptr;
+    HRESULT hr = E_NOINTERFACE;
+    for (const GUID& id : kActivatorInterfaces)
+        if (hr == E_NOINTERFACE) hr = CoCreateInstance(kDesktopAppXActivator, nullptr, CLSCTX_INPROC_SERVER, id, activator.put_void());
+    if (SUCCEEDED(hr))
+        hr = activator->ActivateWithOptions(std::format(L"{}!App", Config::kPackageFamily).c_str(), ModulePath().c_str(), L"web-links-sites",
+                                            kNonPackagedExe | kNoErrorUi, 0, &started);
+    if (SUCCEEDED(hr)) {
+        const KernelHandle process(started);
+        DWORD code = ERROR_SUCCESS;
+        if (WaitForSingleObject(process.get(), 30000) != WAIT_OBJECT_0) hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+        else hr = GetExitCodeProcess(process.get(), &code) ? static_cast<HRESULT>(code) : HRESULT_FROM_WIN32(GetLastError());
+    }
+    return SUCCEEDED(hr) ? Result<>{} : Fail(ErrorText(Text::Get(IDS_MI_WEB_LINKS), static_cast<unsigned long>(hr)));
+}
+
+// WsaClient keeps the sites of each app in a container of its LocalSettings. When the package has a
+// new version, or an app goes away, it takes the sites of that list back from Windows without asking
+// whether the package still handles any (WsaClient+0xd9885): with the extension gone it crashes
+// there. Without the list it has nothing to take back, and it starts no new one without the extension.
+Result<> DropWebLinkSites() {
+    constexpr wchar_t kSites[] = L"AppUri";
+    try {
+        const auto settings = winrt::Windows::Management::Core::ApplicationDataManager::CreateForPackageFamily(Config::kPackageFamily).LocalSettings();
+        if (settings.Containers().HasKey(kSites)) settings.DeleteContainer(kSites);
+        return {};
+    } catch (const winrt::hresult_error& e) {
+        return Fail(ErrorText(kSites, static_cast<unsigned long>(e.code())));
+    }
+}
+
+// Windows keeps its answer on each site for the user, and a yes outlives the extension: the link
+// then goes to the package, which no longer takes it, and opens nowhere. Windows asks anew once the
+// extension is back.
+void ForgetWebLinkAnswers() {
+    const std::wstring key = std::format(L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\{}\\AppUriHandlers",
+                                         Config::kPackageFamily);
+    RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
+}
+
+Result<> SetWebLinksNow(bool enabled) {
+    const auto package = FindWsa();
+    // The Store's package is not ours to change.
+    if (!package || !package->developmentMode || package->location.empty())
+        return Fail(ErrorText(Text::Get(IDS_MI_WEB_LINKS), ERROR_INSTALL_PACKAGE_NOT_FOUND));
+    const auto before = ReadPackageManifest(package->location);
+    if (before && WebLinksIn(*before) == enabled) return {};
+    // Windows does not register a package whose files are in use.
+    if (Guest::FindWsaVm() && Stop() == Guest::VmStop::Failed) return Fail(Text::Get(IDS_STATUS_WSA_STOP_FAILED));
+    if (!enabled) {
+        if (auto r = TakeBackWebLinkSites(); !r) return r;
+        if (auto r = DropWebLinkSites(); !r) return r;
+    }
+    if (auto r = WriteWebLinks(package->location, enabled); !r) return r;
+    if (auto r = Register(package->location, [](std::wstring) {}); !r) {
+        if (before) (void)WritePackageManifest(package->location, *before);  // the registration is still the one before
+        return r;
+    }
+    if (!enabled) ForgetWebLinkAnswers();
+    return RestoreCapabilities({});
+}
+
+}  // namespace
+
+bool WebLinks(const fs::path& folder) {
+    const auto manifest = ReadPackageManifest(folder);
+    return !manifest || WebLinksIn(*manifest);
+}
+
+Result<> WriteWebLinks(const fs::path& folder, bool enabled) {
+    const auto manifest = ReadPackageManifest(folder);
+    const auto changed = manifest ? WithWebLinks(*manifest, enabled) : std::nullopt;
+    if (!changed) return Fail(ErrorText((folder / Config::kPackageManifest).wstring(), manifest ? ERROR_INVALID_DATA : ERROR_FILE_NOT_FOUND));
+    return *changed == *manifest ? Result<>{} : WritePackageManifest(folder, *changed);
+}
+
+int RunWebLinkSites() {
+    using winrt::Windows::System::AppUriHandlerHost;
+    try {
+        winrt::init_apartment();
+        // WsaClient's names: its handler in the manifest, and the one site it leaves there itself.
+        // Windows takes an empty list for no change.
+        const auto handler = winrt::Windows::System::AppUriHandlerRegistrationManager::GetDefault().TryGetRegistration(L"WsaAppUriHandler");
+        if (handler && handler.GetAppAddedHostsAsync().get().Size() > 0)
+            handler.SetAppAddedHostsAsync(std::vector{AppUriHandlerHost(L"WindowsSubsystemForAndroid.microsoft.com")}).get();
+        return S_OK;
+    } catch (const winrt::hresult_error& e) {
+        return e.code();
+    }
+}
+
+Result<> SetWebLinks(bool enabled) {
+    // As in RestoreCapabilities below: the package manager is waited for in an apartment of its own.
+    Result<> result;
+    std::thread([&] {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        try {
+            result = SetWebLinksNow(enabled);
+        } catch (const winrt::hresult_error& e) {
+            result = Fail(ErrorText(Text::Get(IDS_MI_WEB_LINKS), static_cast<unsigned long>(e.code())));
+        }
+        if (SUCCEEDED(com)) CoUninitialize();
+    }).join();
+    return result;
+}
+
 bool CapabilitiesLost(const PackageInfo& package) {
     RegKey records, own;
     // No such place in this Windows, or no right to read it: nothing can be said about the package.
@@ -341,6 +547,23 @@ KernelHandle StartShutdown(const fs::path& folder) {
     if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory, &si, &pi)) return {};
     CloseHandle(pi.hThread);
     return KernelHandle(pi.hProcess);
+}
+
+// Ends this user's WsaClient processes: the one that shows Android's windows and owns the VM, and
+// one that still waits for a shutdown.
+void EndWsaClients() {
+    const FileHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));  // INVALID_HANDLE_VALUE on failure
+    if (!snapshot) return;
+    std::vector<KernelHandle> ended;
+    PROCESSENTRY32W entry{sizeof entry};
+    for (BOOL more = Process32FirstW(snapshot.get(), &entry); more; more = Process32NextW(snapshot.get(), &entry)) {
+        if (_wcsicmp(entry.szExeFile, L"WsaClient.exe") != 0) continue;
+        KernelHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE, FALSE, entry.th32ProcessID));
+        KernelHandle token;
+        if (!process || !OpenProcessToken(process.get(), TOKEN_QUERY, token.put()) || !SameUser(token.get())) continue;
+        if (TerminateProcess(process.get(), ERROR_PROCESS_ABORTED)) ended.push_back(std::move(process));
+    }
+    for (const KernelHandle& process : ended) WaitForSingleObject(process.get(), 5000);
 }
 
 }  // namespace
@@ -482,7 +705,7 @@ Guest::VmStop Stop() {
             Adb::ForgetInAdbServer();  // its reconnection would start Android again at once
             client = StartShutdown(package->location);
         },
-        30000);
+        30000, EndWsaClients);
 }
 
 void DefaultWsaSettings() {

@@ -42,6 +42,9 @@ bool IsElevated();
 // user can only elevate with another account's credentials, which makes it that account's process.
 bool CanElevate();
 
+// Whether `token` (TOKEN_QUERY) belongs to the Windows user this process runs as.
+bool SameUser(void* token);
+
 // The full path of this executable (no MAX_PATH limit).
 std::wstring ModulePath();
 

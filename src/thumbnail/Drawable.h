@@ -91,6 +91,12 @@ private:
     ID2D1RenderTarget* m_target;
     bool m_draw = true;         // false: the dry run
     int m_depth = 0;            // references followed now
+    // The file is anyone's, and a drawable may show another one many times, which shows another one
+    // many times: a few kilobytes can ask for more drawing than a PC does in a year. Past this time
+    // nothing more is drawn and the icon fails.
+    [[nodiscard]] bool Late() const { return GetTickCount64() > m_deadline; }
+
+    ULONGLONG m_deadline;
     std::size_t m_budget;       // path commands left
     std::size_t m_elements;     // XML elements left to parse
     std::size_t m_cached = 0;   // bytes of files kept

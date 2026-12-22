@@ -790,6 +790,7 @@
 11111=Invia il testo o il link degli Appunti a un'app Android…
 11112=Google Play
 11113=NoGApps (senza app Google)
+11114=Apri i link web nelle app Android
 15088=Ingrandisci il disco dati di Android
 15089=Il disco dati di Android passa da {0} a {1}. Android usa il nuovo spazio all'avvio.\n\nIl file del disco su Windows è grande quanto ciò che Android ci tiene ({2} ora) e cresce solo quando Android salva di più. Il disco non si potrà più rimpicciolire. WSA si ferma un attimo e riparte, se era in esecuzione.
 15090=Ingrandisci
@@ -806,6 +807,8 @@
 17116=Windows ha perso la registrazione di ciò che WSA può usare e si rifiuta di avviarlo (0x800701C4). WSA viene registrato di nuovo, i dati Android restano.
 17117=WSA è di nuovo registrato e Windows può avviarlo.
 17118=WSA arresta Android circa 10 minuti dopo la chiusura dell'ultima app, poi un nuovo Android attende all'inizio dell'avvio, così le app si aprono più in fretta. Nel frattempo occupa circa 0,7 GB di memoria, e WSA si avvia con Windows.
+17119=I link web si aprono nelle app Android che li supportano, come YouTube.
+17120=I link web restano in Windows: si aprono nel browser, non nelle app Android.
 18067=Non c'è ancora un disco dati di Android: avvia prima Android una volta.
 18068=Il disco dati di Android può essere al massimo di {}.
 18069=Il disco dati di Android è già di {} e non si può rimpicciolire: scegli una dimensione maggiore.

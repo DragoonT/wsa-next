@@ -1,0 +1,171 @@
+WM: tell the task organizer when a task can be neither seen nor touched.
+
+Some apps start a short-lived activity that is meant to be invisible: a
+transparent theme and FLAG_NOT_TOUCHABLE, for work an app may only do while an
+activity of it is visible (a WebView at full speed, the clipboard). On a phone
+nothing shows. WSA gave each such task its own Windows window, all black, and a
+user who closed it ended the work (#196).
+
+TaskInfo.isPassThrough is true while every activity in the task is transparent
+and none of its visible windows takes touches. The task organizer hears when
+that changes, as a window of the task is added, laid out or removed (a dialog
+opens or closes). WSA's SystemUI gives such a task no Windows window until
+then; Android still sees the activity as visible and resumed.
+
+diff --git a/core/java/android/app/TaskInfo.java b/core/java/android/app/TaskInfo.java
+index 76705dc..1613239 100644
+--- a/core/java/android/app/TaskInfo.java
++++ b/core/java/android/app/TaskInfo.java
+@@ -313,6 +313,14 @@ public class TaskInfo {
+      */
+     public boolean isTopActivityTransparent;
+ 
++    /**
++     * WSA-Next: every activity in the task is transparent and none of its windows takes touches,
++     * so the user can neither see nor touch the task (#196). WSA gives such a task no Windows
++     * window until that changes, for example when the activity opens a dialog.
++     * @hide
++     */
++    public boolean isPassThrough;
++
+     /**
+      * Whether fillsParent() is false for every activity in the tasks stack.
+      * @hide
+@@ -495,6 +503,7 @@ public class TaskInfo {
+                 && parentTaskId == that.parentTaskId
+                 && Objects.equals(topActivity, that.topActivity)
+                 && isTopActivityTransparent == that.isTopActivityTransparent
++                && isPassThrough == that.isPassThrough
+                 && isActivityStackTransparent == that.isActivityStackTransparent
+                 && Objects.equals(lastNonFullscreenBounds, that.lastNonFullscreenBounds)
+                 && Objects.equals(capturedLink, that.capturedLink)
+@@ -574,6 +583,7 @@ public class TaskInfo {
+         mTopActivityLocusId = source.readTypedObject(LocusId.CREATOR);
+         displayAreaFeatureId = source.readInt();
+         isTopActivityTransparent = source.readBoolean();
++        isPassThrough = source.readBoolean();
+         isActivityStackTransparent = source.readBoolean();
+         lastNonFullscreenBounds = source.readTypedObject(Rect.CREATOR);
+         capturedLink = source.readTypedObject(Uri.CREATOR);
+@@ -631,6 +641,7 @@ public class TaskInfo {
+         dest.writeTypedObject(mTopActivityLocusId, flags);
+         dest.writeInt(displayAreaFeatureId);
+         dest.writeBoolean(isTopActivityTransparent);
++        dest.writeBoolean(isPassThrough);
+         dest.writeBoolean(isActivityStackTransparent);
+         dest.writeTypedObject(lastNonFullscreenBounds, flags);
+         dest.writeTypedObject(capturedLink, flags);
+@@ -677,6 +688,7 @@ public class TaskInfo {
+                 + " locusId=" + mTopActivityLocusId
+                 + " displayAreaFeatureId=" + displayAreaFeatureId
+                 + " isTopActivityTransparent=" + isTopActivityTransparent
++                + " isPassThrough=" + isPassThrough
+                 + " isActivityStackTransparent=" + isActivityStackTransparent
+                 + " lastNonFullscreenBounds=" + lastNonFullscreenBounds
+                 + " capturedLink=" + capturedLink
+diff --git a/services/core/java/com/android/server/wm/Task.java b/services/core/java/com/android/server/wm/Task.java
+index c8befb2..cf49f25 100644
+--- a/services/core/java/com/android/server/wm/Task.java
++++ b/services/core/java/com/android/server/wm/Task.java
+@@ -3425,6 +3425,7 @@ class Task extends TaskFragment {
+         info.isTopActivityNoDisplay = top != null && top.isNoDisplay();
+         info.isSleeping = shouldSleepActivities();
+         info.isTopActivityTransparent = top != null && !top.fillsParent();
++        info.isPassThrough = isPassThrough();
+         info.isActivityStackTransparent = !topTask.forAllActivities(r -> (r.occludesParent()));
+         info.lastNonFullscreenBounds = topTask.mLastNonFullscreenBounds;
+         final WindowState windowState = top != null
+@@ -6306,6 +6307,42 @@ class Task extends TaskFragment {
+         }
+     }
+ 
++    /**
++     * WSA-Next (#196): every activity is transparent and no window the app shows takes touches,
++     * so on a phone the task can be neither seen nor touched (the app does work that needs a
++     * visible activity: a WebView at full speed, the clipboard). What such a window draws is
++     * not known here: one that only shows something counts too. Before the activity adds its
++     * window this is true for every transparent activity, so WSA waits for that window.
++     */
++    boolean isPassThrough() {
++        if (forAllActivities(r -> (r.occludesParent()))) {
++            return false;
++        }
++        return !forAllWindows(w -> !w.mRemoved && w.mViewVisibility == android.view.View.VISIBLE
++                && (w.mAttrs.flags & android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) == 0,
++                true /* traverseTopToBottom */);
++    }
++
++    /**
++     * {@link #isPassThrough} at the last change of the task's windows. True at first: the organizer
++     * hears of the task before its activity adds a window ({@link #setHasBeenVisible}), when a
++     * transparent activity still counts as pass-through, and has to hear of that first window.
++     */
++    private boolean mPassThrough = true;
++
++    /**
++     * WSA-Next (#196): called when a window of the task is added, laid out or removed; the
++     * organizer hears about it only when {@link #isPassThrough} changes.
++     */
++    void updatePassThrough() {
++        final boolean passThrough = isPassThrough();
++        if (passThrough == mPassThrough) {
++            return;
++        }
++        mPassThrough = passThrough;
++        dispatchTaskInfoChangedIfNeeded(false /* force */);
++    }
++
+     void setReparentLeafTaskIfRelaunch(boolean reparentLeafTaskIfRelaunch) {
+         if (isOrganized()) {
+             mReparentLeafTaskIfRelaunch = reparentLeafTaskIfRelaunch;
+diff --git a/services/core/java/com/android/server/wm/WindowManagerService.java b/services/core/java/com/android/server/wm/WindowManagerService.java
+index 866798d..a437b8f 100644
+--- a/services/core/java/com/android/server/wm/WindowManagerService.java
++++ b/services/core/java/com/android/server/wm/WindowManagerService.java
+@@ -1837,6 +1837,11 @@ public class WindowManagerService extends IWindowManager.Stub
+             boolean imMayMove = true;
+ 
+             win.mToken.addWindow(win);
++            // WSA-Next (#196): a window that takes touches gives a pass-through task its Windows window.
++            final Task passThroughTask = win.getTask();
++            if (passThroughTask != null) {
++                passThroughTask.updatePassThrough();
++            }
+             displayPolicy.addWindowLw(win, attrs);
+             displayPolicy.setDropInputModePolicy(win, win.mAttrs);
+             if (type == TYPE_APPLICATION_STARTING && activity != null) {
+@@ -2481,6 +2486,11 @@ public class WindowManagerService extends IWindowManager.Stub
+             win.mInRelayout = true;
+ 
+             win.setViewVisibility(viewVisibility);
++            // WSA-Next (#196): the window's flags and visibility are the new ones now.
++            final Task passThroughTask = win.getTask();
++            if (passThroughTask != null) {
++                passThroughTask.updatePassThrough();
++            }
+             ProtoLog.i(WM_DEBUG_SCREEN_ON,
+                     "Relayout %s: oldVis=%d newVis=%d. %s", win, oldVisibility,
+                             viewVisibility, new RuntimeException().fillInStackTrace());
+diff --git a/services/core/java/com/android/server/wm/WindowState.java b/services/core/java/com/android/server/wm/WindowState.java
+index cebe790..890ca17 100644
+--- a/services/core/java/com/android/server/wm/WindowState.java
++++ b/services/core/java/com/android/server/wm/WindowState.java
+@@ -2355,6 +2355,8 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
+         }
+ 
+         mRemoved = true;
++        // WSA-Next (#196): the task, while the window is still in it.
++        final Task passThroughTask = getTask();
+         // Destroy surface before super call. The general pattern is that the children need
+         // to be removed before the parent (so that the sync-engine tracking works). Since
+         // WindowStateAnimator is a "virtual" child, we have to do it manually here.
+@@ -2363,6 +2365,9 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
+             mWmService.mH.removeMessages(WINDOW_STATE_BLAST_SYNC_TIMEOUT, this);
+         }
+         super.removeImmediately();
++        if (passThroughTask != null) {
++            passThroughTask.updatePassThrough();
++        }
+ 
+         final DisplayContent dc = getDisplayContent();
+         if (isImeOverlayLayeringTarget()) {

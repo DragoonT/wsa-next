@@ -790,6 +790,7 @@
 11111=Gửi văn bản hoặc liên kết trong bảng tạm tới ứng dụng Android…
 11112=Google Play
 11113=NoGApps (không có ứng dụng Google)
+11114=Mở liên kết web trong ứng dụng Android
 15088=Mở rộng ổ dữ liệu Android
 15089=Ổ dữ liệu Android sẽ tăng từ {0} lên {1}. Android dùng dung lượng mới khi khởi động.\n\nTệp của ổ trên Windows chỉ lớn bằng những gì Android lưu trong đó (hiện là {2}) và chỉ tăng khi Android lưu thêm. Sau đó không thể thu nhỏ ổ lại. WSA dừng một lát và khởi động lại nếu trước đó đang chạy.
 15090=Mở rộng
@@ -806,6 +807,8 @@
 17116=Windows đã mất bản ghi về những gì WSA được phép dùng và từ chối khởi động nó (0x800701C4). WSA đang được đăng ký lại, dữ liệu Android của bạn được giữ lại.
 17117=WSA đã được đăng ký lại và Windows có thể khởi động nó.
 17118=WSA dừng Android khoảng 10 phút sau khi ứng dụng cuối cùng đóng, rồi một Android mới chờ ở đầu quá trình khởi động nên ứng dụng mở nhanh hơn. Trong lúc đó nó dùng khoảng 0,7 GB bộ nhớ, và WSA khởi động cùng Windows.
+17119=Liên kết web mở trong các ứng dụng Android hỗ trợ chúng, chẳng hạn như YouTube.
+17120=Liên kết web ở lại Windows: chúng mở trong trình duyệt của bạn, không phải trong ứng dụng Android.
 18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
 18068=Ổ dữ liệu Android tối đa là {}.
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.

@@ -93,6 +93,7 @@ void MainWindow::BuildMenus() {
     HMENU integration = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_WINDOWS));
     item(integration, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
     item(integration, CmdAppsFolder, IDS_MI_APPS_FOLDER);
+    item(integration, CmdWebLinks, IDS_MI_WEB_LINKS);
     m.AddSeparator(integration);
     item(integration, CmdShareClipboard, IDS_MI_SHARE_CLIPBOARD);
     item(integration, CmdAndroidProxy, IDS_MI_ANDROID_PROXY);
@@ -292,6 +293,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdShareFolders: checked = Install::UserFolderSharing(); break;
             case CmdDeveloperMode: checked = Install::DeveloperMode(); break;
             case CmdGles31: checked = Install::Gles31(); break;
+            case CmdWebLinks: checked = m_system && m_system->package && Install::WebLinks(m_system->package->location); break;
             case CmdVulkanApps: checked = Install::VulkanForApps(); break;
             case CmdThemeAuto: checked = theme == ThemeMode::Automatic; break;
             case CmdThemeLight: checked = theme == ThemeMode::Light; break;

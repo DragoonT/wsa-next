@@ -140,6 +140,7 @@
 #define IDS_MI_SHARE_CLIPBOARD           11111
 #define IDS_MI_VARIANT_GAPPS             11112
 #define IDS_MI_VARIANT_NOGAPPS           11113
+#define IDS_MI_WEB_LINKS                 11114
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -525,6 +526,8 @@
 #define IDS_LOG_CAPS_LOST                17116
 #define IDS_LOG_CAPS_BACK                17117
 #define IDS_LOG_RUN_READY                17118
+#define IDS_LOG_WEB_LINKS_ON             17119
+#define IDS_LOG_WEB_LINKS_OFF            17120
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001

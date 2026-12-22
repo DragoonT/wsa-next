@@ -38,6 +38,7 @@ constexpr std::uint32_t kDrawable = 0x01010199, kColor = 0x010101a5, kWidth = 0x
 
 constexpr std::uint16_t kSdk = 35;  // WSA-Next's Android 15: no -v36 resources
 constexpr int kMaxDepth = 16;
+constexpr ULONGLONG kMaxDrawingMs = 5000;  // an icon takes some milliseconds
 constexpr std::uint64_t kMaxFile = 16ULL << 20, kMaxCache = 96ULL << 20;
 // Gravity (android.view.Gravity): the horizontal axis in bits 0..2, the vertical one in bits 4..6.
 constexpr int kFillHorizontal = 0x07, kFillVertical = 0x70, kLeft = 0x03, kTop = 0x30;
@@ -144,7 +145,7 @@ struct IconPainter::Paint {
 };
 
 IconPainter::IconPainter(const Apk::Zip& apk, const Apk::ResourceTable& table, ID2D1Factory* d2d, IWICImagingFactory* wic, ID2D1RenderTarget* target)
-    : m_apk(apk), m_table(table), m_d2d(d2d), m_wic(wic), m_target(target), m_budget(4'000'000), m_elements(200'000) {}
+    : m_apk(apk), m_table(table), m_d2d(d2d), m_wic(wic), m_target(target), m_deadline(GetTickCount64() + kMaxDrawingMs), m_budget(4'000'000), m_elements(200'000) {}
 
 template <class Draw>
 bool IconPainter::FirstThatWorks(const std::vector<Apk::ResourceValue>& values, Draw&& draw) {
@@ -209,7 +210,7 @@ const IconPainter::Element* IconPainter::Xml(const std::wstring& path) {
 }
 
 bool IconPainter::Icon(std::uint32_t id, float size) {
-    if (m_depth >= kMaxDepth) return false;
+    if (m_depth >= kMaxDepth || Late()) return false;
     ++m_depth;
     const bool drawn = FirstThatWorks(Best(id), [&](const Apk::ResourceValue& v) { return IconValue(v, size); });
     --m_depth;
@@ -244,7 +245,7 @@ bool IconPainter::IconValue(const Apk::ResourceValue& v, float size) {
 bool IconPainter::DrawResource(std::uint32_t id, Rect r, float dp) {
     if ((id >> 24) == 0) return true;  // @null: nothing to draw
     if (std::uint32_t argb = 0; (id >> 24) == 0x01) return FrameworkColor(id, argb) && FillColor(r, Argb(argb));  // only android:color
-    if (m_depth >= kMaxDepth) return false;
+    if (m_depth >= kMaxDepth || Late()) return false;
     ++m_depth;
     const bool drawn = FirstThatWorks(Best(id), [&](const Apk::ResourceValue& v) { return DrawValue(v, r, dp); });
     --m_depth;
@@ -279,7 +280,7 @@ bool IconPainter::DrawableOrChild(const Element& e, Rect r, float dp) {
 }
 
 bool IconPainter::DrawElement(const Element& e, Rect r, float dp) {
-    if (m_depth >= kMaxDepth) return false;
+    if (m_depth >= kMaxDepth || Late()) return false;
     ++m_depth;
     bool drawn = false;
     const std::wstring& name = e.name;
@@ -395,6 +396,7 @@ bool IconPainter::Group(const Element& e, const Matrix& m, const D2D1_COLOR_F* t
 }
 
 bool IconPainter::Path(const Element& e, const Matrix& m, const D2D1_COLOR_F* tint) {
+    if (Late()) return false;
     const std::wstring data = Text(e.Find(attr::kPathData, L"pathData"));
     if (data.empty()) return true;
     Paint fill, stroke;
@@ -596,6 +598,7 @@ bool IconPainter::BitmapElement(const Element& e, Rect r, float dp) {
 }
 
 bool IconPainter::ImageFile(const Apk::Zip& zip, const std::wstring& path, Rect r) {
+    if (Late()) return false;
     const auto bytes = File(zip, path);
     if (!bytes || bytes->empty() || bytes->size() > kMaxFile) return false;
     ComPtr<IWICStream> stream;
@@ -720,7 +723,7 @@ bool IconPainter::Color(const Attribute* a, D2D1_COLOR_F& out, int depth) {
 // A colour value, a colour resource, or a colour list (<selector>) resource's colour for no state.
 // Theme attributes (?attr/...) need a theme: not here.
 bool IconPainter::Color(const Value& v, const std::wstring& text, D2D1_COLOR_F& out, int depth) {
-    if (depth > 8) return false;
+    if (depth > 8 || Late()) return false;
     if (v.IsColor()) {
         out = Argb(v.data);
         return true;

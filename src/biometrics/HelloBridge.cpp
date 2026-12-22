@@ -323,8 +323,8 @@ void RunSession(std::uintptr_t handle, std::stop_token) {
             if (verifier.joinable()) verifier.join();  // the previous verification has answered
             if (Remembered()) {
                 Bt::Log("hello: verification requested, remembered (setting HelloRemember)");
-                send(Op::Authenticate, Status::Verified);
                 verifying = false;
+                send(Op::Authenticate, Status::Verified);
                 break;
             }
             cancel = std::stop_source();
@@ -335,8 +335,8 @@ void RunSession(std::uintptr_t handle, std::stop_token) {
                 const VerifyResult result = RequestVerification(prompt, token);
                 Bt::Log("hello: verification -> {}", static_cast<int>(result));
                 Remember(result);
+                verifying = false;  // before the answer: the next request may follow it at once, and joins this thread
                 send(Op::Authenticate, MapVerify(result));
-                verifying = false;
                 SetEvent(changed.get());  // the dialog may have shown that Windows Hello is gone
             });
             break;

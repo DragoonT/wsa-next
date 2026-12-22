@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // The background host owns the transfer. This dialog only reads its state and sends requests.
 #include "gui/UsbDialog.h"
 #include "gui/Dialogs.h"

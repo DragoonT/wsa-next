@@ -66,10 +66,10 @@ void SetLogSink(std::function<void(std::string_view)> sink) {
 }
 
 void LogLine(std::string_view text) {
-    SYSTEMTIME t{};
-    GetLocalTime(&t);
-    const std::string line = std::format("[{:02}:{:02}:{:02}.{:03}] {}\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, text);
     std::lock_guard guard(g_lock);
+    SYSTEMTIME t{};
+    GetLocalTime(&t);  // under the lock: the lines stay in the order of their times
+    const std::string line = std::format("[{:02}:{:02}:{:02}.{:03}] {}\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, text);
     if (g_sink) {
         g_sink(std::string_view(line).substr(0, line.size() - 1));
     } else {
@@ -77,6 +77,14 @@ void LogLine(std::string_view text) {
         std::fflush(stdout);
     }
     if (std::FILE* f = LogFile()) {
+        // The lines carry the time only: the host says the date when it starts, and here when it changes.
+        static WORD day = 0;
+        if (day && day != t.wDay) {
+            const std::string date = std::format("---- {:04}-{:02}-{:02} ----\n", t.wYear, t.wMonth, t.wDay);
+            std::fwrite(date.data(), 1, date.size(), f);
+            g_size += static_cast<long long>(date.size());
+        }
+        day = t.wDay;
         std::fwrite(line.data(), 1, line.size(), f);
         std::fflush(f);
         g_size += static_cast<long long>(line.size());

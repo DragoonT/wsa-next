@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // USB control stays in this user's elevated desktop session. Only URBs cross Hyper-V.
 #include <winsock2.h>
 #include <Windows.h>

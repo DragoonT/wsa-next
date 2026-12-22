@@ -790,6 +790,7 @@
 11111=Panodaki metni veya bağlantıyı bir Android uygulamasına gönder…
 11112=Google Play
 11113=NoGApps (Google uygulamaları olmadan)
+11114=Web bağlantılarını Android uygulamalarında aç
 15088=Android veri diskini büyüt
 15089=Android veri diski {0} boyutundan {1} boyutuna büyüyecek. Android yeni alanı başlarken kullanır.\n\nDiskin Windows’taki dosyası, Android’in içinde tuttuğu kadar yer kaplar (şu an {2}) ve yalnızca Android daha fazla kaydettikçe büyür. Disk sonra küçültülemez. WSA kısa bir süre durur, çalışıyorduysa yeniden başlar.
 15090=Büyüt
@@ -806,6 +807,8 @@
 17116=Windows, WSA'nın neleri kullanabileceğine dair kaydı kaybetti ve onu başlatmayı reddediyor (0x800701C4). WSA yeniden kaydediliyor, Android verileriniz kalır.
 17117=WSA yeniden kaydedildi ve Windows onu başlatabilir.
 17118=WSA, son uygulama kapandıktan yaklaşık 10 dakika sonra Android'i durdurur, ardından yeni bir Android başlangıcının ilk aşamasında bekler, böylece uygulamalar daha hızlı açılır. Bu sırada yaklaşık 0,7 GB bellek kullanır ve WSA Windows ile başlar.
+17119=Web bağlantıları, onları destekleyen Android uygulamalarında açılır, örneğin YouTube.
+17120=Web bağlantıları Windows’ta kalır: Android uygulamalarında değil, tarayıcınızda açılır.
 18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
 18068=Android veri diski en fazla {} olabilir.
 18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.

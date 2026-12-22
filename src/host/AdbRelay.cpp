@@ -80,9 +80,13 @@ void Session(SOCKET client, std::stop_token stop) {
         g_served = now->id;
     }
     {
+        // A Hyper-V socket's shutdown only tells Android: a read of an Android that does not answer
+        // any more ends only when cancelled (see Guest::Serve).
         const std::stop_callback end(stop, [client, vm] {
-            shutdown(client, SD_BOTH);
-            shutdown(vm, SD_BOTH);
+            for (const SOCKET s : {client, vm}) {
+                shutdown(s, SD_BOTH);
+                CancelIoEx(reinterpret_cast<HANDLE>(s), nullptr);
+            }
         });
         std::jthread back([client, vm] { Pump(vm, client); });
         Pump(client, vm);

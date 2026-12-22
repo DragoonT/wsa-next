@@ -245,6 +245,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdDeveloperMode: return !m_busy && m_system && m_system->package;
     case CmdCopyAdb: return m_system && m_system->package && Install::DeveloperMode();
     case CmdMemoryDefault: return !m_busy && m_system && m_system->package;
+    case CmdWebLinks: return !m_busy && !StandardUser() && m_system && m_system->package && m_system->package->developmentMode;
     case CmdGles31:
     case CmdVulkanApps: return !m_busy && m_system && m_system->package;
     case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16: {

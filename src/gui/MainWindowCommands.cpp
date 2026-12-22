@@ -94,6 +94,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     case CmdOpenSharedFolder: ShellExecuteW(m_hwnd, L"open", Install::SharedUserFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDeveloperMode: ToggleDeveloperMode(); break;
     case CmdMemoryDefault: SetVmMemory(0); break;
+    case CmdWebLinks: ToggleWebLinks(); break;
     case CmdGles31: ToggleGraphics(false); break;
     case CmdVulkanApps: ToggleGraphics(true); break;
     case CmdApps: ToggleApps(); break;
@@ -699,8 +700,12 @@ void MainWindow::OnRootModeDone(bool kernelSu, bool ok, bool canceled, const std
         return;
     }
     if (auto r = kernelSu ? Host::SetKernelSuEnabled(true) : Host::SetMagiskEnabled(true); !r) {
+        m_failed = true;
+        m_finished = false;
+        SetTaskbar(TBPF_ERROR, 1000);
         Log(Level::Error, r.error());
         SetStatus(Level::Error, r.error());
+        UpdateControls();
         return;
     }
     const std::wstring text = Text::Format(kernelSu ? IDS_LOG_KERNELSU_ON : IDS_LOG_MAGISK_ON, version);
@@ -780,6 +785,44 @@ void MainWindow::ShareClipboard() {
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     ShellExecuteW(m_hwnd, L"open", exe, L"share --clipboard", nullptr, SW_SHOWNORMAL);
+}
+
+// Windows opens web links in Android apps, or leaves them to the browser (D#267). The package is
+// registered again for it, so a running Android stops and opens again after it.
+void MainWindow::ToggleWebLinks() {
+    if (!m_system || !m_system->package) return;
+    const bool enable = !Install::WebLinks(m_system->package->location);
+    const bool running = Guest::FindWsaVm().has_value();
+    BeginWork();
+    SetStatus(Level::Info, Text::Get(running ? IDS_STATUS_WSA_STOPPING : IDS_PHASE_REGISTER));
+    HWND hwnd = m_hwnd;
+    m_worker = std::jthread([hwnd, enable, running](std::stop_token) {
+        auto result = Install::SetWebLinks(enable);
+        auto done = std::make_unique<DoneMessage>();
+        done->webLinks = enable;
+        done->relaunch = running;
+        done->ok = result.has_value();
+        if (!result) done->error = result.error();
+        PostOwned(hwnd, WM_APP_DONE, std::move(done));
+    });
+}
+
+void MainWindow::OnWebLinksDone(bool ok, bool enabled, bool relaunch, const std::wstring& error) {
+    m_busy = false;
+    m_failed = !ok;
+    m_finished = ok;
+    m_progress.permille = 1000;
+    StartAnimation();
+    SetTaskbar(ok ? TBPF_NOPROGRESS : TBPF_ERROR, 1000);
+    const std::wstring text = ok ? Text::Get(enabled ? IDS_LOG_WEB_LINKS_ON : IDS_LOG_WEB_LINKS_OFF) : error;
+    Log(ok ? Level::Success : Level::Error, text);
+    SetStatus(ok ? Level::Success : Level::Error, text);
+    UpdateControls();
+    if (!relaunch || Guest::FindWsaVm()) return;
+    if (auto r = Install::LaunchAndroidSettings(); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+    }
 }
 
 // OpenGL ES 3.1 (Install::Gles31) or Vulkan for Android apps (Install::VulkanForApps), both

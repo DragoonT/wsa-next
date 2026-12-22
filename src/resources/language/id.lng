@@ -790,6 +790,7 @@
 11111=Kirim teks atau tautan dari papan klip ke aplikasi Android…
 11112=Google Play
 11113=NoGApps (tanpa aplikasi Google)
+11114=Buka tautan web di aplikasi Android
 15088=Perbesar disk data Android
 15089=Disk data Android akan bertambah dari {0} menjadi {1}. Android memakai ruang baru saat dimulai.\n\nFile disk di Windows hanya sebesar isi yang disimpan Android ({2} sekarang) dan baru bertambah saat Android menyimpan lebih banyak. Disk tidak bisa diperkecil lagi. WSA berhenti sebentar dan berjalan lagi jika sebelumnya berjalan.
 15090=Perbesar
@@ -806,6 +807,8 @@
 17116=Windows kehilangan catatan tentang apa yang boleh digunakan WSA dan menolak menjalankannya (0x800701C4). WSA didaftarkan ulang, data Android Anda tetap ada.
 17117=WSA sudah didaftarkan ulang dan Windows dapat menjalankannya.
 17118=WSA menghentikan Android sekitar 10 menit setelah aplikasi terakhir ditutup, lalu Android baru menunggu di awal proses mulainya sehingga aplikasi terbuka lebih cepat. Sementara itu ia memakai sekitar 0,7 GB memori, dan WSA dimulai bersama Windows.
+17119=Tautan web terbuka di aplikasi Android yang mendukungnya, misalnya YouTube.
+17120=Tautan web tetap di Windows: terbuka di browser Anda, bukan di aplikasi Android.
 18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
 18068=Disk data Android paling besar {}.
 18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.

@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // Native USB inventory. Only the selected interface (never the composite parent) is exported.
 #include "usb/Device.h"
 #include "support/Handle.h"

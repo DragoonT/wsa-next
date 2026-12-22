@@ -127,6 +127,7 @@ Tray::Tray(HANDLE stopHost) : m_stopHost(stopHost) {
 }
 
 Tray::~Tray() {
+    m_closing = true;  // before the window is read: Run looks at it once the window is known
     if (const HWND hwnd = g_window.load()) PostMessageW(hwnd, WM_CLOSE, 0, 0);
     if (m_thread.joinable()) m_thread.join();
 }
@@ -147,6 +148,9 @@ void Tray::Run() {
     ChangeWindowMessageFilterEx(m_hwnd, m_taskbarCreated, MSGFLT_ALLOW, nullptr);
     AddIcon();
     g_window = m_hwnd;
+    // Told to end while the icon was being made (it asks for WSA's VM): the destructor found no
+    // window to close and waits for this thread.
+    if (m_closing) PostMessageW(m_hwnd, WM_CLOSE, 0, 0);
     g_hostChangedListener = &OnHostChanged;
     g_hostNoticeListener = &OnNotice;
     g_hostRegistrationListener = &OnRegistration;

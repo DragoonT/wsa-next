@@ -209,6 +209,18 @@ void NotifyFileTypes(const std::filesystem::path& exe) {
     Settings::WriteDword(kNotified, stamp);
 }
 
+// "WSA-Next 0.5.7, Windows 26100.4061, 2026-12-22": what a log somebody sends with a report leaves open.
+std::string StartDetails() {
+    constexpr wchar_t kCurrentVersion[] = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    wchar_t build[16]{};
+    DWORD size = sizeof build, revision = 0, revisionSize = sizeof revision;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, kCurrentVersion, L"CurrentBuildNumber", RRF_RT_REG_SZ, nullptr, build, &size) != ERROR_SUCCESS) build[0] = 0;
+    (void)RegGetValueW(HKEY_LOCAL_MACHINE, kCurrentVersion, L"UBR", RRF_RT_REG_DWORD, nullptr, &revision, &revisionSize);
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    return std::format("WSA-Next {}, Windows {}.{}, {:04}-{:02}-{:02}", ToUtf8(Config::kAppVersion), ToUtf8(build), revision, now.wYear, now.wMonth, now.wDay);
+}
+
 // WSA's copies of the APKs it verified (Install::RemoveVerifiedApkCopies), while its VM does not run:
 // those made before now.
 void RemoveVerifiedApkCopies() {
@@ -232,12 +244,15 @@ int RunBackground() {
         Bt::Log("host: not started in session 0 (a service or an ssh logon): the host runs in the user's session");
         return 0;
     }
-    const KernelHandle mutex(CreateMutexW(nullptr, TRUE, kMutex));
-    if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 0;  // another instance serves this session
+    // The events come before the mutex: whoever finds the mutex (Running) finds them too, so a Stop
+    // right after the start is not lost. For the same reason the stop event is cleared when a host
+    // ends, while it still holds the mutex, and not when one starts.
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, kStopEvent));
     const KernelHandle reloadEvent(CreateEventW(nullptr, FALSE, FALSE, kReloadEvent));
+    const KernelHandle mutex(CreateMutexW(nullptr, TRUE, kMutex));
+    if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 0;  // another instance serves this session
     if (!stopEvent || !reloadEvent) return 1;
-    ResetEvent(stopEvent.get());
+    const ScopeExit clearStop([&] { ResetEvent(stopEvent.get()); });
     // WSA-Next Setup's request to end this process (support/HostEvents.h) is a Stop.
     const KernelHandle closeEvent(CreateEventW(nullptr, TRUE, FALSE, (L"Local\\" + CloseEventName(GetCurrentProcessId())).c_str()));
     HANDLE closeWait = nullptr;
@@ -288,12 +303,13 @@ int RunBackground() {
                 "Bluetooth and Windows Hello for Android are not available");
         return 3;
     }
-    Bt::Log("host: started");
+    Bt::Log("host: started ({})", StartDetails());
     // WSA-Next's entries for Android's Settings and Files, again whenever WsaClient makes the
     // Android apps' entries anew and takes them away (apk/AppsInWindows.h).
     std::jthread systemShortcuts;
     if (installedCopy)
         systemShortcuts = StartBridge([icon = Core::HostFolder() / Config::kExeName](std::stop_token stop) { Apk::RunSystemAppShortcuts(stop, icon); });
+    const Guest::VmEndLog endLog;
     // WSA's copies of verified APKs go when its VM is not running: now, and after each end of it.
     // adb's server forgets Android then too: it would connect again within seconds and start it.
     if (!Guest::FindWsaVm()) RemoveVerifiedApkCopies();
@@ -475,6 +491,13 @@ int RunBackground() {
             Keymap::NotifyLanguageChanged(GetThreadId(keymapper.native_handle()));
     }
     Bt::Log("host: stopping");
+    // All are asked first and waited for after that: a bridge whose connection attempt is under way
+    // (Android still boots) needs seconds to end, and one after the other they took longer than the
+    // ten seconds Stop() and WSA-Next Setup give this process.
+    for (std::jthread* bridge : {&usb, &hello, &registration, &identity, &androidLock, &modem, &wifi, &privacy, &apps, &updates, &bluetooth,
+                                 &nfc, &elevation, &adb, &lastWindow, &memoryReturn, &keymapper, &appsPlacing, &androidDrive, &windowsFolders,
+                                 &proxy, &refetch, &systemShortcuts})
+        bridge->request_stop();
     usb = {};
     tray.reset();
     keymapper = {};

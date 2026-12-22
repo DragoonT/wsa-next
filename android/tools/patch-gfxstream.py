@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes four faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, mostly with
-# Vulkan for apps on. Patches the file in place: x64 gets all four, ARM64 the two data fixes (2, 3).
+# Fixes five faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, mostly with
+# Vulkan for apps on. Patches the file in place: x64 gets all five, ARM64 gets 2, 3 and 5.
 #
 # 1. Closed hardware video decoders keep their memory (x64)
 #
@@ -84,6 +84,28 @@
 #   +0x10, 0 off, 1 CPU, 2 GPU) from the features WsaClient passes. The patch stores 1 instead.
 #   ARM64 keeps Microsoft's GPU decoder: a code patch there cannot be tested on Snapdragon here.
 #
+# 5. WSA goes down when two OpenGL ES contexts share a program (x64, ARM64)
+#
+# gfxstream's OpenGL ES translator remembers with one flag per program whether it is in use, not by
+# how many contexts. Games render with one context and load with another that shares its objects.
+# When both use a program and one of them lets go of it, the flag says "not in use" and
+# glDeleteProgram takes the program out of the share group at once, although the other context still
+# draws with it. The next glUseProgram there asks the share group for the program it leaves, gets
+# null and reads through it (s_unUseCurrentProgram in gles_v2_imp.cpp): WsaClient.exe dies with an
+# access violation and Android with it. Mobile Legends on ARM64 did it whenever the second hero's
+# model came up (discussion #24: gfxstream_backend.dll+0x2be090). A guest probe with two contexts
+# and one program takes x64 down the same way, at +0x2defaf, on Direct3D 11 and on Vulkan.
+#
+# The patch returns when the share group no longer knows the program: there is nothing left to mark
+# or to delete. The host's OpenGL keeps a deleted program alive while a context uses it, so what the
+# other context draws until then is right, and glUseProgram goes on to the new program.
+#
+#   x64 RVA 0x2defaf..0x2defd0, the checks after getObjectData(). The null check had to fit, so
+#   the object goes to rdi first (shorter addressing), and the jump goes through the jmp at 0x2df02a.
+#   ARM64 RVA 0x2be090..0x2be0b0, the same checks. A cbz comes first and "mov x0, x20" goes: x0
+#   still holds the object there. Nothing jumps into either range, and both functions keep their
+#   prologue and epilogue, so the .pdata unwind information still matches.
+#
 # Usage: patch-gfxstream.py <gfxstream_backend.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -126,6 +148,25 @@ def x64_block() -> bytes:
 ASTC_CPU = (0x22CD5, bytes.fromhex("498b0e" "8b4910" "894810"), bytes.fromhex("c7401001000000" "9090"))
 
 
+# 5, x64: cmp dword [rax+8],1 / jne error / mov rdi,rax / mov byte [rax+0x1a3],0 /
+#         cmp byte [rax+0x1a4],0 / je epilogue
+#     ->  xchg rax,rdi / test rdi,rdi / je 0x2df02a (jmp epilogue) / cmp dword [rdi+8],1 / jne error /
+#         mov byte [rdi+0x1a3],0 / cmp byte [rdi+0x1a4],0 / je 0x2df02a
+GONE_PROGRAM_X64 = (
+    0x2DEFAF,
+    bytes.fromhex("83780801" "0f85d8000000" "4889c7" "c680a301000000" "80b8a401000000" "0f84ac000000"),
+    bytes.fromhex("4897" "4885ff" "7474" "837f0801" "0f85d1000000" "c687a301000000" "80bfa401000000" "745a"),
+)
+# 5, ARM64: ldr w8,[x0,#8] / cmp w8,#1 / b.ne error / mov x20,x0 / ldrb w8,[x0,#0x1a4] /
+#           strb wzr,[x0,#0x1a3] / cbz w8,epilogue / mov x0,x20
+#       ->  cbz x0,epilogue / the same without the last one
+GONE_PROGRAM_ARM64 = (
+    0x2BE090,
+    struct.pack("<8I", 0xB9400808, 0x7100051F, 0x54000881, 0xAA0003F4, 0x39469008, 0x39068C1F, 0x34000A08, 0xAA1403E0),
+    struct.pack("<8I", 0xB4000AC0, 0xB9400808, 0x7100051F, 0x54000861, 0xAA0003F4, 0x39469008, 0x39068C1F, 0x340009E8),
+)
+
+
 def no_async_qsri(rva: int):
     # 3: the feature string the host offers the guest, renamed (same length, in .rdata)
     return (rva, b"ANDROID_EMU_vulkan_async_qsri\0", b"ANDROID_EMU_vulkan_async_qsrX\0")
@@ -146,15 +187,15 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
-        "88b9754461d9fa77ff0ed6c50bc0d0a31a699db2bd68e48f40a9b1fd3d11ff12",
-        [(START, BLOCK_HEAD, x64_block()), ASTC_CPU, no_async_qsri(0x451916)]
+        "1f3c8ac3bacdd8ef40069cf249c4a2eb1b43cae2634764066c3460705610c595",
+        [(START, BLOCK_HEAD, x64_block()), ASTC_CPU, GONE_PROGRAM_X64, no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
-        "f4b9e79e07199e7e350899b7ceab5c139721df1fbcc2453c43f3746ae34bec39",
-        [no_async_qsri(0x4434A8)]
+        "ead568bbff5b8c1ea6dc234502c864d94c4375811412b6677b048c0ce2b60c34",
+        [GONE_PROGRAM_ARM64, no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
 }
@@ -201,8 +242,8 @@ def main() -> int:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU" if arch == "x64" \
-        else "ETC2 RGBA8 decoded whole, no async QSRI"
+    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU, shared programs" if arch == "x64" \
+        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs"
     print(f"gfxstream: {path} patched ({arch}: {fixes})")
     return 0
 

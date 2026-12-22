@@ -253,10 +253,10 @@ void RunSession(std::uintptr_t handle, Mode mode) {
                         r.command.empty() ? std::string("<interactive shell>") : OneLine(r.command));
                 const Status status = MapVerify(RequestVerification(prompt, token));
                 Bt::Log("elevate: request {} {}", r.id, StatusName(status));
+                deciding = false;  // before the answer: the next request may follow it at once, and joins this thread
                 answer(status, r.id);
                 // Every grant shows on Windows afterwards too (the host's icon), not only in the log.
                 if (status == Status::Granted) HostNotice(Text::Get(IDS_TRAY_ROOT_GRANTED), Text::Format(IDS_TRAY_ROOT_GRANTED_TEXT, app, r.uid, what));
-                deciding = false;
                 if (SUCCEEDED(com)) CoUninitialize();
             });
         } else if (static_cast<Op>(frame.op) == Op::Cancel && payload.size() >= 4) {

@@ -137,6 +137,7 @@ BEGIN
     IDS_MI_SHARE_CLIPBOARD           "Send the clipboard's text or link to an Android app…"
     IDS_MI_VARIANT_GAPPS             "Google Play"
     IDS_MI_VARIANT_NOGAPPS           "NoGApps (no Google apps)"
+    IDS_MI_WEB_LINKS                 "Open web links in Android apps"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -519,6 +520,8 @@ BEGIN
     IDS_LOG_CAPS_LOST                "Windows has lost its record of what WSA may use and refuses to start it (0x800701C4). WSA is registered again, your Android data stays."
     IDS_LOG_CAPS_BACK                "WSA is registered again, and Windows can start it."
     IDS_LOG_RUN_READY                "WSA stops Android about 10 minutes after the last app closes, then a fresh Android waits early in its start, so apps open quicker. It takes about 0.7 GB of memory meanwhile, and WSA starts with Windows."
+    IDS_LOG_WEB_LINKS_ON             "Web links open in the Android apps that take them, such as YouTube."
+    IDS_LOG_WEB_LINKS_OFF            "Web links stay in Windows: they open in your browser, not in Android apps."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."

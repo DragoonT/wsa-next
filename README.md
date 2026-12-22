@@ -305,6 +305,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Keyboard and mouse in games | built-in kernel-level keymapper through `/dev/uinput` over Hyper-V socket (`wsa-touch`, 10 fingers, multi-monitor display association) and a Direct2D overlay on Windows; press `Ctrl+Shift+K` over any Android game to open the live editor and place tap buttons (hold or timed short press via scroll wheel), swipe gestures (draggable direction/distance and scroll-wheel duration), WASD joystick, camera look and MOBA controls (the right mouse button walks the hero to the cursor, skills aim from the hero on the ground, corrected for the camera's slant, and cast on release) onto the screen, with `Ctrl+key` and `Shift+key` combinations, saved as per-package JSON profiles; camera toggles on `` ` ``, `LAlt` frees the cursor temporarily, `F12` toggles the key map; games that capture the cursor can get Android's own relative mouse (#140); `Ctrl+Shift+S` saves a screenshot at Android's resolution and `Ctrl+Shift+M` mutes WSA over any Android window (#216); managed under **Android › Keys and mouse in games** or `WSA-Next.exe keymapper on|off` |
 | Hide Android apps from Windows | **Android › Windows integration › Android apps in the Start menu and Settings** (`WSA-Next.exe apps-in-windows on\|off`): moves Android shortcuts out of the Start menu (Android Settings and Android Files included) and hides Android entries from **Settings › Apps › Installed apps** and Default apps while keeping apps installed and launchable from WSA-Next's Apps panel; turning it back on restores everything cleanly |
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
+| Web links stay in the browser | **Android › Windows integration › Open web links in Android apps** (`WSA-Next.exe web-links on\|off`, on by default as in Microsoft's WSA, #135, #267): WsaClient hands Windows the sites the Android apps open, and Windows then opens links to YouTube, TikTok or Google in WSA without asking. Off comments the `windows.appUriHandler` extension out of the package's `AppxManifest.xml` and registers the package again, with a revision of its own because Windows refuses a changed manifest under the same version. What Windows and WsaClient remember of the sites goes first, which is the part a removal by hand leaves behind: with the sites still in Windows' list, it asks about each of them with the browser as the only choice, and with WsaClient's own list (the `AppUri` container of its LocalSettings) WsaClient crashes on its next start. Updates and **Repair** keep the choice |
 | Launch button opens any app | right-click an app in the apps panel › **Use for the Launch button** (`WSA-Next.exe launch-app <package>\|default`, from 0.4.2, #150): the Launch button and `WSA-Next.exe launch` open that app instead of the Play Store. A launcher such as Lawnchair works too: its home screen opens in a window and the apps started from it in windows of their own. Leave Microsoft's invisible home app as Android's default home app, and expect a black background (WSA has no wallpaper). An app that is uninstalled later makes Launch start Android as before |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
@@ -428,6 +429,7 @@ WSA-Next.exe apps-in-windows [on|off]
                                      show or hide Android apps in the Start menu and Windows Settings
 WSA-Next.exe apps-folder [<name>|off]
                                      keep the Start menu entries of Android apps in one Start menu folder
+WSA-Next.exe web-links [on|off]      web links in Windows open in Android apps (on), or stay in your browser
 WSA-Next.exe gles31 [on|off]         OpenGL ES 3.1 for Android apps (experimental), from Android's next start
 WSA-Next.exe vulkan-apps [on|off]    Vulkan for Android apps (experimental), from Android's next start
 WSA-Next.exe developer-mode [on|off|settings]
@@ -900,6 +902,14 @@ of WSA-Next's releases now carries that DLL with the telemetry plugin's `destroy
 deleting the decoder it created (`android/tools/patch-gfxstream.py`, x64, checked by SHA-256
 before and after). ARM64 decodes with Codec2 and does not use it. The same script fixes three
 faults of gfxstream that only Vulkan games meet, described under Vulkan for Android apps below.
+
+It also fixes a crash in gfxstream's OpenGL ES, on x64 and ARM64. gfxstream marks a program as in
+use with one flag, whatever number of contexts use it. A game that draws with one context and
+loads with another that shares its objects can let go of a program and delete it in one while the
+other still draws with it. The next `glUseProgram` there read the deleted program's data through a
+null pointer, and WsaClient went down with Android. Mobile Legends on ARM64 did it at the second
+hero's model (discussion #24), and a small test with two contexts did it on x64. gfxstream now
+goes on to the next program when the old one is already gone.
 
 ### Keys and mouse in games (keymapper)
 
@@ -1484,7 +1494,8 @@ android/                      everything that builds the Android images
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
     patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189)
     patch-gfxstream.py        closed video decoders freed, whole ETC2 textures, no old frames and
-                              ASTC unpacked on the CPU in Vulkan games (#205)
+                              ASTC unpacked on the CPU in Vulkan games (#205), no crash when two
+                              contexts share a program (#24)
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image
@@ -1697,6 +1708,7 @@ where possible.
 | `frameworks/base` 0020 BatteryService: the battery of the PC | Microsoft's health HAL reads the battery Hyper-V shows to the kernel and then reports constants: 100 %, full, AC and USB power. The charge, the state and the charger now come from `/sys/class/power_supply`; temperature, voltage and health stay the HAL's, and so does everything on a PC without a battery. "Not charging" on AC power counts as full, since Windows may hold a laptop at 80 % and Android leaves app updates for charging or full. |
 | `frameworks/base` 0021 SystemUI: the MediaProjection consent in its own PC task | Each Android task is a separate window on a PC, and the status bar panel that held the screen sharing consent has no task: only an empty window showed (#253). On a PC the consent is a normal dialog on its own activity; the consent checks, the obscured touch filter, the overlay protection and the app selection stay. |
 | `frameworks/base` 0022 adb: confirm a key again once the user is unlocked | WSA's confirmation component, Microsoft's `AdbPromptRedirector`, is not there before the user is unlocked, and adbd asks for no other key while one waits. A computer whose adb server connected early in the start stayed unauthorized until Android started again (#262). Such a confirmation now starts again when the user is unlocked. |
+| `frameworks/base` 0023 WindowManager: say when a task can be neither seen nor touched | Some apps start a short-lived activity that is meant to be invisible, with a transparent theme and `FLAG_NOT_TOUCHABLE`, for work Android allows only while an activity of the app is visible. WSA gave each such task a Windows window of its own, all black (#196). `TaskInfo.isPassThrough` is true while every activity in a task is transparent and none of its visible windows takes touches, and the task organizer hears when that changes. WSA's SystemUI makes no Windows window for such a task until then; Android still treats the activity as visible, so its work goes on. |
 | `frameworks/native` 0007 EGL: core OpenGL ES names from their extension, no garbage from unimplemented calls | Firefox flashed its page white a few times after every start (#123): WebRender loads the OpenGL ES 3.2 name `glGetGraphicsResetStatus`, WSA's driver has only `glGetGraphicsResetStatusEXT`, and the loader's stand-in `gl_unimplemented` returned nothing, so Firefox read a garbage status as a GPU reset. The loader now tries the `EXT` and `KHR` postfixes as it does `OES`, and the stand-in returns zero. |
 | `frameworks/native` 0008 EGL: `GL_EXT_multisampled_render_to_texture` for Unity, emulated as ANGLE does | MONOPOLY GO stayed black: Unity 6 URP antialiases only through `GL_EXT_multisampled_render_to_texture`, and WSA's OpenGL ES driver multisamples renderbuffers but does not have the extension, so every frame failed ("Attachment 0 was created with 1 samples but 2 samples were requested"). libEGL now emulates it in Unity's contexts (threads `UnityMain`, `UnityGfxDeviceW`), the way ANGLE does on GPUs without tiles: a multisample renderbuffer stands in for the texture, and a blit resolves it into the texture when the app binds another framebuffer, reads from it, deletes it or calls `glFinish`; `glInvalidateFramebuffer` skips the resolve. Other apps keep the driver as it is. `debug.wsa.msrtt=1` turns it on for every OpenGL ES 3 context, `0` off. |
 | `external/angle` 0001 Vulkan: `GL_EXT_multisampled_render_to_texture` on Dozen | Android's ANGLE emulates the extension only on tilers. An app put on ANGLE over Vulkan for apps (Dozen) now gets it too, resolved at the end of each render pass as on desktop GPUs, so Unity 6 URP games draw there as well. |
@@ -1933,8 +1945,9 @@ flowchart LR
   instead of its sign-in screen, even with the device ID registered.
 * Both HALs and the services that follow them are event driven: the HALs wait in `poll`/
   `accept`, system_server waits for their properties with `__system_property_wait`
-  (`libwsanext_jni`), the Windows side connects when WSA's VM is up and learns of its end from
-  the Host Compute Service.
+  (`libwsanext_jni`), the Windows side waits for WSA's VM on the registry keys the Host Compute
+  Service writes while it makes a VM and takes away as the VM ends. It keeps no handle to the VM:
+  Windows ends WSA's VM when WSA's own programs are gone, and an open handle would stop that.
 * Bluetooth: `bluetooth/` builds `android.hardware.bluetooth-service.wsa`, an AIDL
   `IBluetoothHci` HAL in `system_ext` (framework manifest fragment, SELinux domain
   `hal_bluetooth_wsa`). It is the default AOSP HAL with a different transport: HCI in H4

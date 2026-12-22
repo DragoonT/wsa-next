@@ -339,6 +339,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
     if (s.package) con.Line(std::format(L"Without a window          {}", RunningModeText()));
+    if (s.package) con.Line(std::format(L"Web links in Windows      {}", Install::WebLinks(s.package->location) ? L"open in the Android apps that take them" : L"stay in Windows (your browser)"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off"));
     con.Line(std::format(L"Mouse for games           {}", Host::NativeMouseEnabled() ? L"on (Android's own mouse while a game captures the cursor)" : L"off"));
     con.Line(std::format(L"Memory back to Windows    {}", Host::ReturnMemoryEnabled() ? L"on (when no Android window is left on the screen, or Windows is short of memory)" : L"off"));
@@ -767,8 +768,6 @@ int Hello(Console& con, const Args& args) {
     return result == Bio::BridgeResult::Stopped ? kOk : kUnavailable;
 }
 
-// The PC's modem as Android's RIL sees it: the answers to its first questions (diagnostics; the
-// card's and the device's numbers are not shown).
 // What the store's SMS-DELIVER PDU (hex, with the service centre part) is: the service centre's
 // time stamp ("YYYY-MM-DD hh:mm:ss") and its kind from the user data header - "text", "MMS
 // notice" (WAP push to port 2948), "port N", with "part i/n" for a piece of a longer one. Empty
@@ -819,7 +818,7 @@ DeliverInfo Describe(const std::string& hex) {
 int NfcCommand(Console& con, const Args& args) {
     if (args.nfcList && args.positional.empty()) {
         const auto readers = Nfc::ListReaders();
-        if (!readers) { con.Status(Level::Error, readers.error()); return 1; }
+        if (!readers) { con.Status(Level::Error, readers.error()); return kFailed; }
         if (readers->empty()) con.Line(L"No PC/SC readers.");
         for (const auto& reader : *readers) {
             const auto* kind = reader.kind == Nfc::ReaderKind::Contactless ? L"contactless"
@@ -836,11 +835,11 @@ int NfcCommand(Console& con, const Args& args) {
                 Host::SetNfcReader({});
             } else {
                 const auto readers = Nfc::ListReaders();
-                if (!readers) { con.Status(Level::Error, readers.error()); return 1; }
+                if (!readers) { con.Status(Level::Error, readers.error()); return kFailed; }
                 const auto found = std::ranges::find(*readers, name, &Nfc::Reader::name);
                 if (found == readers->end() || found->kind == Nfc::ReaderKind::Excluded) {
                     con.Status(Level::Error, L"Reader not found or excluded. Use nfc --list-readers.");
-                    return 1;
+                    return kFailed;
                 }
                 Host::SetNfcReader(found->name);
                 // The user's call (#115); WSA-Next only says what it means once, when it is made.
@@ -852,7 +851,7 @@ int NfcCommand(Console& con, const Args& args) {
         } else if (args.positional.size() == 1 && (action == L"on" || action == L"off")) {
             if (auto result = Host::SetNfcEnabled(action == L"on"); !result) {
                 con.Status(Level::Error, result.error());
-                return 1;
+                return kFailed;
             }
         } else if (!args.positional.empty()) {
             con.Err(L"Usage: nfc [on|off|--list-readers|reader auto|\"reader name\"]\n");
@@ -892,16 +891,16 @@ int UsbCommand(Console& con, const Args& args) {
         case Usb::State::Failed: label = L"failed"; break;
         }
         con.Line(std::format(L"USB: {}", label));
-        return status.state == Usb::State::Offline ? 1 : kOk;
+        return status.state == Usb::State::Offline ? kFailed : kOk;
     }
     if (!IsElevated()) {
         con.Status(Level::Error, L"USB attachment and driver changes require an elevated WSA-Next.");
-        return 1;
+        return kFailed;
     }
     if (op == L"--detach") {
         if (Usb::Disconnect()) return kOk;
         con.Status(Level::Error, Text::Get(IDS_USB_FAILED));
-        return 1;
+        return kFailed;
     }
     const auto devices = Usb::Enumerate();
     const auto id = Lower(args.usbId);
@@ -909,7 +908,7 @@ int UsbCommand(Console& con, const Args& args) {
     if (selected == devices.end() || std::ranges::find_if(std::ranges::subrange(std::next(selected), devices.end()),
             [&](const Usb::Device& d) { return Lower(Usb::PublicId(d)) == id; }) != devices.end()) {
         con.Status(Level::Error, L"USB device ID not found or ambiguous. Use usb --list --all.");
-        return 1;
+        return kFailed;
     }
     if (op == L"--attach") {
         if (Usb::CanAttach(selected->kind) && Usb::Connect(*selected)) {
@@ -917,14 +916,16 @@ int UsbCommand(Console& con, const Args& args) {
             return kOk;
         }
         con.Status(Level::Error, Text::Get(IDS_USB_FAILED));
-        return 1;
+        return kFailed;
     }
     auto result = op == L"--restore-driver" ? Usb::RestoreDriver(*selected) : Usb::SwitchDriver(*selected);
     if (result) return kOk;
     con.Status(Level::Error, result.error());
-    return 1;
+    return kFailed;
 }
 
+// The PC's modem as Android's RIL sees it: the answers to its first questions (diagnostics; the
+// card's and the device's numbers are not shown).
 int ModemCheck(Console& con) {
     const auto modem = Tel::Modem::Open();
     if (!modem) {
@@ -1205,6 +1206,9 @@ std::vector<HelpRow> HelpRows() {
         command(L"apps-folder [<name>|off]",
                 L"keep the Start menu entries of Android apps in one Start menu folder (none by default; off: back in the "
                 L"Start menu itself)"),
+        command(L"web-links [on|off]",
+                L"web links in Windows open in the Android apps that take them, such as YouTube (on by default, as in "
+                L"Microsoft's WSA; off: they stay in your browser). Android is stopped for the change; needs an administrator"),
 
         heading(L"Files, drives and backups"),
         command(L"share-folders [on|off]",
@@ -1968,7 +1972,7 @@ int Run(int argc, wchar_t** argv) {
             con.Status(Level::Success, Text::Format(IDS_LOG_RESTORE_DONE, (Core::Backup::DataFolder() / Core::Backup::kPreviousFolder).wstring()));
             return kOk;
         }
-        const Core::InstalledState state = Core::ReadState(Core::DefaultFolder());
+        const Core::InstalledState state = Core::ReadState(FolderOf(args));
         const CopyCancel cancel;
         auto r = Core::Backup::Save(args.positional[0], state.version, progress, cancel.token());
         con.EndProgress();
@@ -2034,6 +2038,33 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, bytes ? Text::Format(IDS_LOG_MEMORY, FormatBytes(bytes)) : Text::Get(IDS_LOG_MEMORY_DEFAULT));
+        return kOk;
+    }
+    if (args.command == L"web-links") {
+        const auto package = Install::FindWsa();
+        if (!package) {
+            con.Status(Level::Error, L"WSA is not installed");
+            return kFailed;
+        }
+        const auto show = [&] { con.Line(std::format(L"Web links in Windows  {}", Install::WebLinks(package->location) ? L"on (Android apps)" : L"off (your browser)")); };
+        if (args.positional.empty()) {
+            show();
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"web-links: on or off\n");
+            return kUsage;
+        }
+        if (!IsElevated()) {
+            con.Status(Level::Error, L"run this from an elevated (administrator) prompt");
+            return kUnavailable;
+        }
+        if (auto r = Install::SetWebLinks(value == L"on"); !r) {
+            con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_WEB_LINKS_ON : IDS_LOG_WEB_LINKS_OFF));
         return kOk;
     }
     if (args.command == L"gles31" || args.command == L"vulkan-apps") {

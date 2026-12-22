@@ -10,6 +10,7 @@
 #include "bluetooth/Log.h"
 #include "host/Guest.h"
 #include "host/Identity.h"
+#include "support/Common.h"
 #include "support/Config.h"
 #include "support/Handle.h"
 #include "support/HostEvents.h"
@@ -73,15 +74,6 @@ std::optional<std::array<BYTE, 16>> NtHash(const std::wstring& password) {
     if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
     if (!ok) return std::nullopt;
     return hash;
-}
-
-bool SameUser(HANDLE token) {
-    alignas(TOKEN_USER) BYTE mine[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
-    alignas(TOKEN_USER) BYTE theirs[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
-    DWORD size = 0;
-    return GetTokenInformation(GetCurrentProcessToken(), TokenUser, mine, sizeof mine, &size) &&
-           GetTokenInformation(token, TokenUser, theirs, sizeof theirs, &size) &&
-           EqualSid(reinterpret_cast<TOKEN_USER*>(mine)->User.Sid, reinterpret_cast<TOKEN_USER*>(theirs)->User.Sid);
 }
 
 // The user's shell (Explorer) token, to impersonate: drive letters belong to a logon session, and
@@ -243,9 +235,13 @@ void Relay(SOCKET client, std::stop_token stop) {
     }
     const std::uint32_t magic = kDataMagic;
     if (send(vm, reinterpret_cast<const char*>(&magic), sizeof magic, 0) == sizeof magic) {
+        // A Hyper-V socket's shutdown only tells Android: a read of an Android that does not answer
+        // any more ends only when cancelled (see Guest::Serve).
         const std::stop_callback end(stop, [client, vm] {
-            shutdown(client, SD_BOTH);
-            shutdown(vm, SD_BOTH);
+            for (const SOCKET s : {client, vm}) {
+                shutdown(s, SD_BOTH);
+                CancelIoEx(reinterpret_cast<HANDLE>(s), nullptr);
+            }
         });
         std::jthread back([client, vm] { Pump(vm, client); });
         Pump(client, vm);
@@ -326,7 +322,11 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
     std::atomic<bool> closed{false};
     // Windows' SMB client connects while NetUseAdd runs: connections are taken from the start.
     std::jthread acceptor([listener, &closed] { Accept(listener, closed); });
-    const std::stop_callback onStop(stop, [control] { shutdown(control, SD_BOTH); });
+    const KernelHandle stopped(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    const std::stop_callback onStop(stop, [control, event = stopped.get()] {
+        SetEvent(event);
+        shutdown(control, SD_BOTH);
+    });
 
     // Two logon sessions keep drive letters of their own: the desktop's (Explorer and what it starts)
     // and this host's (programs run as administrator: a file manager, a console). The drive gets one
@@ -356,15 +356,16 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
         const AsShellUser asUser(shellToken.get());
         for (int attempt = 0; attempt < 3; ++attempt) {
             status = mapHere(letter);
-            if (status == NERR_Success || status != ERROR_BAD_NETPATH || stop.stop_requested()) break;
-            Sleep(500);
+            if (status != ERROR_BAD_NETPATH || WaitForSingleObject(stopped.get(), 500) != WAIT_TIMEOUT) break;
         }
     }
     const bool mapped = status == NERR_Success;
     bool mappedElevated = false;
     if (mapped && shellToken && !OwnLogonSession(shellToken.get())) {
+        // With Windows' EnableLinkedConnections the mapping above is in both already, and the letter,
+        // free a moment ago, is taken.
         const DWORD own = mapHere(letter);
-        mappedElevated = own == NERR_Success;
+        mappedElevated = own == NERR_Success || own == ERROR_ALREADY_ASSIGNED;
         if (!mappedElevated) Bt::Log("android drive: {} for programs run as administrator failed (error {})", Ascii(letter), own);
     }
     if (mapped) {

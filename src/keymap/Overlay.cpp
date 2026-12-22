@@ -51,8 +51,17 @@ Overlay::Impl::Impl(std::function<void(std::optional<Profile>)> onDone) : done(s
     (void)registered;
     D2D1_FACTORY_OPTIONS options{};
     D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), &options, reinterpret_cast<void**>(d2d.GetAddressOf()));
+    Window();
+}
+
+// The overlay's window, made again if it was destroyed: the host runs for days, and without it the
+// editor and the hints would only exist in the logic, with nothing on the screen.
+bool Overlay::Impl::Window() {
+    if (hwnd) return true;
     hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, kClass,
                            L"WSA-Next keymapper", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), this);
+    transparent = true;
+    return hwnd != nullptr;
 }
 
 Overlay::Impl::~Impl() {
@@ -70,7 +79,13 @@ LRESULT CALLBACK OverlayProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     if (message == WM_NCCREATE) {
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams));
     }
-    if (auto* self = reinterpret_cast<Overlay::Impl*>(GetWindowLongPtrW(window, GWLP_USERDATA))) {
+    if (message == WM_CLOSE) return 0;  // only its owner ends it, not a close sent to every window of the process
+    auto* self = reinterpret_cast<Overlay::Impl*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (message == WM_NCDESTROY) {
+        if (self && self->hwnd == window) self->hwnd = nullptr;  // Render makes it again
+        return DefWindowProcW(window, message, wp, lp);
+    }
+    if (self) {
         LRESULT result = 0;
         if (self->OnMessage(message, wp, lp, result)) return result;
     }

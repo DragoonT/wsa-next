@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // Offline lifecycle test. No real VM, pipe listener or device is opened.
 // cl /std:c++latest /EHsc /W4 /WX /DNOMINMAX /DWIN32_LEAN_AND_MEAN /Isrc src\usb\tests\HostTest.cpp advapi32.lib ws2_32.lib
 #include "../UsbBridge.cpp"

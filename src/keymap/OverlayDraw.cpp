@@ -453,7 +453,7 @@ void Overlay::Impl::SetTransparent(bool on) {
 void Overlay::Impl::Render() {
     const int width = game.content.right - game.content.left, height = game.content.bottom - game.content.top;
     const bool visible = mode == Mode::Edit || (mode == Mode::Play && enabled);
-    if (!hwnd || !d2d || !visible || width <= 0 || height <= 0 || !Surface(width, height)) {
+    if (!visible || width <= 0 || height <= 0 || !Window() || !d2d || !Surface(width, height)) {
         if (hwnd && IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_HIDE);
         return;
     }

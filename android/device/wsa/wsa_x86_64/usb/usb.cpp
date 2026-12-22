@@ -1,3 +1,4 @@
+// Copyright 2026 Marek Wesołowski - wesmar
 // SPDX-License-Identifier: Apache-2.0
 #define LOG_TAG "wsa-usb"
 #include "session.h"

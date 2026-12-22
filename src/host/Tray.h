@@ -7,6 +7,7 @@
 // "TaskbarCreated" (Explorer restarted) are let through the message filter explicitly.
 #pragma once
 #include <Windows.h>
+#include <atomic>
 #include <string>
 #include <thread>
 
@@ -33,6 +34,7 @@ private:
 
     HANDLE m_stopHost;
     HWND m_hwnd = nullptr;
+    std::atomic<bool> m_closing{false};  // the destructor waits for the thread to end
     UINT m_taskbarCreated = 0;
     bool m_registrationShown = false;  // the last notification offers Google Play registration
     std::wstring m_clickPage;          // the last notification opens this page or file on a click (empty: none)

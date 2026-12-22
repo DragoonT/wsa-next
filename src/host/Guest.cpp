@@ -5,6 +5,7 @@
 #include <winternl.h>
 #include <computecore.h>
 #include <objbase.h>
+#include <winevt.h>
 #include "host/Guest.h"
 #include "bluetooth/Log.h"
 #include "support/Handle.h"
@@ -19,12 +20,14 @@
 #pragma comment(lib, "computecore.lib")
 #pragma comment(lib, "ntdll.lib")
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "wevtapi.lib")
 #pragma comment(lib, "ws2_32.lib")
 
 namespace WN::Guest {
 namespace {
 
-// While WSA is not running: how often to look for its VM (no HCS notification exists for that).
+// How often to look again at a VM that turns this user away, and for WSA's VM where Windows has no
+// key to tell of it (VmListWatch).
 constexpr DWORD kVmLookupMs = 5000;
 // While Android boots and its HAL does not listen yet: the connect attempt waits this long.
 constexpr DWORD kConnectTimeoutMs = 2000;
@@ -36,6 +39,7 @@ constexpr DWORD kConnectTimeoutMs = 2000;
 // owner, so WSA's VM is told apart from WSL's or Windows Sandbox's by its memory process
 // "vmmemWSA", which every user sees with its start time: WSA's key is made as that process starts
 // (50 ms apart on a T14).
+constexpr wchar_t kComputeServiceKey[] = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\HostComputeService";
 constexpr wchar_t kComputeSystemsKey[] = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\HostComputeService\\VolatileStore\\ComputeSystem";
 constexpr DWORD kVirtualMachineType = 2;                       // the keys' ComputeSystemType of a VM
 constexpr wchar_t kWsaMemoryProcess[] = L"vmmemWSA";
@@ -131,29 +135,81 @@ std::optional<WsaVm> FindWsaVmInRegistry() {
     return found;
 }
 
-// Waits up to `ms` for the compute system `id` to end, without HCS: its key goes from the registry.
-// Registry change notifications, armed before each look so that no change is missed.
-bool WaitGoneFromRegistry(const GUID& id, DWORD ms) {
-    RegKey systems;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kComputeSystemsKey, 0, KEY_READ, systems.put()) != ERROR_SUCCESS) return false;
-    const KernelHandle changed(CreateEventW(nullptr, FALSE, FALSE, nullptr));
-    if (!changed) return false;
-    const std::wstring name = BareGuid(id);
-    const auto gone = [&] {
-        RegKey system;
-        return RegOpenKeyExW(systems.get(), name.c_str(), 0, KEY_READ, system.put()) == ERROR_FILE_NOT_FOUND;
-    };
-    const ULONGLONG deadline = GetTickCount64() + ms;
-    for (;;) {
-        if (RegNotifyChangeKeyValue(systems.get(), FALSE, REG_NOTIFY_CHANGE_NAME, changed.get(), TRUE) != ERROR_SUCCESS) return gone();
-        if (gone()) return true;
-        const ULONGLONG now = GetTickCount64();
-        if (now >= deadline || WaitForSingleObject(changed.get(), static_cast<DWORD>(deadline - now)) != WAIT_OBJECT_0) return gone();
+// Tells when the VM `id` is gone: HCS takes its key away (kComputeSystemsKey) as the VM ends. HCS has
+// a notification of its own for that, but only for whoever holds the VM open, and nobody but WSA may
+// hold it for long: WSA makes its VM with ShouldTerminateOnLastHandleClosed, so that Windows ends it
+// when WSA's own programs are gone, however they went. With a handle kept here such a VM ran on, with
+// all its memory, for as long as this process did.
+class VmGoneWatch {
+public:
+    explicit VmGoneWatch(const GUID& id) : m_name(BareGuid(id)), m_changed(CreateEventW(nullptr, FALSE, FALSE, nullptr)) {
+        if (!m_changed || RegOpenKeyExW(HKEY_LOCAL_MACHINE, kComputeSystemsKey, 0, KEY_READ, m_systems.put()) != ERROR_SUCCESS) return;
+        m_watching = !Missing();
     }
-}
+    // False: Windows has no key for this VM, so the caller looks at the list of VMs instead.
+    [[nodiscard]] bool watching() const { return m_watching; }
 
-// Signals `event` when the compute system ends (HCS notification). Without access to the system
-// (watching() false) the caller looks at the VM list instead.
+    bool Gone() {
+        if (!m_watching) return false;
+        // Asked for before the look, so that no change is missed.
+        if (!m_armed) m_armed = RegNotifyChangeKeyValue(m_systems.get(), FALSE, REG_NOTIFY_CHANGE_NAME, m_changed.get(), TRUE) == ERROR_SUCCESS;
+        return Missing();
+    }
+    // Waits until the VM is gone (true), `stop` is set (it may be null) or `ms` pass.
+    bool Wait(HANDLE stop, DWORD ms) {
+        const HANDLE events[] = {m_changed.get(), stop};
+        const ULONGLONG deadline = GetTickCount64() + ms;
+        for (;;) {
+            if (Gone()) return true;
+            const ULONGLONG now = GetTickCount64();
+            if (now >= deadline) return false;
+            if (WaitForMultipleObjects(stop ? 2 : 1, events, FALSE, static_cast<DWORD>(deadline - now)) != WAIT_OBJECT_0) return Gone();
+            m_armed = false;  // some VM came or went
+        }
+    }
+
+private:
+    [[nodiscard]] bool Missing() const {
+        RegKey system;
+        const LSTATUS r = RegOpenKeyExW(m_systems.get(), m_name.c_str(), 0, KEY_QUERY_VALUE, system.put());
+        return r == ERROR_FILE_NOT_FOUND || r == ERROR_KEY_DELETED;
+    }
+    std::wstring m_name;
+    KernelHandle m_changed;
+    RegKey m_systems;  // closed first: that ends a notification still asked for
+    bool m_watching = false, m_armed = false;
+};
+
+// Tells when a VM may have come. HCS has no notification for that, but it writes a VM's keys (see
+// kComputeSystemsKey) while it makes it: the first one within milliseconds, when its list has the VM
+// already, the last ones after the VM's memory process started, which is what a standard user looks
+// for. The service's own key stays across restarts of Windows; the ones below it are made anew.
+class VmListWatch {
+public:
+    VmListWatch() : m_changed(CreateEventW(nullptr, FALSE, FALSE, nullptr)) {}
+    // Before each look at the VMs, so that one made meanwhile is not missed.
+    void Arm() {
+        if (m_armed || !m_changed) return;
+        if (!m_service && RegOpenKeyExW(HKEY_LOCAL_MACHINE, kComputeServiceKey, 0, KEY_NOTIFY, m_service.put()) != ERROR_SUCCESS) return;
+        m_armed = RegNotifyChangeKeyValue(m_service.get(), TRUE, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, m_changed.get(),
+                                          TRUE) == ERROR_SUCCESS;
+    }
+    // After a look that found nothing: until the next change, `stop`, or `limitMs`. Only without
+    // the key (Virtual Machine Platform is off) the look is repeated every kVmLookupMs.
+    void Wait(HANDLE stop, DWORD limitMs = INFINITE) {
+        const HANDLE events[] = {stop, m_changed.get()};
+        const DWORD wait = WaitForMultipleObjects(m_armed ? 2 : 1, events, FALSE, m_armed ? limitMs : std::min(limitMs, kVmLookupMs));
+        if (wait == WAIT_OBJECT_0 + 1) m_armed = false;
+    }
+
+private:
+    KernelHandle m_changed;
+    RegKey m_service;  // closed first: that ends a notification still asked for
+    bool m_armed = false;
+};
+
+// Signals `event` when the compute system ends (HCS notification) and can end it. For StopVm only: it
+// holds the VM open (see VmGoneWatch). Without access to the system watching() is false.
 class VmExitWatch {
 public:
     VmExitWatch(const GUID& id, HANDLE event) : m_event(event) {
@@ -173,14 +229,6 @@ public:
     VmExitWatch& operator=(const VmExitWatch&) = delete;
     [[nodiscard]] bool watching() const { return m_system != nullptr; }
 
-    // What HCS said about the end, once the event is set: "exited" with the notification's
-    // SystemExitStatus document (Status as an HRESULT, ExitType, Attribution such as a worker process
-    // exit, a guest crash or a failed operation), or the compute service's disconnection.
-    [[nodiscard]] std::wstring ExitDetail() const {
-        const std::scoped_lock guard(m_lock);
-        return m_detail;
-    }
-
     // Ends the compute system at once (like a power cut); its end is then notified as usual.
     bool Terminate() {
         const HCS_OPERATION operation = HcsCreateOperation(nullptr, nullptr);
@@ -198,35 +246,64 @@ public:
 private:
     static void CALLBACK OnEvent(HCS_EVENT* event, void* context) {
         if (event->Type != HcsEventSystemExited && event->Type != HcsEventServiceDisconnect) return;
-        auto* self = static_cast<VmExitWatch*>(context);
-        {
-            const std::scoped_lock guard(self->m_lock);
-            if (self->m_detail.empty()) {  // the first one is the cause
-                self->m_detail = event->Type == HcsEventSystemExited ? L"exited" : L"lost: the compute service disconnected";
-                if (event->EventData && *event->EventData) self->m_detail.append(L", ").append(event->EventData);
-            }
-        }
-        SetEvent(self->m_event);
+        SetEvent(static_cast<VmExitWatch*>(context)->m_event);
     }
     HCS_SYSTEM m_system = nullptr;
     HANDLE m_event;
-    mutable std::mutex m_lock;
-    std::wstring m_detail;
 };
 
-// Why WSA's VM ended, in the log (discussion #58: Android that never finishes booting). Each port's
-// thread sees the same end, so it is written once per VM.
-void LogVmExit(const GUID& vm, const VmExitWatch& watch) {
-    const std::wstring detail = watch.ExitDetail();
-    // A port without HCS's notification (it could not open the compute system) logs nothing, so it
-    // never hides the status another port got.
-    if (detail.empty()) return;
-    static std::mutex lock;
-    static GUID logged{};
-    const std::scoped_lock guard(lock);
-    if (IsEqualGUID(logged, vm)) return;
-    logged = vm;
-    Bt::Log("host: WSA VM {} {}", GuidText(vm), Utf8(detail));
+std::mutex g_servedLock;
+GUID g_servedVm{};  // WSA's VM as Serve found it last
+
+// What Hyper-V's worker process says about the end of a VM (or a reset, a crash of its kernel).
+struct VmEvent {
+    unsigned id;
+    const char* text;
+};
+constexpr VmEvent kVmEvents[] = {
+    {18502, "turned off"},
+    {18504, "shut down by Windows"},
+    {18508, "shut down by Android"},
+    {18512, "reset by Windows"},
+    {18514, "reset by Android"},
+    {18560, "reset after a triple fault"},
+    {18590, "Android's kernel crashed"},
+    {18602, "Android's kernel crashed, with a dump"},
+    {18604, "Android's kernel crashed, without a dump"},
+};
+
+DWORD WINAPI OnVmEvent(EVT_SUBSCRIBE_NOTIFY_ACTION action, void*, EVT_HANDLE event) {
+    if (action != EvtSubscribeActionDeliver) return ERROR_SUCCESS;
+    DWORD needed = 0, properties = 0;
+    EvtRender(nullptr, event, EvtRenderEventXml, 0, nullptr, &needed, &properties);
+    if (needed == 0 || needed > (64u << 10)) return ERROR_SUCCESS;
+    std::wstring xml(needed / sizeof(wchar_t), L'\0');
+    if (!EvtRender(nullptr, event, EvtRenderEventXml, needed, xml.data(), &needed, &properties)) return ERROR_SUCCESS;
+    const auto element = [&xml](std::wstring_view open, std::wstring_view close) -> std::wstring {
+        const std::size_t at = xml.find(open);
+        const std::size_t end = at == std::wstring::npos ? at : xml.find(close, at);
+        return end == std::wstring::npos ? std::wstring() : xml.substr(at + open.size(), end - at - open.size());
+    };
+    GUID served{};
+    {
+        const std::scoped_lock guard(g_servedLock);
+        served = g_servedVm;
+    }
+    if (_wcsicmp(element(L"<VmId>", L"</VmId>").c_str(), BareGuid(served).c_str()) != 0) return ERROR_SUCCESS;  // another VM
+    const unsigned long id = std::wcstoul(element(L"<EventID>", L"</EventID>").c_str(), nullptr, 10);
+    const auto known = std::ranges::find(kVmEvents, id, &VmEvent::id);
+    // After the VM's name and id come the codes a crashed kernel left.
+    std::wstring codes;
+    const std::wstring rest = element(L"</VmId>", L"</VmlEventLog>");
+    for (std::size_t at = 0; at < rest.size();) {
+        const std::size_t close = rest.find(L'>', at);
+        if (close == std::wstring::npos) break;
+        const std::size_t next = std::min(rest.find(L'<', close), rest.size());
+        if (next > close + 1) codes += (codes.empty() ? L", " : L" ") + rest.substr(close + 1, next - close - 1);
+        at = next;
+    }
+    Bt::Log("host: WSA VM {} {} (Hyper-V event {}{})", GuidText(served), known != std::end(kVmEvents) ? known->text : "ended", id, Utf8(codes));
+    return ERROR_SUCCESS;
 }
 
 std::mutex g_endedLock;
@@ -307,24 +384,28 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
     WSAStartup(MAKEWORD(2, 2), &wsa);
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
-    const KernelHandle vmExited(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    VmListWatch vms;
     bool waitingLogged = false;
     while (!stop.stop_requested()) {
+        vms.Arm();
         const auto vm = FindWsaVm();
         if (!vm) {
             if (!waitingLogged) Bt::Log("host: waiting for WSA to start ({})", peerName);
             waitingLogged = true;
-            WaitForSingleObject(stopEvent.get(), kVmLookupMs);
+            vms.Wait(stopEvent.get());
             continue;
         }
         waitingLogged = false;
-        ResetEvent(vmExited.get());
-        const VmExitWatch exitWatch(vm->id, vmExited.get());
+        VmGoneWatch watch(vm->id);
+        {
+            const std::scoped_lock guard(g_servedLock);
+            g_servedVm = vm->id;
+        }
         Bt::Log("host: WSA VM {} ({}), connecting to vsock port 0x{:08X}", GuidText(vm->id), vm->name, port);
         NotifyHostChanged();  // Android is up (the window and the icon show it)
 
         bool foreignLogged = false;
-        while (!stop.stop_requested() && WaitForSingleObject(vmExited.get(), 0) != WAIT_OBJECT_0) {
+        while (!stop.stop_requested() && !watch.Gone()) {
             const ULONGLONG attempt = GetTickCount64();
             const SOCKET s = Connect(vm->id, port);
             if (s == INVALID_SOCKET) {
@@ -337,11 +418,8 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
                 foreignLogged = foreignLogged || foreign;
                 const DWORD pace = foreign ? kVmLookupMs : kConnectTimeoutMs;
                 const ULONGLONG spent = GetTickCount64() - attempt;
-                if (spent < pace) {
-                    const HANDLE events[] = {stopEvent.get(), vmExited.get()};
-                    WaitForMultipleObjects(2, events, FALSE, static_cast<DWORD>(pace - spent));
-                }
-                if (!exitWatch.watching()) {
+                if (watch.Wait(stopEvent.get(), spent < pace ? static_cast<DWORD>(pace - spent) : 0)) break;
+                if (!watch.watching()) {
                     const auto now = FindWsaVm();
                     if (!now || !IsEqualGUID(now->id, vm->id)) break;
                 }
@@ -364,12 +442,23 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
         }
         if (!stop.stop_requested()) {
             Bt::Log("host: WSA VM ended ({})", peerName);
-            LogVmExit(vm->id, exitWatch);
             VmEnded(vm->id);
         }
         NotifyHostChanged();
     }
     WSACleanup();
+}
+
+VmEndLog::VmEndLog() {
+    std::wstring query = L"*[System[";
+    for (const VmEvent& event : kVmEvents) query += (query.ends_with(L'[') ? L"EventID=" : L" or EventID=") + std::to_wstring(event.id);
+    query += L"]]";
+    m_subscription = EvtSubscribe(nullptr, nullptr, L"Microsoft-Windows-Hyper-V-Worker-Admin", query.c_str(), nullptr, nullptr, &OnVmEvent,
+                                  EvtSubscribeToFutureEvents);
+}
+
+VmEndLog::~VmEndLog() {
+    if (m_subscription) EvtClose(m_subscription);  // waits for a callback that runs
 }
 
 void SetVmEndedHandler(std::function<void()> handler) {
@@ -383,13 +472,16 @@ std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsign
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
     const ULONGLONG deadline = GetTickCount64() + limitMs;
+    VmListWatch vms;
     bool told = false;
     for (ULONGLONG now = GetTickCount64(); !stop.stop_requested() && now < deadline; now = GetTickCount64()) {
+        vms.Arm();
         const auto vm = FindWsaVm();
         if (!vm) {
             if (!told && start) start();
             told = true;
-            WaitForSingleObject(stopEvent.get(), static_cast<DWORD>(std::min<ULONGLONG>(kVmLookupMs, deadline - now)));
+            now = GetTickCount64();  // `start` may have taken a while
+            if (now < deadline) vms.Wait(stopEvent.get(), static_cast<DWORD>(deadline - now));
             continue;
         }
         const SOCKET s = Connect(vm->id, port);
@@ -405,7 +497,8 @@ std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsign
     return static_cast<std::uintptr_t>(INVALID_SOCKET);
 }
 
-VmStop StopVm(const std::function<void()>& request, unsigned graceMs) {
+VmStop StopVm(const std::function<void()>& request, unsigned graceMs, const std::function<void()>& endPrograms) {
+    constexpr DWORD kWithoutProgramsMs = 5000;  // Android needs 1 to 3 s to shut down without WSA
     const auto vm = FindWsaVm();
     if (!vm) return VmStop::NotRunning;
     const KernelHandle exited(CreateEventW(nullptr, TRUE, FALSE, nullptr));
@@ -413,12 +506,18 @@ VmStop StopVm(const std::function<void()>& request, unsigned graceMs) {
     VmExitWatch watch(vm->id, exited.get());
     if (!watch.watching()) {
         // A standard user: Android is asked to shut down and the registry tells when the VM ends;
-        // such a user cannot cut a VM off that does not.
+        // such a user cannot cut a VM off, but Windows ends one that WSA's programs left behind.
+        VmGoneWatch gone(vm->id);
         request();
-        return WaitGoneFromRegistry(vm->id, graceMs) ? VmStop::ShutDown : VmStop::Failed;
+        if (gone.Wait(nullptr, graceMs)) return VmStop::ShutDown;
+        endPrograms();
+        return gone.Wait(nullptr, 2 * kWithoutProgramsMs) ? VmStop::Terminated : VmStop::Failed;
     }
     request();
     if (WaitForSingleObject(exited.get(), graceMs) == WAIT_OBJECT_0) return VmStop::ShutDown;
+    // WsaClient takes a VM cut off under it for a crash and starts WSA again: its programs go first.
+    endPrograms();
+    if (WaitForSingleObject(exited.get(), kWithoutProgramsMs) == WAIT_OBJECT_0) return VmStop::Terminated;
     if (!watch.Terminate()) return VmStop::Failed;
     return WaitForSingleObject(exited.get(), 15000) == WAIT_OBJECT_0 ? VmStop::Terminated : VmStop::Failed;
 }

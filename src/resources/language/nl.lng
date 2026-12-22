@@ -790,6 +790,7 @@
 11111=Tekst of link van het klembord naar een Android-app sturen…
 11112=Google Play
 11113=NoGApps (zonder Google-apps)
+11114=Weblinks openen in Android-apps
 15088=Android-gegevensschijf vergroten
 15089=De Android-gegevensschijf groeit van {0} naar {1}. Android neemt de nieuwe ruimte in gebruik bij het starten.\n\nHet bestand van de schijf in Windows is zo groot als wat Android erin bewaart (nu {2}) en groeit pas als Android meer opslaat. De schijf kan daarna niet meer kleiner worden. WSA stopt even en start opnieuw als het actief was.
 15090=Vergroten
@@ -806,6 +807,8 @@
 17116=Windows is kwijt wat WSA mag gebruiken en weigert het te starten (0x800701C4). WSA wordt opnieuw geregistreerd, uw Android-gegevens blijven.
 17117=WSA is opnieuw geregistreerd en Windows kan het starten.
 17118=WSA stopt Android ongeveer 10 minuten nadat de laatste app is gesloten, daarna wacht een nieuwe Android vroeg in het opstarten, zodat apps sneller openen. Dat kost intussen ongeveer 0,7 GB geheugen, en WSA start met Windows.
+17119=Weblinks worden geopend in de Android-apps die ze ondersteunen, zoals YouTube.
+17120=Weblinks blijven in Windows: ze worden geopend in uw browser, niet in Android-apps.
 18067=Er is nog geen Android-gegevensschijf: start Android eerst één keer.
 18068=De Android-gegevensschijf kan hoogstens {} zijn.
 18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.

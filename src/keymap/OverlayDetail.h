@@ -193,6 +193,7 @@ struct Overlay::Impl {
     // Overlay.cpp
     explicit Impl(std::function<void(std::optional<Profile>)> onDone);
     ~Impl();
+    bool Window();
 
     // OverlayDraw.cpp
     ID2D1SolidColorBrush* Brush(D2D1_COLOR_F c);

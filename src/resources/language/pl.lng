@@ -790,6 +790,7 @@
 11111=Wyślij tekst lub link ze schowka do aplikacji Androida…
 11112=Google Play
 11113=NoGApps (bez aplikacji Google)
+11114=Otwieraj linki w aplikacjach Androida
 15088=Powiększanie dysku danych Androida
 15089=Dysk danych Androida urośnie z {0} do {1}. Android zajmie nowe miejsce przy starcie.\n\nPlik dysku w Windows jest tak duży, jak to, co Android w nim trzyma (teraz {2}), i rośnie dopiero wtedy, gdy Android zapisuje więcej. Dysku nie da się potem zmniejszyć. WSA zatrzyma się na chwilę i uruchomi ponownie, jeśli działał.
 15090=Powiększ
@@ -806,6 +807,8 @@
 17116=Windows zgubił zapis o tym, z czego WSA może korzystać, i nie pozwala go uruchomić (0x800701C4). WSA jest rejestrowany ponownie, dane Androida zostają.
 17117=WSA jest ponownie zarejestrowany i Windows może go uruchomić.
 17118=WSA zatrzymuje Androida około 10 minut po zamknięciu ostatniej aplikacji, a potem nowy Android czeka na początku swojego startu, dzięki czemu aplikacje otwierają się szybciej. Zajmuje wtedy około 0,7 GB pamięci, a WSA uruchamia się razem z Windows.
+17119=Linki otwierają się w aplikacjach Androida, które je obsługują, na przykład w YouTube.
+17120=Linki zostają w Windows: otwierają się w Twojej przeglądarce, a nie w aplikacjach Androida.
 18067=Nie ma jeszcze dysku danych Androida: najpierw uruchom Androida.
 18068=Dysk danych Androida może mieć najwyżej {}.
 18069=Dysk danych Androida ma już {} i nie da się go zmniejszyć: wybierz większy rozmiar.

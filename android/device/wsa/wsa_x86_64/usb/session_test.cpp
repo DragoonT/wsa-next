@@ -1,3 +1,4 @@
+// Copyright 2026 Marek Wesołowski - wesmar
 // SPDX-License-Identifier: Apache-2.0
 // Standalone host test; no device nodes, vsock, elevated rights or running Android required.
 #include "session.h"

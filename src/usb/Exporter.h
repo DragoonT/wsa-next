@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // USB/IP stream for one selected USB interface. The host owns the connected Hyper-V socket.
 #pragma once
 #include <winsock2.h>

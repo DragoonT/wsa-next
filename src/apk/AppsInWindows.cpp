@@ -238,7 +238,8 @@ void RunSystemAppShortcuts(std::stop_token stop, const fs::path& iconFile) {
         if (!fs::is_directory(watched, ec)) watched = data.parent_path();
         const ChangeFind changed(FindFirstChangeNotificationW(watched.c_str(), FALSE, filter));
         if (!changed) return;
-        const ChangeFind entries(guarding ? FindFirstChangeNotificationW(start.c_str(), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME) : INVALID_HANDLE_VALUE);
+        const bool guarded = guarding;  // the Start menu is watched in this round (its watch may fail: a folder on a server)
+        const ChangeFind entries(guarded ? FindFirstChangeNotificationW(start.c_str(), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME) : INVALID_HANDLE_VALUE);
 
         unsigned made = 0;
         const std::wstring marker = MarkerTime(localState);
@@ -257,7 +258,7 @@ void RunSystemAppShortcuts(std::stop_token stop, const fs::path& iconFile) {
             Bt::Log("apps in Windows: WSA made the Android apps' entries anew and took {} of WSA-Next's away (Android Settings, "
                     "Android Files); made again",
                     made);
-        if (guarding && !entries) continue;  // armed again, with the Start menu
+        if (guarding && !guarded) continue;  // armed again, with the Start menu
 
         const HANDLE events[] = {stopped.get(), vmEnded, changed.get(), entries.get()};
         const DWORD wait = WaitForMultipleObjects(entries ? 4 : 3, events, FALSE, INFINITE);  // no handle twice

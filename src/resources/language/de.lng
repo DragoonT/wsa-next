@@ -790,6 +790,7 @@
 11111=Text oder Link aus der Zwischenablage an eine Android-App senden…
 11112=Google Play
 11113=NoGApps (ohne Google-Apps)
+11114=Weblinks in Android-Apps öffnen
 15088=Datenträger für Android-Daten vergrößern
 15089=Der Datenträger für Android-Daten wächst von {0} auf {1}. Android nutzt den neuen Platz beim Start.\n\nDie Datei des Datenträgers unter Windows ist so groß wie das, was Android darin speichert (jetzt {2}), und wächst erst, wenn Android mehr speichert. Der Datenträger lässt sich danach nicht mehr verkleinern. WSA wird kurz beendet und wieder gestartet, falls es lief.
 15090=Vergrößern
@@ -806,6 +807,8 @@
 17116=Windows hat die Angaben dazu verloren, was WSA verwenden darf, und startet es nicht (0x800701C4). WSA wird neu registriert, Ihre Android-Daten bleiben.
 17117=WSA ist wieder registriert, und Windows kann es starten.
 17118=WSA beendet Android etwa 10 Minuten nach dem Schließen der letzten App, danach wartet ein neues Android am Anfang seines Starts, sodass Apps schneller öffnen. Es belegt dabei etwa 0,7 GB Arbeitsspeicher, und WSA startet mit Windows.
+17119=Weblinks öffnen sich in den Android-Apps, die sie unterstützen, zum Beispiel in YouTube.
+17120=Weblinks bleiben in Windows: Sie öffnen sich in Ihrem Browser, nicht in Android-Apps.
 18067=Es gibt noch keinen Datenträger für Android-Daten: Starten Sie Android zuerst einmal.
 18068=Der Datenträger für Android-Daten kann höchstens {} groß sein.
 18069=Der Datenträger für Android-Daten hat bereits {} und lässt sich nicht verkleinern: Wählen Sie eine größere Größe.

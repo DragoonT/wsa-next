@@ -1,3 +1,4 @@
+// WSA-Next © 2026 Marek Wesołowski - wesmar
 // Standalone offline protocol test; build this file alone, not as part of WSA-Next.exe.
 // Link WinUsbDevice.cpp as well as this test.
 #include "../Exporter.cpp"

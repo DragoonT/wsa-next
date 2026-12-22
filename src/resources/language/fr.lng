@@ -790,6 +790,7 @@
 11111=Envoyer le texte ou le lien du Presse-papiers à une application Android…
 11112=Google Play
 11113=NoGApps (sans applications Google)
+11114=Ouvrir les liens web dans les applis Android
 15088=Agrandir le disque de données Android
 15089=Le disque de données Android passe de {0} à {1}. Android utilise le nouvel espace au démarrage.\n\nLe fichier du disque sous Windows a la taille de ce qu’Android y garde ({2} maintenant) et ne grandit que quand Android enregistre davantage. Le disque ne pourra plus être réduit. WSA s’arrête un instant et redémarre s’il était en cours d’exécution.
 15090=Agrandir
@@ -806,6 +807,8 @@
 17116=Windows a perdu la liste de ce que WSA peut utiliser et refuse de le démarrer (0x800701C4). WSA est enregistré de nouveau, vos données Android sont conservées.
 17117=WSA est de nouveau enregistré et Windows peut le démarrer.
 17118=WSA arrête Android environ 10 minutes après la fermeture de la dernière application, puis un nouvel Android attend au début de son démarrage, ce qui ouvre les applications plus vite. Il occupe alors environ 0,7 Go de mémoire, et WSA démarre avec Windows.
+17119=Les liens web s’ouvrent dans les applis Android qui les prennent en charge, comme YouTube.
+17120=Les liens web restent dans Windows : ils s’ouvrent dans votre navigateur, pas dans les applis Android.
 18067=Il n’y a pas encore de disque de données Android : démarrez d’abord Android une fois.
 18068=Le disque de données Android peut faire {} au maximum.
 18069=Le disque de données Android fait déjà {} et ne peut pas être réduit : choisissez une taille plus grande.

@@ -1,14 +1,12 @@
-# Text files are stored with LF and checked out with the platform's line endings,
-# except where a tool needs LF everywhere.
-* text=auto
+# Text files are LF in the repository AND in the working tree, whatever core.autocrlf says on the
+# machine. MSVC, rc.exe, PowerShell and WSA-Next's .lng reader take LF; Soong, bash and git apply
+# need it. One rule for everything, so no file flips between LF and CRLF.
+* text=auto eol=lf
 
-# Android build files, shell scripts and patches: read by Linux tools (Soong, bash, git apply)
-android/** text eol=lf
-*.sh text eol=lf
-*.patch text eol=lf
-
-# Windows tooling
-*.ps1 text eol=crlf
+# The exceptions: cmd.exe misreads labels in LF batch files, and Visual Studio writes its project
+# files with CRLF (kept, so saving a project in Visual Studio changes nothing).
+*.bat text eol=crlf
+*.cmd text eol=crlf
 *.vcxproj text eol=crlf
 *.filters text eol=crlf
 *.slnx text eol=crlf
@@ -16,5 +14,6 @@ android/** text eol=lf
 # Binary
 *.ico binary
 *.png binary
+*.webp binary
 *.zst binary
 *.arm64 binary

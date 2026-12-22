@@ -790,6 +790,7 @@
 11111=Odeslat text nebo odkaz ze schránky do aplikace pro Android…
 11112=Google Play
 11113=NoGApps (bez aplikací Google)
+11114=Otevírat webové odkazy v aplikacích Androidu
 15088=Zvětšení datového disku Androidu
 15089=Datový disk Androidu se zvětší z {0} na {1}. Android nové místo využije při spuštění.\n\nSoubor disku ve Windows je tak velký, kolik v něm Android uchovává (nyní {2}), a roste jen tehdy, když Android uloží víc. Disk už pak nepůjde zmenšit. WSA se na chvíli zastaví a znovu se spustí, pokud běžel.
 15090=Zvětšit
@@ -806,6 +807,8 @@
 17116=Windows ztratil záznam o tom, co smí WSA používat, a odmítá ho spustit (0x800701C4). WSA se znovu zaregistruje, data Androidu zůstanou.
 17117=WSA je znovu zaregistrován a Windows ho může spustit.
 17118=WSA zastaví Android asi 10 minut po zavření poslední aplikace a nový Android pak čeká na začátku svého startu, takže se aplikace otevírají rychleji. Zabírá přitom asi 0,7 GB paměti a WSA se spouští s Windows.
+17119=Webové odkazy se otevírají v aplikacích Androidu, které je podporují, například v YouTube.
+17120=Webové odkazy zůstávají ve Windows: otevírají se v prohlížeči, ne v aplikacích Androidu.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.

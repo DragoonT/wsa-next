@@ -8,6 +8,7 @@
 #include "gui/ApkDialog.h"
 #include "gui/ShareMenu.h"
 #include "gui/MainWindow.h"
+#include "install/Package.h"
 #include "support/Common.h"
 #include "support/Config.h"
 #include "support/Text.h"
@@ -79,6 +80,9 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
     // The Plan9 file server for Windows folders in Android, started by the host with the user's rights
     // without an administrator's (host/Folders.h): no console, no window; its pipes are its input and output.
     if (argv && argc == 2 && _wcsicmp(argv.get()[1], L"folders-server") == 0) return WN::Host::RunFolderServer();
+    // One step of turning Android's web links off, started with WSA's package identity
+    // (install/Package.h): no console; the exit code is the result.
+    if (argv && argc == 2 && _wcsicmp(argv.get()[1], L"web-links-sites") == 0) return WN::Install::RunWebLinkSites();
     // WSA-Next Setup's custom actions (LocalSystem, session 0): no console either.
     if (argv && argc > 2 && _wcsicmp(argv.get()[1], L"msi") == 0) return WN::SetupActions::Run(argc, argv.get());
     // A double click on an .apk, .apks, .apkm or .xapk file (WSA-Next Setup's file types): a dialog in the

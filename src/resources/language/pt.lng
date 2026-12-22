@@ -790,6 +790,7 @@
 11111=Enviar o texto ou link da área de transferência para um app Android…
 11112=Google Play
 11113=NoGApps (sem apps do Google)
+11114=Abrir links da Web em apps Android
 15088=Aumentar o disco de dados do Android
 15089=O disco de dados do Android vai crescer de {0} para {1}. O Android usa o espaço novo ao iniciar.\n\nO arquivo do disco no Windows ocupa o que o Android guarda nele ({2} agora) e só cresce quando o Android guarda mais. O disco não pode ser reduzido depois. O WSA para por um momento e volta a iniciar, se estava em execução.
 15090=Aumentar
@@ -806,6 +807,8 @@
 17116=O Windows perdeu o registro do que o WSA pode usar e se recusa a iniciá-lo (0x800701C4). O WSA é registrado novamente, e seus dados do Android ficam.
 17117=O WSA está registrado novamente, e o Windows pode iniciá-lo.
 17118=O WSA para o Android cerca de 10 minutos depois que o último app é fechado, e então um novo Android espera no começo da inicialização, por isso os apps abrem mais rápido. Enquanto isso ele usa cerca de 0,7 GB de memória, e o WSA inicia com o Windows.
+17119=Os links da Web abrem nos apps Android compatíveis, como o YouTube.
+17120=Os links da Web ficam no Windows: abrem no seu navegador, não em apps Android.
 18067=Ainda não há disco de dados do Android: inicie o Android uma vez primeiro.
 18068=O disco de dados do Android pode ter no máximo {}.
 18069=O disco de dados do Android já tem {} e não pode ser reduzido: escolha um tamanho maior.

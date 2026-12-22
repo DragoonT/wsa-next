@@ -166,15 +166,6 @@ VerifyResult VerifyHere(std::wstring_view message, std::stop_token cancel) {
     }
 }
 
-bool SameUser(HANDLE a, HANDLE b) {
-    alignas(TOKEN_USER) BYTE bufferA[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
-    alignas(TOKEN_USER) BYTE bufferB[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
-    DWORD size = 0;
-    if (!GetTokenInformation(a, TokenUser, bufferA, sizeof bufferA, &size) || !GetTokenInformation(b, TokenUser, bufferB, sizeof bufferB, &size))
-        return false;
-    return EqualSid(reinterpret_cast<TOKEN_USER*>(bufferA)->User.Sid, reinterpret_cast<TOKEN_USER*>(bufferB)->User.Sid) != FALSE;
-}
-
 // The user's own token without elevation: the shell's, when it runs as this user and is not elevated
 // itself (with UAC off it is, and a helper would gain nothing).
 winrt::handle UserToken() {
@@ -184,7 +175,7 @@ winrt::handle UserToken() {
     const winrt::handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
     if (!process) return {};
     winrt::handle token;
-    if (!OpenProcessToken(process.get(), TOKEN_DUPLICATE | TOKEN_QUERY, token.put()) || !SameUser(token.get(), GetCurrentProcessToken())) return {};
+    if (!OpenProcessToken(process.get(), TOKEN_DUPLICATE | TOKEN_QUERY, token.put()) || !SameUser(token.get())) return {};
     TOKEN_ELEVATION elevation{};
     DWORD size = 0;
     if (!GetTokenInformation(token.get(), TokenElevation, &elevation, sizeof elevation, &size) || elevation.TokenIsElevated) return {};
