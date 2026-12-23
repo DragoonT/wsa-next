@@ -265,7 +265,7 @@ release or a newer WSA-Next is out, the icon gets a small orange dot; the window
 ## What works
 
 Tested on a clean install (fresh userdata) with the WSA-Next Linux 6.18.68.2 LTS kernel,
-the stock vendor partition, SELinux **enforcing** and no manual tweaks:
+Microsoft's Android 13 vendor partition, SELinux **enforcing** and no manual tweaks:
 
 | Area | State |
 |---|---|
@@ -1383,21 +1383,25 @@ flowchart LR
     classDef hw fill:#2e1065,stroke:#a78bfa,stroke-width:1.5px,color:#ede9fe
 
     subgraph WIN["Windows 11"]
-        HW(["PC hardware<br/>Bluetooth adapter · Windows Hello · mobile broadband modem"]):::hw
+        HW(["PC hardware<br/>Bluetooth adapter · Windows Hello · mobile broadband modem<br/>contactless reader · USB devices"]):::hw
         EXE(["WSA-Next.exe<br/>installer · background host"]):::win
         CLIENT(["WsaClient · WsaService<br/>Microsoft, unchanged"]):::ms
+        DEV(["wsldevicehost · gfxstream · WSACodecs<br/>Microsoft, patched by WSA-Next"]):::ms
     end
     subgraph VM["Hyper-V VM · Linux 6.18.68.2 LTS (WSA-Next)"]
         SYS(["system · system_ext · product<br/>Android 15 · WSA-Next<br/>Google Play or NoGApps"]):::droid
-        HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · RIL · wsa-mms · wsa-elevated<br/>wsa-smbd · wsa-folders · wsa-touch · wsa-wifi · wsa-proxy"]):::droid
-        VEN(["vendor · Android 13 HALs<br/>Microsoft WSA 2407"]):::ms
+        HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · NFC · RIL · wsa-mms · wsa-elevated<br/>wsa-smbd · wsa-folders · wsa-touch · wsa-wifi · wsa-proxy · wsa-usb"]):::droid
+        VEN(["vendor · Android 13 HALs<br/>Microsoft WSA 2407, video decoder patched"]):::ms
+        KRN(["virtio drivers<br/>one shared memory pool"]):::droid
         KSU(["kernelsu.ko · optional<br/>KernelSU-Next, loaded only in its mode"]):::hw
     end
-    HW -->|"WinRT · mbnapi · Windows Hello"| EXE
+    HW -->|"WinRT · mbnapi · Windows Hello · PC/SC · WinUSB"| EXE
     EXE -->|"vsock bridges"| HALS
     CLIENT -->|"app windows · notifications · clipboard"| VEN
+    DEV -->|"graphics · network · shared folders"| KRN
     HALS --- SYS
     VEN --- SYS
+    KRN --- VEN
     HALS -.->|"wsa-kernelsu, before zygote"| KSU
 ```
 
@@ -1430,7 +1434,7 @@ flowchart LR
     HOST -->|"WSNF · NCI 2.0"| NFC(["NFC HAL<br/>reader = the PC's contactless reader"]):::droid
     HOST -->|"WSUB · USB/IP"| USB(["wsa-usb · kernel VHCI<br/>one USB device from Windows"]):::droid
     HOST -->|"WSID · at every start"| SER(["wsa-elevated<br/>this installation's own serial number"]):::droid
-    HOST -->|"WSLK · PIN, password or pattern"| LCK(["wsa-elevated<br/>Android's start with a screen lock"]):::droid
+    HOST -->|"WSLK · boot steps · PIN, password or pattern"| LCK(["wsa-elevated<br/>Android's start and its screen lock"]):::droid
     HOST -->|"WSMR · drop cache, compact"| MEM(["wsa-elevated<br/>unused memory back to Windows"]):::droid
     HOST -->|"vsock 5555 · adb from 127.0.0.1:58526"| ADB(["adbd<br/>while developer mode is on"]):::droid
 ```
@@ -1440,11 +1444,12 @@ The disks, as WSA's VM sees them:
 ```
 Windows 11
   WsaClient / WsaService (Microsoft, unchanged)
+  wsldevicehost / gfxstream / WSACodecs (Microsoft, patched by WSA-Next)
   Hyper-V VM
     kernel 6.18.68.2+ (WSA-Next, from linux-msft-wsl-6.18.y + ACK ports)
     initrd: wsainit (Microsoft, WSL-derived init)
     SCSI 0:0:0:0  system.vhdx      <- WSA-Next (root filesystem, system-as-root)
-    SCSI 0:0:0:1  vendor.vhdx      <- Microsoft WSA 2407 (Android 13 vendor, VNDK 33)
+    SCSI 0:0:0:1  vendor.vhdx      <- Microsoft WSA 2407 (Android 13 vendor, VNDK 33; video decoder patched)
     SCSI 0:0:0:2  system_ext.vhdx  <- WSA-Next
     SCSI 0:0:0:3  product.vhdx     <- WSA-Next
     SCSI 0:0:0:4  userdata         (created by WsaService)
