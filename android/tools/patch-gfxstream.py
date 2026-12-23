@@ -112,59 +112,26 @@
 import hashlib
 import struct
 import sys
+from pathlib import Path
 
-START, EPILOGUE = 0x170D44, 0x170E74
-# mov rax,[rip+0x2caa55] / cmp dword [rax],0 / je 0x170e74 / mov rsi,rcx
-BLOCK_HEAD = bytes.fromhex("488b0555aa2c00833800" "0f8420010000" "4889ce")
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves it out
+import asmpatch  # noqa: E402
 
-
-def x64_block() -> bytes:
-    code = bytearray()
-
-    def emit(hexbytes: str):
-        code.extend(bytes.fromhex(hexbytes))
-
-    def jump_to_epilogue(opcode: str):
-        emit(opcode)
-        code.extend(struct.pack("<i", (EPILOGUE - START) - (len(code) + 4)))
-
-    emit("4889ce")                # mov rsi,rcx
-    emit("807e2800")              # cmp byte [rsi+0x28],0     plugin not created by this object
-    jump_to_epilogue("0f85")      # jne epilogue
-    emit("488b4e20")              # mov rcx,[rsi+0x20]        the WSACodecPlugin
-    emit("4885c9")                # test rcx,rcx
-    jump_to_epilogue("0f84")      # je epilogue
-    emit("48c7462000000000")      # mov qword [rsi+0x20],0
-    emit("488b01")                # mov rax,[rcx]
-    emit("ba01000000")            # mov edx,1
-    emit("ff5058")                # call [rax+0x58]           delete plugin
-    jump_to_epilogue("e9")        # jmp epilogue
-    if len(code) > EPILOGUE - START:
-        raise ValueError("patch does not fit the log block")
-    return bytes(code) + b"\xcc" * (EPILOGUE - START - len(code))
+# The new code is in asm/gfxstream-x64.S and asm/gfxstream-arm64.S. Here: the original bytes at
+# each address it goes to (the beginning of the log block for 1).
+CODE_X64 = {
+    0x22CD5: "498b0e8b4910894810",                                                  # 4
+    0x170D44: "488b0555aa2c008338000f84200100004889ce",                             # 1
+    0x2DEFAF: "837808010f85d80000004889c7c680a30100000080b8a4010000000f84ac000000",  # 5
+}
+CODE_ARM64 = {0x2BE090: "080840b91f05007181080054f40300aa089046391f8c0639080a0034e00314aa"}  # 5
 
 
-# 4: mov rcx,[r14] / mov ecx,[rcx+0x10] / mov [rax+0x10],ecx  ->  mov dword [rax+0x10],1 / nop / nop
-ASTC_CPU = (0x22CD5, bytes.fromhex("498b0e" "8b4910" "894810"), bytes.fromhex("c7401001000000" "9090"))
-
-
-# 5, x64: cmp dword [rax+8],1 / jne error / mov rdi,rax / mov byte [rax+0x1a3],0 /
-#         cmp byte [rax+0x1a4],0 / je epilogue
-#     ->  xchg rax,rdi / test rdi,rdi / je 0x2df02a (jmp epilogue) / cmp dword [rdi+8],1 / jne error /
-#         mov byte [rdi+0x1a3],0 / cmp byte [rdi+0x1a4],0 / je 0x2df02a
-GONE_PROGRAM_X64 = (
-    0x2DEFAF,
-    bytes.fromhex("83780801" "0f85d8000000" "4889c7" "c680a301000000" "80b8a401000000" "0f84ac000000"),
-    bytes.fromhex("4897" "4885ff" "7474" "837f0801" "0f85d1000000" "c687a301000000" "80bfa401000000" "745a"),
-)
-# 5, ARM64: ldr w8,[x0,#8] / cmp w8,#1 / b.ne error / mov x20,x0 / ldrb w8,[x0,#0x1a4] /
-#           strb wzr,[x0,#0x1a3] / cbz w8,epilogue / mov x0,x20
-#       ->  cbz x0,epilogue / the same without the last one
-GONE_PROGRAM_ARM64 = (
-    0x2BE090,
-    struct.pack("<8I", 0xB9400808, 0x7100051F, 0x54000881, 0xAA0003F4, 0x39469008, 0x39068C1F, 0x34000A08, 0xAA1403E0),
-    struct.pack("<8I", 0xB4000AC0, 0xB9400808, 0x7100051F, 0x54000861, 0xAA0003F4, 0x39469008, 0x39068C1F, 0x340009E8),
-)
+def code(source, target, originals):
+    new = dict(asmpatch.assemble(source, target))
+    if new.keys() != originals.keys():
+        raise ValueError(f"{source} does not patch the addresses listed here")
+    return [(rva, bytes.fromhex(originals[rva]), new[rva]) for rva in new]
 
 
 def no_async_qsri(rva: int):
@@ -182,20 +149,20 @@ def etc2_rgba8_groups(modules):
     return patches
 
 
-# SHA-256 of Microsoft's file -> (architecture, SHA-256 after the patch, [(RVA, original bytes, new bytes)])
+# SHA-256 of Microsoft's file -> (architecture, SHA-256 after the patch, function for [(RVA, original bytes, new bytes)])
 KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
         "1f3c8ac3bacdd8ef40069cf249c4a2eb1b43cae2634764066c3460705610c595",
-        [(START, BLOCK_HEAD, x64_block()), ASTC_CPU, GONE_PROGRAM_X64, no_async_qsri(0x451916)]
+        lambda: code("gfxstream-x64.S", "x86_64", CODE_X64) + [no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
         "ead568bbff5b8c1ea6dc234502c864d94c4375811412b6677b048c0ce2b60c34",
-        [GONE_PROGRAM_ARM64, no_async_qsri(0x4434A8)]
+        lambda: code("gfxstream-arm64.S", "aarch64", CODE_ARM64) + [no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
 }
@@ -236,7 +203,7 @@ def main() -> int:
         print(f"gfxstream: {path} ({digest}) is not a known WSA 2407 file; look at it before it ships", file=sys.stderr)
         return 1
     arch, expected, patches = KNOWN[digest]
-    result = patched(data, patches)
+    result = patched(data, patches())
     after = hashlib.sha256(result).hexdigest()
     if after != expected:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)

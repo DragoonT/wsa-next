@@ -42,108 +42,21 @@
 import hashlib
 import struct
 import sys
-import uuid
+from pathlib import Path
 
-# IMFAttributes vtable offsets
-GET_BLOB = 0x78
-DELETE_ITEM = 0x98
-SET_BLOB = 0xD0
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves it out
+import asmpatch  # noqa: E402
 
-MINIMUM_DISPLAY_APERTURE = uuid.UUID("d7388766-18fe-48c6-a177-ee894867c8c4").bytes_le
-GEOMETRIC_APERTURE = uuid.UUID("66758743-7e5f-400d-980a-aa8596c85696").bytes_le
-
-START, RESUME = 0x18109, 0x18285
+# The new code is asm/wsacodecs-x64.S. The original there begins with
 # test eax,eax / je 0x18285 / mov rax,[rdi] / mov rax,[rax+0x50] / lea rdx,[MF_MT_SUBTYPE]
 BLOCK_HEAD = bytes.fromhex("85c00f8474010000488b07488b4050488d15c9fa0a00")
 
-
-def x64_block() -> bytes:
-    code = bytearray()
-    fixups = []  # (offset, label, size)
-    labels = {}
-
-    def emit(hexbytes: str):
-        code.extend(bytes.fromhex(hexbytes))
-
-    def lea_rdx(label: str):
-        emit("488d15")
-        fixups.append((len(code), label, 4))
-        code.extend(b"\0\0\0\0")
-
-    def short(opcode: str, label: str):
-        emit(opcode)
-        fixups.append((len(code), label, 1))
-        code.append(0)
-
-    def output_type():
-        emit("488b4de8")          # mov rcx,[rbp-0x18]
-        emit("488b01")            # mov rax,[rcx]
-
-    def blob_args():
-        emit("4c8d4510")          # lea r8,[rbp+0x10]
-        emit("41b910000000")      # mov r9d,16
-
-    def call_slot(slot: int):
-        # call [rax+slot]
-        code.extend(b"\xff\x50" + bytes([slot]) if slot < 0x80 else b"\xff\x90" + struct.pack("<I", slot))
-
-    # hr = input->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, [rbp+0x10], 16, NULL)
-    emit("488b4de0")              # mov rcx,[rbp-0x20]
-    emit("488b01")                # mov rax,[rcx]
-    lea_rdx("mda")
-    blob_args()
-    emit("488364242000")          # and qword [rsp+0x20],0
-    call_slot(GET_BLOB)
-    emit("85c0")                  # test eax,eax
-    short("78", "none")           # js none
-    # output->SetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, [rbp+0x10], 16)
-    output_type()
-    lea_rdx("mda")
-    blob_args()
-    call_slot(SET_BLOB)
-    # output->SetBlob(MF_MT_GEOMETRIC_APERTURE, [rbp+0x10], 16)
-    output_type()
-    lea_rdx("geo")
-    blob_args()
-    call_slot(SET_BLOB)
-    short("eb", "done")           # jmp done
-    labels["none"] = len(code)
-    # no display area on the input: output->DeleteItem() of both apertures, the target is the frame
-    output_type()
-    lea_rdx("mda")
-    call_slot(DELETE_ITEM)
-    output_type()
-    lea_rdx("geo")
-    call_slot(DELETE_ITEM)
-    labels["done"] = len(code)
-    emit("e9")                    # jmp 0x18285
-    fixups.append((len(code), "resume", 4))
-    code.extend(b"\0\0\0\0")
-    labels["mda"] = len(code)
-    code.extend(MINIMUM_DISPLAY_APERTURE)
-    labels["geo"] = len(code)
-    code.extend(GEOMETRIC_APERTURE)
-    labels["resume"] = RESUME - START
-
-    for at, label, size in fixups:
-        rel = labels[label] - (at + size)
-        if size == 1:
-            if not -128 <= rel <= 127:
-                raise ValueError(f"short branch to {label} out of range")
-            code[at] = rel & 0xFF
-        else:
-            code[at:at + 4] = struct.pack("<i", rel)
-    if len(code) > RESUME - START:
-        raise ValueError("patch does not fit the log block")
-    return bytes(code) + b"\xcc" * (RESUME - START - len(code))
-
-
-# SHA-256 of Microsoft's file -> (SHA-256 after the patch, [(RVA, original bytes, new bytes)])
+# SHA-256 of Microsoft's file -> (SHA-256 after the patch, source in asm)
 KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "0b24cf286a60e888700464716c70c3065aa3cd293ae5562dd29bc97235eafc0e": (
         "7c6b5afd39541da2e2617baaf019ff2bb244521fd6add4400133d104aa71e028",
-        [(START, BLOCK_HEAD, x64_block())],
+        "wsacodecs-x64.S",
     ),
 }
 
@@ -191,8 +104,8 @@ def main() -> int:
     if digest not in KNOWN:
         print(f"wsacodecs: {path} ({digest}) is not a known WSA 2407 file; look at it before it ships", file=sys.stderr)
         return 1
-    expected, patches = KNOWN[digest]
-    result = patched(data, patches)
+    expected, source = KNOWN[digest]
+    result = patched(data, [(rva, BLOCK_HEAD, new) for rva, new in asmpatch.assemble(source, "x86_64")])
     after = hashlib.sha256(result).hexdigest()
     if after != expected:
         print(f"wsacodecs: unexpected result {after}", file=sys.stderr)

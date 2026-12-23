@@ -113,6 +113,10 @@ done
 # that calls libnativebridge's state queries gets the host's answer instead of SIGSEGV (#147);
 # a previous host sigaction converts to ARM64 without inspecting its x86_64 restorer (#188).
 # A patched file is left as it is; a translator the patches were not made for stops the build.
+# The new code is assembled from tools/asm/translator with AOSP's own clang.
+clang_version=$(sed -n 's/.*ClangDefaultVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' \
+    "$AOSP/build/soong/cc/config/global.go" | head -1)
+export CLANG=$AOSP/prebuilts/clang/host/linux-x86/${clang_version:?ClangDefaultVersion not found}/bin/clang
 NDK_TRANSLATION=$AOSP/vendor/ndk_translation/system/lib64/libndk_translation.so
 if [[ -f $NDK_TRANSLATION ]]; then
     ndk_patch=$(python3 "$REPO/tools/patch-ndk-translation.py" "$NDK_TRANSLATION")  # set -e stops here
@@ -125,9 +129,6 @@ fi
 # The file is replaced only when it changes, so make does not reinstall it every build.
 GUEST_APP_PROCESS=$AOSP/vendor/ndk_translation/system/bin/arm64/app_process64
 if [[ -f $GUEST_APP_PROCESS ]]; then
-    clang_version=$(sed -n 's/.*ClangDefaultVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' \
-        "$AOSP/build/soong/cc/config/global.go" | head -1)
-    CLANG=$AOSP/prebuilts/clang/host/linux-x86/${clang_version:?ClangDefaultVersion not found}/bin/clang
     shim=$(mktemp -d)
     printf 'void native_bridge_post_init(void) {}\n' > "$shim/vdso.c"
     printf 'void __libc_init(void) {}\n' > "$shim/libc.c"

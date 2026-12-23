@@ -28,6 +28,9 @@
 #               and lists them under the optional top-level "noGapps" object in manifest.json.
 #               Older WSA-Next releases read past it unchanged.
 #
+# The code patched into Microsoft's files is assembled from tools/asm with clang: $CLANG, else the
+# one in the AOSP tree $AOSP, else an Android NDK's or the one in the PATH (tools/asmpatch.py).
+#
 # Unchanged components keep their file: a .zst already in <out> that unpacks to exactly the source
 # (same SHA-256) is not compressed again. The check reads the .zst itself, so a file swapped in by
 # hand never goes out with another file's digests (0.5.4: a kept ARM64 kernel.zst against the
@@ -208,7 +211,10 @@ else
     check_omx_libui system_ext /apex/com.android.vndk.v33.apex 0468c51f4b79779a0706fefda8c38e6e27e2b8ddad184c25e4f59b5a39610a9f
     log "vendor: verified both 32-bit OMX graphics ABIs"
     OMX_PATCH=$(dirname "${BASH_SOURCE[0]}")/patch-libstagefrighthw.py
-    vendor_key="$vendor_in $(sha256sum "$OMX_PATCH" | cut -d' ' -f1) x64-omx-1"
+    # The key names the patched decoder, not the script: a change that gives the same decoder must
+    # not give every user another vendor disk to download.
+    omx_result=$(sed -n 's/^PATCHED = "\([0-9a-f]\{64\}\)"$/\1/p' "$OMX_PATCH")
+    vendor_key="$vendor_in ${omx_result:?no PATCHED digest in $OMX_PATCH} x64-omx-2"
 fi
 # Replaces a file and keeps the original's mode, owner and SELinux label.
 vendor_replace() {

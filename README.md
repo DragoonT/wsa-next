@@ -1496,6 +1496,11 @@ android/                      everything that builds the Android images
     patch-gfxstream.py        closed video decoders freed, whole ETC2 textures, no old frames and
                               ASTC unpacked on the CPU in Vulkan games (#205), no crash when two
                               contexts share a program (#24)
+    asm/                      the machine code these scripts put into the files, as assembly
+                              sources: x86_64 and ARM64 for gfxstream, x86_64 for the translator
+                              and WSACodecs.dll, i386 for the OMX decoder
+    asmpatch.py               assembles them with clang; each script then checks the SHA-256 of the
+                              file it wrote
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
     collect-play-apps.ps1     take this month's Google apps from a Play-updated installation
     integrate-play-apps.sh    check them and generate vendor/google_apps/play for the image

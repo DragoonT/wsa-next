@@ -11,6 +11,10 @@
 *.filters text eol=crlf
 *.slnx text eol=crlf
 
+# GitHub cannot tell the assembly dialects apart by the extension
+*.S linguist-language=Assembly
+android/tools/asm/*.inc linguist-language=Assembly
+
 # Binary
 *.ico binary
 *.png binary
