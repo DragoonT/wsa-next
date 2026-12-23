@@ -6,14 +6,18 @@
 #include "host/Guest.h"
 #include "install/Package.h"
 #include "resources/resource.h"
+#include "support/AndroidStart.h"
 #include "support/Common.h"
 #include "support/Config.h"
+#include "support/HostEvents.h"
 #include "support/Settings.h"
 #include "support/Text.h"
 #include <atomic>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace WN::Host {
@@ -21,7 +25,7 @@ namespace {
 
 // android/device/wsa/wsa_x86_64/elevate/protocol.h
 constexpr char kUnlocked = 'U', kLocked = 'L', kPin = 'P', kPassword = 'W', kPattern = 'T', kVerify = 'V';
-constexpr char kVerified = 'O', kWrong = 'X', kThrottled = 'R', kBooted = 'B';
+constexpr char kVerified = 'O', kWrong = 'X', kThrottled = 'R', kBooted = 'B', kBootComplete = 'C';
 constexpr std::size_t kMaxCredential = 256;
 
 constexpr UINT WM_ANDROID = WM_APP + 1;  // wParam: a byte from Android; lParam 1: the connection ended
@@ -70,11 +74,14 @@ private:
 constexpr WORD kButton = 0x0080, kEdit = 0x0081, kStatic = 0x0082;
 
 // WsaClient ends a session whose Android sends no heartbeat for two minutes (LifetimeRedirector),
-// and the heartbeat comes from Microsoft's SystemApp, which starts only once the user is unlocked.
+// and the heartbeat comes from Microsoft's SystemApp, which starts at the very end of the boot and
+// only once the user is unlocked. A slow PC needs longer than that: Android was shut down seconds
+// before it was ready, at every start (#181, #203, #225), and a locked Android waits for its user (#172).
 // WsaClient's switch for a kernel debugger, HKCU\Software\Microsoft\WSA KGDBEnabled, makes it
 // wait instead. It reads it when the time is up, and at a VM's start only to add a debug port
-// that nothing waits on (that takes KGDBWaitEnabled too). So it is set from Android's locked start
-// until SystemApp is initialized (kBooted) or the session ends, and only when nobody had set it.
+// that nothing waits on (that takes KGDBWaitEnabled too); a time it let pass starts again. So it is
+// set from the VM's appearance until SystemApp is initialized or the VM ends, and only when nobody
+// had set it.
 // A marker in WSA-Next's key lets the next host take it away after a crash.
 constexpr wchar_t kWsaClientKey[] = L"Software\\Microsoft\\WSA";
 constexpr wchar_t kKgdbEnabled[] = L"KGDBEnabled";
@@ -114,6 +121,46 @@ private:
     }
     std::atomic<bool> m_held{false};
 };
+
+// An Android that never gets to the end of its boot is WsaClient's again after kLongestStartSeconds,
+// or its window would say "Starting" forever. A locked one has no limit: it waits for its user.
+class StartLimit {
+public:
+    explicit StartLimit(HeartbeatHold& hold) : m_timer(CreateThreadpoolTimer(&StartLimit::Passed, &hold, nullptr)) {
+        ULARGE_INTEGER due{};
+        due.QuadPart = static_cast<ULONGLONG>(-(static_cast<LONGLONG>(kLongestStartSeconds) * 10'000'000));  // relative, in 100 ns
+        FILETIME time{due.LowPart, due.HighPart};
+        if (m_timer) SetThreadpoolTimer(m_timer, &time, 0, 0);
+    }
+    StartLimit(const StartLimit&) = delete;
+    StartLimit& operator=(const StartLimit&) = delete;
+    ~StartLimit() {
+        if (!m_timer) return;
+        SetThreadpoolTimer(m_timer, nullptr, 0, 0);
+        WaitForThreadpoolTimerCallbacks(m_timer, TRUE);
+        CloseThreadpoolTimer(m_timer);
+    }
+
+private:
+    static void CALLBACK Passed(PTP_CALLBACK_INSTANCE, void* hold, PTP_TIMER) {
+        Bt::Log("android start: not finished after {} minutes, WsaClient checks its heartbeat again", kLongestStartSeconds / 60);
+        static_cast<HeartbeatHold*>(hold)->Release();
+    }
+    PTP_TIMER m_timer = nullptr;
+};
+
+// Android's start for the window (support/AndroidStart.h), when this host saw it from the beginning.
+void TellStart(StartStep step) {
+    Settings::WriteDword(kStartStep, static_cast<DWORD>(step));
+    NotifyHostChanged();
+}
+
+void StartReady() {
+    const DWORD seconds = (static_cast<DWORD>(GetTickCount64()) - Settings::ReadDword(kStartBegan, 0)) / 1000;
+    Bt::Log("android start: ready after {} s", seconds);
+    if (seconds <= kLongestStartSeconds) Settings::WriteDword(kStartSeconds, seconds);
+    TellStart(StartStep::Ready);
+}
 
 struct Prompt {
     SOCKET socket = INVALID_SOCKET;
@@ -286,24 +333,54 @@ void Ask(SOCKET socket, char kind, HeartbeatHold& hold) {
 
 void RunAndroidLock(std::stop_token stop) {
     HeartbeatHold::Recover();
+    TellStart(StartStep::None);  // what a host that was ended left
+    // This thread's: the sessions and the VM's changes run on it.
+    bool starting = false;
+    std::optional<HeartbeatHold> hold;
+    std::optional<StartLimit> limit;
     Guest::Serve(
         kLockPort, "Android lock",
-        [](std::uintptr_t handle, std::stop_token) {
+        [&](std::uintptr_t handle, std::stop_token) {
             const SOCKET socket = static_cast<SOCKET>(handle);
+            if (starting) TellStart(StartStep::Services);
+            if (!hold) {  // a host started while Android boots, or a VM that WSA had started ahead
+                hold.emplace();
+                limit.emplace(*hold);
+            }
             char state = 0, kind = 0;
             if (!ReceiveByte(socket, state)) return;
+            if (state == kBootComplete) {
+                if (starting) TellStart(StartStep::Apps);
+                if (!ReceiveByte(socket, state)) return;
+            }
+            limit.reset();
+            const bool seen = std::exchange(starting, false);  // from here on it is up, also for a new connection
             if (state == kLocked && ReceiveByte(socket, kind)) {
                 Bt::Log("android lock: Android started locked, its credential is asked for on Windows");
-                HeartbeatHold hold;  // until SystemApp is initialized or the session ends
-                Ask(socket, kind, hold);
+                if (seen) TellStart(StartStep::Locked);
+                Ask(socket, kind, *hold);
+                hold.reset();
                 return;
             }
+            hold.reset();
+            if (seen) StartReady();
             // Unlocked: kept open until WSA or this host ends, as a closed one would be connected again.
             char rest;
             while (ReceiveByte(socket, rest)) {
             }
         },
-        stop);
+        stop,
+        [&](bool up) {
+            starting = up;
+            limit.reset();
+            hold.reset();
+            if (up) {
+                Settings::WriteDword(kStartBegan, static_cast<DWORD>(GetTickCount64()));
+                hold.emplace();
+                limit.emplace(*hold);
+            }
+            TellStart(up ? StartStep::System : StartStep::None);
+        });
 }
 
 }  // namespace WN::Host

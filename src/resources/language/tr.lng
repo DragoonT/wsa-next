@@ -492,6 +492,7 @@
 19231=Windows'ta WSA {0} için yetenek kaydı (CapAuthz) yok, bu yüzden başlatmayı reddediyor (0x800701C4).
 19232=Windows olay günlüğü: {0}
 19233="{0}" ağ bağdaştırıcısı tüm IPv4 alanını kaplıyor ({1}/0). Windows bu durumda WSA ağı için adres bulamıyor ve WSA başlarken kapanıyor. Android başlayana kadar bağdaştırıcıyı devre dışı bırakın, sonra yeniden etkinleştirin; Windows yeniden başlatıldıktan sonra bu tekrar gerekebilir.
+19234=Android başlamadı: WsaClient sona erdi ({0}).
 11047=Yedekle…
 11048=Geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
@@ -713,6 +714,13 @@
 19607=Bu değil. Tekrar deneyin.
 19608=Çok fazla hatalı deneme. Android bir sonrakinden önce biraz beklemenizi istiyor.
 19609=Android bunu denetleyemedi. Tekrar deneyin ya da Android'i kapatıp yeniden başlatın.
+19610=Android başlatılıyor, adım 1/3: sistem
+19611=Android başlatılıyor, adım 2/3: hizmetler
+19612=Android başlatılıyor, adım 3/3: uygulamalar
+19613={0}, {1} sn
+19614={0}, {1} sn, geçen sefer {2} sn
+19615=Android hazır, başlatma {0} sn sürdü.
+19616=Android {0} dakika içinde başlatmayı tamamlamadı. WSA’yı durdurup yeniden deneyin.
 
 # Screenshot and mute keys (D#216)
 11096=Ekran görüntüsü tuşu…

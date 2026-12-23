@@ -1,0 +1,53 @@
+diff --git a/system/gd/hci/hci_layer.cc b/system/gd/hci/hci_layer.cc
+index 1311815..cf2bd2d 100644
+--- a/system/gd/hci/hci_layer.cc
++++ b/system/gd/hci/hci_layer.cc
+@@ -294,6 +294,17 @@ struct HciLayer::impl {
+   }
+ 
+   void on_hci_timeout(OpCode op_code) {
++    // The PC slept: this alarm and the answer, which is already on its way, are both due the moment
++    // it wakes up, and the alarm may be handled first. Only a second period without an answer counts.
++    if (!timeout_extended_ && hci_timeout_alarm_ != nullptr) {
++      timeout_extended_ = true;
++      log::warn("No answer to {} within {}ms, waiting once more", OpCodeText(op_code),
++                getHciTimeoutMs().count());
++      hci_timeout_alarm_->Schedule(
++              BindOnce(&impl::on_hci_timeout, common::Unretained(this), op_code),
++              getHciTimeoutMs());
++      return;
++    }
+     common::StopWatch::DumpStopWatchLog();
+     log::error("Timed out waiting for {} for {}ms", OpCodeText(op_code), getHciTimeoutMs().count());
+ 
+@@ -358,6 +369,7 @@ struct HciLayer::impl {
+                                        ErrorCode::STATUS_UNKNOWN);
+     waiting_command_ = op_code;
+     command_credits_ = 0;  // Only allow one outstanding command
++    timeout_extended_ = false;
+     if (hci_timeout_alarm_ != nullptr) {
+       hci_timeout_alarm_->Schedule(
+               BindOnce(&impl::on_hci_timeout, common::Unretained(this), op_code),
+@@ -556,6 +568,7 @@ struct HciLayer::impl {
+   OpCode waiting_command_{OpCode::NONE};
+   uint8_t command_credits_{1};  // Send reset first
+   Alarm* hci_timeout_alarm_{nullptr};
++  bool timeout_extended_{false};  // the command waited for has had its second period
+   Alarm* hci_abort_alarm_{nullptr};
+ 
+   // Acl packets
+diff --git a/system/gd/hci/hci_layer.h b/system/gd/hci/hci_layer.h
+index d30884a..074d3c7 100644
+--- a/system/gd/hci/hci_layer.h
++++ b/system/gd/hci/hci_layer.h
+@@ -134,7 +134,9 @@ public:
+ 
+   std::string ToString() const override { return "Hci Layer"; }
+ 
+-  static constexpr std::chrono::milliseconds kHciTimeoutMs = std::chrono::milliseconds(2000);
++  // The controller is a program on Windows, as slow at times as the PC is busy; giving up aborts the
++  // whole Bluetooth process.
++  static constexpr std::chrono::milliseconds kHciTimeoutMs = std::chrono::milliseconds(10000);
+   static constexpr std::chrono::milliseconds kHciTimeoutRestartMs = std::chrono::milliseconds(5000);
+ 
+   static const ModuleFactory Factory;

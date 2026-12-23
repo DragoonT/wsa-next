@@ -1,0 +1,468 @@
+From af67d75b6d7c113288a7129c5ba821f5dc982e18 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
+ <61203372+wesmar@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 10:31:34 +0100
+Subject: [PATCH 7/8] virtio: keep rings and buffers in memory that is never
+ reported to Hyper-V
+
+WSA's device host reads and writes guest memory through windows it maps
+into its own process (HdvCreateGuestMemoryAperture): one of 64 MB, made
+for the first ring it sees, and small ones for everything else. The
+small ones used to be kept after use.
+
+With free page reporting that goes wrong. A reported block gets new
+pages when Android uses it again, but a window from before keeps showing
+the old ones. The host then reads a descriptor table that is not there,
+the queue ends in an error and the device never answers again: Android's
+picture or network stands still. Or file data of a virtiofs share is
+read from, or written to, pages nobody looks at.
+
+The host no longer keeps small windows (patch-wsldevicehost.py), which
+makes it right but slow, as every buffer needs a window of its own. So
+give it buffers that need none: one piece of memory, allocated at boot,
+for the rings and, behind them, for copies of all buffers. The host's
+big window covers it for as long as the devices run. What else the big
+window can reach is not reported either.
+
+The devices don't offer VIRTIO_F_ACCESS_PLATFORM, so this goes in as
+virtio_map_ops of the PCI transport instead of a swiotlb pool of the
+device. A buffer that finds no room is passed on where it is.
+
+On a laptop with WSA: shares 400 to 600 MB/s instead of 85 to 90, a
+round trip through the control queue of virtio-gpu 100 us instead of
+160, the network as fast as before.
+---
+ drivers/hv/hv_balloon.c            |  16 +-
+ drivers/virtio/Kconfig             |  12 ++
+ drivers/virtio/Makefile            |   1 +
+ drivers/virtio/virtio_hv_pool.c    | 272 +++++++++++++++++++++++++++++
+ drivers/virtio/virtio_pci_common.c |   2 +
+ drivers/virtio/virtio_ring.c       |   4 +
+ include/linux/virtio_hv_pool.h     |  18 ++
+ 7 files changed, 322 insertions(+), 3 deletions(-)
+ create mode 100644 drivers/virtio/virtio_hv_pool.c
+ create mode 100644 include/linux/virtio_hv_pool.h
+
+diff --git a/drivers/hv/hv_balloon.c b/drivers/hv/hv_balloon.c
+index 2b4080e51..590b366b3 100644
+--- a/drivers/hv/hv_balloon.c
++++ b/drivers/hv/hv_balloon.c
+@@ -26,6 +26,7 @@
+ #include <linux/percpu_counter.h>
+ #include <linux/page_reporting.h>
+ #include <linux/sizes.h>
++#include <linux/virtio_hv_pool.h>
+ 
+ #include <linux/hyperv.h>
+ #include <hyperv/hvhdk.h>
+@@ -1577,7 +1578,7 @@ static int hv_free_page_report(struct page_reporting_dev_info *pr_dev_info,
+ {
+ 	unsigned long flags;
+ 	struct hv_memory_hint *hint;
+-	int i, order;
++	int i, order, reps = 0;
+ 	u64 status;
+ 	struct scatterlist *sg;
+ 
+@@ -1595,7 +1596,11 @@ static int hv_free_page_report(struct page_reporting_dev_info *pr_dev_info,
+ 	for_each_sg(sgl, sg, nents, i) {
+ 		union hv_gpa_page_range *range;
+ 
+-		range = &hint->ranges[i];
++		/* The device host keeps a window to this memory: leave it as it is. */
++		if (!virtio_hv_pool_may_report(sg_phys(sg), sg->length))
++			continue;
++
++		range = &hint->ranges[reps++];
+ 		range->address_space = 0;
+ 		order = get_order(sg->length);
+ 		/*
+@@ -1624,7 +1629,12 @@ static int hv_free_page_report(struct page_reporting_dev_info *pr_dev_info,
+ 		}
+ 	}
+ 
+-	status = hv_do_rep_hypercall(HV_EXT_CALL_MEMORY_HEAT_HINT, nents, 0,
++	if (!reps) {
++		local_irq_restore(flags);
++		return 0;
++	}
++
++	status = hv_do_rep_hypercall(HV_EXT_CALL_MEMORY_HEAT_HINT, reps, 0,
+ 				     hint, NULL);
+ 	local_irq_restore(flags);
+ 	if (!hv_result_success(status)) {
+diff --git a/drivers/virtio/Kconfig b/drivers/virtio/Kconfig
+index 6db5235a7..959cde3f9 100644
+--- a/drivers/virtio/Kconfig
++++ b/drivers/virtio/Kconfig
+@@ -60,6 +60,18 @@ config VIRTIO_PCI
+ 
+ 	  If unsure, say M.
+ 
++config VIRTIO_HV_POOL
++	bool "Fixed memory for virtio devices of a Hyper-V host"
++	depends on VIRTIO_PCI=y && HYPERV && CONTIG_ALLOC && 64BIT
++	select GENERIC_ALLOCATOR
++	help
++	  Keep the rings and the buffers of all virtio PCI devices in one piece
++	  of memory that is never reported to Hyper-V as free. For hosts that
++	  keep their mappings of guest memory, as Windows Subsystem for Android
++	  does, where a reported and reused page is no longer the one they see.
++
++	  If unsure, say N.
++
+ config VIRTIO_PCI_ADMIN_LEGACY
+ 	bool
+ 	depends on VIRTIO_PCI && (X86 || COMPILE_TEST)
+diff --git a/drivers/virtio/Makefile b/drivers/virtio/Makefile
+index eefcfe90d..5d0db926a 100644
+--- a/drivers/virtio/Makefile
++++ b/drivers/virtio/Makefile
+@@ -5,6 +5,7 @@ obj-$(CONFIG_VIRTIO_PCI_LIB) += virtio_pci_modern_dev.o
+ obj-$(CONFIG_VIRTIO_PCI_LIB_LEGACY) += virtio_pci_legacy_dev.o
+ obj-$(CONFIG_VIRTIO_MMIO) += virtio_mmio.o
+ obj-$(CONFIG_VIRTIO_PCI) += virtio_pci.o
++obj-$(CONFIG_VIRTIO_HV_POOL) += virtio_hv_pool.o
+ virtio_pci-y := virtio_pci_modern.o virtio_pci_common.o
+ virtio_pci-$(CONFIG_VIRTIO_PCI_LEGACY) += virtio_pci_legacy.o
+ virtio_pci-$(CONFIG_VIRTIO_PCI_ADMIN_LEGACY) += virtio_pci_admin_legacy_io.o
+diff --git a/drivers/virtio/virtio_hv_pool.c b/drivers/virtio/virtio_hv_pool.c
+new file mode 100644
+index 000000000..00a362254
+--- /dev/null
++++ b/drivers/virtio/virtio_hv_pool.c
+@@ -0,0 +1,272 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * WSA-Next © 2026 Marek Wesołowski - wesmar
++ *
++ * One fixed piece of guest memory for everything the virtio devices of WSA read and write.
++ *
++ * WSA's device host (wsldevicehost.dll) reaches guest memory through windows it maps into its
++ * own process: one of 64 MB, made for the first ring it sees, and page-sized ones for all the
++ * rest. Free page reporting gives free guest memory back to Windows. When Android uses such
++ * memory again it gets new pages, but a window made before still shows the old ones. The host
++ * then reads descriptors that are not there (the queue stops, and with it Android's picture or
++ * network) or puts file data into pages nobody looks at.
++ *
++ * So the rings and the buffers live in memory that belongs to the kernel from the start and is
++ * never reported. The rings come first: the host's big window starts at the first one it maps,
++ * hence it always covers the buffers behind them, and the host needs no further windows. Behind
++ * the pool the window reaches into ordinary memory, which Android uses as usual but which is
++ * not reported either.
++ *
++ * A buffer that finds no room is given to the device where it is, as virtio does without this.
++ */
++#include <linux/debugfs.h>
++#include <linux/dma-mapping.h>
++#include <linux/genalloc.h>
++#include <linux/gfp.h>
++#include <linux/hyperv.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/mm.h>
++#include <linux/seq_file.h>
++#include <linux/sizes.h>
++#include <linux/virtio.h>
++#include <linux/virtio_config.h>
++#include <linux/virtio_hv_pool.h>
++#include <asm/mshyperv.h>
++
++#define HOST_WINDOW	SZ_64M
++#define RINGS_SIZE	SZ_2M
++#define SMALL_SIZE	SZ_2M			/* buffers of up to UNIT bytes */
++#define POOL_SIZE	SZ_16M
++#define UNIT_SHIFT	9
++#define UNIT		(1UL << UNIT_SHIFT)
++#define UNITS		((POOL_SIZE - RINGS_SIZE) >> UNIT_SHIFT)
++
++static phys_addr_t pool_base __ro_after_init;	/* 0: no pool */
++static void *pool_virt __ro_after_init;
++static struct gen_pool *rings __ro_after_init;
++static struct gen_pool *small __ro_after_init;
++static struct gen_pool *pages __ro_after_init;
++static phys_addr_t *unit_orig __ro_after_init;	/* what each unit of the buffer part stands for */
++
++static atomic_long_t nr_pooled = ATOMIC_LONG_INIT(0);
++static atomic_long_t nr_direct = ATOMIC_LONG_INIT(0);
++
++static bool in_pool(dma_addr_t addr)
++{
++	return addr >= pool_base && addr < pool_base + POOL_SIZE;
++}
++
++static void *pool_ptr(dma_addr_t addr)
++{
++	return pool_virt + (addr - pool_base);
++}
++
++static unsigned long unit_of(dma_addr_t addr)
++{
++	return (addr - pool_base - RINGS_SIZE) >> UNIT_SHIFT;
++}
++
++/* The driver's own memory behind a pool address, which may lie inside a mapping. */
++static void *orig_ptr(dma_addr_t addr)
++{
++	return phys_to_virt(unit_orig[unit_of(addr)] + (addr & (UNIT - 1)));
++}
++
++static struct gen_pool *pool_of(dma_addr_t addr)
++{
++	return addr < pool_base + RINGS_SIZE + SMALL_SIZE ? small : pages;
++}
++
++static dma_addr_t hv_pool_map_page(union virtio_map map, struct page *page, unsigned long offset,
++				   size_t size, enum dma_data_direction dir, unsigned long attrs)
++{
++	phys_addr_t phys = page_to_phys(page) + offset;
++	unsigned long virt = 0, unit, i;
++	dma_addr_t addr;
++
++	if (size <= UNIT)
++		virt = gen_pool_alloc(small, size);
++	if (!virt)
++		virt = gen_pool_alloc(pages, size);
++	if (!virt) {
++		atomic_long_inc(&nr_direct);
++		return phys;
++	}
++
++	addr = pool_base + ((void *)virt - pool_virt);
++	unit = unit_of(addr);
++	for (i = 0; i << UNIT_SHIFT < size; i++)
++		unit_orig[unit + i] = phys + (i << UNIT_SHIFT);
++	/*
++	 * Also for DMA_FROM_DEVICE: a device may write less than it was given, and the rest of the
++	 * buffer has to come back as it was, not with what the pool held before.
++	 */
++	memcpy((void *)virt, phys_to_virt(phys), size);
++	atomic_long_inc(&nr_pooled);
++	return addr;
++}
++
++static void hv_pool_sync_for_cpu(union virtio_map map, dma_addr_t addr, size_t size,
++				 enum dma_data_direction dir)
++{
++	if (in_pool(addr) && dir != DMA_TO_DEVICE)
++		memcpy(orig_ptr(addr), pool_ptr(addr), size);
++}
++
++static void hv_pool_sync_for_device(union virtio_map map, dma_addr_t addr, size_t size,
++				    enum dma_data_direction dir)
++{
++	if (in_pool(addr) && dir != DMA_FROM_DEVICE)
++		memcpy(pool_ptr(addr), orig_ptr(addr), size);
++}
++
++static void hv_pool_unmap_page(union virtio_map map, dma_addr_t addr, size_t size,
++			       enum dma_data_direction dir, unsigned long attrs)
++{
++	if (!in_pool(addr))
++		return;
++	if (!(attrs & DMA_ATTR_SKIP_CPU_SYNC))
++		hv_pool_sync_for_cpu(map, addr, size, dir);
++	gen_pool_free(pool_of(addr), (unsigned long)pool_ptr(addr), size);
++}
++
++static void *hv_pool_alloc(union virtio_map map, size_t size, dma_addr_t *addr, gfp_t gfp)
++{
++	unsigned long virt;
++	void *queue;
++
++	size = PAGE_ALIGN(size);
++	virt = gen_pool_alloc(rings, size);
++	if (virt) {
++		*addr = pool_base + ((void *)virt - pool_virt);
++		return memset((void *)virt, 0, size);
++	}
++	queue = alloc_pages_exact(size, gfp | __GFP_ZERO);
++	if (queue) {
++		pr_warn_once("virtio_hv_pool: no room for a ring of %zu bytes\n", size);
++		*addr = virt_to_phys(queue);
++	}
++	return queue;
++}
++
++static void hv_pool_free(union virtio_map map, size_t size, void *virt, dma_addr_t addr,
++			 unsigned long attrs)
++{
++	size = PAGE_ALIGN(size);
++	if (in_pool(addr))
++		gen_pool_free(rings, (unsigned long)virt, size);
++	else
++		free_pages_exact(virt, size);
++}
++
++static bool hv_pool_need_sync(union virtio_map map, dma_addr_t addr)
++{
++	return in_pool(addr);
++}
++
++static int hv_pool_mapping_error(union virtio_map map, dma_addr_t addr)
++{
++	return 0;
++}
++
++static size_t hv_pool_max_mapping_size(union virtio_map map)
++{
++	return SIZE_MAX;
++}
++
++static const struct virtio_map_ops hv_pool_ops = {
++	.map_page		= hv_pool_map_page,
++	.unmap_page		= hv_pool_unmap_page,
++	.sync_single_for_cpu	= hv_pool_sync_for_cpu,
++	.sync_single_for_device	= hv_pool_sync_for_device,
++	.alloc			= hv_pool_alloc,
++	.free			= hv_pool_free,
++	.need_sync		= hv_pool_need_sync,
++	.mapping_error		= hv_pool_mapping_error,
++	.max_mapping_size	= hv_pool_max_mapping_size,
++};
++
++/* For the transport, before the driver sets up its queues. */
++void virtio_hv_pool_attach(struct virtio_device *vdev)
++{
++	if (pool_base)
++		vdev->map = &hv_pool_ops;
++}
++
++/* May this free memory be given back to Windows? */
++bool virtio_hv_pool_may_report(phys_addr_t start, size_t size)
++{
++	return pool_base && (start + size <= pool_base ||
++			     start >= pool_base + RINGS_SIZE + HOST_WINDOW);
++}
++
++static struct gen_pool * __init make_pool(unsigned long offset, size_t size, int order)
++{
++	struct gen_pool *p = gen_pool_create(order, NUMA_NO_NODE);
++
++	if (p && gen_pool_add_virt(p, (unsigned long)pool_virt + offset, pool_base + offset, size,
++				   NUMA_NO_NODE)) {
++		gen_pool_destroy(p);
++		p = NULL;
++	}
++	return p;
++}
++
++/* Early, while a contiguous piece is easy to get and before hv_balloon reports any memory. */
++static int __init virtio_hv_pool_init(void)
++{
++	struct page *page;
++
++	if (!hv_is_hyperv_initialized())
++		return 0;
++	unit_orig = kvcalloc(UNITS, sizeof(*unit_orig), GFP_KERNEL);
++	page = unit_orig ? alloc_contig_pages(POOL_SIZE >> PAGE_SHIFT, GFP_KERNEL,
++					      first_online_node, NULL) : NULL;
++	if (!page)
++		goto fail;
++	pool_base = page_to_phys(page);
++	pool_virt = page_address(page);
++	rings = make_pool(0, RINGS_SIZE, PAGE_SHIFT);
++	small = make_pool(RINGS_SIZE, SMALL_SIZE, UNIT_SHIFT);
++	pages = make_pool(RINGS_SIZE + SMALL_SIZE, POOL_SIZE - RINGS_SIZE - SMALL_SIZE, PAGE_SHIFT);
++	if (rings && small && pages) {
++		pr_info("virtio_hv_pool: %u MB at %pa\n", POOL_SIZE / SZ_1M, &pool_base);
++		return 0;
++	}
++	if (rings)
++		gen_pool_destroy(rings);
++	if (small)
++		gen_pool_destroy(small);
++	if (pages)
++		gen_pool_destroy(pages);
++	pool_base = 0;
++	free_contig_range(page_to_pfn(page), POOL_SIZE >> PAGE_SHIFT);
++fail:
++	kvfree(unit_orig);
++	unit_orig = NULL;
++	/* virtio_hv_pool_may_report() now says no to everything: slower to free, but right. */
++	pr_warn("virtio_hv_pool: no memory for the pool, free memory stays with Android\n");
++	return 0;
++}
++core_initcall(virtio_hv_pool_init);
++
++static int stats_show(struct seq_file *m, void *v)
++{
++	if (!pool_base)
++		return 0;
++	seq_printf(m, "base %pa\nrings %zu of %zu\nsmall %zu of %zu\npages %zu of %zu\npooled %ld\ndirect %ld\n",
++		   &pool_base, gen_pool_size(rings) - gen_pool_avail(rings), gen_pool_size(rings),
++		   gen_pool_size(small) - gen_pool_avail(small), gen_pool_size(small),
++		   gen_pool_size(pages) - gen_pool_avail(pages), gen_pool_size(pages),
++		   atomic_long_read(&nr_pooled), atomic_long_read(&nr_direct));
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(stats);
++
++static int __init virtio_hv_pool_debugfs(void)
++{
++	debugfs_create_file("virtio_hv_pool", 0400, NULL, NULL, &stats_fops);
++	return 0;
++}
++late_initcall(virtio_hv_pool_debugfs);
+diff --git a/drivers/virtio/virtio_pci_common.c b/drivers/virtio/virtio_pci_common.c
+index 9d4f0f0d7..32beea557 100644
+--- a/drivers/virtio/virtio_pci_common.c
++++ b/drivers/virtio/virtio_pci_common.c
+@@ -15,6 +15,7 @@
+  */
+ 
+ #include "virtio_pci_common.h"
++#include <linux/virtio_hv_pool.h>
+ 
+ static bool force_legacy = false;
+ 
+@@ -723,6 +724,7 @@ static int virtio_pci_probe(struct pci_dev *pci_dev,
+ 	}
+ 
+ 	pci_set_master(pci_dev);
++	virtio_hv_pool_attach(&vp_dev->vdev);
+ 
+ 	rc = register_virtio_device(&vp_dev->vdev);
+ 	reg_dev = vp_dev;
+diff --git a/drivers/virtio/virtio_ring.c b/drivers/virtio/virtio_ring.c
+index 63cf2a837..5a1ff9752 100644
+--- a/drivers/virtio/virtio_ring.c
++++ b/drivers/virtio/virtio_ring.c
+@@ -269,6 +269,10 @@ static bool virtqueue_use_indirect(const struct vring_virtqueue *vq,
+ 
+ static bool vring_use_map_api(const struct virtio_device *vdev)
+ {
++	/* Set by the transport (virtio_hv_pool.c), whatever the device asks for. */
++	if (vdev->map)
++		return true;
++
+ 	if (!virtio_has_dma_quirk(vdev))
+ 		return true;
+ 
+diff --git a/include/linux/virtio_hv_pool.h b/include/linux/virtio_hv_pool.h
+new file mode 100644
+index 000000000..af0666053
+--- /dev/null
++++ b/include/linux/virtio_hv_pool.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* WSA-Next © 2026 Marek Wesołowski - wesmar */
++#ifndef _LINUX_VIRTIO_HV_POOL_H
++#define _LINUX_VIRTIO_HV_POOL_H
++
++#include <linux/types.h>
++
++struct virtio_device;
++
++#ifdef CONFIG_VIRTIO_HV_POOL
++void virtio_hv_pool_attach(struct virtio_device *vdev);
++bool virtio_hv_pool_may_report(phys_addr_t start, size_t size);
++#else
++static inline void virtio_hv_pool_attach(struct virtio_device *vdev) { }
++static inline bool virtio_hv_pool_may_report(phys_addr_t start, size_t size) { return true; }
++#endif
++
++#endif
+-- 
+2.53.0
+

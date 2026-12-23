@@ -299,6 +299,7 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_APP_HOST_CHANGED:
         UpdateBluetoothRunning();
+        ShowStart();
         return 0;
     case WM_ACTIVATE:
         // Besides the host's notifications: a host that ended without telling (killed) is seen here.
@@ -311,6 +312,9 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
             m_focusBefore = focus;  // WM_SETFOCUS returns it there
         }
         return DefWindowProcW(m_hwnd, message, wParam, lParam);
+    case WM_APP_CLIENT_ENDED:
+        OnClientEnded();
+        return 0;
     case WM_APP_ANDROID_SHOWN:
         EndLaunchWatch();  // Android answered the Launch
         return 0;
@@ -320,6 +324,10 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_TIMER:
         if (wParam == kLaunchTimer) {
             OnLaunchSilent();
+            return 0;
+        }
+        if (wParam == kStartTimer) {
+            ShowStart();
             return 0;
         }
         if (wParam == kAnimationTimer) {
@@ -424,6 +432,8 @@ LRESULT MainWindow::Handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_DESTROY:
         KillTimer(m_hwnd, kAnimationTimer);
         EndLaunchWatch();
+        EndClientWatch();
+        EndStart();
         if (m_androidWindowsHook) UnhookWinEvent(std::exchange(m_androidWindowsHook, nullptr));
         m_access.Detach();
         for (HANDLE* wait : {&m_hostWait, &m_setupWait}) {

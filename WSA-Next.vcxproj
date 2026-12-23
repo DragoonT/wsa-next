@@ -274,6 +274,7 @@
     <ClInclude Include="src\keymap\Shortcuts.h" />
     <ClInclude Include="src\keymap\TouchLink.h" />
     <ClInclude Include="src\keymap\TouchProtocol.h" />
+    <ClInclude Include="src\support\AndroidStart.h" />
     <ClInclude Include="src\support\HostEvents.h" />
     <ClInclude Include="src\bluetooth\ClassicLink.h" />
     <ClInclude Include="src\bluetooth\Inquiry.h" />
@@ -282,6 +283,7 @@
     <ClInclude Include="src\bluetooth\LeLink.h" />
     <ClInclude Include="src\bluetooth\Rfcomm.h" />
     <ClInclude Include="src\bluetooth\Sdp.h" />
+    <ClInclude Include="src\bluetooth\LatestTask.h" />
     <ClInclude Include="src\bluetooth\Log.h" />
     <ClInclude Include="src\bluetooth\Scanner.h" />
     <ClInclude Include="src\host\Host.h" />

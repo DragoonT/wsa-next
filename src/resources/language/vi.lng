@@ -492,6 +492,7 @@
 19231=Windows không có bản ghi quyền (CapAuthz) cho WSA {0}, vì vậy từ chối khởi động nó (0x800701C4).
 19232=Nhật ký sự kiện Windows: {0}
 19233=Bộ điều hợp mạng "{0}" chiếm toàn bộ không gian IPv4 ({1}/0). Khi đó Windows không tìm được địa chỉ cho mạng của WSA và WSA đóng lại khi khởi động. Hãy tắt bộ điều hợp cho đến khi Android khởi động xong, rồi bật lại; sau khi khởi động lại Windows có thể cần làm lại.
+19234=Android chưa khởi động: WsaClient đã kết thúc ({0}).
 11047=Sao lưu…
 11048=Khôi phục…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
@@ -713,6 +714,13 @@
 19607=Không đúng. Hãy thử lại.
 19608=Quá nhiều lần thử sai. Android yêu cầu bạn chờ một chút trước lần tiếp theo.
 19609=Android không thể kiểm tra. Hãy thử lại, hoặc tắt Android rồi khởi động lại.
+19610=Android đang khởi động, bước 1/3: hệ thống
+19611=Android đang khởi động, bước 2/3: các dịch vụ
+19612=Android đang khởi động, bước 3/3: các ứng dụng
+19613={0}, {1} giây
+19614={0}, {1} giây, lần trước {2} giây
+19615=Android đã sẵn sàng, khởi động mất {0} giây.
+19616=Android không khởi động xong trong {0} phút. Hãy dừng WSA rồi thử lại.
 
 # Screenshot and mute keys (D#216)
 11096=Phím chụp màn hình…

@@ -492,6 +492,7 @@
 19231=Windows nie ma zapisu uprawnień (CapAuthz) dla WSA {0}, więc odmawia jego uruchomienia (0x800701C4).
 19232=Dziennik zdarzeń Windows: {0}
 19233=Karta sieciowa „{0}” zajmuje całą przestrzeń IPv4 ({1}/0). Windows nie znajduje wtedy adresów dla sieci WSA i WSA zamyka się podczas startu. Wyłącz tę kartę, aż Android się uruchomi, a potem włącz ją z powrotem; po ponownym uruchomieniu Windows może to być potrzebne znowu.
+19234=Android się nie uruchomił: WsaClient zakończył się ({0}).
 11047=Kopia zapasowa…
 11048=Przywróć…
 15041=Wybierz, gdzie zapisać kopię danych Androida
@@ -713,6 +714,13 @@
 19607=To nie to. Spróbuj jeszcze raz.
 19608=Za dużo błędnych prób. Android każe chwilę odczekać przed następną.
 19609=Android nie mógł tego sprawdzić. Spróbuj jeszcze raz albo wyłącz Androida i uruchom go ponownie.
+19610=Android się uruchamia, krok 1 z 3: system
+19611=Android się uruchamia, krok 2 z 3: usługi
+19612=Android się uruchamia, krok 3 z 3: aplikacje
+19613={0}, {1} s
+19614={0}, {1} s, poprzednio {2} s
+19615=Android jest gotowy, uruchomienie trwało {0} s.
+19616=Android nie uruchomił się do końca w {0} minut. Zatrzymaj WSA i spróbuj jeszcze raz.
 
 # Screenshot and mute keys (D#216)
 11096=Klawisz zrzutu ekranu…

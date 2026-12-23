@@ -32,26 +32,34 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 log() { printf '[build] %s\n' "$*" >&2; }
 
 # Device tree (public) and integration layer (private) into the AOSP tree.
+# The kernel modules put in below are left out: deleted and copied again with a new time, they made
+# Soong read the whole tree again in every build.
 mkdir -p "$AOSP/device/wsa"
-rsync -a --delete "$REPO/device/wsa/" "$AOSP/device/wsa/"
+rsync -a --delete --exclude=/wsa_x86_64/kernelsu/kernelsu.ko \
+    --exclude=/wsa_x86_64/usbip-modules/{Android.bp,usbip-core.ko,vhci-hcd.ko} \
+    "$REPO/device/wsa/" "$AOSP/device/wsa/"
+put() { cmp -s "$1" "$2" || cp "$1" "$2"; }  # put <from> <to>: only when the content differs
 # KernelSU-Next mode's kernel module, never kept in git (device/wsa/wsa_x86_64/kernelsu/Android.bp).
 [[ -f ${KERNELSU_KO:-} ]] || { log "KERNELSU_KO: kernelsu.ko of the release's kernel build is required"; exit 2; }
-cp "$KERNELSU_KO" "$AOSP/device/wsa/wsa_x86_64/kernelsu/kernelsu.ko"
+put "$KERNELSU_KO" "$AOSP/device/wsa/wsa_x86_64/kernelsu/kernelsu.ko"
 log "kernelsu.ko: $(strings "$KERNELSU_KO" | sed -n 's/^vermagic=//p')"
 # Older, standalone kernelsu.ko inputs still build without USB. Never take just one USB
 # module or combine a module from one build with a different kernel from the same release.
 PAIR=$(dirname "$(realpath "$KERNELSU_KO")")
 USB_PAIR=
+usb_dir=$AOSP/device/wsa/wsa_x86_64/usbip-modules
 if [[ -e $PAIR/usbip-core.ko || -e $PAIR/vhci-hcd.ko ]] ||
    grep -Eq '  (usbip-core|vhci-hcd)\.ko$' "$PAIR/SHA256SUMS" 2>/dev/null; then
     [[ $KERNELSU_KO -ef $PAIR/kernelsu.ko ]] || { log "wrong KernelSU module for USB pair"; exit 2; }
     (cd "$PAIR" && sha256sum kernel kernelsu.ko usbip-core.ko vhci-hcd.ko | cmp - SHA256SUMS) ||
         { log "incomplete or mixed kernel and USB/IP modules"; exit 2; }
     # Soong checks prebuilt sources even when their package is not selected.
-    usb_dir=$AOSP/device/wsa/wsa_x86_64/usbip-modules
-    cp "$PAIR"/{usbip-core,vhci-hcd}.ko "$usb_dir/"
-    cp "$usb_dir/Android.bp.in" "$usb_dir/Android.bp"
+    put "$PAIR/usbip-core.ko" "$usb_dir/usbip-core.ko"
+    put "$PAIR/vhci-hcd.ko" "$usb_dir/vhci-hcd.ko"
+    put "$usb_dir/Android.bp.in" "$usb_dir/Android.bp"
     USB_PAIR=$PAIR
+else
+    rm -f "$usb_dir"/{Android.bp,usbip-core.ko,vhci-hcd.ko}  # of an earlier build with USB
 fi
 if [[ -n $VENDOR_WSA ]]; then
     mkdir -p "$AOSP/vendor/wsa"

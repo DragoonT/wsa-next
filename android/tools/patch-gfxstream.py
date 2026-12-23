@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes five faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, mostly with
-# Vulkan for apps on. Patches the file in place: x64 gets all five, ARM64 gets 2, 3 and 5.
+# Fixes six faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them with
+# Vulkan for apps on, and apps. Patches the file in place: x64 gets all six, ARM64 gets 2, 3, 5 and 6.
 #
 # 1. Closed hardware video decoders keep their memory (x64)
 #
@@ -106,6 +106,21 @@
 #   still holds the object there. Nothing jumps into either range, and both functions keep their
 #   prologue and epilogue, so the .pdata unwind information still matches.
 #
+# 6. A window with multisampling is black except for one part (x64, ARM64)
+#
+# An app can ask for a window with 4x multisampling. gfxstream keeps such a window in a multisampled
+# buffer and copies the finished frame out of it with glBlitFramebuffer. That copy obeys the scissor
+# test, and gfxstream left the app's scissor on (setupImageBlitForTexture in GLEScontext.cpp; its
+# glReadPixels turns it off for the same copy, and the drawing after it does too). So an app that
+# ends its frame with a small scissor showed only that rectangle, and the rest stayed black. Flutter's
+# renderer (Impeller) works that way: of FlClash's dashboard only the round button in the corner was
+# left (#270). On Intel and NVIDIA, on Direct3D 11 and on Vulkan alike.
+#
+# The patch turns the scissor off right before the copy, in the place of a glBindTexture(
+# GL_TEXTURE_2D, 0) that the copy does not need. gfxstream turns it on again at the end, as before.
+#
+#   x64 RVA 0x3e3c6a..0x3e3c78, ARM64 RVA 0x3de678..0x3de68c. Nothing jumps into either range.
+#
 # Usage: patch-gfxstream.py <gfxstream_backend.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -123,8 +138,12 @@ CODE_X64 = {
     0x22CD5: "498b0e8b4910894810",                                                  # 4
     0x170D44: "488b0555aa2c008338000f84200100004889ce",                             # 1
     0x2DEFAF: "837808010f85d80000004889c7c680a30100000080b8a4010000000f84ac000000",  # 5
+    0x3E3C6A: "488b0587c62300b9e10d000031d2",                                        # 6
 }
-CODE_ARM64 = {0x2BE090: "080840b91f05007181080054f40300aa089046391f8c0639080a0034e00314aa"}  # 5
+CODE_ARM64 = {
+    0x2BE090: "080840b91f05007181080054f40300aa089046391f8c0639080a0034e00314aa",    # 5
+    0x3DE678: "c8f640f9ef0308aa20013fd620bc8152e1031f2a",                            # 6
+}
 
 
 def code(source, target, originals):
@@ -154,14 +173,14 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
-        "1f3c8ac3bacdd8ef40069cf249c4a2eb1b43cae2634764066c3460705610c595",
+        "a9adaaf719dbc8f9922902b0d202df1998ebcaf65ed61192f25e12a27a5d230d",
         lambda: code("gfxstream-x64.S", "x86_64", CODE_X64) + [no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
-        "ead568bbff5b8c1ea6dc234502c864d94c4375811412b6677b048c0ce2b60c34",
+        "e18251c99f164a2a744602c8bfe0bde1c5d0ced4a7cf0a5226a5bf9e5a919b2f",
         lambda: code("gfxstream-arm64.S", "aarch64", CODE_ARM64) + [no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
@@ -209,8 +228,8 @@ def main() -> int:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU, shared programs" if arch == "x64" \
-        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs"
+    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU, shared programs, multisampled windows" if arch == "x64" \
+        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows"
     print(f"gfxstream: {path} patched ({arch}: {fixes})")
     return 0
 

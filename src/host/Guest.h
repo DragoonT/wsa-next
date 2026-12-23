@@ -31,9 +31,11 @@ std::wstring ComputeSystemsJson();
 
 // Keeps a connection to the guest's vsock `port` until `stop`: connects whenever WSA runs and
 // runs `session(socket, stop)` for each connection, with blocking I/O that a stop request ends
-// (the socket is shut down). Reconnects when the session ends while WSA keeps running.
+// (the socket is shut down). Reconnects when the session ends while WSA keeps running. `vm` is told
+// when the VM appears while this waits for it (true: a start seen from its beginning) and when it
+// is gone (false).
 void Serve(std::uint32_t port, const char* peerName, const std::function<void(std::uintptr_t socket, std::stop_token)>& session,
-           std::stop_token stop);
+           std::stop_token stop, const std::function<void(bool)>& vm = {});
 
 // Runs `handler` once after each end of WSA's VM that Serve sees, on the thread of the first port
 // that saw it end. Set once, before the bridges start.

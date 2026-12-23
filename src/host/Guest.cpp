@@ -379,7 +379,7 @@ std::optional<WsaVm> FindWsaVm() {
 }
 
 void Serve(std::uint32_t port, const char* peerName, const std::function<void(std::uintptr_t, std::stop_token)>& session,
-           std::stop_token stop) {
+           std::stop_token stop, const std::function<void(bool)>& vmChanged) {
     WSADATA wsa{};
     WSAStartup(MAKEWORD(2, 2), &wsa);
     const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
@@ -395,13 +395,14 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
             vms.Wait(stopEvent.get());
             continue;
         }
-        waitingLogged = false;
+        const bool seenStarting = std::exchange(waitingLogged, false);
         VmGoneWatch watch(vm->id);
         {
             const std::scoped_lock guard(g_servedLock);
             g_servedVm = vm->id;
         }
         Bt::Log("host: WSA VM {} ({}), connecting to vsock port 0x{:08X}", GuidText(vm->id), vm->name, port);
+        if (seenStarting && vmChanged) vmChanged(true);
         NotifyHostChanged();  // Android is up (the window and the icon show it)
 
         bool foreignLogged = false;
@@ -444,6 +445,7 @@ void Serve(std::uint32_t port, const char* peerName, const std::function<void(st
             Bt::Log("host: WSA VM ended ({})", peerName);
             VmEnded(vm->id);
         }
+        if (vmChanged) vmChanged(false);
         NotifyHostChanged();
     }
     WSACleanup();

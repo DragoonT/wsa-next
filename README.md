@@ -19,7 +19,7 @@ Microsoft ended WSA with Android 13 (`2407.40000.4.0`). The Windows side of WSA
 (`WsaClient`, `WsaService`, the Hyper-V VM and the vendor partition with the
 Windows HALs) still works on current Windows 11, so the Android side can move on by
 itself. WSA-Next replaces the Android **system**, **system_ext**, **product** images
-and the **Linux 6.18.64.1 LTS kernel** (built from Microsoft's `linux-msft-wsl-6.18.y`
+and the **Linux 6.18.68.2 LTS kernel** (built from Microsoft's `linux-msft-wsl-6.18.y`
 baseline with Android 15 ACK ports), while keeping Microsoft's Windows host and vendor partition.
 
 > [!IMPORTANT]
@@ -155,8 +155,8 @@ default and at your own responsibility: whoever uses the unlocked PC meanwhile g
 Locking Windows (Win+L), sleep with a sign-in and signing out always end it, and root for
 Android apps (`0`) still asks every time.
 
-Need a **screen lock** in Android? Some apps and work accounts want one (Google Workspace, for
-example). From 0.4.0 Android can have its own PIN, password or pattern: set it in Android's
+Need a **screen lock** in Android? Some apps and work accounts want one (Google Workspace and
+Microsoft Authenticator, for example), Windows Hello alone is not enough for them. From 0.4.0 Android can have its own PIN, password or pattern: set it in Android's
 settings (**Android › Root and Windows Hello › Screen lock for Android** explains it and opens
 them). Android then locks with Windows and when it starts. Unlocking Windows unlocks Android too
 when Windows Hello is linked as its fingerprint, otherwise a small WSA window asks for the PIN.
@@ -264,12 +264,12 @@ release or a newer WSA-Next is out, the icon gets a small orange dot; the window
 
 ## What works
 
-Tested on a clean install (fresh userdata) with the WSA-Next Linux 6.18.64.1 LTS kernel,
+Tested on a clean install (fresh userdata) with the WSA-Next Linux 6.18.68.2 LTS kernel,
 the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 
 | Area | State |
 |---|---|
-| Boot, SELinux enforcing, Linux 6.18.64.1 LTS kernel (`linux-msft-wsl-6.18.y` + ACK ports) | works; from Android 15.0.20261211.2 with kernel stack offset randomization, hardened slab freelists and unprivileged BPF off by default (PR #84) |
+| Boot, SELinux enforcing, Linux 6.18.68.2 LTS kernel (`linux-msft-wsl-6.18.y` + ACK ports) | works; from Android 15.0.20261211.2 with kernel stack offset randomization, hardened slab freelists and unprivileged BPF off by default (PR #84) |
 | Android apps as Windows windows (open, move, resize, close) | works: Windows animates opening, closing and minimizing as for its own windows, and an app that starts through a launcher trampoline (the Play Store) opens as one window, where it was last |
 | Android screen sharing (MediaProjection) | the Android consent prompt opens in its own window, including when an app asks to share just one Android app (#253). It does not grant consent automatically or share the Windows desktop |
 | Launching apps from Windows (`wsa://package`), Start menu shortcuts after install | works |
@@ -307,6 +307,7 @@ the stock vendor partition, SELinux **enforcing** and no manual tweaks:
 | Android apps in one Start menu folder | **Android › Windows integration › Start menu folder for Android apps** (`WSA-Next.exe apps-folder <name>\|off`, #53): keeps the Start menu entries of all Android apps, including ones installed later, in one Start menu folder (default name `WSA-Next`, editable); `off` puts them back in the Start menu itself and removes the empty folder |
 | Web links stay in the browser | **Android › Windows integration › Open web links in Android apps** (`WSA-Next.exe web-links on\|off`, on by default as in Microsoft's WSA, #135, #267): WsaClient hands Windows the sites the Android apps open, and Windows then opens links to YouTube, TikTok or Google in WSA without asking. Off comments the `windows.appUriHandler` extension out of the package's `AppxManifest.xml` and registers the package again, with a revision of its own because Windows refuses a changed manifest under the same version. What Windows and WsaClient remember of the sites goes first, which is the part a removal by hand leaves behind: with the sites still in Windows' list, it asks about each of them with the browser as the only choice, and with WsaClient's own list (the `AppUri` container of its LocalSettings) WsaClient crashes on its next start. Updates and **Repair** keep the choice |
 | Launch button opens any app | right-click an app in the apps panel › **Use for the Launch button** (`WSA-Next.exe launch-app <package>\|default`, from 0.4.2, #150): the Launch button and `WSA-Next.exe launch` open that app instead of the Play Store. A launcher such as Lawnchair works too: its home screen opens in a window and the apps started from it in windows of their own. Leave Microsoft's invisible home app as Android's default home app, and expect a black background (WSA has no wallpaper). An app that is uninstalled later makes Launch start Android as before |
+| Start on a slow PC | from 0.5.8 (#181, #203, #225): WSA gives Android two minutes to start and then shuts it down, WSA-Next waits up to 15 minutes instead. After **Launch** the window shows the step Android is at, the seconds so far and how long the last start took; **Cancel** stops the start |
 
 WSA's Houdini (2023) cannot load many current ARM64-only apps (BTI/PAC code, 16 KB
 pages, packed libraries such as Edge's `libmsaoaidsec.so`). The Google Play variant
@@ -856,6 +857,33 @@ The Windows part of WSA-Next's releases now carries that DLL with the callback r
 SHA-256 before and after). A request the device cannot read is then dropped as Microsoft's code
 intends, and the network and the shares keep running.
 
+#### The picture and the network no longer freeze, and shared files stay whole
+
+Why there were requests nobody could read took longer to find. The same DLL runs Android's graphics
+card, network cards and shared folders, and it reads and writes Android's memory through windows
+it maps into its own process. It kept up to 128 of them for later. Android gives memory it does not
+need back to Windows, and when it takes such memory again, it gets new pages. A window from before
+still shows the old ones. So sooner or later a device read a request that was not there any more
+and stopped for good: Android's picture stood still, or its network was gone, until WSA started
+again. With a file it was worse, because nothing noticed. The data came from the wrong page or went
+to one. In a test on my PC that uses and frees 3 GB twice, up to 816 of the 4096 pages of a new
+file in a shared folder were wrong. Android's own disk was never affected. Microsoft's WSA does the
+same.
+
+The fix has two halves that need each other:
+
+* the DLL keeps no window longer than its request, two more instructions in
+  `android/tools/patch-wsldevicehost.py`. Memory in use is never given back, so such a window is
+  always right. Alone this would be slow, a window for every packet and every file block;
+* the kernel (`android/tools/kernel/patches/0007`) puts everything the devices read and write into
+  one 16 MB piece of memory that it never gives back. One window covers it for as long as Android
+  runs, so a request needs no new one.
+
+The same test now finds no wrong page in 1.2 million, and it is faster than before too. On my PC
+the shared folders went from 85 to 90 MB/s to 400 to 600, a round trip to the graphics card from
+160 to 100 microseconds, and the network is as fast as it was. Android still gives its free memory
+back to Windows.
+
 #### An app no longer inherits the graphics of a closed one
 
 WSA's graphics host on Windows (`gfxstream_backend.dll` in WsaClient) knows an Android process by
@@ -910,6 +938,15 @@ other still draws with it. The next `glUseProgram` there read the deleted progra
 null pointer, and WsaClient went down with Android. Mobile Legends on ARM64 did it at the second
 hero's model (discussion #24), and a small test with two contexts did it on x64. gfxstream now
 goes on to the next program when the old one is already gone.
+
+The third OpenGL ES fix there is for windows with multisampling (#270, x64 and ARM64). An app can
+ask for a window with 4x antialiasing. gfxstream draws it into a multisampled buffer and copies
+every finished frame out of that with `glBlitFramebuffer`, which obeys the scissor test, and it left
+the app's own scissor on. An app that ends its frame with a small scissor then showed only that
+rectangle and the rest of the window stayed black. Flutter's renderer Impeller works that way: of
+FlClash's dashboard only the round button in the corner was there, and it could be used blind.
+gfxstream now turns the scissor off for that copy, as it already did when an app reads the picture
+back.
 
 ### Keys and mouse in games (keymapper)
 
@@ -1350,7 +1387,7 @@ flowchart LR
         EXE(["WSA-Next.exe<br/>installer · background host"]):::win
         CLIENT(["WsaClient · WsaService<br/>Microsoft, unchanged"]):::ms
     end
-    subgraph VM["Hyper-V VM · Linux 6.18.64.1 LTS (WSA-Next)"]
+    subgraph VM["Hyper-V VM · Linux 6.18.68.2 LTS (WSA-Next)"]
         SYS(["system · system_ext · product<br/>Android 15 · WSA-Next<br/>Google Play or NoGApps"]):::droid
         HALS(["WSA-Next HALs and daemons<br/>Bluetooth · fingerprint · RIL · wsa-mms · wsa-elevated<br/>wsa-smbd · wsa-folders · wsa-touch · wsa-wifi · wsa-proxy"]):::droid
         VEN(["vendor · Android 13 HALs<br/>Microsoft WSA 2407"]):::ms
@@ -1404,7 +1441,7 @@ The disks, as WSA's VM sees them:
 Windows 11
   WsaClient / WsaService (Microsoft, unchanged)
   Hyper-V VM
-    kernel 6.18.64.1+ (WSA-Next, from linux-msft-wsl-6.18.y + ACK ports)
+    kernel 6.18.68.2+ (WSA-Next, from linux-msft-wsl-6.18.y + ACK ports)
     initrd: wsainit (Microsoft, WSL-derived init)
     SCSI 0:0:0:0  system.vhdx      <- WSA-Next (root filesystem, system-as-root)
     SCSI 0:0:0:1  vendor.vhdx      <- Microsoft WSA 2407 (Android 13 vendor, VNDK 33)
@@ -1489,13 +1526,15 @@ android/                      everything that builds the Android images
                               an ARM64 /proc/self/auxv for Go libraries (D#117),
                               libnativebridge state queries from ARM64 code (#147), old host
                               sigaction conversion without reading its x86_64 restorer (#188)
-    patch-wsldevicehost.py    WSA's device host no longer ends itself on a virtiofs request it
-                              cannot read, which took Android's network down with it
+    patch-wsldevicehost.py    WSA's device host no longer looks at memory Android has given back,
+                              which froze picture and network and damaged files, and no longer
+                              ends itself on a virtiofs request it cannot read
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
     patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189)
     patch-gfxstream.py        closed video decoders freed, whole ETC2 textures, no old frames and
                               ASTC unpacked on the CPU in Vulkan games (#205), no crash when two
-                              contexts share a program (#24)
+                              contexts share a program (#24), windows with 4x multisampling
+                              shown whole (#270)
     asm/                      the machine code these scripts put into the files, as assembly
                               sources: x86_64 and ARM64 for gfxstream, x86_64 for the translator
                               and WSACodecs.dll, i386 for the OMX decoder
@@ -1654,17 +1693,17 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 
 | Layer | Patches | Size |
 |---|---|---|
-| Android 15 (AOSP) | [75 in 22 projects](android/patches) | 3,987 changed lines |
-| Linux 6.18 kernel | [6, and 3 for KernelSU-Next](android/tools/kernel) | 2,883 changed lines |
+| Android 15 (AOSP) | [76 in 22 projects](android/patches) | 4,004 changed lines |
+| Linux 6.18 kernel | [8, and 4 for KernelSU-Next](android/tools/kernel) | 3,269 changed lines |
 | ANGLE and Mesa's Dozen | [6](graphics/patches) | 3,563 changed lines |
 | Google's ARM64 translator | `libndk_translation.so`: 9 patches in x86_64 assembly | 318 instructions in 33 places |
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 31 instructions in one place |
-| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 22 instructions in 3 places on x64, 8 in one on ARM64 |
-| WSA's device host | `wsldevicehost.dll`: a callback that returns at once | 1 instruction on x64, 2 on ARM64 |
+| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 26 instructions in 4 places on x64, 13 in 2 on ARM64 |
+| WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
 
-The assembly sources come to 597 instructions in 51 places (counted for 0.5.7 and Android
-`15.0.20261223`). This is how they get into a release:
+The assembly sources come to 613 instructions in 60 places (counted on 2026-12-23). This is how
+they get into a release:
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "basis"}} }%%
@@ -1776,6 +1815,7 @@ where possible.
 | `packages/modules/Bluetooth` 0001 A2DP: devices connected in Windows count as connected | Companion apps (Sennheiser Smart Control and others) look for their headphones among A2DP's connected devices before they open their own RFCOMM channel. WSA-Next's Bluetooth bridge sends the headphones Windows has connected (a vendor event the HAL turns into `sys.wsa.bluetooth.connected`), and A2DP counts the ones bonded with Android as connected (#12). No state machine connects and the active device never changes, so the sound stays with Windows. |
 | `packages/modules/Bluetooth` 0002 A2DP: announce the devices Windows connects or drops | Apps that read the connected list only at start learn about later changes from the `CONNECTION_STATE_CHANGED` broadcast. A2DP now sends it when the bridge's list changes (`__system_property_wait` on `sys.wsa.bluetooth.connected` in `libbluetooth_jni`). |
 | `packages/modules/Bluetooth` 0003 Headset profile: devices Windows has connected | Smart Control Plus (Flutter) refuses headphones without both A2DP and HFP (`ERRA2DPNA`). With `bluetooth.profile.hfp.ag.enabled` on, HeadsetService answers apps' binder calls (connected devices, connection state) from the same list. No HFP broadcast and no state machine change, so Telecom keeps calls on Windows (#12). |
+| `packages/modules/Bluetooth` 0004 HCI: more time for an answer, also after the PC slept | Android gives the Bluetooth controller 2 seconds to answer a command and then ends the whole Bluetooth process. Here the controller is a program on Windows. On a busy PC it can need longer, and after sleep the alarm and the answer are both due in the same millisecond, so Bluetooth crashed on waking (#270). A command now has 10 seconds, and the first alarm only starts a second period: an answer that is already waiting is read before that one ends. `bluetooth.gd.start_timeout` is 12 seconds instead of 3, the value Android has for its own Linux and ChromeOS builds. |
 | `art` 0004 seal the JNI function tables in translated processes | Under the ARM translator a guest gets a copy of `JNIEnv` that still points to ART's own function table. Apps that hook JNI (Xiaohongshu / rednote through `libtiny`) `mprotect` that table writable and put ARM code into it, and the next JNI call from x86_64 code crashed. After the native bridge is loaded, ART seals the tables with `mseal`, so the hook fails cleanly and the app runs (#20). |
 | `art` 0005 seal the JNI function tables only in 64-bit processes | `mseal` is a 64-bit system call, and the seccomp policy of 32-bit apps traps it: every 32-bit ARM app (Houdini) was killed with `SIGSYS` at start (#64). The 64-bit translator has no 32-bit counterpart, so 32-bit processes skip the sealing. |
 | `art` 0006 the function pointer for a native bridge older than version 7 | Intel Houdini runs armeabi-v7a code in 32-bit processes. The one in Microsoft's Android 13 vendor image implements native bridge version 6, which has no `getTrampolineForFunctionPointer`: it wraps the functions guest code registers with `RegisterNatives` itself, as Android 13 expected. Android 15 asked the bridge for that trampoline and got a null pointer, so every 32-bit ARM app that registers natives aborted ("Check failed: native_method != nullptr", VLC as soon as its media library starts). Older bridges keep the pointer as it is. |
@@ -2013,6 +2053,12 @@ flowchart LR
   whose SystemApp sends no heartbeat for two minutes, so while the user is locked the host sets
   WsaClient's own `KGDBEnabled` switch, which makes it wait (WSA-Next sets it only when it isn't
   there, and takes it away once SystemApp has started).
+* Those two minutes are too short for a slow PC as well (#181, #203, #225). In a trace from one, Android's boot
+  was complete after 112 seconds and WsaClient shut it down at 119, a few seconds before SystemApp
+  was ready, and the same again at every start. So the host sets that switch at every start, from
+  the moment WSA's VM appears until SystemApp is ready, for at most 15 minutes. The connection on
+  "WSLK" also tells the window how far the start is: WSA's VM runs, Android answers, its boot is
+  complete, SystemApp is ready.
 * Google Play services holds the system activity recognizer role (`config_systemActivityRecognizer`,
   `rro/GoogleServices`), as on phones with Google's apps; it grants Play services
   `ACTIVITY_RECOGNITION`. Without it Play services refuses every step counting registration, and
@@ -2472,7 +2518,7 @@ Debugging notes:
 * Root for apps on `user` builds: AOSP has a root domain only on debug builds, so `0` needs a
   domain of its own there.
 * Kernel 6.18 LTS tracking: migration off Microsoft's 2022 `5.15.104` WSA kernel to
-  `linux-msft-wsl-6.18.y` (`6.18.64.1` LTS, with `ashmem`, `xt_quota2`, `uid_sys_stats` and
+  `linux-msft-wsl-6.18.y` (`6.18.68.2` LTS, with `ashmem`, `xt_quota2`, `uid_sys_stats` and
   ACK's `xt_IDLETIMER` (netd's network activity timers with their uevents; upstream refuses
   netd's rules) ported from ACK `android15-6.6`, and ACK's cgroup v1 rule that lets
   system_server move apps between the top-app, foreground and background groups) is complete;

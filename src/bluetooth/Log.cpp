@@ -92,6 +92,11 @@ void LogLine(std::string_view text) {
     }
 }
 
+std::string Slow(std::chrono::steady_clock::time_point since) {
+    const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - since);
+    return took >= std::chrono::seconds(1) ? std::format(", Windows took {} ms", took.count()) : std::string();
+}
+
 std::string Hex(const void* data, std::size_t size, std::size_t limit) {
     const auto* bytes = static_cast<const unsigned char*>(data);
     std::string out;

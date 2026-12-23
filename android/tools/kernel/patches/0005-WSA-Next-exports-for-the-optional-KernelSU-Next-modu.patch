@@ -1,8 +1,8 @@
-From 67133d4da40f3ef9900eec52d3e336fe70c66e4d Mon Sep 17 00:00:00 2001
+From 928f2a3aea546282313559a21fde27eea89c20c1 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
  <61203372+wesmar@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 14:52:37 +0100
-Subject: [PATCH] WSA-Next: exports for the optional KernelSU-Next module
+Subject: [PATCH 5/8] WSA-Next: exports for the optional KernelSU-Next module
 
 KernelSU-Next (android/tools/kernel/kernelsu in WSA-Next) is an optional
 root mode, loaded only when the user turns it on. Its kernelsu.ko needs
@@ -22,7 +22,7 @@ differently unless kernelsu.ko is loaded.
  fs/fs_struct.c                    | 4 ++++
  fs/namespace.c                    | 6 ++++++
  fs/nsfs.c                         | 4 ++++
- fs/open.c                         | 9 +++++++++
+ fs/open.c                         | 8 ++++++++
  kernel/cred.c                     | 4 ++++
  kernel/entry/syscall-common.c     | 4 ++++
  kernel/fork.c                     | 5 +++++
@@ -49,13 +49,13 @@ differently unless kernelsu.ko is loaded.
  security/selinux/ss/sidtab.c      | 8 ++++++++
  security/selinux/ss/symtab.c      | 5 +++++
  security/selinux/status.c         | 4 ++++
- 35 files changed, 180 insertions(+)
+ 35 files changed, 179 insertions(+)
 
 diff --git a/arch/arm64/kernel/ptrace.c b/arch/arm64/kernel/ptrace.c
-index 8e7f8dedb..e5acf0d44 100644
+index e2ecd1955..14a543472 100644
 --- a/arch/arm64/kernel/ptrace.c
 +++ b/arch/arm64/kernel/ptrace.c
-@@ -2530,3 +2530,7 @@ int valid_user_regs(struct user_pt_regs *regs, struct task_struct *task)
+@@ -2534,3 +2534,7 @@ int valid_user_regs(struct user_pt_regs *regs, struct task_struct *task)
  	else
  		return valid_native_regs(regs);
  }
@@ -124,10 +124,10 @@ index a0b40ad5e..bb8d4f24e 100644
 +#include <linux/export.h>
 +EXPORT_SYMBOL_FOR_MODULES(set_fs_pwd, "kernelsu");
 diff --git a/fs/namespace.c b/fs/namespace.c
-index 34e0d14c4..9777ab387 100644
+index 3a4f9df2c..b60078635 100644
 --- a/fs/namespace.c
 +++ b/fs/namespace.c
-@@ -6436,3 +6436,9 @@ static int __init init_fs_namespace_sysctls(void)
+@@ -6461,3 +6461,9 @@ static int __init init_fs_namespace_sysctls(void)
  fs_initcall(init_fs_namespace_sysctls);
  
  #endif /* CONFIG_SYSCTL */
@@ -138,7 +138,7 @@ index 34e0d14c4..9777ab387 100644
 +EXPORT_SYMBOL_FOR_MODULES(path_mount, "kernelsu");
 +EXPORT_SYMBOL_FOR_MODULES(path_umount, "kernelsu");
 diff --git a/fs/nsfs.c b/fs/nsfs.c
-index 4dee1e728..935a28498 100644
+index 8586a578a..6ec02222e 100644
 --- a/fs/nsfs.c
 +++ b/fs/nsfs.c
 @@ -625,3 +625,7 @@ void __init nsfs_init(void)
@@ -150,10 +150,10 @@ index 4dee1e728..935a28498 100644
 +#include <linux/export.h>
 +EXPORT_SYMBOL_FOR_MODULES(ns_get_path, "kernelsu");
 diff --git a/fs/open.c b/fs/open.c
-index 3d64372ec..ea9767481 100644
+index 3d5ff8f58..d44c62a49 100644
 --- a/fs/open.c
 +++ b/fs/open.c
-@@ -1661,3 +1661,12 @@ int stream_open(struct inode *inode, struct file *filp)
+@@ -1662,3 +1662,11 @@ int stream_open(struct inode *inode, struct file *filp)
  }
  
  EXPORT_SYMBOL(stream_open);
@@ -165,7 +165,6 @@ index 3d64372ec..ea9767481 100644
 +#elif defined(CONFIG_ARM64)
 +EXPORT_SYMBOL_FOR_MODULES(__arm64_sys_close, "kernelsu");
 +#endif
-+EXPORT_SYMBOL_FOR_MODULES(dentry_open_nonotify, "kernelsu");
 diff --git a/kernel/cred.c b/kernel/cred.c
 index dbf6b687d..0dc94f0fc 100644
 --- a/kernel/cred.c
@@ -191,10 +190,10 @@ index dbc555193..2b0aad653 100644
 +#include <linux/export.h>
 +EXPORT_SYMBOL_FOR_MODULES(__tracepoint_sys_enter, "kernelsu");
 diff --git a/kernel/fork.c b/kernel/fork.c
-index bc6078b91..8031335df 100644
+index 613f618f0..37162c841 100644
 --- a/kernel/fork.c
 +++ b/kernel/fork.c
-@@ -3277,3 +3277,8 @@ static int __init init_fork_sysctl(void)
+@@ -3290,3 +3290,8 @@ static int __init init_fork_sysctl(void)
  }
  
  subsys_initcall(init_fork_sysctl);
@@ -219,7 +218,7 @@ index e0813ca94..b599698e7 100644
 +EXPORT_SYMBOL_FOR_MODULES(kallsyms_lookup_size_offset, "kernelsu");
 +EXPORT_SYMBOL_FOR_MODULES(kallsyms_on_each_symbol, "kernelsu");
 diff --git a/kernel/nsproxy.c b/kernel/nsproxy.c
-index 6ce76a027..9a1a3120c 100644
+index 3d4ee4d6e..93b14c3d1 100644
 --- a/kernel/nsproxy.c
 +++ b/kernel/nsproxy.c
 @@ -578,3 +578,11 @@ int __init nsproxy_cache_init(void)
@@ -347,10 +346,10 @@ index 9bc1ec8b7..78f36c4ae 100644
 +EXPORT_SYMBOL_FOR_MODULES(avc_has_perm, "kernelsu");
 +EXPORT_SYMBOL_FOR_MODULES(avc_ss_reset, "kernelsu");
 diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
-index 03ecfc6de..28e51574d 100644
+index 6f313bfb4..24efdce1a 100644
 --- a/security/selinux/hooks.c
 +++ b/security/selinux/hooks.c
-@@ -7985,3 +7985,8 @@ static int __init selinux_nf_ip_init(void)
+@@ -7990,3 +7990,8 @@ static int __init selinux_nf_ip_init(void)
  }
  __initcall(selinux_nf_ip_init);
  #endif /* CONFIG_NETFILTER */
@@ -511,3 +510,6 @@ index dffca22ce..eb8c16900 100644
 +/* WSA-Next: for the optional KernelSU-Next module only (android/tools/kernel/kernelsu). */
 +#include <linux/export.h>
 +EXPORT_SYMBOL_FOR_MODULES(selinux_status_update_policyload, "kernelsu");
+-- 
+2.53.0
+

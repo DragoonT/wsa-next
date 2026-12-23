@@ -1,8 +1,9 @@
-From 6fe807804c886e7bfdacbe62af606ac13d4ecfa1 Mon Sep 17 00:00:00 2001
+From e254fe32dd4c9e41a5b14420dd454d9fe47a25e5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
  <61203372+wesmar@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 04:01:25 +0100
-Subject: [PATCH] drm/virtio: do not reuse a context id soon after it is freed
+Subject: [PATCH 6/8] drm/virtio: do not reuse a context id soon after it is
+ freed
 
 Every open of the render node gets the lowest free context id, so a
 process that starts right after another one has died usually gets the id

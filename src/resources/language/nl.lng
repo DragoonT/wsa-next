@@ -492,6 +492,7 @@
 19231=Windows heeft geen rechtenrecord (CapAuthz) voor WSA {0} en weigert het daarom te starten (0x800701C4).
 19232=Windows-logboek: {0}
 19233=De netwerkadapter "{0}" beslaat de hele IPv4-ruimte ({1}/0). Windows vindt dan geen adressen voor het netwerk van WSA, en WSA sluit tijdens het starten. Schakel de adapter uit tot Android is gestart en daarna weer in; na een herstart van Windows kan dat opnieuw nodig zijn.
+19234=Android is niet gestart: WsaClient is gestopt ({0}).
 11047=Back-up maken…
 11048=Terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
@@ -713,6 +714,13 @@
 19607=Dat klopt niet. Probeer het opnieuw.
 19608=Te veel onjuiste pogingen. Android laat u even wachten voor de volgende.
 19609=Android kon het niet controleren. Probeer het opnieuw, of sluit Android af en start het opnieuw.
+19610=Android start, stap 1 van 3: het systeem
+19611=Android start, stap 2 van 3: de services
+19612=Android start, stap 3 van 3: de apps
+19613={0}, {1} s
+19614={0}, {1} s, vorige keer {2} s
+19615=Android is klaar, het starten duurde {0} s.
+19616=Android is na {0} minuten nog niet klaar met starten. Stop WSA en probeer het opnieuw.
 
 # Screenshot and mute keys (D#216)
 11096=Toets voor schermafbeelding…

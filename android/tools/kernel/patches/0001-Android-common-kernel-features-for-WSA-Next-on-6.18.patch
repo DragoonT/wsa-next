@@ -1,8 +1,8 @@
-From 3d357f748043d7ccf74bd9f2181e2ebad905f75a Mon Sep 17 00:00:00 2001
+From 193c95f2d1e31e13f40fd84e6f95ef417fd87090 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
  <61203372+wesmar@users.noreply.github.com>
 Date: Tue, 24 Nov 2026 10:41:24 +0100
-Subject: [PATCH 1/3] Android common kernel features for WSA-Next on 6.18
+Subject: [PATCH 1/8] Android common kernel features for WSA-Next on 6.18
 
 Port from AOSP kernel/common android15-6.6, adapted to the 6.18 API:
 - ashmem (drivers/staging/android): Android 15 libcutils still uses
@@ -2310,5 +2310,5 @@ index 000000000..a2cbfa401
 +MODULE_ALIAS("ipt_quota2");
 +MODULE_ALIAS("ip6t_quota2");
 -- 
-2.56.1.windows.2
+2.53.0
 

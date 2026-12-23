@@ -19,6 +19,7 @@ inline constexpr wchar_t kClassName[] = L"WSANext.MainWindow";
 inline constexpr UINT_PTR kAnimationTimer = 1;
 inline constexpr UINT_PTR kLaunchTimer = 2;  // one shot: Launch got no Android window (MainWindow::WatchLaunch)
 inline constexpr UINT kLaunchWaitMs = 20000;
+inline constexpr UINT_PTR kStartTimer = 3;  // the seconds of Android's start, only while it is shown (MainWindow::ShowStart)
 
 enum : UINT {
     WM_APP_LOG = WM_APP + 1,  // lParam: LogMessage*
@@ -30,6 +31,7 @@ enum : UINT {
     WM_APP_SCREENS_CHANGED,   // posted on a display change, once Windows has moved its windows
     WM_APP_ANDROID_SHOWN,     // an Android app's window appeared while a Launch was watched
     WM_APP_ANDROID_WINDOWS,   // Android's first window appeared or its last one went (the Launch button)
+    WM_APP_CLIENT_ENDED,      // the WsaClient a Launch started has ended (MainWindow::WatchClient)
     WM_APP_SETUP_CLOSE,       // WSA-Next Setup replaces or removes WSA-Next.exe (support/HostEvents.h)
 };
 

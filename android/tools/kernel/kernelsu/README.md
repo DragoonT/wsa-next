@@ -19,6 +19,9 @@ KernelSU-Next, into the kernel of these sources. It is GPL-2.0 like the kernel.
      `post-fs-data` before zygote, left init unmarked; the zygotes it starts inherited that, the
      `setresuid` hook never ran for apps, and the manager reported "Not installed" (no `su` for
      apps either). `ksud debug mark get <pid>` shows the state of a process.
+  4. `0004` leaves the volume key hook alone when it was never set. For the same reason the module
+     counts as loaded late in WSA and does not set that hook, but it still queued the job that
+     removes it, and every start had a warning with a stack trace in the kernel log.
 * **Kernel side:** patch `0005` in `../patches` exports what the module needs, to a module named
   `kernelsu` only.
 * **Build:** `../build-kernel.sh` builds the kernel and the module together (see `../README.md`).

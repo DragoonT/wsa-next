@@ -4,8 +4,8 @@ The kernel in WSA-Next's Android releases (the `kernel` component, `Tools/kernel
 package) is GPL-2.0 and is built from these sources:
 
 * **Base:** Microsoft's WSL2 kernel, <https://github.com/microsoft/WSL2-Linux-Kernel>, branch
-  `linux-msft-wsl-6.18.y` at commit `4ee82e228f384c4335f6b2048af72d6956f74c21`
-  ("Merge tag 'rolling-lts/wsl/6.18.64.1' into linux-msft-wsl-6.18.y", 6.18.64.1).
+  `linux-msft-wsl-6.18.y` at commit `973583ffa754d182305783311dfd0635c68f53a5`
+  ("Merge tag 'rolling-lts/wsl/6.18.68.2' into linux-msft-wsl-6.18.y", 6.18.68.2).
 * **`patches/`**, applied in order on top of it:
   1. `0001` ashmem, xt_quota2 and uid_sys_stats from the Android common kernel
      (<https://android.googlesource.com/kernel/common>, branch `android15-6.6`), adapted to the
@@ -21,7 +21,15 @@ package) is GPL-2.0 and is built from these sources:
      module the kernel behaves as before;
   6. `0006` virtio-gpu context ids are given out in order and not reused: WSA's graphics host
      keeps a process's Vulkan state under its context id and cleans up late, so a new process
-     with the id of a dead one hung at its first Vulkan command or crashed WsaClient.
+     with the id of a dead one hung at its first Vulkan command or crashed WsaClient;
+  7. `0007` rings and buffers of all virtio devices live in 16 MB that are never reported to
+     Hyper-V as free (`CONFIG_VIRTIO_HV_POOL`), and neither is the rest of the 64 MB that WSA's
+     device host maps from there. It belongs to `../patch-wsldevicehost.py`, which explains the
+     fault. `/sys/kernel/debug/virtio_hv_pool` shows how much of it is in use (x86_64; the ARM64
+     configuration has no debugfs);
+  8. `0008` a backport from the main Linux kernel (`df3e2150f3ea` by ChenXiaoSong): `ksmbd` signs
+     a whole answer also when its data sits in a second buffer. Without it Windows refused to copy
+     files from Android's drive ("Invalid Signature").
 * **`config-6.18-x86_64`**, **`config-6.18-arm64`**: the complete configurations of the released
   kernels. Each is Microsoft's WSA 2407 kernel configuration (built into that kernel, read with
   `scripts/extract-ikconfig`) merged with `wsa-next-6.18.fragment`, then `make olddefconfig`.
@@ -30,7 +38,7 @@ package) is GPL-2.0 and is built from these sources:
   unprivileged BPF off; and it builds USB/IP's import side (`usbip-core`, `vhci-hcd`) as modules.
 * `port-ack.py` and `fix-ack-618.py` made patches 1 and 3 from the ACK files: the first copies
   them into the tree, the second adapts them to 6.18.
-* **`kernelsu/`**: the KernelSU-Next release whose module goes with the kernel, and our two
+* **`kernelsu/`**: the KernelSU-Next release whose module goes with the kernel, and our four
   patches to it (see `kernelsu/README.md`).
 * **`build-kernel.sh`** builds the kernel, KernelSU-Next and the two USB/IP import modules together.
   The in-tree build produces the symbol versions used for the external module, too.
@@ -40,7 +48,7 @@ Built with clang 21.1.8 (`LLVM=1`, no LTO):
 ```
 git clone --single-branch -b linux-msft-wsl-6.18.y https://github.com/microsoft/WSL2-Linux-Kernel.git
 cd WSL2-Linux-Kernel
-git checkout -b wsa-next 4ee82e228f384c4335f6b2048af72d6956f74c21
+git checkout -b wsa-next 973583ffa754d182305783311dfd0635c68f53a5
 git am <wsa-next>/android/tools/kernel/patches/*.patch
 cd ..
 

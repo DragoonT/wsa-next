@@ -4,6 +4,7 @@
 #pragma once
 #include "host/Guest.h"
 #include "support/Common.h"
+#include "support/Handle.h"
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -104,7 +105,19 @@ Guest::VmStop Stop();
 // has it, else the Play Store on the Google Play variant and Android's Settings otherwise. Opening
 // WSA Settings would not start Android, and Windows learns of the Android apps (Start menu,
 // installed apps) only once Android has run. `log`: what had to be repaired first.
-Result<> LaunchAndroid(const LogFn& log = {});
+// `client`, when given, receives the WsaClient process that was started (see ClientWatch).
+Result<> LaunchAndroid(const LogFn& log = {}, KernelHandle* client = nullptr);
+// Windows can start WsaClient and WsaClient end again a second later, before Android shows anything
+// (#46: it aborts with 0xc0000409). The process a Launch starts only wakes the one that runs Android
+// (`WsaClient -Embedding`, started by COM), hands the link over and ends after some 300 ms, so a start
+// is followed from the first to the second.
+struct ClientWatch {
+    KernelHandle process;     // wait on this; null: nothing left to follow
+    bool handedOver = false;  // it is the one that runs Android
+};
+// Once `watch.process` has ended: moves the watch on to the WsaClient that took over, or ends it. A
+// text when none did and Android did not start; empty also when WSA was stopped on purpose.
+[[nodiscard]] std::wstring ClientEnded(ClientWatch& watch);
 // What Windows says about a WSA start that failed (#225, #234, #246), as log lines: the package's
 // CapAuthz record missing, and WSA's errors from the last 10 minutes in the event logs
 // (AppModel-Runtime/Admin, Application events 1000/1001). Empty when Windows says nothing.

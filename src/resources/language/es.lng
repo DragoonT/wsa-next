@@ -492,6 +492,7 @@
 19231=Windows no tiene el registro de capacidades (CapAuthz) de WSA {0}, así que se niega a iniciarlo (0x800701C4).
 19232=Registro de eventos de Windows: {0}
 19233=El adaptador de red «{0}» ocupa todo el espacio IPv4 ({1}/0). Windows no encuentra entonces direcciones para la red de WSA y WSA se cierra al iniciarse. Desactiva el adaptador hasta que Android haya arrancado y luego vuelve a activarlo; tras reiniciar Windows puede hacer falta de nuevo.
+19234=Android no se inició: WsaClient terminó ({0}).
 11047=Copia de seguridad…
 11048=Restaurar…
 15041=Elige dónde guardar la copia de los datos de Android
@@ -713,6 +714,13 @@
 19607=No es correcto. Inténtalo de nuevo.
 19608=Demasiados intentos fallidos. Android te hace esperar un poco antes del siguiente.
 19609=Android no pudo comprobarlo. Inténtalo de nuevo, o apaga Android y vuelve a iniciarlo.
+19610=Android se está iniciando, paso 1 de 3: el sistema
+19611=Android se está iniciando, paso 2 de 3: sus servicios
+19612=Android se está iniciando, paso 3 de 3: sus aplicaciones
+19613={0}, {1} s
+19614={0}, {1} s, la última vez {2} s
+19615=Android está listo, el inicio tardó {0} s.
+19616=Android no terminó de iniciarse en {0} minutos. Detén WSA e inténtalo de nuevo.
 
 # Screenshot and mute keys (D#216)
 11096=Tecla de captura de pantalla…

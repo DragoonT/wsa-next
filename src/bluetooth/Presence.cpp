@@ -50,9 +50,9 @@ std::optional<T> Property(const DeviceInformation& info, const wchar_t* name) {
 
 struct Presence::Impl {
     ChangedFn onChanged;
-    std::mutex lock;               // Start / Stop
     std::shared_mutex delivering;  // held by callbacks: Stop waits for the ones in flight
-    bool running = false;
+    bool open = false;             // under delivering: between Start and Stop
+    // The worker's own.
     DeviceWatcher watcher{nullptr};
     winrt::event_token added{}, updated{}, removed{}, completed{};
     mutable std::mutex devicesLock;
@@ -83,6 +83,9 @@ struct Presence::Impl {
         devicesGuard.unlock();
         onChanged(now);
     }
+
+    void Begin(const std::weak_ptr<Impl>& weak);
+    void Halt();
 };
 
 Presence::Presence(ChangedFn onChanged) : m_impl(std::make_shared<Impl>()) { m_impl->onChanged = std::move(onChanged); }
@@ -95,91 +98,94 @@ std::vector<std::uint64_t> Presence::Connected() const {
 }
 
 void Presence::Start() {
-    std::lock_guard guard(m_impl->lock);
-    if (m_impl->running) return;
+    {
+        const std::unique_lock delivering(m_impl->delivering);
+        m_impl->open = true;
+    }
+    m_worker.Post([impl = m_impl] {
+        impl->Halt();
+        impl->Begin(impl);
+    });
+}
+
+void Presence::Stop() {
+    {
+        const std::unique_lock delivering(m_impl->delivering);  // nothing is reported after this
+        m_impl->open = false;
+    }
+    m_worker.Post([impl = m_impl] { impl->Halt(); });
+}
+
+void Presence::Impl::Begin(const std::weak_ptr<Impl>& weak) {
     try {
         const std::vector<winrt::hstring> properties{kAddress, kConnected, kMajor, kAudio};
-        m_impl->watcher = DeviceInformation::CreateWatcher(BluetoothDevice::GetDeviceSelectorFromPairingState(true), properties,
+        watcher = DeviceInformation::CreateWatcher(BluetoothDevice::GetDeviceSelectorFromPairingState(true), properties,
                                                            DeviceInformationKind::AssociationEndpoint);
-        const std::weak_ptr<Impl> weak = m_impl;
-        m_impl->added = m_impl->watcher.Added([weak](const DeviceWatcher&, const DeviceInformation& info) {
+        added = watcher.Added([weak](const DeviceWatcher&, const DeviceInformation& info) {
             const auto self = weak.lock();
             if (!self) return;
             const std::shared_lock running(self->delivering);
-            if (!self->running) return;
-            std::unique_lock devices(self->devicesLock);
+            if (!self->open) return;
+            std::unique_lock guard(self->devicesLock);
             self->devices.insert_or_assign(info.Id(), info);
-            self->Changed(devices);
+            self->Changed(guard);
         });
-        m_impl->updated = m_impl->watcher.Updated([weak](const DeviceWatcher&, const DeviceInformationUpdate& update) {
+        updated = watcher.Updated([weak](const DeviceWatcher&, const DeviceInformationUpdate& update) {
             const auto self = weak.lock();
             if (!self) return;
             const std::shared_lock running(self->delivering);
-            if (!self->running) return;
-            std::unique_lock devices(self->devicesLock);
+            if (!self->open) return;
+            std::unique_lock guard(self->devicesLock);
             const auto it = self->devices.find(update.Id());
             if (it == self->devices.end()) return;
             it->second.Update(update);
-            self->Changed(devices);
+            self->Changed(guard);
         });
-        m_impl->removed = m_impl->watcher.Removed([weak](const DeviceWatcher&, const DeviceInformationUpdate& update) {
+        removed = watcher.Removed([weak](const DeviceWatcher&, const DeviceInformationUpdate& update) {
             const auto self = weak.lock();
             if (!self) return;
             const std::shared_lock running(self->delivering);
-            if (!self->running) return;
-            std::unique_lock devices(self->devicesLock);
+            if (!self->open) return;
+            std::unique_lock guard(self->devicesLock);
             self->devices.erase(update.Id());
-            self->Changed(devices);
+            self->Changed(guard);
         });
-        m_impl->completed = m_impl->watcher.EnumerationCompleted([weak](const DeviceWatcher&, const auto&) {
+        completed = watcher.EnumerationCompleted([weak](const DeviceWatcher&, const auto&) {
             const auto self = weak.lock();
             if (!self) return;
             const std::shared_lock running(self->delivering);
-            if (!self->running) return;
-            std::unique_lock devices(self->devicesLock);
+            if (!self->open) return;
+            std::unique_lock guard(self->devicesLock);
             self->enumerated = true;
             self->connected.clear();
             std::vector<std::uint64_t> now = self->Compute();
             self->connected = now;
-            devices.unlock();
+            guard.unlock();
             self->onChanged(now);
         });
-        {
-            std::unique_lock delivering(m_impl->delivering);
-            m_impl->running = true;
-        }
-        m_impl->watcher.Start();
+        watcher.Start();
     } catch (const winrt::hresult_error& e) {
-        {
-            std::unique_lock delivering(m_impl->delivering);
-            m_impl->running = false;
-        }
-        m_impl->watcher = nullptr;
+        watcher = nullptr;
         Log("presence: cannot watch Windows' connections: 0x{:08X} {}", static_cast<unsigned>(e.code()), winrt::to_string(e.message()));
     }
 }
 
-void Presence::Stop() {
-    std::lock_guard guard(m_impl->lock);
-    if (!m_impl->running) return;
-    {
-        std::unique_lock delivering(m_impl->delivering);  // nothing is reported after this
-        m_impl->running = false;
-    }
+void Presence::Impl::Halt() {
+    if (!watcher) return;
     try {
-        m_impl->watcher.Added(m_impl->added);
-        m_impl->watcher.Updated(m_impl->updated);
-        m_impl->watcher.Removed(m_impl->removed);
-        m_impl->watcher.EnumerationCompleted(m_impl->completed);
-        const auto status = m_impl->watcher.Status();
-        if (status == DeviceWatcherStatus::Started || status == DeviceWatcherStatus::EnumerationCompleted) m_impl->watcher.Stop();
+        watcher.Added(added);
+        watcher.Updated(updated);
+        watcher.Removed(removed);
+        watcher.EnumerationCompleted(completed);
+        const auto status = watcher.Status();
+        if (status == DeviceWatcherStatus::Started || status == DeviceWatcherStatus::EnumerationCompleted) watcher.Stop();
     } catch (const winrt::hresult_error&) {
     }
-    m_impl->watcher = nullptr;
-    const std::lock_guard devices(m_impl->devicesLock);
-    m_impl->devices.clear();
-    m_impl->connected.clear();
-    m_impl->enumerated = false;
+    watcher = nullptr;
+    const std::lock_guard guard(devicesLock);
+    devices.clear();
+    connected.clear();
+    enumerated = false;
 }
 
 }  // namespace WN::Bt

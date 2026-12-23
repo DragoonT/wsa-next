@@ -218,6 +218,11 @@ PRODUCT_BUILD_SYSTEM_OTHER_IMAGE := false
 # The reused WSA vendor partition is Android 13 with first API level 30.
 PRODUCT_SHIPPING_API_LEVEL := 30
 
+# Bluetooth's controller is a program on Windows: while the PC is busy it needs longer than the 3
+# seconds Android allows it to come up in, and Android then aborts the whole Bluetooth process. Its
+# own builds for Linux and ChromeOS allow 12.
+PRODUCT_SYSTEM_EXT_PROPERTIES += bluetooth.gd.start_timeout=12000
+
 # Runtime behaviour of WSA 2407 (system_ext/product build.prop there):
 #  - no RescueParty factory-reset loops on a desktop host,
 #  - privileged permission allowlist violations are logged instead of fatal,

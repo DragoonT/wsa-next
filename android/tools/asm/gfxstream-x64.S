@@ -47,3 +47,15 @@
     cmp     byte ptr [rdi + 0x1a4], 0   /* deleted while it was in use? */
     je      jump_to_epilogue
     end_patch
+
+/* 6. A window with multisampling is shown whole. Right before gfxstream copies the finished frame
+      out of its multisampled buffer it unbinds a texture, which that copy does not need. Turning
+      the app's scissor off fits in the same place. */
+    symbol  gl_disable, 0x6203b8        /* gfxstream's pointer to the host's glDisable */
+
+    patch   0x3e3c6a
+    mov     rax, qword ptr [rip + gl_disable]   /* was: glBindTexture */
+    mov     ecx, 0xc11                  /* GL_SCISSOR_TEST, was: GL_TEXTURE_2D */
+    nop                                 /* was: xor edx, edx */
+    nop
+    end_patch

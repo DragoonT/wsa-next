@@ -709,6 +709,7 @@
 #define IDS_LOG_START_CAPAUTHZ           19231
 #define IDS_LOG_START_EVENT              19232
 #define IDS_LOG_WHOLE_IPV4_ADAPTER       19233
+#define IDS_LOG_CLIENT_ENDED             19234
 
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300
@@ -803,4 +804,11 @@
 #define IDS_LOCK_WRONG                   19607
 #define IDS_LOCK_THROTTLED               19608
 #define IDS_LOCK_ERROR                   19609
+#define IDS_START_SYSTEM                 19610
+#define IDS_START_SERVICES               19611
+#define IDS_START_APPS                   19612
+#define IDS_START_TIME                   19613
+#define IDS_START_TIME_LAST              19614
+#define IDS_START_READY                  19615
+#define IDS_START_LONG                   19616
 #endif

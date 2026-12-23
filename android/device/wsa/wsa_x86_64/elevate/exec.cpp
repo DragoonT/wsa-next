@@ -581,7 +581,6 @@ uint8_t CredentialKind() {
   return kLockPassword;
 }
 
-// At the end of the boot: locked (and how) or not; later the unlock, however it came.
 // Microsoft's SystemApp: IWsaSystemApp's second transaction, waitForInitialized, returns once the
 // app is initialized, which is when it starts sending WsaClient its heartbeat.
 constexpr char kSystemApp[] = "com.microsoft.windows.systemapp.IWsaSystemApp";
@@ -598,6 +597,7 @@ void WaitForSystemApp() {
   (void)service->transact(kWaitForInitialized, data, &reply);
 }
 
+// At the end of the boot: locked (and how) or not; later the unlock, however it came.
 void WatchLock() {
   (void)android::base::WaitForProperty("sys.boot_completed", "1");
   bool locked = false;
@@ -609,6 +609,13 @@ void WatchLock() {
       locked = true;
     }
     (void)android::base::WaitForProperty(kCeAvailable, "true");
+  }
+  // The host keeps WsaClient from ending the session for its missing heartbeat until this answer
+  // (#225): on a slow PC SystemApp is ready long after the boot is said to be complete.
+  if (!locked) {
+    const uint8_t complete = kLockBootComplete;
+    SendLock(&complete, 1);
+    WaitForSystemApp();
   }
   const uint8_t state = kLockUnlocked;
   SendLock(&state, 1);

@@ -1,9 +1,9 @@
-From 3be1b18466fe1d1ce881bf02cd033f1ff11219eb Mon Sep 17 00:00:00 2001
+From f62c542f4e83bfb9756d32883276d167f91e026a Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
  <61203372+wesmar@users.noreply.github.com>
 Date: Mon, 7 Dec 2026 01:35:20 +0100
-Subject: [PATCH] ksmbd: resolve share paths from the root of the process that
- started the server
+Subject: [PATCH 4/8] ksmbd: resolve share paths from the root of the process
+ that started the server
 
 ksmbd looks up share paths with kern_path() in its kernel threads, whose
 root is the first mount namespace's. A server started from a container
@@ -16,21 +16,21 @@ root of an open and the target of a hard link from that root, and report
 paths (file names, durable handle reconnects) relative to it. Without a
 startup root nothing changes.
 ---
- fs/smb/server/mgmt/share_config.c |  3 ++-
+ fs/smb/server/mgmt/share_config.c |  5 +++--
  fs/smb/server/misc.c              |  3 ++-
  fs/smb/server/server.c            |  4 ++++
  fs/smb/server/server.h            | 36 +++++++++++++++++++++++++++++++
  fs/smb/server/smb2pdu.c           |  4 ++--
  fs/smb/server/transport_ipc.c     |  6 ++++++
- fs/smb/server/vfs.c               |  5 +++--
+ fs/smb/server/vfs.c               |  3 ++-
  fs/smb/server/vfs_cache.c         |  2 +-
  8 files changed, 56 insertions(+), 7 deletions(-)
 
 diff --git a/fs/smb/server/mgmt/share_config.c b/fs/smb/server/mgmt/share_config.c
-index 8813a81ca..23cbff372 100644
+index 5fbc2235a..550ac062e 100644
 --- a/fs/smb/server/mgmt/share_config.c
 +++ b/fs/smb/server/mgmt/share_config.c
-@@ -18,6 +18,7 @@
+@@ -19,6 +19,7 @@
  #include "../connection.h"
  #include "../transport_ipc.h"
  #include "../misc.h"
@@ -38,15 +38,24 @@ index 8813a81ca..23cbff372 100644
  
  #define SHARE_HASH_BITS		12
  static DEFINE_HASHTABLE(shares_table, SHARE_HASH_BITS);
-@@ -212,7 +213,7 @@ static struct ksmbd_share_config *share_config_request(struct ksmbd_work *work,
- 				goto out;
- 			}
+@@ -131,7 +132,7 @@ static int share_config_resolve_path(struct ksmbd_share_config *share)
+ 	char *buf, *path;
+ 	int ret;
  
--			ret = kern_path(share->path, 0, &share->vfs_path);
-+			ret = ksmbd_kern_path(share->path, 0, &share->vfs_path);
- 			ksmbd_revert_fsids(work);
- 			if (ret) {
- 				ksmbd_debug(SMB, "failed to access '%s'\n",
+-	ret = kern_path(share->path, 0, &share->vfs_path);
++	ret = ksmbd_kern_path(share->path, 0, &share->vfs_path);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -141,7 +142,7 @@ static int share_config_resolve_path(struct ksmbd_share_config *share)
+ 		goto out;
+ 	}
+ 
+-	path = d_path(&share->vfs_path, buf, PATH_MAX);
++	path = ksmbd_d_path(&share->vfs_path, buf, PATH_MAX);
+ 	if (IS_ERR(path)) {
+ 		ret = PTR_ERR(path);
+ 		goto out_buf;
 diff --git a/fs/smb/server/misc.c b/fs/smb/server/misc.c
 index 1564b9f5c..ffc4913b8 100644
 --- a/fs/smb/server/misc.c
@@ -145,10 +154,10 @@ index b8a7317be..7af34e1bc 100644
  int server_queue_ctrl_reset_work(void);
  #endif /* __SERVER_H__ */
 diff --git a/fs/smb/server/smb2pdu.c b/fs/smb/server/smb2pdu.c
-index ec4c54c9c..ef51c050e 100644
+index 49c4354b1..caa11f29c 100644
 --- a/fs/smb/server/smb2pdu.c
 +++ b/fs/smb/server/smb2pdu.c
-@@ -5700,7 +5700,7 @@ static int smb2_get_info_filesystem(struct ksmbd_work *work,
+@@ -5827,7 +5827,7 @@ static int smb2_get_info_filesystem(struct ksmbd_work *work,
  	if (!share->path)
  		return -EIO;
  
@@ -157,7 +166,7 @@ index ec4c54c9c..ef51c050e 100644
  	if (rc) {
  		pr_err("cannot create vfs path\n");
  		return -EIO;
-@@ -6400,7 +6400,7 @@ static int smb2_create_link(struct ksmbd_work *work,
+@@ -6525,7 +6525,7 @@ static int smb2_create_link(struct ksmbd_work *work,
  	}
  
  	ksmbd_debug(SMB, "link name is %s\n", link_name);
@@ -191,7 +200,7 @@ index 2d30dc3ee..dcaac9306 100644
  	server_conf.flags = req->flags;
  	server_conf.signing = req->signing;
 diff --git a/fs/smb/server/vfs.c b/fs/smb/server/vfs.c
-index a3db77b3c..3cb5d9623 100644
+index 96ec655d6..6c6e134e3 100644
 --- a/fs/smb/server/vfs.c
 +++ b/fs/smb/server/vfs.c
 @@ -23,6 +23,7 @@
@@ -202,16 +211,7 @@ index a3db77b3c..3cb5d9623 100644
  #include "oplock.h"
  #include "connection.h"
  #include "vfs.h"
-@@ -83,7 +84,7 @@ static int ksmbd_vfs_path_lookup(struct ksmbd_share_config *share_conf,
- 			return -EINVAL;
- 
- 		pathname = share_conf->path;
--		root_share_path = NULL;
-+		root_share_path = server_conf.root.mnt ? &server_conf.root : NULL;
- 	} else {
- 		flags |= LOOKUP_BENEATH;
- 	}
-@@ -709,7 +710,7 @@ int ksmbd_vfs_link(struct ksmbd_work *work, const char *oldname,
+@@ -714,7 +715,7 @@ int ksmbd_vfs_link(struct ksmbd_work *work, const char *oldname,
  	if (ksmbd_override_fsids(work))
  		return -ENOMEM;
  
@@ -221,10 +221,10 @@ index a3db77b3c..3cb5d9623 100644
  		pr_err("cannot get linux path for %s, err = %d\n",
  		       oldname, err);
 diff --git a/fs/smb/server/vfs_cache.c b/fs/smb/server/vfs_cache.c
-index bde487fb3..48a266980 100644
+index 52389fff3..5485e069b 100644
 --- a/fs/smb/server/vfs_cache.c
 +++ b/fs/smb/server/vfs_cache.c
-@@ -1361,7 +1361,7 @@ int ksmbd_validate_name_reconnect(struct ksmbd_share_config *share,
+@@ -1364,7 +1364,7 @@ int ksmbd_validate_name_reconnect(struct ksmbd_share_config *share,
  	if (!pathname)
  		return -EACCES;
  

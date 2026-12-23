@@ -492,6 +492,7 @@
 19231=Windows tidak memiliki catatan kemampuan (CapAuthz) untuk WSA {0}, jadi Windows menolak menjalankannya (0x800701C4).
 19232=Log peristiwa Windows: {0}
 19233=Adaptor jaringan "{0}" menempati seluruh ruang IPv4 ({1}/0). Windows lalu tidak menemukan alamat untuk jaringan WSA, dan WSA tertutup saat dimulai. Nonaktifkan adaptor sampai Android selesai dimulai, lalu aktifkan lagi; setelah Windows dimulai ulang, ini mungkin perlu dilakukan lagi.
+19234=Android tidak dimulai: WsaClient berakhir ({0}).
 11047=Cadangkan…
 11048=Pulihkan…
 15041=Pilih tempat cadangan data Android
@@ -713,6 +714,13 @@
 19607=Bukan itu. Coba lagi.
 19608=Terlalu banyak percobaan yang salah. Android meminta Anda menunggu sebentar sebelum percobaan berikutnya.
 19609=Android tidak dapat memeriksanya. Coba lagi, atau matikan Android lalu mulai lagi.
+19610=Android sedang dimulai, langkah 1 dari 3: sistem
+19611=Android sedang dimulai, langkah 2 dari 3: layanan
+19612=Android sedang dimulai, langkah 3 dari 3: aplikasi
+19613={0}, {1} dtk
+19614={0}, {1} dtk, terakhir kali {2} dtk
+19615=Android siap, proses mulai memakan waktu {0} dtk.
+19616=Android tidak selesai dimulai dalam {0} menit. Hentikan WSA dan coba lagi.
 
 # Screenshot and mute keys (D#216)
 11096=Tombol tangkapan layar…

@@ -354,9 +354,12 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
     DWORD status = ERROR_NO_MORE_DEVICES;
     if (!letter.empty()) {
         const AsShellUser asUser(shellToken.get());
+        // Android answers a moment before its SMB server takes connections (5 of 373 starts): the
+        // connection then ends at once, and only another try brings the drive.
         for (int attempt = 0; attempt < 3; ++attempt) {
             status = mapHere(letter);
-            if (status != ERROR_BAD_NETPATH || WaitForSingleObject(stopped.get(), 500) != WAIT_TIMEOUT) break;
+            const bool early = status == ERROR_BAD_NETPATH || status == ERROR_NETNAME_DELETED;
+            if (!early || WaitForSingleObject(stopped.get(), 500) != WAIT_TIMEOUT) break;
         }
     }
     const bool mapped = status == NERR_Success;

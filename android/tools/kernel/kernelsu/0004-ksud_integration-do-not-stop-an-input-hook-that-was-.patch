@@ -1,0 +1,33 @@
+From 6bfc16f2d4af93295cdb95dc64803cfe9ceec999 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
+ <61203372+wesmar@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 10:32:15 +0100
+Subject: [PATCH] ksud_integration: do not stop an input hook that was never
+ set
+
+When the module is loaded late, ksu_ksud_init() does not run, so there is
+no input kprobe and stop_input_hook_work is not initialized. Queueing it
+on post-fs-data only gets a warning with a stack trace from the workqueue
+code. WSA's init is not pid 1, so there the module always counts as
+loaded late and the trace showed up in every boot.
+---
+ kernel/runtime/ksud_integration.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/kernel/runtime/ksud_integration.c b/kernel/runtime/ksud_integration.c
+index e8c69947..fa3f7542 100644
+--- a/kernel/runtime/ksud_integration.c
++++ b/kernel/runtime/ksud_integration.c
+@@ -641,7 +641,8 @@ static void stop_init_rc_hook()
+ void ksu_stop_input_hook_runtime(void)
+ {
+     static bool input_hook_stopped = false;
+-    if (input_hook_stopped) {
++    // loaded late: ksu_ksud_init() did not run, there is no hook and no work to queue
++    if (input_hook_stopped || ksu_late_loaded) {
+         return;
+     }
+     input_hook_stopped = true;
+-- 
+2.53.0
+

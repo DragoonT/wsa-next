@@ -1,8 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 95eba6cd4292aa5617bcf1129cae1e390e44cdf3 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
  <61203372+wesmar@users.noreply.github.com>
-Date: Sat, 28 Nov 2026 19:06:38 +0100
-Subject: [PATCH 3/3] ANDROID: netfilter: xt_IDLETIMER: ACK's version for netd
+Date: Sun, 6 Dec 2026 23:38:44 +0100
+Subject: [PATCH 3/8] ANDROID: netfilter: xt_IDLETIMER: ACK's version for netd
 
 Upstream xt_IDLETIMER refuses netd's rules ("--send_nl_msg" gives
 EOPNOTSUPP). ACK's version (AOSP kernel/common android15-6.6) sends netd
@@ -11,14 +11,17 @@ tracking (ConnectivityManager.isDefaultNetworkActive) is built on.
 Adapted to 6.18: from_timer -> timer_container_of, del_timer ->
 timer_delete, alarm callbacks return nothing, sock_i_uid -> sk_uid.
 ---
+ net/netfilter/xt_IDLETIMER.c | 349 ++++++++++++++++++++++++++++++-----
+ 1 file changed, 299 insertions(+), 50 deletions(-)
+
 diff --git a/net/netfilter/xt_IDLETIMER.c b/net/netfilter/xt_IDLETIMER.c
-index bb7af92ac..4372c95a2 100644
+index 4db577faf..a03213a96 100644
 --- a/net/netfilter/xt_IDLETIMER.c
 +++ b/net/netfilter/xt_IDLETIMER.c
-@@ -28,6 +28,11 @@
- #include <linux/kobject.h>
+@@ -29,6 +29,11 @@
  #include <linux/workqueue.h>
  #include <linux/sysfs.h>
+ #include <net/net_namespace.h>
 +#include <linux/suspend.h>
 +#include <net/sock.h>
 +#include <net/inet_sock.h>
@@ -27,7 +30,7 @@ index bb7af92ac..4372c95a2 100644
  
  struct idletimer_tg {
  	struct list_head entry;
-@@ -38,15 +43,112 @@ struct idletimer_tg {
+@@ -39,15 +44,112 @@ struct idletimer_tg {
  	struct kobject *kobj;
  	struct device_attribute attr;
  
@@ -140,7 +143,7 @@ index bb7af92ac..4372c95a2 100644
  static
  struct idletimer_tg *__idletimer_tg_find_by_label(const char *label)
  {
-@@ -67,6 +169,7 @@ static ssize_t idletimer_tg_show(struct device *dev,
+@@ -68,6 +170,7 @@ static ssize_t idletimer_tg_show(struct device *dev,
  	unsigned long expires = 0;
  	struct timespec64 ktimespec = {};
  	long time_diff = 0;
@@ -148,7 +151,7 @@ index bb7af92ac..4372c95a2 100644
  
  	mutex_lock(&list_mutex);
  
-@@ -78,15 +181,19 @@ static ssize_t idletimer_tg_show(struct device *dev,
+@@ -79,15 +182,19 @@ static ssize_t idletimer_tg_show(struct device *dev,
  			time_diff = ktimespec.tv_sec;
  		} else {
  			expires = timer->timer.expires;
@@ -170,7 +173,7 @@ index bb7af92ac..4372c95a2 100644
  	return sysfs_emit(buf, "0\n");
  }
  
-@@ -96,6 +203,9 @@ static void idletimer_tg_work(struct work_struct *work)
+@@ -97,6 +204,9 @@ static void idletimer_tg_work(struct work_struct *work)
  						  work);
  
  	sysfs_notify(idletimer_tg_kobj, NULL, timer->attr.attr.name);
@@ -180,7 +183,7 @@ index bb7af92ac..4372c95a2 100644
  }
  
  static void idletimer_tg_expired(struct timer_list *t)
-@@ -104,7 +214,62 @@ static void idletimer_tg_expired(struct timer_list *t)
+@@ -105,7 +215,62 @@ static void idletimer_tg_expired(struct timer_list *t)
  
  	pr_debug("timer %s expired\n", timer->attr.attr.name);
  
@@ -243,7 +246,7 @@ index bb7af92ac..4372c95a2 100644
  }
  
  static void idletimer_tg_alarmproc(struct alarm *alarm, ktime_t now)
-@@ -156,19 +321,36 @@ static int idletimer_tg_create(struct idletimer_tg_info *info)
+@@ -157,19 +322,36 @@ static int idletimer_tg_create(struct idletimer_tg_info *info)
  
  	ret = sysfs_create_file(idletimer_tg_kobj, &info->timer->attr.attr);
  	if (ret < 0) {
@@ -284,7 +287,7 @@ index bb7af92ac..4372c95a2 100644
  
  	return 0;
  
-@@ -184,7 +366,7 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
+@@ -185,7 +367,7 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
  {
  	int ret;
  
@@ -293,7 +296,7 @@ index bb7af92ac..4372c95a2 100644
  	if (!info->timer) {
  		ret = -ENOMEM;
  		goto out;
-@@ -205,7 +387,7 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
+@@ -206,7 +388,7 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
  
  	ret = sysfs_create_file(idletimer_tg_kobj, &info->timer->attr.attr);
  	if (ret < 0) {
@@ -302,7 +305,7 @@ index bb7af92ac..4372c95a2 100644
  		goto out_free_attr;
  	}
  
-@@ -213,9 +395,25 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
+@@ -214,9 +396,25 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
  	kobject_uevent(idletimer_tg_kobj,KOBJ_ADD);
  
  	list_add(&info->timer->entry, &idletimer_tg_list);
@@ -329,7 +332,7 @@ index bb7af92ac..4372c95a2 100644
  
  	INIT_WORK(&info->timer->work, idletimer_tg_work);
  
-@@ -229,7 +427,7 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
+@@ -230,7 +428,7 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
  	} else {
  		timer_setup(&info->timer->timer, idletimer_tg_expired, 0);
  		mod_timer(&info->timer->timer,
@@ -338,7 +341,7 @@ index bb7af92ac..4372c95a2 100644
  	}
  
  	return 0;
-@@ -242,6 +440,41 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
+@@ -243,6 +441,41 @@ static int idletimer_tg_create_v1(struct idletimer_tg_info_v1 *info)
  	return ret;
  }
  
@@ -380,7 +383,7 @@ index bb7af92ac..4372c95a2 100644
  /*
   * The actual xt_tables plugin.
   */
-@@ -249,12 +482,21 @@ static unsigned int idletimer_tg_target(struct sk_buff *skb,
+@@ -250,12 +483,21 @@ static unsigned int idletimer_tg_target(struct sk_buff *skb,
  					 const struct xt_action_param *par)
  {
  	const struct idletimer_tg_info *info = par->targinfo;
@@ -404,7 +407,7 @@ index bb7af92ac..4372c95a2 100644
  
  	return XT_CONTINUE;
  }
-@@ -266,6 +508,7 @@ static unsigned int idletimer_tg_target_v1(struct sk_buff *skb,
+@@ -267,6 +509,7 @@ static unsigned int idletimer_tg_target_v1(struct sk_buff *skb,
  					 const struct xt_action_param *par)
  {
  	const struct idletimer_tg_info_v1 *info = par->targinfo;
@@ -412,7 +415,7 @@ index bb7af92ac..4372c95a2 100644
  
  	pr_debug("resetting timer %s, timeout period %u\n",
  		 info->label, info->timeout);
-@@ -274,8 +517,16 @@ static unsigned int idletimer_tg_target_v1(struct sk_buff *skb,
+@@ -275,8 +518,16 @@ static unsigned int idletimer_tg_target_v1(struct sk_buff *skb,
  		ktime_t tout = ktime_set(info->timeout, 0);
  		alarm_start_relative(&info->timer->alarm, tout);
  	} else {
@@ -431,7 +434,7 @@ index bb7af92ac..4372c95a2 100644
  	}
  
  	return XT_CONTINUE;
-@@ -325,9 +576,7 @@ static int idletimer_tg_checkentry(const struct xt_tgchk_param *par)
+@@ -329,9 +580,7 @@ static int idletimer_tg_checkentry(const struct xt_tgchk_param *par)
  		}
  
  		info->timer->refcnt++;
@@ -442,9 +445,9 @@ index bb7af92ac..4372c95a2 100644
  		pr_debug("increased refcnt of timer %s to %u\n",
  			 info->label, info->timer->refcnt);
  	} else {
-@@ -350,9 +599,6 @@ static int idletimer_tg_checkentry_v1(const struct xt_tgchk_param *par)
- 
- 	pr_debug("checkentry targinfo%s\n", info->label);
+@@ -357,9 +606,6 @@ static int idletimer_tg_checkentry_v1(const struct xt_tgchk_param *par)
+ 	if (!net_eq(par->net, &init_net))
+ 		return -EOPNOTSUPP;
  
 -	if (info->send_nl_msg)
 -		return -EOPNOTSUPP;
@@ -452,7 +455,7 @@ index bb7af92ac..4372c95a2 100644
  	ret = idletimer_tg_helper((struct idletimer_tg_info *)info);
  	if(ret < 0)
  	{
-@@ -365,6 +611,11 @@ static int idletimer_tg_checkentry_v1(const struct xt_tgchk_param *par)
+@@ -372,6 +618,11 @@ static int idletimer_tg_checkentry_v1(const struct xt_tgchk_param *par)
  		return -EINVAL;
  	}
  
@@ -464,7 +467,7 @@ index bb7af92ac..4372c95a2 100644
  	mutex_lock(&list_mutex);
  
  	info->timer = __idletimer_tg_find_by_label(info->label);
-@@ -387,8 +638,7 @@ static int idletimer_tg_checkentry_v1(const struct xt_tgchk_param *par)
+@@ -394,8 +645,7 @@ static int idletimer_tg_checkentry_v1(const struct xt_tgchk_param *par)
  				alarm_start_relative(&info->timer->alarm, tout);
  			}
  		} else {
@@ -474,7 +477,7 @@ index bb7af92ac..4372c95a2 100644
  		}
  		pr_debug("increased refcnt of timer %s to %u\n",
  			 info->label, info->timer->refcnt);
-@@ -413,23 +663,22 @@ static void idletimer_tg_destroy(const struct xt_tgdtor_param *par)
+@@ -420,23 +670,22 @@ static void idletimer_tg_destroy(const struct xt_tgdtor_param *par)
  
  	mutex_lock(&list_mutex);
  
@@ -509,7 +512,7 @@ index bb7af92ac..4372c95a2 100644
  }
  
  static void idletimer_tg_destroy_v1(const struct xt_tgdtor_param *par)
-@@ -440,27 +689,26 @@ static void idletimer_tg_destroy_v1(const struct xt_tgdtor_param *par)
+@@ -447,27 +696,26 @@ static void idletimer_tg_destroy_v1(const struct xt_tgdtor_param *par)
  
  	mutex_lock(&list_mutex);
  
@@ -552,8 +555,11 @@ index bb7af92ac..4372c95a2 100644
  }
  
  
-@@ -569,3 +817,4 @@ MODULE_DESCRIPTION("Xtables: idle time monitor");
+@@ -576,3 +824,4 @@ MODULE_DESCRIPTION("Xtables: idle time monitor");
  MODULE_LICENSE("GPL v2");
  MODULE_ALIAS("ipt_IDLETIMER");
  MODULE_ALIAS("ip6t_IDLETIMER");
 +MODULE_ALIAS("arpt_IDLETIMER");
+-- 
+2.53.0
+

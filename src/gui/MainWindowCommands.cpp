@@ -180,6 +180,10 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
         break;
     }
     case CmdCancel:
+        if (!m_busy) {  // Android's start: a slow PC can take minutes
+            StopWsa();
+            break;
+        }
         m_worker.request_stop();
         SetStatus(Level::Warning, Text::Get(IDS_STATUS_CANCELING));
         break;
@@ -263,6 +267,8 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
 // ---------------------------------------------------------------------------
 void MainWindow::BeginWork() {
     if (m_worker.joinable()) m_worker.join();
+    EndClientWatch();  // stopping WSA or an update ends WsaClient on purpose
+    EndStart();
     m_busy = true;
     m_failed = m_finished = false;
     m_progress = {};
@@ -1442,7 +1448,8 @@ void MainWindow::Launch() {
     const bool asleep = running && !AnyAndroidWindow();
     if (!running)
         for (const std::wstring& warning : Install::NetworkWarnings()) Log(Level::Warning, warning);
-    if (auto r = Install::LaunchAndroid(); !r) {
+    KernelHandle client;
+    if (auto r = Install::LaunchAndroid({}, &client); !r) {
         Log(Level::Error, r.error());
         for (const std::wstring& detail : Install::StartupDiagnostics()) Log(Level::Warning, detail);
         SetStatus(Level::Error, r.error());
@@ -1450,6 +1457,104 @@ void MainWindow::Launch() {
         return;
     }
     if (asleep) WatchLaunch();
+    if (running) return;
+    WatchClient({std::move(client)});
+    m_startShown = true;
+    ShowStart();
+}
+
+// Android's start after a Launch: the step it is at, from the background host, and the seconds so
+// far. The bar goes by how long the last start took on this PC, the first time by the steps. A
+// start that takes longer than the last one leaves the bar short of its end and the seconds going.
+void MainWindow::ShowStart() {
+    if (!m_startShown || m_busy) return;
+    const AndroidStart start = ReadAndroidStart();
+    UINT step = 0;
+    int permille = 0;
+    switch (start.step) {
+    case StartStep::System: step = IDS_START_SYSTEM; break;
+    case StartStep::Services: step = IDS_START_SERVICES, permille = 333; break;
+    case StartStep::Apps: step = IDS_START_APPS, permille = 667; break;
+    case StartStep::None:
+        if (m_startStep == StartStep::None) return;  // the host has not seen the VM yet
+        EndStart();
+        if (Guest::FindWsaVm()) {
+            const std::wstring text = Text::Format(IDS_START_LONG, kLongestStartSeconds / 60);
+            Log(Level::Warning, text);
+            SetStatus(Level::Warning, text);
+        } else {
+            // WSA's VM ended. WsaClient starts Android once more by itself, or ends, and then
+            // OnClientEnded says why; its text stays when it came first.
+            if (m_status == m_startText) StatusFromPlan();
+            m_startShown = static_cast<bool>(m_client.process);
+        }
+        return;
+    case StartStep::Locked:
+    case StartStep::Ready: {
+        if (m_startStep == StartStep::None) return;  // not this start: what a host that was ended left
+        EndStart();
+        const bool ready = start.step == StartStep::Ready;
+        m_progress.permille = 1000;
+        StartAnimation();
+        const std::wstring text = ready ? Text::Format(IDS_START_READY, start.last) : Text::Get(IDS_LOCK_TITLE);
+        Log(Level::Info, text);
+        SetStatus(ready ? Level::Success : Level::Info, text);
+        return;
+    }
+    }
+    if (start.last) permille = static_cast<int>(std::min<DWORD>(start.seconds * 1000 / start.last, 950));
+    m_progress.permille = permille;
+    SetTaskbar(TBPF_NORMAL, permille);
+    StartAnimation();
+    const bool next = std::exchange(m_startStep, start.step) != start.step;
+    if (next) {
+        SetTimer(m_hwnd, kStartTimer, 1000, nullptr);
+        UpdateControls();  // Cancel
+    }
+    m_startText = start.last ? Text::Format(IDS_START_TIME_LAST, Text::Get(step), start.seconds, start.last)
+                             : Text::Format(IDS_START_TIME, Text::Get(step), start.seconds);
+    SetStatus(Level::Info, m_startText, next);  // read out at each step, not every second
+}
+
+void MainWindow::EndStart() {
+    m_startShown = false;
+    if (std::exchange(m_startStep, StartStep::None) == StartStep::None) return;
+    KillTimer(m_hwnd, kStartTimer);
+    m_progress = {};
+    m_shown = 0;
+    SetTaskbar(TBPF_NOPROGRESS);
+    UpdateControls();  // Cancel
+    InvalidateRect(m_hwnd, nullptr, FALSE);
+}
+
+void MainWindow::WatchClient(Install::ClientWatch client) {
+    EndClientWatch();
+    if (!client.process) return;
+    m_client = std::move(client);
+    RegisterWaitForSingleObject(
+        &m_clientWait, m_client.process.get(),
+        [](void* hwnd, BOOLEAN) { PostMessageW(static_cast<HWND>(hwnd), WM_APP_CLIENT_ENDED, 0, 0); }, m_hwnd, INFINITE,
+        WT_EXECUTEONLYONCE);
+}
+
+void MainWindow::EndClientWatch() {
+    if (m_clientWait) UnregisterWaitEx(std::exchange(m_clientWait, nullptr), INVALID_HANDLE_VALUE);  // waits for a callback in flight
+    m_client = {};
+}
+
+void MainWindow::OnClientEnded() {
+    // A message from a watch that is over, or was replaced meanwhile.
+    if (!m_client.process || WaitForSingleObject(m_client.process.get(), 0) != WAIT_OBJECT_0) return;
+    Install::ClientWatch client = std::move(m_client);
+    EndClientWatch();
+    const std::wstring ended = Install::ClientEnded(client);
+    if (client.process) return WatchClient(std::move(client));  // the one that runs Android took over
+    if (ended.empty() || m_busy || AnyAndroidWindow()) return;
+    EndLaunchWatch();  // no "did not show the app" question on top of this
+    EndStart();
+    Log(Level::Error, ended);
+    for (const std::wstring& detail : Install::StartupDiagnostics()) Log(Level::Warning, detail);
+    SetStatus(Level::Error, ended);
 }
 
 // A woken Android shows the app within a second or two. Once (2026-12-06, an Android that had slept
@@ -1484,6 +1589,7 @@ void MainWindow::OnAndroidWindows() {
     const bool shown = !g_androidWindows.empty();
     if (shown == m_androidShown) return;
     m_androidShown = shown;
+    if (shown) EndClientWatch();  // Android started
     ShowLaunchButton();
     m_access.ChildrenChanged();  // the button's name
 }

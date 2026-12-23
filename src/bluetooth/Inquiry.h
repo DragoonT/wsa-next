@@ -3,6 +3,7 @@
 // endpoints that makes the adapter run an inquiry, and also lists the devices already paired with
 // Windows that are in reach (connected or seen). Android gets them as inquiry results.
 #pragma once
+#include "bluetooth/LatestTask.h"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -26,12 +27,14 @@ public:
     Inquiry(const Inquiry&) = delete;
     Inquiry& operator=(const Inquiry&) = delete;
 
+    // Both return at once, whatever Windows takes for it. No device is reported after Stop.
     void Start();
     void Stop();
 
 private:
     struct Impl;
     std::shared_ptr<Impl> m_impl;
+    LatestTask m_worker;  // last: its thread ends before the rest goes away
 };
 
 }  // namespace WN::Bt

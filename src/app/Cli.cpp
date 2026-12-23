@@ -35,6 +35,7 @@
 #include "install/Setup.h"
 #include "install/Traces.h"
 #include "wifi/NameServers.h"
+#include "support/AndroidStart.h"
 #include "support/Config.h"
 #include "support/Handle.h"
 #include "support/HostEvents.h"
@@ -338,6 +339,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Windows Hello             {}", Bio::StatusText(Bio::CheckAvailability())));
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
+    if (const DWORD seconds = Settings::ReadDword(kStartSeconds, 0)) con.Line(std::format(L"Android's last start      {} s", seconds));
     if (s.package) con.Line(std::format(L"Without a window          {}", RunningModeText()));
     if (s.package) con.Line(std::format(L"Web links in Windows      {}", Install::WebLinks(s.package->location) ? L"open in the Android apps that take them" : L"stay in Windows (your browser)"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off"));
@@ -2207,12 +2209,23 @@ int Run(int argc, wchar_t** argv) {
         return kOk;
     }
     if (args.command == L"launch") {
-        if (!Guest::FindWsaVm())
+        const bool running = Guest::FindWsaVm().has_value();
+        if (!running)
             for (const std::wstring& warning : Install::NetworkWarnings()) con.Status(Level::Warning, warning);
-        if (auto r = Install::LaunchAndroid([&](std::wstring text) { con.Status(Level::Info, text); }); !r) {
-            con.Status(Level::Error, r.error());
+        KernelHandle client;
+        auto failed = [&](const std::wstring& error) {
+            con.Status(Level::Error, error);
             for (const std::wstring& detail : Install::StartupDiagnostics()) con.Status(Level::Warning, detail);
             return kFailed;
+        };
+        if (auto r = Install::LaunchAndroid([&](std::wstring text) { con.Status(Level::Info, text); }, &client); !r) return failed(r.error());
+        // A cold start: WsaClient may end again before Android runs, about a second in (#46) or a few
+        // (#36). The wait ends with the process; one that lives past it is starting Android.
+        Install::ClientWatch watch{std::move(client)};
+        for (const ULONGLONG until = GetTickCount64() + 8000; !running && watch.process;) {
+            const ULONGLONG now = GetTickCount64();
+            if (WaitForSingleObject(watch.process.get(), now < until ? static_cast<DWORD>(until - now) : 0) != WAIT_OBJECT_0) break;
+            if (const std::wstring ended = Install::ClientEnded(watch); !ended.empty()) return failed(ended);
         }
         return kOk;
     }

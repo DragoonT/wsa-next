@@ -8,6 +8,7 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <algorithm>
+#include <chrono>
 #include <mutex>
 #include <shared_mutex>
 
@@ -50,63 +51,77 @@ std::vector<std::uint8_t> AdvertisingData(BluetoothLEAdvertisement const& advert
 
 struct Scanner::Impl {
     ReportFn onReport;
+    std::shared_mutex delivering;  // held by callbacks: Stop waits for the ones in flight
+    bool open = false;             // under delivering: Android scans
+    // The worker's own.
     BluetoothLEAdvertisementWatcher watcher{nullptr};
     winrt::event_token received{};
-    std::mutex lock;               // Start / Stop
-    std::shared_mutex delivering;  // held by callbacks: Stop waits for the ones in flight
-    bool running = false;
+    bool active = false;
+
+    void Begin(const std::weak_ptr<Impl>& weak, bool wantActive);
+    void Halt();
 };
 
-Scanner::Scanner(ReportFn onReport) : m_impl(std::make_unique<Impl>()) { m_impl->onReport = std::move(onReport); }
-
-Scanner::~Scanner() { Stop(); }
-
-void Scanner::Start(bool active) {
-    std::lock_guard guard(m_impl->lock);
-    if (m_impl->running) return;
+void Scanner::Impl::Begin(const std::weak_ptr<Impl>& weak, bool wantActive) {
+    const auto since = std::chrono::steady_clock::now();
     try {
-        m_impl->watcher = BluetoothLEAdvertisementWatcher();
-        m_impl->watcher.ScanningMode(active ? BluetoothLEScanningMode::Active : BluetoothLEScanningMode::Passive);
-        m_impl->received = m_impl->watcher.Received([impl = m_impl.get()](auto const&, BluetoothLEAdvertisementReceivedEventArgs const& a) {
+        // Stopped and started again before the worker got to it: the scan goes on, unless Windows
+        // ended it (its radio was off) or the other kind is wanted.
+        if (watcher && active == wantActive && watcher.Status() == BluetoothLEAdvertisementWatcherStatus::Started) return;
+        Halt();
+        watcher = BluetoothLEAdvertisementWatcher();
+        watcher.ScanningMode(wantActive ? BluetoothLEScanningMode::Active : BluetoothLEScanningMode::Passive);
+        received = watcher.Received([weak](auto const&, BluetoothLEAdvertisementReceivedEventArgs const& a) {
+            const auto self = weak.lock();
+            if (!self) return;
             Advertisement report;
             report.address = a.BluetoothAddress();
             report.randomAddress = a.BluetoothAddressType() == BluetoothAddressType::Random;
             report.eventType = EventType(a);
             report.rssi = static_cast<std::int8_t>(std::clamp<int>(a.RawSignalStrengthInDBm(), -127, 20));
             report.data = AdvertisingData(a.Advertisement());
-            std::shared_lock guard(impl->delivering);
-            if (impl->running) impl->onReport(report);
+            const std::shared_lock guard(self->delivering);
+            if (self->open) self->onReport(report);
         });
-        {
-            std::unique_lock delivering(m_impl->delivering);
-            m_impl->running = true;
-        }
-        m_impl->watcher.Start();
-        Log("scan: started ({})", active ? "active" : "passive");
+        active = wantActive;
+        watcher.Start();
+        Log("scan: started ({}){}", active ? "active" : "passive", Slow(since));
     } catch (winrt::hresult_error const& e) {
-        {
-            std::unique_lock delivering(m_impl->delivering);
-            m_impl->running = false;
-        }
-        m_impl->watcher = nullptr;
+        watcher = nullptr;
         Log("scan: cannot start: 0x{:08X} {}", static_cast<unsigned>(e.code()), winrt::to_string(e.message()));
     }
 }
 
-void Scanner::Stop() {
-    std::lock_guard guard(m_impl->lock);
-    if (!m_impl->running) return;
-    {
-        std::unique_lock delivering(m_impl->delivering);  // no report is delivered after this
-        m_impl->running = false;
-    }
+void Scanner::Impl::Halt() {
+    if (!watcher) return;
+    const auto since = std::chrono::steady_clock::now();
     try {
-        m_impl->watcher.Received(m_impl->received);
-        m_impl->watcher.Stop();
+        watcher.Received(received);
+        watcher.Stop();
     } catch (winrt::hresult_error const&) {
     }
-    m_impl->watcher = nullptr;
-    Log("scan: stopped");
+    watcher = nullptr;
+    Log("scan: stopped{}", Slow(since));
+}
+
+Scanner::Scanner(ReportFn onReport) : m_impl(std::make_shared<Impl>()) { m_impl->onReport = std::move(onReport); }
+
+Scanner::~Scanner() { Stop(); }
+
+void Scanner::Start(bool active) {
+    {
+        const std::unique_lock delivering(m_impl->delivering);
+        m_impl->open = true;
+    }
+    m_worker.Post([impl = m_impl, active] { impl->Begin(impl, active); });
+}
+
+void Scanner::Stop() {
+    {
+        const std::unique_lock delivering(m_impl->delivering);  // no report is delivered after this
+        m_impl->open = false;
+    }
+    m_worker.Post([impl = m_impl] { impl->Halt(); });
 }
 
 std::uint64_t Scanner::AdapterAddress() {

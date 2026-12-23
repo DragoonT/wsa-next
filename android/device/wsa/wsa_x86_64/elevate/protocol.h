@@ -181,14 +181,16 @@ constexpr char kShareNoActivity[] = "no-activity";
 // credential is asked for on Windows: WSA-Next's host connects to vsock port "WSLK" at every start
 // of WSA (the daemon takes the Windows host only, peer CID 2, and hands the connection to
 // wsa-elevate-exec --lock as its descriptors 0 and 1). At the end of the boot the exec tells
-// kLockUnlocked, or kLockLocked and the kind of credential (one more byte). While locked, the host
+// kLockBootComplete and, once SystemApp is initialized, kLockUnlocked, or kLockLocked and the kind
+// of credential (one more byte). While locked, the host
 // sends kLockVerify, a uint16 length and the credential as typed (UTF-8; a pattern as the numbers
 // of its dots, 1 to 9 row by row); the exec checks it with LockSettingsService, as Android's own
 // lock screen does (cmd lock_settings verify), and answers kLockVerified, kLockWrong,
 // kLockThrottled (too many wrong ones: Android makes the user wait) or kLockError. Once the user
 // is unlocked, however that happened, it sends kLockUnlocked, and after a locked start
-// kLockBooted once SystemApp is initialized. Until then the host keeps WsaClient from ending the
-// session for SystemApp's missing heartbeat. The connection stays open until the host or WSA ends
+// kLockBooted once SystemApp is initialized. From the VM's start until then the host keeps WsaClient
+// from ending the session for SystemApp's missing heartbeat: it allows two minutes, which a slow PC
+// needs for the boot alone (#225). The connection stays open until the host or WSA ends
 // it: a closed one would be connected again at once.
 constexpr uint32_t kLockPort = 0x57534C4B;  // "WSLK"
 constexpr char kLockOption[] = "--lock";
@@ -202,6 +204,7 @@ constexpr uint8_t kLockVerified = 'O';
 constexpr uint8_t kLockWrong = 'X';
 constexpr uint8_t kLockThrottled = 'R';
 constexpr uint8_t kLockBooted = 'B';
+constexpr uint8_t kLockBootComplete = 'C';
 constexpr uint8_t kLockError = 'F';
 constexpr uint32_t kLockMaxCredential = 256;
 

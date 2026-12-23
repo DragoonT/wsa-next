@@ -3,6 +3,7 @@
 // any device in range - no pairing, no Windows driver - and delivers the advertising data
 // itself (manufacturer data, service data: what scales, sensors and beacons broadcast).
 #pragma once
+#include "bluetooth/LatestTask.h"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -26,6 +27,7 @@ public:
     Scanner(const Scanner&) = delete;
     Scanner& operator=(const Scanner&) = delete;
 
+    // Both return at once, whatever Windows takes for it. No report comes after Stop.
     void Start(bool active);
     void Stop();
 
@@ -34,7 +36,8 @@ public:
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> m_impl;
+    std::shared_ptr<Impl> m_impl;
+    LatestTask m_worker;  // last: its thread ends before the rest goes away
 };
 
 }  // namespace WN::Bt

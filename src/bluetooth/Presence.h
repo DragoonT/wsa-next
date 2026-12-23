@@ -5,6 +5,7 @@
 // whose A2DP service counts the ones bonded with Android as connected, so that companion apps
 // (Sennheiser Smart Control and the like) find their headphones; the audio stays with Windows.
 #pragma once
+#include "bluetooth/LatestTask.h"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -20,6 +21,7 @@ public:
     Presence(const Presence&) = delete;
     Presence& operator=(const Presence&) = delete;
 
+    // Both return at once, whatever Windows takes for it. Nothing is reported after Stop.
     void Start();
     void Stop();
     // The addresses of the audio devices Windows has connected now, in ascending order.
@@ -28,6 +30,7 @@ public:
 private:
     struct Impl;
     std::shared_ptr<Impl> m_impl;
+    LatestTask m_worker;  // last: its thread ends before the rest goes away
 };
 
 }  // namespace WN::Bt

@@ -18,6 +18,7 @@
 #include "gui/Theme.h"
 #include "gui/Tooltip.h"
 #include "gui/Widgets.h"
+#include "support/AndroidStart.h"
 #include "support/Handle.h"
 #include "support/HostEvents.h"
 #include "support/Text.h"
@@ -167,6 +168,11 @@ private:
     void WatchLaunch();       // WSA ran without a window: wait for Android to show one
     void EndLaunchWatch();
     void OnLaunchSilent();    // no window came: offer to restart Android
+    void WatchClient(Install::ClientWatch client);  // a cold start: WsaClient may end before Android shows a window (#46)
+    void EndClientWatch();
+    void ShowStart();
+    void EndStart();
+    void OnClientEnded();     // it did: say so, with what Windows logged
     void FollowAndroidWindows();  // from the start: the Launch button says Stop while Android shows a window
     void OnAndroidWindows();      // the first one appeared or the last one went
     void ShowLaunchButton();      // its text, icon and color for m_androidShown
@@ -264,6 +270,11 @@ private:
     HANDLE m_hostWait = nullptr;  // its thread-pool wait
     KernelHandle m_setupClose;    // CloseEventName(this process): WSA-Next Setup asks the window to close
     HANDLE m_setupWait = nullptr; // its thread-pool wait
+    Install::ClientWatch m_client;  // the WsaClient a cold start began, until Android shows a window
+    HANDLE m_clientWait = nullptr; // its thread-pool wait
+    bool m_startShown = false;     // a Launch began Android's start: its steps go to the status line and the bar
+    StartStep m_startStep = StartStep::None;  // the step shown last
+    std::wstring m_startText;                 // and its line
 
     bool m_removing = false;        // the running job is an uninstallation
     bool m_forgetSettings = false;  // "Remove everything" deleted the settings: do not write them again

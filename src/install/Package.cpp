@@ -1065,18 +1065,19 @@ struct Refusal {
 // nullopt: it started. A code integrity policy that refuses WsaClient.exe (Smart App Control:
 // unsigned files without a reputation) is said as such (#30). When Windows refuses it for a lost
 // capability record (#246), the record is brought back first and WsaClient started then.
-std::optional<Refusal> StartClient(std::wstring_view arguments, const fs::path& folder, const LogFn& log) {
+std::optional<Refusal> StartClient(std::wstring_view arguments, const fs::path& folder, const LogFn& log, KernelHandle* client = nullptr) {
     std::error_code ec;
     const wchar_t* directory = !folder.empty() && fs::is_directory(folder, ec) ? folder.c_str() : nullptr;
     auto start = [&]() -> DWORD {
-        const fs::path client = WsaClientAlias();
-        if (client.empty()) return ERROR_FILE_NOT_FOUND;
-        std::wstring command = std::format(L"\"{}\" {}", client.wstring(), arguments);
+        const fs::path alias = WsaClientAlias();
+        if (alias.empty()) return ERROR_FILE_NOT_FOUND;
+        std::wstring command = std::format(L"\"{}\" {}", alias.wstring(), arguments);
         STARTUPINFOW si{sizeof si};
         PROCESS_INFORMATION pi{};
-        if (!CreateProcessW(client.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, directory, &si, &pi)) return GetLastError();
+        if (!CreateProcessW(alias.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, directory, &si, &pi)) return GetLastError();
         CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
+        KernelHandle process(pi.hProcess);
+        if (client) *client = std::move(process);
         return ERROR_SUCCESS;
     };
     DWORD error = start();
@@ -1092,10 +1093,10 @@ std::optional<Refusal> StartClient(std::wstring_view arguments, const fs::path& 
 
 // A link of WSA's, opened by WsaClient itself; the shell's URI handler is the fallback. Where the
 // reason is known, the handler would only add "no application is associated" (1155) on top.
-Result<> LaunchWsaUri(const fs::path& folder, std::wstring_view verb, const std::wstring& uri, const LogFn& log = {}) {
+Result<> LaunchWsaUri(const fs::path& folder, std::wstring_view verb, const std::wstring& uri, const LogFn& log = {}, KernelHandle* client = nullptr) {
     if (X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
     if (VirtualizationOffInFirmware()) return Fail(Text::Get(IDS_VIRT_OFF));  // WsaClient would only spin
-    const auto refused = StartClient(std::format(L"{} {}", verb, uri), folder, log);
+    const auto refused = StartClient(std::format(L"{} {}", verb, uri), folder, log, client);
     if (!refused) return {};
     if (!refused->text.empty()) return Fail(refused->text);
     auto opened = OpenUri(uri);
@@ -1103,8 +1104,8 @@ Result<> LaunchWsaUri(const fs::path& folder, std::wstring_view verb, const std:
     return opened;
 }
 
-Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package, const LogFn& log = {}) {
-    return LaunchWsaUri(folder, L"/launch", L"wsa://" + package, log);
+Result<> LaunchAndroidApp(const fs::path& folder, const std::wstring& package, const LogFn& log = {}, KernelHandle* client = nullptr) {
+    return LaunchWsaUri(folder, L"/launch", L"wsa://" + package, log, client);
 }
 
 }  // namespace
@@ -1124,7 +1125,7 @@ bool SetLaunchButtonApp(const std::wstring& package) {
     return true;
 }
 
-Result<> LaunchAndroid(const LogFn& log) {
+Result<> LaunchAndroid(const LogFn& log, KernelHandle* client) {
     // Check wsa-next.json first so a NoGApps install opens Android Settings even though the shared
     // release.json still carries "variant": "Google Play".
     bool googlePlay = false;
@@ -1146,8 +1147,8 @@ Result<> LaunchAndroid(const LogFn& log) {
             googlePlay = r->find("Google") != std::string::npos;
         }
     }
-    if (const std::wstring chosen = LaunchButtonApp(); !chosen.empty() && AndroidAppListed(chosen)) return LaunchAndroidApp(folder, chosen, log);
-    return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings", log);
+    if (const std::wstring chosen = LaunchButtonApp(); !chosen.empty() && AndroidAppListed(chosen)) return LaunchAndroidApp(folder, chosen, log, client);
+    return LaunchAndroidApp(folder, googlePlay ? L"com.android.vending" : L"com.android.settings", log, client);
 }
 
 namespace {
@@ -1249,6 +1250,37 @@ std::vector<std::wstring> StartupDiagnostics() {
                        L"*[System[(EventID=1000 or EventID=1001) and TimeCreated[timediff(@SystemTime) <= 600000]]]", 2);
     for (const std::wstring& e : events) lines.push_back(Text::Format(IDS_LOG_START_EVENT, e));
     return lines;
+}
+
+namespace {
+
+// A WsaClient of this user that has not ended (a process someone still holds a handle to is listed
+// after its end too, so its state decides); null: none.
+KernelHandle RunningWsaClient() {
+    const FileHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));  // INVALID_HANDLE_VALUE on failure
+    if (!snapshot) return {};
+    PROCESSENTRY32W entry{sizeof entry};
+    for (BOOL more = Process32FirstW(snapshot.get(), &entry); more; more = Process32NextW(snapshot.get(), &entry)) {
+        if (_wcsicmp(entry.szExeFile, L"WsaClient.exe") != 0) continue;
+        KernelHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, entry.th32ProcessID));
+        KernelHandle token;
+        if (!process || !OpenProcessToken(process.get(), TOKEN_QUERY, token.put()) || !SameUser(token.get())) continue;
+        if (WaitForSingleObject(process.get(), 0) == WAIT_TIMEOUT) return process;
+    }
+    return {};
+}
+
+}  // namespace
+
+std::wstring ClientEnded(ClientWatch& watch) {
+    DWORD code = 0;
+    const bool known = watch.process && GetExitCodeProcess(watch.process.get(), &code);
+    const bool handedOver = watch.handedOver;
+    watch = {RunningWsaClient(), true};
+    if (watch.process || !known) return {};
+    // Stopped on purpose: by EndWsaClients, or the one that ran Android left in order.
+    if (code == ERROR_PROCESS_ABORTED || (handedOver && code == 0)) return {};
+    return Text::Format(IDS_LOG_CLIENT_ENDED, std::format(L"0x{:08X}", code));
 }
 
 Result<> LaunchApp(const std::wstring& package) {

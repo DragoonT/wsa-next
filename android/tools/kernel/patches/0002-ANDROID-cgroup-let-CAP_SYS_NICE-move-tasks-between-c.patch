@@ -1,8 +1,8 @@
-From e5ae3b4fc1fef522e4cf144326fe2eebfac2ffcc Mon Sep 17 00:00:00 2001
+From d626399a0efd9e78ca0e46fab3a6a290ea304db4 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
  <61203372+wesmar@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 19:58:07 +0100
-Subject: [PATCH 2/3] ANDROID: cgroup: let CAP_SYS_NICE move tasks between
+Subject: [PATCH 2/8] ANDROID: cgroup: let CAP_SYS_NICE move tasks between
  cgroup v1 groups (as in ACK)
 
 ---
@@ -24,5 +24,5 @@ index a9e029b57..66bc313c0 100644
  	put_cred(tcred);
  	if (ret)
 -- 
-2.56.1.windows.2
+2.53.0
 

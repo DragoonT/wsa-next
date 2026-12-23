@@ -492,6 +492,7 @@
 19231=Windows hat keinen Berechtigungseintrag (CapAuthz) für WSA {0} und verweigert deshalb den Start (0x800701C4).
 19232=Windows-Ereignisprotokoll: {0}
 19233=Der Netzwerkadapter „{0}“ belegt den gesamten IPv4-Adressraum ({1}/0). Windows findet dann keine Adressen für das Netzwerk von WSA, und WSA schließt sich beim Start. Deaktivieren Sie den Adapter, bis Android gestartet ist, und aktivieren Sie ihn dann wieder; nach einem Neustart von Windows kann das erneut nötig sein.
+19234=Android ist nicht gestartet: WsaClient wurde beendet ({0}).
 11047=Sichern…
 11048=Wiederherstellen…
 15041=Wählen Sie den Ort für die Sicherung der Android-Daten
@@ -713,6 +714,13 @@
 19607=Das war es nicht. Versuchen Sie es noch einmal.
 19608=Zu viele falsche Versuche. Android lässt Sie vor dem nächsten kurz warten.
 19609=Android konnte es nicht prüfen. Versuchen Sie es noch einmal, oder fahren Sie Android herunter und starten Sie es neu.
+19610=Android startet, Schritt 1 von 3: das System
+19611=Android startet, Schritt 2 von 3: die Dienste
+19612=Android startet, Schritt 3 von 3: die Apps
+19613={0}, {1} s
+19614={0}, {1} s, letztes Mal {2} s
+19615=Android ist bereit, der Start dauerte {0} s.
+19616=Android wurde in {0} Minuten nicht fertig gestartet. Beenden Sie WSA und versuchen Sie es noch einmal.
 
 # Screenshot and mute keys (D#216)
 11096=Taste für Bildschirmfotos…

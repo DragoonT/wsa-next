@@ -242,6 +242,7 @@
     <ClInclude Include="src\telephony\Protocol.h"><Filter>Telephony</Filter></ClInclude>
     <ClInclude Include="src\telephony\SimCard.h"><Filter>Telephony</Filter></ClInclude>    <ClInclude Include="src\bluetooth\Bridge.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClInclude Include="src\bluetooth\Bytes.h"><Filter>Bluetooth</Filter></ClInclude>
+    <ClInclude Include="src\bluetooth\LatestTask.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClInclude Include="src\bluetooth\Controller.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClInclude Include="src\bluetooth\H4.h"><Filter>Bluetooth</Filter></ClInclude>
     <ClInclude Include="src\bluetooth\Hci.h"><Filter>Bluetooth</Filter></ClInclude>
@@ -256,6 +257,7 @@
     <ClInclude Include="src\keymap\Shortcuts.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\TouchLink.h"><Filter>Keymapper</Filter></ClInclude>
     <ClInclude Include="src\keymap\TouchProtocol.h"><Filter>Keymapper</Filter></ClInclude>
+    <ClInclude Include="src\support\AndroidStart.h"><Filter>Support</Filter></ClInclude>
     <ClInclude Include="src\support\HostEvents.h"><Filter>Support</Filter></ClInclude>
     <ClCompile Include="src\support\Signature.cpp"><Filter>Support</Filter></ClCompile>
     <ClInclude Include="src\support\Signature.h"><Filter>Support</Filter></ClInclude>

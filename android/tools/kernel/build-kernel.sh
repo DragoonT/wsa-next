@@ -42,7 +42,8 @@ mkdir -p "$out"
 cmp -s "$here/config-6.18-$arch" "$out/.config" 2>/dev/null || cp "$here/config-6.18-$arch" "$out/.config"
 "${make[@]}" olddefconfig
 for flag in USBIP_CORE=m USBIP_VHCI_HCD=m USBIP_VHCI_NR_HCS=1 USBIP_VHCI_HC_PORTS=8 HYPERV_VSOCKETS=y \
-            RANDOMIZE_KSTACK_OFFSET_DEFAULT=y SLAB_FREELIST_HARDENED=y SLAB_FREELIST_RANDOM=y BPF_UNPRIV_DEFAULT_OFF=y; do
+            RANDOMIZE_KSTACK_OFFSET_DEFAULT=y SLAB_FREELIST_HARDENED=y SLAB_FREELIST_RANDOM=y BPF_UNPRIV_DEFAULT_OFF=y \
+            VIRTIO_HV_POOL=y; do
     grep -qx "CONFIG_$flag" "$out/.config" || { echo "missing CONFIG_$flag" >&2; exit 1; }
 done
 # In-tree modpost writes Module.symvers for the external KernelSU-Next build too.

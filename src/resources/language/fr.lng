@@ -492,6 +492,7 @@
 19231=Windows n’a pas d’enregistrement de capacités (CapAuthz) pour WSA {0} et refuse donc de le démarrer (0x800701C4).
 19232=Journal des événements Windows : {0}
 19233=La carte réseau « {0} » occupe tout l'espace IPv4 ({1}/0). Windows ne trouve alors aucune adresse pour le réseau de WSA, et WSA se ferme au démarrage. Désactivez la carte jusqu'au démarrage d'Android, puis réactivez-la ; après un redémarrage de Windows, cela peut être de nouveau nécessaire.
+19234=Android n'a pas démarré : WsaClient s'est arrêté ({0}).
 11047=Sauvegarder…
 11048=Restaurer…
 15041=Choisissez où enregistrer la sauvegarde des données Android
@@ -713,6 +714,13 @@
 19607=Ce n'est pas ça. Réessayez.
 19608=Trop de tentatives incorrectes. Android vous fait patienter un peu avant la suivante.
 19609=Android n'a pas pu le vérifier. Réessayez, ou arrêtez Android et redémarrez-le.
+19610=Android démarre, étape 1 sur 3 : le système
+19611=Android démarre, étape 2 sur 3 : ses services
+19612=Android démarre, étape 3 sur 3 : ses applications
+19613={0}, {1} s
+19614={0}, {1} s, la dernière fois {2} s
+19615=Android est prêt, le démarrage a pris {0} s.
+19616=Android n'a pas fini de démarrer en {0} minutes. Arrêtez WSA et réessayez.
 
 # Screenshot and mute keys (D#216)
 11096=Touche de capture d’écran…

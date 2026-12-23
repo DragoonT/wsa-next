@@ -492,6 +492,7 @@
 19231=Windows non ha il record delle capacità (CapAuthz) per WSA {0}, quindi si rifiuta di avviarlo (0x800701C4).
 19232=Registro eventi di Windows: {0}
 19233=La scheda di rete «{0}» occupa tutto lo spazio IPv4 ({1}/0). Windows non trova allora indirizzi per la rete di WSA e WSA si chiude all'avvio. Disattiva la scheda finché Android non si è avviato, poi riattivala; dopo un riavvio di Windows può servire di nuovo.
+19234=Android non si è avviato: WsaClient è terminato ({0}).
 11047=Backup…
 11048=Ripristina…
 15041=Scegli dove salvare il backup dei dati Android
@@ -713,6 +714,13 @@
 19607=Non è corretto. Riprova.
 19608=Troppi tentativi errati. Android ti fa attendere un po' prima del prossimo.
 19609=Android non è riuscito a verificarlo. Riprova, oppure spegni Android e avvialo di nuovo.
+19610=Android si sta avviando, passo 1 di 3: il sistema
+19611=Android si sta avviando, passo 2 di 3: i servizi
+19612=Android si sta avviando, passo 3 di 3: le app
+19613={0}, {1} s
+19614={0}, {1} s, l’ultima volta {2} s
+19615=Android è pronto, l'avvio ha richiesto {0} s.
+19616=Android non ha completato l'avvio in {0} minuti. Arresta WSA e riprova.
 
 # Screenshot and mute keys (D#216)
 11096=Tasto per lo screenshot…
