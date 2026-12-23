@@ -1645,6 +1645,86 @@ no `WsaClient` crash, the same memory use as before) and on a GeForce GTX 1650 w
 
 </details>
 
+## Patches at every layer
+
+Android is built from source here, so most of what WSA-Next changes are ordinary source patches.
+Parts of WSA and Google's ARM64 translator exist only as binaries. When the fault is in one of
+them, the fix has to be machine code that fits into the file as it is. I keep that code as assembly
+in [android/tools/asm](android/tools/asm), with comments, so you can read what goes into those files.
+
+| Layer | Patches | Size |
+|---|---|---|
+| Android 15 (AOSP) | [75 in 22 projects](android/patches) | 3,987 changed lines |
+| Linux 6.18 kernel | [6, and 3 for KernelSU-Next](android/tools/kernel) | 2,883 changed lines |
+| ANGLE and Mesa's Dozen | [6](graphics/patches) | 3,563 changed lines |
+| Google's ARM64 translator | `libndk_translation.so`: 9 patches in x86_64 assembly | 318 instructions in 33 places |
+| WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
+| WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 31 instructions in one place |
+| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 22 instructions in 3 places on x64, 8 in one on ARM64 |
+| WSA's device host | `wsldevicehost.dll`: a callback that returns at once | 1 instruction on x64, 2 on ARM64 |
+
+The assembly sources come to 597 instructions in 51 places (counted for 0.5.7 and Android
+`15.0.20261223`). This is how they get into a release:
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis"}} }%%
+flowchart LR
+    classDef win fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f0f9ff
+    classDef ms fill:#1f2937,stroke:#9ca3af,stroke-width:1.5px,color:#f3f4f6
+    classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
+    classDef hw fill:#2e1065,stroke:#a78bfa,stroke-width:1.5px,color:#ede9fe
+    classDef stop fill:#450a0a,stroke:#f87171,stroke-width:1.5px,color:#fef2f2
+
+    ASM(["asm/*.S<br/>x86_64 · ARM64 · i386"])
+    CLANG["clang<br/>encodes every call and jump<br/>no linker"]
+    BIN(["Original binary<br/>Google's translator<br/>WSA 2407's libraries"])
+    KNOWN{"The exact build,<br/>the expected bytes<br/>at every place?"}
+    WRITE["Code goes in<br/>at its address"]
+    SHA{"SHA-256<br/>of the result"}
+    STOP["The build stops"]
+    REL(["Images and Windows part<br/>signed manifest"])
+
+    ASM --> CLANG --> WRITE
+    BIN --> KNOWN
+    KNOWN -->|yes| WRITE
+    KNOWN -->|no| STOP
+    WRITE --> SHA
+    SHA -->|as expected| REL
+    SHA -->|different| STOP
+
+    class ASM hw
+    class CLANG,WRITE,KNOWN,SHA win
+    class BIN ms
+    class REL droid
+    class STOP stop
+```
+
+A source file stands for the whole file it patches. `patch` goes to an address, and `symbol` names
+an address in the original code, so clang works out every call and jump. The scripts know one exact
+build of each file. Another build, one unexpected byte or an assembler that encodes something
+differently stops the build, so nothing half patched gets into a release.
+
+This is the whole ARM64 patch for gfxstream, the one that keeps WSA up when two contexts share a
+program (discussion #24). Only the first instruction is new. Its room comes from a `mov` at the end
+that did nothing there:
+
+```asm
+    patch   0x2be090
+    cbz     x0, epilogue                /* new */
+    ldr     w8, [x0, #8]
+    cmp     w8, #1                      /* a program? */
+    b.ne    wrong_object_type
+    mov     x20, x0
+    ldrb    w8, [x0, #0x1a4]            /* deleted while it was in use? */
+    strb    wzr, [x0, #0x1a3]           /* not in use */
+    cbz     w8, epilogue
+    end_patch
+```
+
+Two of the fixes in the translator are zoutao's (#29), and the video decoder patch builds on
+gua835's work (#187). Until 0.5.7 all this code sat in the Python scripts as hex strings. Moving it
+to assembly changed no byte in the patched files.
+
 ## AOSP patches
 
 Every change to AOSP is a small patch in `android/patches/`, written for WSA and kept generic
@@ -2185,7 +2265,8 @@ Android 16 (API 36), which apps call only after checking the Android version.
   whose functions carry no version.
 * `libberberis_exec_region.so` is built from AOSP; the guest files are copied as they are
   (`BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES`).
-* `tools/build.sh` patches the translator itself with `tools/patch-ndk-translation.py` (#67).
+* `tools/build.sh` patches the translator itself with `tools/patch-ndk-translation.py` (#67). The
+  code is in `tools/asm/translator`, one file per patch.
   A translated process's `AT_BASE` points at the ARM64 linker, which calls itself
   `/system/bin/linker64` as on a phone, but that file is the x86_64 linker. Hooking libraries take
   the ELF header from memory and the section headers and `.symtab` from that file, so ByteHook's
