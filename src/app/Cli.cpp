@@ -287,6 +287,7 @@ int Status(Console& con, const Args& args) {
         con.Line(std::format(L"WSA package               {} ({}{})", s.package->version, s.package->location.wstring(),
                              s.package->developmentMode ? L"" : L", Microsoft Store"));
         if (s.capabilitiesLost) con.Line(L"WSA registration          DAMAGED: Windows refuses to start WSA (0x800701C4); \"WSA-Next.exe launch\" or Repair registers it again");
+        else if (s.proxyCopyLost) con.Line(L"WSA registration          DAMAGED: Windows has no copy of WsaProxy.dll, WSA ends right after its start; \"WSA-Next.exe launch\" or Repair registers it again");
         const std::uint64_t vm = Install::VmMemory();
         con.Line(std::format(L"Memory for Android        {}", vm ? FormatBytes(vm) : std::wstring(L"WSA's default")));
         con.Line(std::format(L"Android                   {}", Guest::FindWsaVm() ? L"running" : L"not running"));
@@ -2218,7 +2219,10 @@ int Run(int argc, wchar_t** argv) {
             for (const std::wstring& detail : Install::StartupDiagnostics()) con.Status(Level::Warning, detail);
             return kFailed;
         };
-        if (auto r = Install::LaunchAndroid([&](std::wstring text) { con.Status(Level::Info, text); }, &client); !r) return failed(r.error());
+        const auto log = [&](std::wstring text) { con.Status(Level::Info, text); };
+        if (const auto wsa = Install::FindWsa(); wsa && Install::ProxyCopyRepairable(*wsa))
+            if (auto r = Install::RestoreCapabilities(log); !r) con.Status(Level::Warning, r.error());
+        if (auto r = Install::LaunchAndroid(log, &client); !r) return failed(r.error());
         // A cold start: WsaClient may end again before Android runs, about a second in (#46) or a few
         // (#36). The wait ends with the process; one that lives past it is starting Android.
         Install::ClientWatch watch{std::move(client)};

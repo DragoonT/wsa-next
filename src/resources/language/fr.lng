@@ -316,8 +316,8 @@
 17040=Ponts Bluetooth et Windows Hello arrêtés ; leurs enregistrements, leur démarrage avec Windows et leur journal ont été supprimés.
 17041=Bluetooth : Android utilise l’adaptateur de ce PC.
 17042=Bluetooth désactivé pour Android.
-17043=Bluetooth pour Android démarre avec Windows (tâche « {} »).
-17044=Bluetooth pour Android ne démarre plus avec Windows.
+17043=WSA-Next démarre avec Windows (tâche « {} »).
+17044=WSA-Next ne démarre plus avec Windows.
 17045=Services d’arrière-plan pour Android (Windows Hello, Bluetooth) installés ; ils démarrent avec Windows.
 17046=Version officielle : le manifeste porte la signature de l’éditeur.
 17047=Version non officielle (pas de signature d’éditeur). Bluetooth et Windows Hello ne seront pas disponibles pour elle.
@@ -493,6 +493,7 @@
 19232=Journal des événements Windows : {0}
 19233=La carte réseau « {0} » occupe tout l'espace IPv4 ({1}/0). Windows ne trouve alors aucune adresse pour le réseau de WSA, et WSA se ferme au démarrage. Désactivez la carte jusqu'au démarrage d'Android, puis réactivez-la ; après un redémarrage de Windows, cela peut être de nouveau nécessaire.
 19234=Android n'a pas démarré : WsaClient s'est arrêté ({0}).
+19235=Windows n’a pas de copie de WsaProxy.dll pour WSA et, sans elle, WSA se ferme juste après son démarrage. Appuyez sur Réparer.
 11047=Sauvegarder…
 11048=Restaurer…
 15041=Choisissez où enregistrer la sauvegarde des données Android
@@ -817,6 +818,7 @@
 17118=WSA arrête Android environ 10 minutes après la fermeture de la dernière application, puis un nouvel Android attend au début de son démarrage, ce qui ouvre les applications plus vite. Il occupe alors environ 0,7 Go de mémoire, et WSA démarre avec Windows.
 17119=Les liens web s’ouvrent dans les applis Android qui les prennent en charge, comme YouTube.
 17120=Les liens web restent dans Windows : ils s’ouvrent dans votre navigateur, pas dans les applis Android.
+17121=Windows a perdu sa copie de WsaProxy.dll et, sans elle, WSA se ferme juste après son démarrage. WSA est enregistré de nouveau, vos données Android sont conservées.
 18067=Il n’y a pas encore de disque de données Android : démarrez d’abord Android une fois.
 18068=Le disque de données Android peut faire {} au maximum.
 18069=Le disque de données Android fait déjà {} et ne peut pas être réduit : choisissez une taille plus grande.

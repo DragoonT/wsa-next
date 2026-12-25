@@ -316,8 +316,8 @@
 17040=Jembatan Bluetooth dan Windows Hello dihentikan; pendaftaran, mulai bersama Windows, dan lognya dihapus.
 17041=Bluetooth: Android menggunakan adaptor PC ini.
 17042=Bluetooth untuk Android dinonaktifkan.
-17043=Bluetooth untuk Android dimulai bersama Windows (tugas "{}").
-17044=Bluetooth untuk Android tidak lagi dimulai bersama Windows.
+17043=WSA-Next dimulai bersama Windows (tugas "{}").
+17044=WSA-Next tidak lagi dimulai bersama Windows.
 17045=Layanan latar belakang untuk Android (Windows Hello, Bluetooth) terinstal; dimulai bersama Windows.
 17046=Rilis resmi: manifes memuat tanda tangan penerbit.
 17047=Rilis tidak resmi (tanpa tanda tangan penerbit). Bluetooth dan Windows Hello tidak akan tersedia untuknya.
@@ -493,6 +493,7 @@
 19232=Log peristiwa Windows: {0}
 19233=Adaptor jaringan "{0}" menempati seluruh ruang IPv4 ({1}/0). Windows lalu tidak menemukan alamat untuk jaringan WSA, dan WSA tertutup saat dimulai. Nonaktifkan adaptor sampai Android selesai dimulai, lalu aktifkan lagi; setelah Windows dimulai ulang, ini mungkin perlu dilakukan lagi.
 19234=Android tidak dimulai: WsaClient berakhir ({0}).
+19235=Windows tidak memiliki salinan WsaProxy.dll untuk WSA, dan tanpa itu WSA berhenti segera setelah dimulai. Tekan Perbaiki.
 11047=Cadangkan…
 11048=Pulihkan…
 15041=Pilih tempat cadangan data Android
@@ -817,6 +818,7 @@
 17118=WSA menghentikan Android sekitar 10 menit setelah aplikasi terakhir ditutup, lalu Android baru menunggu di awal proses mulainya sehingga aplikasi terbuka lebih cepat. Sementara itu ia memakai sekitar 0,7 GB memori, dan WSA dimulai bersama Windows.
 17119=Tautan web terbuka di aplikasi Android yang mendukungnya, misalnya YouTube.
 17120=Tautan web tetap di Windows: terbuka di browser Anda, bukan di aplikasi Android.
+17121=Windows kehilangan salinan WsaProxy.dll miliknya, dan tanpa itu WSA berhenti segera setelah dimulai. WSA didaftarkan ulang, data Android Anda tetap ada.
 18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
 18068=Disk data Android paling besar {}.
 18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.

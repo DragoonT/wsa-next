@@ -9,6 +9,16 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.5.9 (2026-12-25)
+
+With Android `15.0.20261225`.
+
+- **Start with Windows stays off when it was turned off in Task Scheduler** - issue #271 by @phanthanhsuong1207. An update looked only at whether WSA-Next's task was there, not whether it was enabled, so a disabled task was made again and ran at the next logon. Now an update leaves a disabled task alone, and one whose logon trigger is disabled or gone too.
+- **Start with Windows is easier to find, and works without Bluetooth** - it was only in the **Bluetooth** menu, although it starts everything WSA-Next does in the background, and it was greyed out on a PC without a Bluetooth adapter. It is now also in **Android › Running in the background**, on every PC, and the task's description in Task Scheduler says where it is.
+- **A crashed start says what crashed and where** - below "Android did not start", WSA-Next showed only the first fields of what Windows logged, and the exception code and the offset were not among them. Now the line has the program, the module, the code and the offset, which is what tells one crash from another.
+- **Setup takes seconds, not minutes, when WSA-Next is running** - an update or a removal with the MSI stood at "Preparing" for up to two minutes. Windows Installer was looking for programs that use WSA-Next's files, and the way WSA-Next's setup had asked for makes Windows go through the whole memory of every running program, twice. The more was open, the longer it took. Setup now uses Windows' newer way: 109 seconds became 2 on my PC. The first update to 0.5.9 still has the old version's half of the wait, and the update from WSA-Next's own window was quick all along.
+- **A registration without `WsaProxy.dll` is repaired** - issue #246 by @rescjal, who found it in a dump. Windows keeps a copy of that file of its own, and a registration over an existing one can leave without it. WSA then ends a few seconds after its start, every time, and nothing said why. **Launch**, **Repair** and updates now notice it and register WSA again, and `status` says it too. That was enough on my PC. Where it isn't, they remove the registration first, with the Android data kept, and after that Windows asks again whether Android may use the camera, the microphone and the location. It only acts when Windows has such copies of other packages, and it tries once.
+
 ### 0.5.8 (2026-12-23)
 
 With Android `15.0.20261223.2`.
@@ -291,6 +301,14 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261225 (2026-12-25)
+
+- **Android starts on PCs whose processor repeats its random numbers** - issue #225 by @Richy45, whose second trace had the whole kernel log. On some AMD processors the `RDRAND` instruction gives the same number every time once the PC has slept. Android checks its cryptography library early in the start, that check saw the same number twice, and Android switched itself off about 7 seconds in, every time. Android's `init` now tests the instruction itself, and where it can't be trusted, the library takes its random numbers from the kernel. I have no such PC, so I made `RDRAND` answer with one number under the same check here: it fails with the same message, and passes with the fix.
+- **Android no longer waits for an answer about the microphone** - after an installation Windows asks whether Android may use the camera, the microphone and the location. Android opened the microphone once while it started, only to see if it was there, and that waited for your answer. When the question was behind another window, or you were away from the PC, Android restarted itself every 65 seconds and never came up. Now it starts without the answer, and Windows asks about the microphone when an app first records.
+- **Accessibility and keyboard settings open in Android** - issue #276 by @sour-kgp. An app that needs its accessibility service turned on sends you to Android's settings, and WSA opened the page of Windows Settings instead, where that can't be done. The same happened with Android keyboards. Both now open Android's own page.
+- **Refresh Google Play check also reaches Gmail and the Google app** - issue #278 by @ahmedjamalzaki, who found that the Google app went on refusing after Play Store worked again. These apps keep Google's answer in a file of their own, and the refresh now removes that one too. Nothing else of theirs is touched, and their notifications go on.
+- **WSA starts on PCs where it crashed after a second** - issue #46 by @Xturzin, whose trace showed the exact spot. Before anything of Android, WSA's own program starts Microsoft's crash report helper and asks Windows to run it in efficiency mode. When Windows refused that, WSA ended with `0xC0000409` in `ucrtbase.dll`, before the virtual machine existed. The helper has nothing to do with Android, so a refusal no longer stops the start. I forced the same refusal on my PC: the old file crashes in the same place as in the report, with the new one Android starts. x64 and ARM64 (Windows part, `WsaClient.exe`), checked on x64.
 
 ### 15.0.20261223.2 (2026-12-23)
 

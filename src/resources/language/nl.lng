@@ -316,8 +316,8 @@
 17040=Bluetooth- en Windows Hello-bruggen gestopt; hun registraties, het starten met Windows en het logboek zijn verwijderd.
 17041=Bluetooth: Android gebruikt de adapter van deze pc.
 17042=Bluetooth voor Android uitgeschakeld.
-17043=Bluetooth voor Android start met Windows (taak "{}").
-17044=Bluetooth voor Android start niet meer met Windows.
+17043=WSA-Next start met Windows (taak "{}").
+17044=WSA-Next start niet meer met Windows.
 17045=Achtergrondservices voor Android (Windows Hello, Bluetooth) geïnstalleerd; ze starten met Windows.
 17046=Officiële release: het manifest bevat de handtekening van de uitgever.
 17047=Onofficiële release (geen handtekening van de uitgever). Bluetooth en Windows Hello zijn hiervoor niet beschikbaar.
@@ -493,6 +493,7 @@
 19232=Windows-logboek: {0}
 19233=De netwerkadapter "{0}" beslaat de hele IPv4-ruimte ({1}/0). Windows vindt dan geen adressen voor het netwerk van WSA, en WSA sluit tijdens het starten. Schakel de adapter uit tot Android is gestart en daarna weer in; na een herstart van Windows kan dat opnieuw nodig zijn.
 19234=Android is niet gestart: WsaClient is gestopt ({0}).
+19235=Windows heeft geen kopie van WsaProxy.dll voor WSA en zonder die kopie stopt WSA direct na het starten. Druk op Herstellen.
 11047=Back-up maken…
 11048=Terugzetten…
 15041=Kies waar de back-up van de Android-gegevens komt
@@ -817,6 +818,7 @@
 17118=WSA stopt Android ongeveer 10 minuten nadat de laatste app is gesloten, daarna wacht een nieuwe Android vroeg in het opstarten, zodat apps sneller openen. Dat kost intussen ongeveer 0,7 GB geheugen, en WSA start met Windows.
 17119=Weblinks worden geopend in de Android-apps die ze ondersteunen, zoals YouTube.
 17120=Weblinks blijven in Windows: ze worden geopend in uw browser, niet in Android-apps.
+17121=Windows is zijn kopie van WsaProxy.dll kwijt en zonder die kopie stopt WSA direct na het starten. WSA wordt opnieuw geregistreerd, uw Android-gegevens blijven.
 18067=Er is nog geen Android-gegevensschijf: start Android eerst één keer.
 18068=De Android-gegevensschijf kan hoogstens {} zijn.
 18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.

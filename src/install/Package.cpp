@@ -33,6 +33,7 @@
 #include <iterator>
 #include <optional>
 #include <regex>
+#include <span>
 #include <sstream>
 #include <thread>
 #include <vector>
@@ -469,23 +470,107 @@ bool CapabilitiesLost(const PackageInfo& package) {
 
 namespace {
 
+// Where Windows keeps what it knows about each registered package, one folder for each.
+fs::path PackageRepository() {
+    PWSTR data = nullptr;
+    fs::path folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &data)))
+        folder = fs::path(data) / L"Microsoft" / L"Windows" / L"AppRepository" / L"Packages";
+    CoTaskMemFree(data);
+    return folder;
+}
+
+constexpr wchar_t kNoProxyCopySetting[] = L"NoProxyCopy";  // a new registration did not bring the copy
+
+}  // namespace
+
+bool ProxyCopyLost(const PackageInfo& package) {
+    std::error_code ec;
+    const fs::path repository = PackageRepository();
+    const fs::path own = repository / package.fullName;
+    // No right to look into the folder: nothing can be said about the copy.
+    if (repository.empty() || fs::directory_iterator(own, ec) == fs::directory_iterator() || ec) return false;
+    // Anywhere below: Windows may keep one for each architecture.
+    const fs::path copies = own / L"PackagedCom";
+    const bool any = fs::exists(copies, ec);
+    if (ec) return false;
+    if (any) {
+        fs::recursive_directory_iterator file(copies, ec);
+        for (; !ec && file != fs::recursive_directory_iterator(); file.increment(ec)) {
+            if (_wcsicmp(file->path().filename().c_str(), L"WsaProxy.dll") != 0) continue;
+            TryProxyCopyAgain();  // it is there now
+            return false;
+        }
+        if (ec) return false;
+    }
+    if (Settings::ReadDword(kNoProxyCopySetting, 0) != 0) return false;
+    const auto manifest = ReadPackageManifest(package.location);
+    if (!manifest || manifest->find("<com:ProxyStub") == std::string::npos) return false;  // none to expect
+    // Another package with such a copy: this Windows makes them.
+    const auto has = [](const fs::path& folder) {
+        std::error_code none;
+        return fs::is_directory(folder / L"PackagedCom", none);
+    };
+    fs::directory_iterator other(repository, ec);
+    for (; !ec && other != fs::directory_iterator(); other.increment(ec))
+        if (has(other->path())) return true;
+    if (!ec) return false;
+    // A standard user may not list them all, only look into those of their own packages.
+    try {
+        PackageManager manager;
+        for (const auto& mine : manager.FindPackagesForUser(L""))
+            if (has(repository / std::wstring_view(mine.Id().FullName()))) return true;
+    } catch (const winrt::hresult_error&) {
+    }
+    return false;
+}
+
+bool ProxyCopyRepairable(const PackageInfo& package) {
+    return package.developmentMode && !package.location.empty() && ProxyCopyLost(package) && !Guest::FindWsaVm();
+}
+
+void TryProxyCopyAgain() {
+    if (Settings::ReadDword(kNoProxyCopySetting, 0) != 0) Settings::WriteDword(kNoProxyCopySetting, 0);
+}
+
+namespace {
+
 Result<> RestoreCapabilitiesNow(const LogFn& log) {
     const auto package = FindWsa();
-    if (!package || !CapabilitiesLost(*package)) return {};
-    auto failed = [](const std::wstring& why = {}) {
+    if (!package) return {};
+    const bool refused = CapabilitiesLost(*package);
+    // Android running, or a package that is not ours: WSA starts all the same, the copy can wait.
+    if (!refused && !ProxyCopyRepairable(*package)) return {};
+    auto failed = [&](const std::wstring& why = {}) {
+        if (!refused) {
+            Settings::WriteDword(kNoProxyCopySetting, 1);  // the next start goes ahead without it
+            return Fail(why.empty() ? Text::Get(IDS_LOG_START_PROXY) : why);
+        }
         return Fail(why.empty() ? Text::Get(IDS_CAPS_FAILED) : std::format(L"{} ({})", Text::Get(IDS_CAPS_FAILED), why));
     };
     // The Store's package is not ours to register, and a running VM holds the package's files.
     if (!package->developmentMode || package->location.empty() || Guest::FindWsaVm()) return failed();
-    log(Text::Get(IDS_LOG_CAPS_LOST));
+    log(Text::Get(refused ? IDS_LOG_CAPS_LOST : IDS_LOG_PROXY_LOST));
     auto back = [&] {
         const auto now = FindWsa();
         return now && !CapabilitiesLost(*now);
     };
-    if (auto again = Register(package->location, log); !again || !back()) {
+    auto whole = [&] {
+        const auto now = FindWsa();
+        return now && !CapabilitiesLost(*now) && !ProxyCopyLost(*now);
+    };
+    // In place first: a standard user may do that too, and Windows keeps the user's answers about the
+    // microphone, the camera and the location. The record comes back that way, the copy not always
+    // (#246). Then WSA is removed and registered anew, which a package with a service needs an
+    // administrator for.
+    const bool restored = Register(package->location, log) && whole();
+    if (!restored && !IsElevated()) {
+        if (!refused || !back()) return failed();
+    } else if (!restored) {
         if (auto r = Unregister(*package, true); !r) return failed(r.error());
         if (auto r = Register(package->location, log); !r) return failed(r.error());
         if (!back()) return failed();
+        if (!whole()) Settings::WriteDword(kNoProxyCopySetting, 1);  // not tried at every start
     }
     log(Text::Get(IDS_LOG_CAPS_BACK));
     return {};
@@ -1198,18 +1283,30 @@ std::wstring FormatEvent(EVT_HANDLE event) {
         const std::size_t end = xml.find(L'\'', p + 15);
         if (end != std::wstring::npos) provider = xml.substr(p + 15, end - p - 15);
     }
-    // The first few short data fields: the error code, the module, the package.
+    std::vector<std::wstring> fields;
+    for (std::size_t pos = xml.find(L"<Data"); pos != std::wstring::npos; pos = xml.find(L"<Data", pos + 1)) {
+        std::size_t end = pos;
+        fields.push_back(text(pos, L"</Data>", &end));
+        pos = std::max(pos, end - 1);
+    }
+    // A crash: the program, the module with its version, the exception code and the offset. Error
+    // reporting: the kind of report and its signature P1 to P10. Anything else: the first few fields.
+    static constexpr std::size_t kCrash[] = {0, 3, 4, 6, 7};
+    static constexpr std::size_t kReport[] = {2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+    std::span<const std::size_t> wanted;
+    if (provider == L"Application Error" && eventId == L"1000") wanted = kCrash;
+    if (provider == L"Windows Error Reporting" && eventId == L"1001") wanted = kReport;
     std::wstring detail;
     int taken = 0;
-    for (std::size_t pos = xml.find(L"<Data"); taken < 4 && pos != std::wstring::npos; pos = xml.find(L"<Data", pos + 1)) {
-        std::size_t end = pos;
-        const std::wstring value = text(pos, L"</Data>", &end);
-        pos = std::max(pos, end - 1);
-        if (value.empty() || value.size() > 120) continue;
+    auto take = [&](const std::wstring& value) {
+        if (value.empty() || value.size() > 120) return;
         if (!detail.empty()) detail += L", ";
         detail += value;
         ++taken;
-    }
+    };
+    for (const std::size_t i : wanted)
+        if (i < fields.size()) take(fields[i]);
+    for (std::size_t i = 0; wanted.empty() && taken < 4 && i < fields.size(); ++i) take(fields[i]);
     if (provider.empty() && eventId.empty()) return {};
     return detail.empty() ? std::format(L"{} #{}", provider, eventId) : std::format(L"{} #{}: {}", provider, eventId, detail);
 }
@@ -1241,7 +1338,10 @@ std::vector<std::wstring> NetworkWarnings() {
 
 std::vector<std::wstring> StartupDiagnostics() {
     std::vector<std::wstring> lines;
-    if (const auto wsa = FindWsa(); wsa && CapabilitiesLost(*wsa)) lines.push_back(Text::Format(IDS_LOG_START_CAPAUTHZ, wsa->fullName));
+    if (const auto wsa = FindWsa()) {
+        if (CapabilitiesLost(*wsa)) lines.push_back(Text::Format(IDS_LOG_START_CAPAUTHZ, wsa->fullName));
+        else if (ProxyCopyLost(*wsa)) lines.push_back(Text::Get(IDS_LOG_START_PROXY));
+    }
     // The last 10 minutes only: older entries belong to other starts.
     std::vector<std::wstring> events;
     AppendRecentEvents(events, L"Microsoft-Windows-AppModel-Runtime/Admin",

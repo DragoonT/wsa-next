@@ -316,8 +316,8 @@
 17040=Bluetooth ve Windows Hello köprüleri durduruldu; kayıtları, Windows ile başlatmaları ve günlükleri kaldırıldı.
 17041=Bluetooth: Android bu bilgisayarın adaptörünü kullanıyor.
 17042=Android için Bluetooth kapatıldı.
-17043=Android için Bluetooth Windows ile başlıyor (görev "{}").
-17044=Android için Bluetooth artık Windows ile başlamıyor.
+17043=WSA-Next Windows ile başlıyor (görev "{}").
+17044=WSA-Next artık Windows ile başlamıyor.
 17045=Android için arka plan hizmetleri (Windows Hello, Bluetooth) yüklendi; Windows ile başlıyorlar.
 17046=Resmî sürüm: bildirim dosyası yayıncı imzasını taşıyor.
 17047=Resmî olmayan sürüm (yayıncı imzası yok). Bluetooth ve Windows Hello bu sürümde kullanılamayacak.
@@ -493,6 +493,7 @@
 19232=Windows olay günlüğü: {0}
 19233="{0}" ağ bağdaştırıcısı tüm IPv4 alanını kaplıyor ({1}/0). Windows bu durumda WSA ağı için adres bulamıyor ve WSA başlarken kapanıyor. Android başlayana kadar bağdaştırıcıyı devre dışı bırakın, sonra yeniden etkinleştirin; Windows yeniden başlatıldıktan sonra bu tekrar gerekebilir.
 19234=Android başlamadı: WsaClient sona erdi ({0}).
+19235=Windows'ta WSA için WsaProxy.dll kopyası yok ve bu kopya olmadan WSA başladıktan hemen sonra kapanıyor. Onar'a basın.
 11047=Yedekle…
 11048=Geri yükle…
 15041=Android verilerinin yedeğinin konumunu seçin
@@ -817,6 +818,7 @@
 17118=WSA, son uygulama kapandıktan yaklaşık 10 dakika sonra Android'i durdurur, ardından yeni bir Android başlangıcının ilk aşamasında bekler, böylece uygulamalar daha hızlı açılır. Bu sırada yaklaşık 0,7 GB bellek kullanır ve WSA Windows ile başlar.
 17119=Web bağlantıları, onları destekleyen Android uygulamalarında açılır, örneğin YouTube.
 17120=Web bağlantıları Windows’ta kalır: Android uygulamalarında değil, tarayıcınızda açılır.
+17121=Windows, WsaProxy.dll dosyasının kendi kopyasını kaybetti ve bu kopya olmadan WSA başladıktan hemen sonra kapanıyor. WSA yeniden kaydediliyor, Android verileriniz kalır.
 18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
 18068=Android veri diski en fazla {} olabilir.
 18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.

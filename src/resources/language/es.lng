@@ -316,8 +316,8 @@
 17040=Puentes de Bluetooth y Windows Hello detenidos; se eliminaron sus registros, su inicio con Windows y su registro de actividad.
 17041=Bluetooth: Android usa el adaptador de este equipo.
 17042=Bluetooth desactivado para Android.
-17043=Bluetooth para Android se inicia con Windows (tarea «{}»).
-17044=Bluetooth para Android ya no se inicia con Windows.
+17043=WSA-Next se inicia con Windows (tarea «{}»).
+17044=WSA-Next ya no se inicia con Windows.
 17045=Servicios en segundo plano para Android (Windows Hello, Bluetooth) instalados; se inician con Windows.
 17046=Versión oficial: el manifiesto lleva la firma del editor.
 17047=Versión no oficial (sin firma del editor). Bluetooth y Windows Hello no estarán disponibles para ella.
@@ -493,6 +493,7 @@
 19232=Registro de eventos de Windows: {0}
 19233=El adaptador de red «{0}» ocupa todo el espacio IPv4 ({1}/0). Windows no encuentra entonces direcciones para la red de WSA y WSA se cierra al iniciarse. Desactiva el adaptador hasta que Android haya arrancado y luego vuelve a activarlo; tras reiniciar Windows puede hacer falta de nuevo.
 19234=Android no se inició: WsaClient terminó ({0}).
+19235=Windows no tiene ninguna copia de WsaProxy.dll para WSA y, sin ella, WSA se cierra justo después de iniciarse. Pulsa Reparar.
 11047=Copia de seguridad…
 11048=Restaurar…
 15041=Elige dónde guardar la copia de los datos de Android
@@ -817,6 +818,7 @@
 17118=WSA detiene Android unos 10 minutos después de cerrar la última aplicación y luego un Android nuevo espera al principio de su arranque, así que las aplicaciones se abren antes. Mientras tanto ocupa unos 0,7 GB de memoria, y WSA se inicia con Windows.
 17119=Los enlaces web se abren en las apps de Android que los admiten, como YouTube.
 17120=Los enlaces web se quedan en Windows: se abren en su navegador, no en apps de Android.
+17121=Windows ha perdido su copia de WsaProxy.dll y, sin ella, WSA se cierra justo después de iniciarse. WSA se registra de nuevo y tus datos de Android se conservan.
 18067=Aún no hay disco de datos de Android: inicia Android una vez primero.
 18068=El disco de datos de Android puede tener como máximo {}.
 18069=El disco de datos de Android ya tiene {} y no se puede reducir: elige un tamaño mayor.

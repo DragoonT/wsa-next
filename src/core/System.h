@@ -24,6 +24,8 @@ struct SystemInfo {
     std::optional<Install::OtherRegistration> otherUser;
     // Windows refuses to start the registered package until it is registered again (#246).
     bool capabilitiesLost = false;
+    // Windows has no copy of the package's WsaProxy.dll, and WsaClient ends right after its start.
+    bool proxyCopyLost = false;
     // The registered package's WsaClient.exe carries WSAPatch (WSA-Next's releases ship it so).
     bool clientPatched = false;
     // The installed release's KernelSU-Next (core/KernelSu.h): KernelSU-Next mode is offered only then.

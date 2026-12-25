@@ -316,8 +316,8 @@
 17040=Bluetooth- und Windows-Hello-Brücken beendet; ihre Registrierungen, der Start mit Windows und das Protokoll wurden entfernt.
 17041=Bluetooth: Android verwendet den Adapter dieses PCs.
 17042=Bluetooth für Android ausgeschaltet.
-17043=Bluetooth für Android startet mit Windows (Aufgabe „{}“).
-17044=Bluetooth für Android startet nicht mehr mit Windows.
+17043=WSA-Next startet mit Windows (Aufgabe „{}“).
+17044=WSA-Next startet nicht mehr mit Windows.
 17045=Hintergrunddienste für Android (Windows Hello, Bluetooth) installiert; sie starten mit Windows.
 17046=Offizielles Release: Das Manifest trägt die Signatur des Herausgebers.
 17047=Inoffizielles Release (keine Herausgebersignatur). Bluetooth und Windows Hello stehen dafür nicht zur Verfügung.
@@ -493,6 +493,7 @@
 19232=Windows-Ereignisprotokoll: {0}
 19233=Der Netzwerkadapter „{0}“ belegt den gesamten IPv4-Adressraum ({1}/0). Windows findet dann keine Adressen für das Netzwerk von WSA, und WSA schließt sich beim Start. Deaktivieren Sie den Adapter, bis Android gestartet ist, und aktivieren Sie ihn dann wieder; nach einem Neustart von Windows kann das erneut nötig sein.
 19234=Android ist nicht gestartet: WsaClient wurde beendet ({0}).
+19235=Windows hat keine Kopie von WsaProxy.dll für WSA, und ohne sie endet WSA gleich nach dem Start. Drücken Sie Reparieren.
 11047=Sichern…
 11048=Wiederherstellen…
 15041=Wählen Sie den Ort für die Sicherung der Android-Daten
@@ -817,6 +818,7 @@
 17118=WSA beendet Android etwa 10 Minuten nach dem Schließen der letzten App, danach wartet ein neues Android am Anfang seines Starts, sodass Apps schneller öffnen. Es belegt dabei etwa 0,7 GB Arbeitsspeicher, und WSA startet mit Windows.
 17119=Weblinks öffnen sich in den Android-Apps, die sie unterstützen, zum Beispiel in YouTube.
 17120=Weblinks bleiben in Windows: Sie öffnen sich in Ihrem Browser, nicht in Android-Apps.
+17121=Windows hat seine Kopie von WsaProxy.dll verloren, und ohne sie endet WSA gleich nach dem Start. WSA wird neu registriert, Ihre Android-Daten bleiben.
 18067=Es gibt noch keinen Datenträger für Android-Daten: Starten Sie Android zuerst einmal.
 18068=Der Datenträger für Android-Daten kann höchstens {} groß sein.
 18069=Der Datenträger für Android-Daten hat bereits {} und lässt sich nicht verkleinern: Wählen Sie eine größere Größe.

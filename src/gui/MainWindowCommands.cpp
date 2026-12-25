@@ -1401,7 +1401,8 @@ std::set<HWND> AndroidWindowsNow() {
 
 void MainWindow::RestoreRegistration() {
     BeginWork();
-    SetStatus(Level::Info, Text::Get(IDS_LOG_CAPS_LOST));
+    const auto wsa = Install::FindWsa();
+    SetStatus(Level::Info, Text::Get(wsa && !Install::CapabilitiesLost(*wsa) ? IDS_LOG_PROXY_LOST : IDS_LOG_CAPS_LOST));
     HWND hwnd = m_hwnd;
     m_worker = std::jthread([hwnd](std::stop_token) {
         auto result = Install::RestoreCapabilities([hwnd](std::wstring text) {
@@ -1422,7 +1423,7 @@ void MainWindow::OnRegistrationRestored(bool ok, const std::wstring& error) {
     m_progress.permille = 1000;
     StartAnimation();
     SetTaskbar(ok ? TBPF_NOPROGRESS : TBPF_ERROR, 1000);
-    if (ok && m_system) m_system->capabilitiesLost = false;
+    if (ok && m_system) m_system->capabilitiesLost = m_system->proxyCopyLost = false;
     UpdateControls();
     InvalidateRect(m_hwnd, nullptr, FALSE);  // the package's row under "This PC"
     if (ok) {
@@ -1435,7 +1436,7 @@ void MainWindow::OnRegistrationRestored(bool ok, const std::wstring& error) {
 }
 
 void MainWindow::Launch() {
-    if (const auto wsa = Install::FindWsa(); !m_busy && wsa && Install::CapabilitiesLost(*wsa)) {
+    if (const auto wsa = Install::FindWsa(); !m_busy && wsa && (Install::CapabilitiesLost(*wsa) || Install::ProxyCopyRepairable(*wsa))) {
         RestoreRegistration();
         return;
     }

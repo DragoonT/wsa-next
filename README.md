@@ -77,8 +77,9 @@ opens the page as soon as the ID arrives.
 
 If Google accepts the ID but the certification screen persists, choose **Android › Google Play › Refresh
 Google Play check** or run `WSA-Next.exe refresh-google-play`. Then open Play Store so it checks
-with Google again. This refresh clears the two cached verdict files and has Play services check
-in with Google at once. On their own they check in only every 6.5 days, and a registration
+with Google again. This refresh clears the cached verdict files of Play Store, Play services
+and the other Google apps that keep one, such as Gmail (#278), and has Play services check in
+with Google at once. On their own they check in only every 6.5 days, and a registration
 reaches the device only at a check-in, so without it Play Store could keep refusing a registered
 ID for days (#136). The device ID and your sign-in stay as they are. If Games, Books or Kids in
 Play Store still say "Authentication is required", remove the Google account in Android's
@@ -354,7 +355,7 @@ flowchart LR
 | Download | WinHTTP, resumed with HTTP range requests after an interruption or on the next start, up to five attempts, SHA-256 of every file; IPv6 falls back to IPv4 at once when the IPv6 route leads nowhere, and after a network error the next attempt switches between HTTP/2 and HTTP/1.1, as some proxies and security programs break HTTP/2 and the request only times out (WinHTTP 12002, #66) |
 | Unpack | each component while the next one downloads (from 0.4.0, #171), the biggest first: the order follows Johnson's rule for two stages in a row, so the disk work hides behind the network; one zstd stream per component (`--long=31`), every file to `<name>.new` next to the installed one, bounded by the size in the manifest and checked against its SHA-256 while it is written; the Windows part is a tar unpacked with checked paths (no `..`, drive letters or device names) |
 | Switch | only when every component has unpacked: WSA is stopped and all `.new` files are renamed over the installed ones, so a failure or a cancellation leaves the previous release untouched and WSA keeps running while the new one unpacks |
-| Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept. Windows keeps a record of the capabilities the package may use apart from the registration, and refuses to start WSA without it (0x800701C4, #246): WSA-Next looks for it here and whenever it starts Android, and registers the package again when it is missing. When Android still does not start, WSA-Next writes below the error what Windows logged about WSA in the last 10 minutes, such as AppModel errors and WsaClient crashes (from 0.5.5) |
+| Windows | developer mode and Virtual Machine Platform when missing (after a question), the dependency packages (VCLibs, UI.Xaml), then the package is registered from the install folder in development mode; a new WSA gets developer mode off (as in the Microsoft Store version) and optional diagnostic data off - otherwise WSA waits at its first start for an answer to that question - and a choice made in WSA's settings is kept. Windows keeps a record of the capabilities the package may use apart from the registration, and refuses to start WSA without it (0x800701C4, #246): WSA-Next looks for it here and whenever it starts Android, and registers the package again when it is missing. The same goes for the copy of `WsaProxy.dll` Windows keeps for itself: without it WSA ends right after its start. When Android still does not start, WSA-Next writes below the error what Windows logged about WSA in the last 10 minutes, such as AppModel errors and WsaClient crashes (from 0.5.5) |
 
 The package keeps Microsoft's identity (`MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe`):
 `WsaClient` and `WsaService` depend on it for `wsa://` links, notifications, Start menu entries
@@ -617,7 +618,8 @@ gives Android the proxy Windows uses (see [Network](#network-the-windows-wi-fi-s
 
 The window is only for installing and settings; Bluetooth, Windows Hello and root for Android
 live in the background host (`host --background`, started at logon), so closing the window
-changes nothing. The host has an icon in the notification area (**Android › Running in the background › Icon in the
+changes nothing. **Android › Running in the background › Start with Windows** turns the start at logon
+off; updates keep it off, also when the task was disabled in Windows' Task Scheduler. The host has an icon in the notification area (**Android › Running in the background › Icon in the
 notification area**, on by default): its tooltip says whether Android runs, whether Bluetooth is
 connected and whether root is on; its menu opens WSA-Next, Android's settings or its files,
 switches Bluetooth, root, su, running in the background, the stop with the last window, the
@@ -1292,7 +1294,7 @@ module too. This set was checked on an x64 release (December 2026):
 | WSA package registration | removed | removed |
 | Install folder | only what the installer wrote there (`wsa-next.json` lists it), then the folder if empty | same |
 | Android data disk (apps, accounts, files) in `%LOCALAPPDATA%\Packages\…` | **kept**, used again by the next installation | deleted |
-| Start menu entries, "Installed apps" entries, file and link associations and icons of Android apps, and the microphone, camera and location consent | removed by Windows with the package; WSA-Next keeps a copy (`HKCU\Software\KVC\WSA-Next\KeptApps`, `%LOCALAPPDATA%\WSA-Next\Kept apps`) and the next installation puts it back (from 0.5.6, #226: WSA itself makes them again only for apps you installed) | removed, including what an earlier removal left behind |
+| Start menu entries, "Installed apps" entries, file and link associations and icons of Android apps, and the microphone, camera and location consent | removed by Windows with the package; WSA-Next keeps a copy (`HKCU\Software\KVC\WSA-Next\KeptApps`, `%LOCALAPPDATA%\WSA-Next\Kept apps`) and the next installation puts it back (from 0.5.6, #226: WSA itself makes them again only for apps you installed). Windows 11 26H2 asks for the consent again all the same | removed, including what an earlier removal left behind |
 | WSA-Next's Start menu entries **Android Settings** and **Android Files** (WsaClient lists Android's Settings and Files nowhere, and deletes such entries when it makes its own anew; the background host makes them again then) | removed | removed |
 | Notification settings, tiles, privacy consent, Windows caches of the package and the install folder | kept | removed |
 | WSA-Next settings (`HKCU\Software\KVC\WSA-Next`) and the host's digest cache (`HKLM\Software\KVC\WSA-Next\Digests`) | kept | removed |
@@ -1540,9 +1542,12 @@ android/                      everything that builds the Android images
                               ASTC unpacked on the CPU in Vulkan games (#205), no crash when two
                               contexts share a program (#24), windows with 4x multisampling
                               shown whole (#270)
+    patch-wsaclient.py        WSA starts also where Windows refuses a setting for its crash report
+                              helper (#46)
     asm/                      the machine code these scripts put into the files, as assembly
-                              sources: x86_64 and ARM64 for gfxstream, x86_64 for the translator
-                              and WSACodecs.dll, i386 for the OMX decoder
+                              sources: x86_64 and ARM64 for gfxstream, wsldevicehost and
+                              WsaClient, x86_64 for the translator and WSACodecs.dll, i386 for
+                              the OMX decoder
     asmpatch.py               assembles them with clang; each script then checks the SHA-256 of the
                               file it wrote
     app_process64_shim.c      the translator's guest app_process64 with FindNamespaceByClassLoader
@@ -1698,7 +1703,7 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 
 | Layer | Patches | Size |
 |---|---|---|
-| Android 15 (AOSP) | [76 in 22 projects](android/patches) | 4,004 changed lines |
+| Android 15 (AOSP) | [79 in 23 projects](android/patches) | 4,070 changed lines |
 | Linux 6.18 kernel | [8, and 4 for KernelSU-Next](android/tools/kernel) | 3,269 changed lines |
 | ANGLE and Mesa's Dozen | [6](graphics/patches) | 3,563 changed lines |
 | Google's ARM64 translator | `libndk_translation.so`: 9 patches in x86_64 assembly | 318 instructions in 33 places |
@@ -1706,8 +1711,9 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 31 instructions in one place |
 | WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 26 instructions in 4 places on x64, 13 in 2 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
+| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 4 instructions in 4 places on each |
 
-The assembly sources come to 613 instructions in 60 places (counted on 2026-12-23). This is how
+The assembly sources come to 621 instructions in 68 places (counted on 2026-12-25). This is how
 they get into a release:
 
 ```mermaid
@@ -1780,6 +1786,7 @@ where possible.
 | `system/core` 0002 tombstoned: named temporary files | `/data/tombstones` is a virtiofs share without `O_TMPFILE`; Android 15 tombstoned aborted on every crash, so no crash report reached Windows. |
 | `system/core` 0003 tombstoned: named temporary file on any `O_TMPFILE` failure | WSA's virtiofs shares answer `O_TMPFILE` with `EIO`, not `EOPNOTSUPP`, so 0002 did not take effect and tombstoned still aborted on every native crash. |
 | `system/core` 0004 fs_mgr: grow /data to its disk, online | WSA-Next can make the data disk bigger from Windows (#129). Right after /data is mounted, fs_mgr grows ext4 to the disk with `EXT4_IOC_RESIZE_FS`; the kernel switches WSA's file system to `meta_bg` on the first growth, as it has no reserved GDT blocks. Not while a checkpoint is pending. /data is mounted with `noinit_itable`, so the new groups' inode tables are not zeroed into the VHDX on Windows. |
+| `system/core` 0005 init: no RDRAND for BoringSSL where it repeats itself | On some AMD processors `RDRAND` gives the same number every time once the PC has slept. The vendor image's `boringssl_self_test64` then ends with "CRNGT failed.", and its `reboot_on_failure` switches Android off about 7 seconds into every start (#225). The kernel stops using such an `RDRAND` on its own, but programs still see it in CPUID. init tests it the way the kernel does, takes AMD up to Zen 2 as unreliable without a test because the PC may sleep while Android runs, and sets `OPENSSL_ia32cap` for all of Android, so BoringSSL reads the kernel's random numbers. |
 | `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
 | `external/icu` 0001 32-bit ARM: abort without `std::__libcpp_verbose_abort` | Used only for the 32-bit ARM ICU that replaces Houdini's (#164): a failed libc++ check in `libicuuc` called `std::__libcpp_verbose_abort`, which Houdini's Android 13 libc++ does not export, so the guest linker could not load `libicuuc`. On 32-bit ARM those checks now abort without a message; no other architecture changes. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
@@ -1805,6 +1812,7 @@ where possible.
 | `device/google/cuttlefish` 0001 RIL: platform build listening for the host modem | Cuttlefish's AT-command RIL runs as a system_ext HAL and listens on vsock (`-L`) for the modem bridge on Windows; base64 from BoringSSL; 64-bit only. |
 | `device/google/cuttlefish` 0002 RIL: refuse data calls without retries | There is no mobile data in WSA. A failed data call reached Android as "retry at once", and with an APN list it retried every few milliseconds until the network stack ran out of receivers and system_server restarted. The RIL now answers with a permanent "service option not supported". |
 | `device/google/cuttlefish` 0003 rild: explicit library without modem simulator ports | rild skipped loading the RIL when Cuttlefish's `ro.boot.modem_simulator_ports` was unset, which WSA does not set; it now loads the library given with `-l`, and copies the library's arguments without writing past the end of `argv`. |
+| `packages/apps/Settings` 0001 accessibility and keyboard pages open in Android | Microsoft's userapp takes most `android.settings.*` actions with priority 999 and opens the matching page of Windows Settings. An Android accessibility service or keyboard can only be turned on in Android (#276), so Settings asks for these three actions with a higher priority. |
 | `packages/services/Mms` 0001 MmsService: MMS through the WSA-Next host | Android has no cellular network in WSA, so MMS could not be downloaded or sent. With the `wsa-mms` daemon present, each HTTP exchange goes through a loopback tunnel to it, and WSA-Next on Windows opens the operator's MMS access point on the modem and connects. The "MMS data enabled" check is skipped (Android has no mobile data setting there). |
 | `packages/providers/TelephonyProvider` 0001 reload APNs when the build fingerprint changes | TelephonyProvider reloads `apns-conf.xml` only when `ro.build.id` changes, which WSA-Next releases of one Android version keep; an update never brought the APN list (and so MMS) to existing user data. |
 | `packages/providers/MediaProvider` 0001 keep the media scan out of PC | `/sdcard/PC` holds the Windows drives and folders shared with Android. Its `.nomedia` keeps a scan out only while the file holds the folder's path, and any app writing below it clears that, so the next scan walked every shared drive. The scanner now skips PC like `Android/data`. |
@@ -1845,6 +1853,7 @@ where possible.
 | `frameworks/av` 0003 ACodec: stage hardware video for apps drawing with Vulkan on Dozen, with `frameworks/native` 0009 | Stick War's menus and loading screens turned green when it drew with Vulkan on Dozen (#205): the game decodes its videos with Microsoft's hardware decoder into a texture it samples itself, and the frame the decoder writes into a native D3D11 texture reached Vulkan as zeros. In a process that created a Dozen device (0009: libvulkan notes it in `GraphicsEnv`, only on `wsa_x86_64`), a non-protected video going to a surface the app samples, not to a window SurfaceFlinger composes, now keeps the hardware decoder but takes its linear output, and ACodec's own per-frame renderer copies each frame into the app's buffer. Windows, protected video and apps on OpenGL ES keep the native path. |
 | `frameworks/av` 0004 SoftwareRenderer: RGBA frames for Vulkan apps on Dozen | The frames 0003 stages were YV12, which Vulkan samples through the driver's YCbCr path, and on Intel Arc a buffer the app has just imported read as zeros there: a green frame each time, and Unity's video player imports buffers all the time, see #205. The renderer now converts the staged video to RGBA with libyuv when the app's consumer takes any format or RGBA itself, as Unity's does, so every GPU gets an ordinary texture. A consumer that asked for YUV keeps YV12. The color matrix follows the stream; Microsoft's decoder reports none, so it is BT.709 from 720p up and BT.601 below. |
 | `frameworks/av` 0005 AudioTrack: deeper buffer for media tracks that ask for the smallest one | TikTok writes its sound from Java with the smallest buffer Android offers, two mixer periods, 50 ms here. While Android starts, its writer waits longer than that for locks held by threads that wait for a core, and the sound breaks off. Java media tracks with less than 200 ms of their own now get room for 500 ms, use 200 ms of it and the rest after the first underrun. Playback still starts at the old threshold, so short sounds play at once, and `getLatency()` still reports the app's own buffer. Tracks that ask for low latency, games and calls are left alone |
+| `frameworks/av` 0006 AudioPolicyManager: no microphone opened while Android starts | Android opens and closes every audio input once while it starts, to see whether it is there. Here that input is the Windows microphone, so Windows asked the user for it, and closing it waited in `WsaClient.exe` for the answer. With nobody there to answer, or the question behind another window, `AudioService` waited too, the watchdog restarted the system server after 65 seconds, and Android never finished its start. Microsoft's audio HAL opens the input whether the PC has a microphone or not, so the test said nothing. Android now takes the input from the configuration, and Windows asks when an app first records. |
 | `frameworks/native` 0010 inputflinger: a captured mouse is still a mouse | While an app has pointer capture, `CursorInputMapper` gave the mouse only `SOURCE_MOUSE_RELATIVE`. Counter Flame counts mice with `InputDevice.supportsSource(SOURCE_MOUSE)`, found none, fell back to touch controls after three seconds and released the capture, then took it again, over and over, see #232. The mouse keeps `SOURCE_MOUSE \| SOURCE_MOUSE_RELATIVE` while captured; `PointerChoreographer` already treats both as a mouse. |
 | `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 
@@ -2418,12 +2427,11 @@ Debugging notes:
   `metadata.2.vhdx`, and remove `HasSuccessfullyBootedBefore`, `WsaVersionForPopulatedApps`
   and `AppUsageSyncTime` from the package's local settings so that WsaClient treats the start
   as a first one. Developer mode still has to be on.
-* The first start asks Windows for camera and microphone access, and Windows shows two
-  prompts. When they cannot be shown (screen locked, nobody at the PC; event 1015 in
-  `Microsoft-Windows-Privacy-Auditing/Operational`), audio input waits for the answer,
-  Android's AudioService blocks with it, the watchdog restarts the system server and the start
-  ends in a heartbeat timeout. Windows then records Deny. Unattended tests of first starts
-  therefore fail; Allow and Deny both let the start go on.
+* The first start after a registration makes Windows ask for camera and location access, and the
+  first app that records for the microphone. A question nobody answers (screen locked, nobody at
+  the PC; events 1014 and 1015 in `Microsoft-Windows-Privacy-Auditing/Operational`) becomes Deny
+  when WSA stops. Until the 0006 patch in `frameworks/av`, Android asked for the microphone at the
+  start too and hung on an unanswered question, so unattended tests of first starts failed.
 
 ## How it was made
 

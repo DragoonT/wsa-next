@@ -654,11 +654,14 @@ void RestoreAppRecords() {
         for (const auto& name : ValueNames(kept + L"\\OpenWith\\" + type))
             if (!ValueExists(openWith, name)) CopyValue(kept + L"\\OpenWith\\" + type, openWith, name);
     }
-    // The user's own choice, as it was before the removal reset it.
+    // The user's own choice, as it was before the removal reset it. A Windows that dates its answers
+    // (LastSetTime, 26H2 does) goes by a store of its own and asks again whatever is written here, so
+    // there its "Prompt" stays and the window can say that Windows will ask.
     const std::wstring consent = cv + L"\\CapabilityAccessManager\\ConsentStore";
     for (const auto& capability : ValueNames(kept + L"\\Consent")) {
+        const std::wstring key = consent + L"\\" + capability + L"\\" + family;
         const std::wstring value = StringValue(kept + L"\\Consent", capability.c_str());
-        if (!value.empty()) SetString((consent + L"\\" + capability + L"\\" + family).c_str(), L"Value", value);
+        if (!value.empty() && !ValueExists(key, L"LastSetTime")) SetString(key.c_str(), L"Value", value);
     }
     if (files) {
         // The host moves restored shortcuts on to the folder chosen for them, or out of the Start menu.

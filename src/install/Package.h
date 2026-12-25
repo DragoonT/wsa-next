@@ -76,9 +76,20 @@ Result<> Unregister(const PackageInfo& package, bool keepData);
 // A registration that failed half way can leave it so (#246).
 [[nodiscard]] bool CapabilitiesLost(const PackageInfo& package);
 
-// Brings the record back: the package is registered again in place and, where that is not enough,
-// removed with the Android data kept and registered anew. Nothing to do when the record is there;
-// fails while WSA's VM runs. Takes a few seconds; any thread may call it, the UI's STA too.
+// Windows also keeps a copy of WsaProxy.dll of its own, from which programs outside the package load
+// it. A registration over an existing one can leave without that copy, and WsaClient then ends a few
+// seconds after its start (E_NOINTERFACE, #246). Told only where other packages have such copies, so
+// where this Windows makes them, and no longer once a new registration has not brought it.
+[[nodiscard]] bool ProxyCopyLost(const PackageInfo& package);
+// Lost, and RestoreCapabilities can do something about it now: WSA is ours and its VM does not run.
+[[nodiscard]] bool ProxyCopyRepairable(const PackageInfo& package);
+// Repair and Update may try once more after a registration that did not bring the copy.
+void TryProxyCopyAgain();
+
+// Brings both back: the package is registered again in place and, where that is not enough, removed
+// with the Android data kept and registered anew (administrators only). Nothing to do when both are
+// there; fails while WSA's VM runs. A copy that does not come back is no failure: WSA may start
+// without it. Takes a few seconds; any thread may call it, the UI's STA too.
 Result<> RestoreCapabilities(const LogFn& log);
 
 // Other packages of the current user registered in development mode (they need developer mode).

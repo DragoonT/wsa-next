@@ -316,8 +316,8 @@
 17040=已停止蓝牙和 Windows Hello 桥；已移除它们的注册、随 Windows 启动项和日志。
 17041=蓝牙：Android 使用此电脑的适配器。
 17042=已为 Android 关闭蓝牙。
-17043=Android 蓝牙随 Windows 启动（任务“{}”）。
-17044=Android 蓝牙不再随 Windows 启动。
+17043=WSA-Next 随 Windows 启动（任务“{}”）。
+17044=WSA-Next 不再随 Windows 启动。
 17045=已安装 Android 后台服务（Windows Hello、蓝牙）；它们随 Windows 启动。
 17046=官方发行版：清单带有发布者签名。
 17047=非官方发行版（没有发布者签名）。蓝牙和 Windows Hello 将不可用。
@@ -493,6 +493,7 @@
 19232=Windows 事件日志：{0}
 19233=网络适配器“{0}”占用了整个 IPv4 地址空间（{1}/0）。Windows 因此找不到可分配给 WSA 网络的地址，WSA 会在启动时关闭。请先禁用该适配器，等 Android 启动后再启用；Windows 重启后可能需要再次这样做。
 19234=Android 未启动：WsaClient 已结束（{0}）。
+19235=Windows 中没有 WSA 的 WsaProxy.dll 副本，没有它，WSA 启动后会立即退出。请按“修复”。
 11047=备份…
 11048=还原…
 15041=选择 Android 数据备份的保存位置
@@ -817,6 +818,7 @@
 17118=最后一个应用关闭约 10 分钟后，WSA 会停止 Android，随后一个新的 Android 停在启动初期等待，因此应用打开更快。此时它占用约 0.7 GB 内存，并且 WSA 会随 Windows 启动。
 17119=网页链接会在支持它们的 Android 应用中打开，例如 YouTube。
 17120=网页链接留在 Windows 中：在您的浏览器中打开，而不是在 Android 应用中打开。
+17121=Windows 丢失了它保存的 WsaProxy.dll 副本，没有它，WSA 启动后会立即退出。正在重新注册 WSA，你的 Android 数据会保留。
 18067=还没有 Android 数据磁盘：请先启动一次 Android。
 18068=Android 数据磁盘最大为 {}。
 18069=Android 数据磁盘已经是 {}，且无法缩小：请选择更大的大小。

@@ -316,8 +316,8 @@
 17040=Đã dừng cầu nối Bluetooth và Windows Hello; đã gỡ đăng ký, mục khởi động cùng Windows và nhật ký của chúng.
 17041=Bluetooth: Android dùng bộ điều hợp của máy tính này.
 17042=Đã tắt Bluetooth cho Android.
-17043=Bluetooth cho Android khởi động cùng Windows (tác vụ "{}").
-17044=Bluetooth cho Android không còn khởi động cùng Windows.
+17043=WSA-Next khởi động cùng Windows (tác vụ "{}").
+17044=WSA-Next không còn khởi động cùng Windows.
 17045=Đã cài đặt các dịch vụ nền cho Android (Windows Hello, Bluetooth); chúng khởi động cùng Windows.
 17046=Bản phát hành chính thức: tệp kê khai có chữ ký của nhà phát hành.
 17047=Bản phát hành không chính thức (không có chữ ký nhà phát hành). Bluetooth và Windows Hello sẽ không khả dụng.
@@ -493,6 +493,7 @@
 19232=Nhật ký sự kiện Windows: {0}
 19233=Bộ điều hợp mạng "{0}" chiếm toàn bộ không gian IPv4 ({1}/0). Khi đó Windows không tìm được địa chỉ cho mạng của WSA và WSA đóng lại khi khởi động. Hãy tắt bộ điều hợp cho đến khi Android khởi động xong, rồi bật lại; sau khi khởi động lại Windows có thể cần làm lại.
 19234=Android chưa khởi động: WsaClient đã kết thúc ({0}).
+19235=Windows không có bản sao WsaProxy.dll cho WSA, và thiếu nó WSA sẽ đóng ngay sau khi khởi động. Nhấn Sửa chữa.
 11047=Sao lưu…
 11048=Khôi phục…
 15041=Chọn nơi lưu bản sao lưu dữ liệu Android
@@ -817,6 +818,7 @@
 17118=WSA dừng Android khoảng 10 phút sau khi ứng dụng cuối cùng đóng, rồi một Android mới chờ ở đầu quá trình khởi động nên ứng dụng mở nhanh hơn. Trong lúc đó nó dùng khoảng 0,7 GB bộ nhớ, và WSA khởi động cùng Windows.
 17119=Liên kết web mở trong các ứng dụng Android hỗ trợ chúng, chẳng hạn như YouTube.
 17120=Liên kết web ở lại Windows: chúng mở trong trình duyệt của bạn, không phải trong ứng dụng Android.
+17121=Windows đã mất bản sao WsaProxy.dll của mình, và thiếu nó WSA sẽ đóng ngay sau khi khởi động. WSA đang được đăng ký lại, dữ liệu Android của bạn được giữ lại.
 18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
 18068=Ổ dữ liệu Android tối đa là {}.
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.

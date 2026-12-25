@@ -162,6 +162,10 @@ log "windows: $patched"
 # shared by two OpenGL ES contexts was deleted while one still used it (discussion #24). See the script.
 patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/patch-gfxstream.py" "$STAGE/gfxstream_backend.dll")
 log "windows: $patched"
+# WsaClient ended a second after its start when Windows refused a setting for WSA's crash report
+# helper, which Android does not need (#46). See the script.
+patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/patch-wsaclient.py" "$STAGE/WsaClient/WsaClient.exe")
+log "windows: $patched"
 tar --format=pax --sort=name --owner=0 --group=0 --numeric-owner --mtime='2024-07-01 00:00Z' \
     --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime -C "$STAGE" -cf "$WORK/windows.tar" .
 # Metadata and the empty user data disk are part of Microsoft's package.

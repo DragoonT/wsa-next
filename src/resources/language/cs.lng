@@ -316,8 +316,8 @@
 17040=Mosty Bluetooth a Windows Hello zastaveny; jejich registrace, spouštění s Windows a protokol odstraněny.
 17041=Bluetooth: Android používá adaptér tohoto počítače.
 17042=Bluetooth pro Android vypnut.
-17043=Bluetooth pro Android se spouští s Windows (úloha „{}“).
-17044=Bluetooth pro Android se už nespouští s Windows.
+17043=WSA-Next se spouští s Windows (úloha „{}“).
+17044=WSA-Next se už nespouští s Windows.
 17045=Služby na pozadí pro Android (Windows Hello, Bluetooth) nainstalovány; spouštějí se s Windows.
 17046=Oficiální verze: manifest nese podpis vydavatele.
 17047=Neoficiální verze (bez podpisu vydavatele). Bluetooth a Windows Hello pro ni nebudou k dispozici.
@@ -493,6 +493,7 @@
 19232=Protokol událostí Windows: {0}
 19233=Síťový adaptér „{0}“ zabírá celý prostor IPv4 ({1}/0). Windows pak nenajde adresy pro síť WSA a WSA se při spuštění zavře. Vypněte adaptér, dokud se Android nespustí, a pak ho znovu zapněte; po restartu Windows to může být potřeba znovu.
 19234=Android se nespustil: WsaClient skončil ({0}).
+19235=Windows nemá kopii WsaProxy.dll pro WSA a WSA bez ní hned po spuštění skončí. Stiskněte Opravit.
 11047=Zálohovat…
 11048=Obnovit…
 15041=Vyberte, kam se uloží záloha dat Androidu
@@ -817,6 +818,7 @@
 17118=WSA zastaví Android asi 10 minut po zavření poslední aplikace a nový Android pak čeká na začátku svého startu, takže se aplikace otevírají rychleji. Zabírá přitom asi 0,7 GB paměti a WSA se spouští s Windows.
 17119=Webové odkazy se otevírají v aplikacích Androidu, které je podporují, například v YouTube.
 17120=Webové odkazy zůstávají ve Windows: otevírají se v prohlížeči, ne v aplikacích Androidu.
+17121=Windows ztratil svou kopii WsaProxy.dll a WSA bez ní hned po spuštění skončí. WSA se znovu zaregistruje, data Androidu zůstanou.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.

@@ -187,7 +187,8 @@ Result<> SetAppsFolder(const std::wstring& name);
 [[nodiscard]] bool TrayEnabled();
 Result<> SetTrayEnabled(bool enabled);
 
-// Start with Windows: the logon task for the current user.
+// Start with Windows: the logon task for the current user. A task the user disabled in Windows' Task
+// Scheduler counts as off, so an update leaves it alone.
 [[nodiscard]] bool AutostartEnabled();
 Result<> SetAutostart(bool enable);
 

@@ -528,6 +528,7 @@
 #define IDS_LOG_RUN_READY                17118
 #define IDS_LOG_WEB_LINKS_ON             17119
 #define IDS_LOG_WEB_LINKS_OFF            17120
+#define IDS_LOG_PROXY_LOST               17121
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -710,6 +711,7 @@
 #define IDS_LOG_START_EVENT              19232
 #define IDS_LOG_WHOLE_IPV4_ADAPTER       19233
 #define IDS_LOG_CLIENT_ENDED             19234
+#define IDS_LOG_START_PROXY              19235
 
 // Screen readers (gui/Accessibility)
 #define IDS_ACC_PROGRESS                 19300

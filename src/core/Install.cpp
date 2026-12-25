@@ -180,8 +180,8 @@ bool InstallThumbnails(const fs::path& source, const fs::path& host) {
 // for the current user only (`thisUser`); WSA registered for another user keeps that user's task.
 // When WSA-Next Setup is installed, its copy there serves the host: Windows Installer owns it.
 // Start with Windows is turned on by a first installation only (#78): an update (`update`, a release
-// was installed in `folder`) keeps the logon task the user left, and a host that was not running
-// stays stopped.
+// was installed in `folder`) keeps the logon task the user left, also one disabled in Windows' Task
+// Scheduler (#271), and a host that was not running stays stopped.
 Result<> InstallHost(const fs::path& folder, InstalledState& state, bool thisUser, bool update) {
     const fs::path host = HostFolder();
     std::error_code ec;
@@ -662,7 +662,8 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
         if (auto again = Install::Register(folder, logFn); !again) return Fail(again.error());
     }
     // Windows answers "registered" also when its record of the package's capabilities is missing,
-    // and then refuses to start WSA (#246).
+    // and then refuses to start WSA, or without its copy of WsaProxy.dll (#246).
+    Install::TryProxyCopyAgain();
     if (auto r = Install::RestoreCapabilities(logFn); !r) log(Level::Warning, r.error());
     // Links taken out of the manifest by hand have left their sites with Windows and WsaClient; the
     // switch takes them back, for which the links have to be on first.

@@ -316,8 +316,8 @@
 17040=Zatrzymano mostki Bluetooth i Windows Hello; usunięto ich rejestracje, uruchamianie z Windows i dziennik.
 17041=Bluetooth: Android korzysta z adaptera tego komputera.
 17042=Wyłączono Bluetooth dla Androida.
-17043=Bluetooth dla Androida uruchamia się z Windows (zadanie „{}”).
-17044=Bluetooth dla Androida nie uruchamia się już z Windows.
+17043=WSA-Next uruchamia się z Windows (zadanie „{}”).
+17044=WSA-Next nie uruchamia się już z Windows.
 17045=Zainstalowano usługi w tle dla Androida (Windows Hello, Bluetooth); uruchamiają się z Windows.
 17046=Oficjalne wydanie: manifest ma podpis wydawcy.
 17047=Nieoficjalne wydanie (bez podpisu wydawcy). Bluetooth i Windows Hello nie będą dla niego dostępne.
@@ -493,6 +493,7 @@
 19232=Dziennik zdarzeń Windows: {0}
 19233=Karta sieciowa „{0}” zajmuje całą przestrzeń IPv4 ({1}/0). Windows nie znajduje wtedy adresów dla sieci WSA i WSA zamyka się podczas startu. Wyłącz tę kartę, aż Android się uruchomi, a potem włącz ją z powrotem; po ponownym uruchomieniu Windows może to być potrzebne znowu.
 19234=Android się nie uruchomił: WsaClient zakończył się ({0}).
+19235=Windows nie ma kopii pliku WsaProxy.dll dla WSA, a bez niej WSA kończy pracę zaraz po starcie. Naciśnij Napraw.
 11047=Kopia zapasowa…
 11048=Przywróć…
 15041=Wybierz, gdzie zapisać kopię danych Androida
@@ -817,6 +818,7 @@
 17118=WSA zatrzymuje Androida około 10 minut po zamknięciu ostatniej aplikacji, a potem nowy Android czeka na początku swojego startu, dzięki czemu aplikacje otwierają się szybciej. Zajmuje wtedy około 0,7 GB pamięci, a WSA uruchamia się razem z Windows.
 17119=Linki otwierają się w aplikacjach Androida, które je obsługują, na przykład w YouTube.
 17120=Linki zostają w Windows: otwierają się w Twojej przeglądarce, a nie w aplikacjach Androida.
+17121=Windows zgubił swoją kopię pliku WsaProxy.dll, a bez niej WSA kończy pracę zaraz po starcie. WSA jest rejestrowany ponownie, dane Androida zostają.
 18067=Nie ma jeszcze dysku danych Androida: najpierw uruchom Androida.
 18068=Dysk danych Androida może mieć najwyżej {}.
 18069=Dysk danych Androida ma już {} i nie da się go zmniejszyć: wybierz większy rozmiar.

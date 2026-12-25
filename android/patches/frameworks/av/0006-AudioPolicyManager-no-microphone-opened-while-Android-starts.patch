@@ -1,0 +1,30 @@
+diff --git a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
+--- a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
++++ b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
+@@ -6938,8 +6938,16 @@
+             sp<AudioInputDescriptor> inputDesc = new AudioInputDescriptor(
+                     inProfile, mpClientInterface, false /*isPreemptor*/);
+ 
++            // WSA-Next: the primary module's microphone is Windows', and its HAL opens the stream
++            // whether there is one or not, so opening it here tells nothing. It does make Windows
++            // ask the user for the microphone, and closing it waits for the answer: with nobody
++            // there to give it, AudioService waited too and the watchdog restarted the system
++            // server for as long as the question stood. The first app that records asks instead.
++            const bool probe = inProfile->hasDynamicAudioProfile() ||
++                    strcmp(hwModule->getName(), AUDIO_HARDWARE_MODULE_ID_PRIMARY) != 0;
+             audio_io_handle_t input = AUDIO_IO_HANDLE_NONE;
+-            status_t status = inputDesc->open(nullptr,
++            status_t status = !probe ? NO_ERROR
++                                     : inputDesc->open(nullptr,
+                                               availProfileDevices.itemAt(0),
+                                               AUDIO_SOURCE_MIC,
+                                               (audio_input_flags_t) inProfile->getFlags(),
+@@ -6960,7 +6968,7 @@
+                     setEngineDeviceConnectionState(device, AUDIO_POLICY_DEVICE_STATE_AVAILABLE);
+                 }
+             }
+-            inputDesc->close();
++            if (probe) inputDesc->close();
+         }
+     }
+ 

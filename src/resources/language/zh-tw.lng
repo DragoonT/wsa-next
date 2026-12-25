@@ -316,8 +316,8 @@
 17040=已停止藍牙與 Windows Hello 橋接器；已移除其註冊、隨 Windows 啟動項目與記錄。
 17041=藍牙：Android 使用這台電腦的介面卡。
 17042=已為 Android 關閉藍牙。
-17043=Android 藍牙隨 Windows 啟動（工作「{}」）。
-17044=Android 藍牙不再隨 Windows 啟動。
+17043=WSA-Next 隨 Windows 啟動（工作「{}」）。
+17044=WSA-Next 不再隨 Windows 啟動。
 17045=已安裝 Android 背景服務（Windows Hello、藍牙）；它們隨 Windows 啟動。
 17046=官方發行版：資訊清單帶有發行者簽章。
 17047=非官方發行版（沒有發行者簽章）。藍牙與 Windows Hello 將無法使用。
@@ -493,6 +493,7 @@
 19232=Windows 事件記錄：{0}
 19233=網路介面卡「{0}」佔用了整個 IPv4 位址空間（{1}/0）。Windows 因此找不到可分配給 WSA 網路的位址，WSA 會在啟動時關閉。請先停用該介面卡，等 Android 啟動後再啟用；Windows 重新啟動後可能需要再次這樣做。
 19234=Android 未啟動：WsaClient 已結束（{0}）。
+19235=Windows 中沒有 WSA 的 WsaProxy.dll 複本，沒有它，WSA 啟動後會立即結束。請按「修復」。
 11047=備份…
 11048=還原…
 15041=選擇 Android 資料備份的儲存位置
@@ -817,6 +818,7 @@
 17118=最後一個應用程式關閉約 10 分鐘後，WSA 會停止 Android，隨後一個新的 Android 停在啟動初期等候，因此應用程式開啟更快。此時約佔用 0.7 GB 記憶體，且 WSA 會隨 Windows 啟動。
 17119=網頁連結會在支援它們的 Android 應用程式中開啟，例如 YouTube。
 17120=網頁連結留在 Windows 中：在您的瀏覽器中開啟，而不是在 Android 應用程式中開啟。
+17121=Windows 遺失了它保存的 WsaProxy.dll 複本，沒有它，WSA 啟動後會立即結束。正在重新註冊 WSA，你的 Android 資料會保留。
 18067=還沒有 Android 資料磁碟：請先啟動一次 Android。
 18068=Android 資料磁碟最大為 {}。
 18069=Android 資料磁碟已經是 {}，且無法縮小：請選擇更大的大小。

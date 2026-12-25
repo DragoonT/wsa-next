@@ -1,0 +1,37 @@
+Settings: open the accessibility and keyboard pages in Android.
+
+Microsoft's com.microsoft.windows.userapp takes most android.settings.* actions with priority 999
+and opens the matching page of Windows Settings. For these three Windows has no answer: an Android
+accessibility service or an Android keyboard can only be turned on in Android (#276). Their
+activities here now ask for a higher priority, so an app that sends its user to them gets there.
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -1185,7 +1185,7 @@
+         <activity android:name="Settings$AvailableVirtualKeyboardActivity"
+             android:exported="true"
+             android:label="@string/available_virtual_keyboard_category">
+-            <intent-filter android:priority="1">
++            <intent-filter android:priority="1000">
+                 <action android:name="android.settings.INPUT_METHOD_SETTINGS" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+                 <category android:name="android.intent.category.DEFAULT" />
+@@ -1281,7 +1281,7 @@
+                 android:label=""
+                 android:exported="true"
+                 android:clearTaskOnLaunch="true">
+-            <intent-filter android:priority="1">
++            <intent-filter android:priority="1000">
+                 <action android:name="android.settings.INPUT_METHOD_SUBTYPE_SETTINGS" />
+                 <category android:name="android.intent.category.DEFAULT" />
+             </intent-filter>
+@@ -2422,7 +2422,7 @@
+             android:icon="@drawable/ic_homepage_accessibility"
+             android:exported="true"
+             android:configChanges="orientation|keyboardHidden|screenSize">
+-            <intent-filter android:priority="1">
++            <intent-filter android:priority="1000">
+                 <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+                 <category android:name="android.intent.category.DEFAULT" />

@@ -959,7 +959,23 @@ bool AutostartEnabled() {
     auto root = RootFolder();
     if (!root) return false;
     ComPtr<IRegisteredTask> task;
-    return SUCCEEDED((*root)->GetTask(Bstr(kAutostartTask), task.GetAddressOf()));
+    if (FAILED((*root)->GetTask(Bstr(kAutostartTask), task.GetAddressOf()))) return false;
+    // Turned off in Windows' Task Scheduler, the task is still there: the whole of it disabled, or
+    // its logon trigger disabled or deleted (#271).
+    VARIANT_BOOL enabled = VARIANT_FALSE;
+    if (FAILED(task->get_Enabled(&enabled)) || enabled == VARIANT_FALSE) return false;
+    ComPtr<ITaskDefinition> definition;
+    ComPtr<ITriggerCollection> triggers;
+    LONG count = 0;
+    if (FAILED(task->get_Definition(definition.GetAddressOf())) || FAILED(definition->get_Triggers(triggers.GetAddressOf())) ||
+        FAILED(triggers->get_Count(&count)))
+        return true;  // enabled, as far as Windows says
+    for (LONG i = 1; i <= count; ++i) {
+        ComPtr<ITrigger> trigger;
+        if (SUCCEEDED(triggers->get_Item(i, trigger.GetAddressOf())) && SUCCEEDED(trigger->get_Enabled(&enabled)) && enabled != VARIANT_FALSE)
+            return true;
+    }
+    return false;
 }
 
 Result<> SetAutostart(bool enable) {
@@ -976,7 +992,7 @@ Result<> SetAutostart(bool enable) {
     const std::wstring xml = std::format(
         LR"(<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Gives Android in WSA-Next this PC's Bluetooth adapter and Windows Hello.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Starts WSA-Next's background host at logon: Bluetooth, Windows Hello, the clipboard, files and the rest for Android. To turn it off for good, also across updates: WSA-Next, Android, Running in the background, Start with Windows.</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{0}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>{0}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
   <Settings>

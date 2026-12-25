@@ -201,10 +201,10 @@ bool MainWindow::Can(UINT command) const {
     case CmdBtStart: return !m_removing && m_btAdapter && !m_btRunning && Signature::OfficialFeatures();
     case CmdBtStop: return m_btRunning;
     case CmdBtToggle: return !m_removing && m_btAdapter != 0 && Signature::OfficialFeatures();
-    case CmdBtAutostart: return !m_removing && m_btAdapter && Signature::OfficialFeatures();
     case CmdBtLog: { std::error_code ec; return std::filesystem::exists(Bt::LogFolder() / L"bluetooth.log", ec); }
     case CmdNfc: return !m_removing && Signature::OfficialFeatures();
     case CmdElevation: return !m_removing && Signature::OfficialFeatures();
+    case CmdBtAutostart:  // the background host as a whole, also on a PC without Bluetooth (#271)
     case CmdTray:
     case CmdStopWithLastWindow:
     case CmdReturnMemory:  // the background host asks Android

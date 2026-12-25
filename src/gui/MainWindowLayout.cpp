@@ -458,7 +458,7 @@ std::vector<MainWindow::SystemRow> MainWindow::SystemRows() const {
     const std::wstring replaced = Text::Get(IDS_SYS_PKG_REPLACED);
     if (!s.package) row(IDS_SYS_PACKAGE, Text::Get(IDS_SYS_PKG_NONE), RowMark::Todo);
     else if (!s.package->developmentMode) row(IDS_SYS_PACKAGE, Text::Format(IDS_SYS_PKG_STORE, s.package->version), RowMark::Todo, replaced);
-    else if (s.capabilitiesLost) row(IDS_SYS_PACKAGE, Text::Format(IDS_SYS_PKG_OURS, s.package->version), RowMark::Todo, Text::Get(IDS_SYS_PKG_LOST));
+    else if (s.capabilitiesLost || s.proxyCopyLost) row(IDS_SYS_PACKAGE, Text::Format(IDS_SYS_PKG_OURS, s.package->version), RowMark::Todo, Text::Get(IDS_SYS_PKG_LOST));
     else if (std::filesystem::equivalent(s.package->location, m_folder, ec)) row(IDS_SYS_PACKAGE, Text::Format(IDS_SYS_PKG_OURS, s.package->version), RowMark::Ok);
     else row(IDS_SYS_PACKAGE, Text::Format(IDS_SYS_PKG_FOLDER, s.package->version, s.package->location.wstring()), RowMark::Todo, replaced);
 

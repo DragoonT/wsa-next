@@ -311,8 +311,10 @@ try {
         DefaultUIFont          = 'FontNormal'
         ErrorDialog            = 'ErrorDlg'
         SecureCustomProperties = 'OLDERVERSIONBEINGUPGRADED;NEWERVERSIONDETECTED;DESKTOPSHORTCUT;REMOVEDATA;EXISTINGEXE;EXISTINGDESKTOPSHORTCUT'
-        # The host is stopped by its own event (StopHosts); no Restart Manager dialogs.
-        MSIRESTARTMANAGERCONTROL = 'Disable'
+        # The host is stopped by its own event (StopHosts); the Restart Manager only finds the files in
+        # use. With 'Disable' Windows Installer looks for them through the performance counters, which
+        # walk the whole address space of every process: 50 s on a busy PC, twice in an update.
+        MSIRESTARTMANAGERCONTROL = 'DisableShutdown'
     }
     foreach ($kv in $properties.GetEnumerator()) { Insert $db 'Property' @('Property', 'Value') @($kv.Key, $kv.Value) }
 

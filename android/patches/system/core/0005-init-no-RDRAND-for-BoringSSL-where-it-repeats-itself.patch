@@ -1,0 +1,80 @@
+init: no RDRAND for BoringSSL where it repeats itself.
+
+On some AMD processors RDRAND gives the same number every time once the PC has slept. The vendor
+image's boringssl_self_test64 then ends with "CRNGT failed.", its service has reboot_on_failure, and
+Android powers itself off about seven seconds after its start, every time (#225). init now looks at
+RDRAND itself and, where it is not reliable, sets OPENSSL_ia32cap for all of Android, so BoringSSL
+reads the kernel's random numbers instead.
+
+diff --git a/init/init.cpp b/init/init.cpp
+--- a/init/init.cpp
++++ b/init/init.cpp
+@@ -17,6 +17,9 @@
+ #include "init.h"
+ 
+ #include <dirent.h>
++#if defined(__x86_64__)
++#include <cpuid.h>
++#endif
+ #include <fcntl.h>
+ #include <paths.h>
+ #include <pthread.h>
+@@ -919,6 +922,41 @@
+     return {};
+ }
+ 
++#if defined(__x86_64__)
++// Whether RDRAND of this processor cannot be trusted. On some AMD processors it reports success and
++// gives the same number every time once the PC has slept, until the PC is restarted. The kernel
++// tests it at its start and stops using it, but programs still see it in CPUID, and BoringSSL in
++// its FIPS builds ends the process with "CRNGT failed." when it gets the same number twice.
++static bool RdrandIsUnreliable() {
++    unsigned eax, ebx, ecx, edx;
++    if (!__get_cpuid(1, &eax, &ebx, &ecx, &edx) || !(ecx & bit_RDRND)) return false;
++    unsigned family = (eax >> 8) & 0xf;
++    if (family == 0xf) family += (eax >> 20) & 0xff;
++
++    // AMD up to Zen 2: the PC may sleep while Android runs. BoringSSL leaves out most of these
++    // processors on its own, but not all of them.
++    unsigned vendor;
++    if (__get_cpuid(0, &eax, &vendor, &ecx, &edx) && vendor == signature_AMD_ebx && family <= 0x17) {
++        return true;
++    }
++
++    // Any other processor: the kernel's own test (x86_init_rdrand), 8 numbers with 5 changes.
++    unsigned long previous = 0;
++    int changes = 0;
++    for (int i = 0; i < 8; ++i) {
++        unsigned long number;
++        bool valid = false;
++        for (int attempt = 0; attempt < 10 && !valid; ++attempt) {
++            asm volatile("rdrand %0; setc %1" : "=r"(number), "=qm"(valid) : : "cc");
++        }
++        if (!valid) return true;
++        changes += i > 0 && number != previous;
++        previous = number;
++    }
++    return changes < 5;
++}
++#endif
++
+ int SecondStageMain(int argc, char** argv) {
+     if (REBOOT_BOOTLOADER_ON_PANIC) {
+         InstallRebootSignalHandlers();
+@@ -943,6 +981,16 @@
+     if (setenv("PATH", _PATH_DEFPATH, 1) != 0) {
+         PLOG(FATAL) << "Could not set $PATH to '" << _PATH_DEFPATH << "' in second stage";
+     }
++
++#if defined(__x86_64__)
++    // Every process of Android inherits this: BoringSSL and OpenSSL then take their random numbers
++    // from the kernel instead of RDRAND (bit 62 is RDRAND, "~" clears it).
++    if (RdrandIsUnreliable()) {
++        LOG(WARNING) << "RDRAND of this processor is not reliable, BoringSSL uses the kernel's "
++                     << "random numbers";
++        setenv("OPENSSL_ia32cap", "~0x4000000000000000", 1);
++    }
++#endif
+ 
+     // Init should not crash because of a dependence on any other process, therefore we ignore
+     // SIGPIPE and handle EPIPE at the call site directly.  Note that setting a signal to SIG_IGN

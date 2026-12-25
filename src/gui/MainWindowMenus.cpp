@@ -131,6 +131,7 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(background);
     item(background, CmdStopWithLastWindow, IDS_MI_STOP_WITH_LAST_WINDOW);
     m.AddSeparator(background);
+    item(background, CmdBtAutostart, IDS_MI_BT_AUTOSTART);  // also in the Bluetooth menu
     item(background, CmdTray, IDS_MI_TRAY);
     m.AddSeparator(android);
 

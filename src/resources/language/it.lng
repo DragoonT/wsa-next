@@ -316,8 +316,8 @@
 17040=Ponti Bluetooth e Windows Hello arrestati; rimosse le loro registrazioni, l’avvio con Windows e il registro.
 17041=Bluetooth: Android usa l’adattatore di questo PC.
 17042=Bluetooth disattivato per Android.
-17043=Il Bluetooth per Android si avvia con Windows (attività «{}»).
-17044=Il Bluetooth per Android non si avvia più con Windows.
+17043=WSA-Next si avvia con Windows (attività «{}»).
+17044=WSA-Next non si avvia più con Windows.
 17045=Servizi in background per Android (Windows Hello, Bluetooth) installati; si avviano con Windows.
 17046=Versione ufficiale: il manifest riporta la firma dell’editore.
 17047=Versione non ufficiale (senza firma dell’editore). Bluetooth e Windows Hello non saranno disponibili.
@@ -493,6 +493,7 @@
 19232=Registro eventi di Windows: {0}
 19233=La scheda di rete «{0}» occupa tutto lo spazio IPv4 ({1}/0). Windows non trova allora indirizzi per la rete di WSA e WSA si chiude all'avvio. Disattiva la scheda finché Android non si è avviato, poi riattivala; dopo un riavvio di Windows può servire di nuovo.
 19234=Android non si è avviato: WsaClient è terminato ({0}).
+19235=Windows non ha una copia di WsaProxy.dll per WSA e senza di essa WSA si chiude subito dopo l’avvio. Premi Ripara.
 11047=Backup…
 11048=Ripristina…
 15041=Scegli dove salvare il backup dei dati Android
@@ -817,6 +818,7 @@
 17118=WSA arresta Android circa 10 minuti dopo la chiusura dell'ultima app, poi un nuovo Android attende all'inizio dell'avvio, così le app si aprono più in fretta. Nel frattempo occupa circa 0,7 GB di memoria, e WSA si avvia con Windows.
 17119=I link web si aprono nelle app Android che li supportano, come YouTube.
 17120=I link web restano in Windows: si aprono nel browser, non nelle app Android.
+17121=Windows ha perso la sua copia di WsaProxy.dll e senza di essa WSA si chiude subito dopo l’avvio. WSA viene registrato di nuovo, i dati Android restano.
 18067=Non c'è ancora un disco dati di Android: avvia prima Android una volta.
 18068=Il disco dati di Android può essere al massimo di {}.
 18069=Il disco dati di Android è già di {} e non si può rimpicciolire: scegli una dimensione maggiore.

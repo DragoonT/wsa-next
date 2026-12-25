@@ -484,6 +484,28 @@ std::optional<GoogleAnswer> ReadGoogleAnswer() {
   return answer;
 }
 
+// Every Google app with the compliance library keeps the same answer in a file of its own and goes on
+// refusing with it after Play Store and Play services have the new one: the Google app, Gmail (#278).
+// Their processes are only killed, not force-stopped: a stopped app gets no notifications until its
+// user opens it. Play Store works without this, so nothing here fails the refresh.
+void ForgetVerdictInGoogleApps(const char* root) {
+  std::vector<std::string> packages;
+  DIR* apps = opendir(root);
+  if (!apps) return;
+  while (const dirent* entry = readdir(apps)) {
+    const std::string name = entry->d_name;
+    if (!name.starts_with("com.google.android.") || name == "com.google.android.gms") continue;
+    struct stat file {};
+    if (fstatat(dirfd(apps), (name + "/cache/gmscompliance.pb").c_str(), &file, AT_SYMLINK_NOFOLLOW) == 0) packages.push_back(name);
+  }
+  closedir(apps);
+  for (const std::string& package : packages) {
+    std::string output;
+    (void)Run({"/system/bin/cmd", "activity", "kill", "--user", "0", package.c_str()}, output);
+    (void)RemoveVerdictCache(root, {package.c_str(), "cache"}, "gmscompliance.pb");
+  }
+}
+
 int AnswerRefreshGooglePlay(const char* root) {
   if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
     Answer(kInstallFailed, "Android did not finish starting");
@@ -522,6 +544,7 @@ int AnswerRefreshGooglePlay(const char* root) {
                              strerror(store ? store : services));
     return 1;
   }
+  ForgetVerdictInGoogleApps(root);
   // Google's answer, or none at all when it could not be read.
   const std::optional<GoogleAnswer> google = ReadGoogleAnswer();
   Answer(kInstallDone, google ? "android_id=" + ReadGsfId() + "\nuncertified_status=" + google->status +
