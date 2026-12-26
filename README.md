@@ -85,6 +85,12 @@ ID for days (#136). The device ID and your sign-in stay as they are. If Games, B
 Play Store still say "Authentication is required", remove the Google account in Android's
 settings and sign in again, so it gets fresh sign-in tokens after the check-in.
 
+After an update of Android this refresh runs by itself, once (#284). Play services notice the new
+build and ask Google for a verdict before their check-in has told Google about it, and they used to
+keep that refusal until somebody ran the refresh by hand. Now an Android job runs it once the
+Internet connection is there, and tries again later when Google did not answer. If Play Store is
+open in that moment, it closes once, just open it again.
+
 The refresh also shows Google's own answer from that check-in, so you don't have to guess
 (#148). Play services keep it as `uncertified_status` with an expiry time. Google lets a new ID
 nobody registered in for about a day, and a registered one for about 75 days. The **Google
@@ -922,6 +928,13 @@ own display area (`android/tools/patch-wsacodecs.py`, x64, checked by SHA-256 be
 This covers H.264, HEVC and VP9 alike, up, down and rotated, also at 1920x1080 with its
 1088-line coded height; a steady video is drawn exactly as before.
 
+Interlaced H.264, which a lot of live TV is, stopped all of Android at its third picture (#287).
+Windows' video processor turns every interlaced picture into two, WSA's code took one of them and
+the processor refused the next picture until somebody collected the other. The decoder waited for
+that picture forever while gfxstream held its global lock, so every app that draws waited too, and
+only a restart of WSA helped. The same script now makes the DLL collect what is left before it
+hands in the next picture. Live streams that switch between 720p, 1080i and 576i play through.
+
 Closing a hardware decoder did not free it on the Windows side. For each decoder Android opens,
 Microsoft's `gfxstream_backend.dll` creates a telemetry plugin that in turn creates the real
 decoder (`WSACodecPlugin`, with its Media Foundation decoder, video processor and GPU surfaces).
@@ -949,6 +962,22 @@ rectangle and the rest of the window stayed black. Flutter's renderer Impeller w
 FlClash's dashboard only the round button in the corner was there, and it could be used blind.
 gfxstream now turns the scissor off for that copy, as it already did when an app reads the picture
 back.
+
+The last one is graphics memory that never came back (#217, x64 and ARM64). Every buffer Android
+shows in a window or plays a video through is a Direct3D 11 texture that gfxstream wraps in an
+image for OpenGL ES. While it set the buffer up it wrote a second image over the first one, and
+when the buffer was closed it skipped the image of every such texture, so the texture stayed. Each
+closed window cost about 40 MB and each video or TV channel 75 to 105 MB until WSA stopped. On my
+Intel PC 24 windows opened and closed took WSA from 307 to 1255 MB before and stay at 404 MB now, on
+an NVIDIA one the card went from 317 to 1221 MB and now stays at 190 MB.
+gfxstream destroys both images now.
+
+**Scrolling with a touchpad** (#283, x64 and ARM64). Android apps get the Windows mouse wheel as a
+finger that swipes, because many of them know nothing about a wheel, and `WsaClient.exe` always
+moved that finger at least 100 points. That is right for one notch of a wheel. A touchpad sends a
+lot of small steps instead, and a tiny move of two fingers threw the list by a whole screen. Now
+the finger goes as far as the touchpad says, and a small step to the side no longer cuts a scroll
+short. A notch of a mouse wheel goes as far as before (`android/tools/patch-wsaclient.py`).
 
 ### Keys and mouse in games (keymapper)
 
@@ -1387,7 +1416,7 @@ flowchart LR
     subgraph WIN["Windows 11"]
         HW(["PC hardware<br/>Bluetooth adapter · Windows Hello · mobile broadband modem<br/>contactless reader · USB devices"]):::hw
         EXE(["WSA-Next.exe<br/>installer · background host"]):::win
-        CLIENT(["WsaClient · WsaService<br/>Microsoft, unchanged"]):::ms
+        CLIENT(["WsaClient<br/>Microsoft, patched by WSA-Next<br/>WsaService<br/>Microsoft, unchanged"]):::ms
         DEV(["wsldevicehost · gfxstream · WSACodecs<br/>Microsoft, patched by WSA-Next"]):::ms
     end
     subgraph VM["Hyper-V VM · Linux 6.18.68.2 LTS (WSA-Next)"]
@@ -1445,8 +1474,8 @@ The disks, as WSA's VM sees them:
 
 ```
 Windows 11
-  WsaClient / WsaService (Microsoft, unchanged)
-  wsldevicehost / gfxstream / WSACodecs (Microsoft, patched by WSA-Next)
+  WsaService (Microsoft, unchanged)
+  WsaClient / wsldevicehost / gfxstream / WSACodecs (Microsoft, patched by WSA-Next)
   Hyper-V VM
     kernel 6.18.68.2+ (WSA-Next, from linux-msft-wsl-6.18.y + ACK ports)
     initrd: wsainit (Microsoft, WSL-derived init)
@@ -1537,13 +1566,15 @@ android/                      everything that builds the Android images
                               which froze picture and network and damaged files, and no longer
                               ends itself on a virtiofs request it cannot read
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
-    patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189)
+    patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189),
+                              interlaced TV no longer stops Android (#287)
     patch-gfxstream.py        closed video decoders freed, whole ETC2 textures, no old frames and
                               ASTC unpacked on the CPU in Vulkan games (#205), no crash when two
                               contexts share a program (#24), windows with 4x multisampling
-                              shown whole (#270)
+                              shown whole (#270), graphics memory of closed windows and videos
+                              given back (#217)
     patch-wsaclient.py        WSA starts also where Windows refuses a setting for its crash report
-                              helper (#46)
+                              helper (#46), a touchpad scrolls as far as the fingers move (#283)
     asm/                      the machine code these scripts put into the files, as assembly
                               sources: x86_64 and ARM64 for gfxstream, wsldevicehost and
                               WsaClient, x86_64 for the translator and WSACodecs.dll, i386 for
@@ -1666,7 +1697,7 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 | `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
 | `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [graphics/patches/mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
-| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU) and two answers patched in memory, as described above |
+| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU) and two answers patched in memory, as described above |
 
 gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
 threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per
@@ -1708,12 +1739,12 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | ANGLE and Mesa's Dozen | [6](graphics/patches) | 3,563 changed lines |
 | Google's ARM64 translator | `libndk_translation.so`: 9 patches in x86_64 assembly | 318 instructions in 33 places |
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
-| WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 31 instructions in one place |
-| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 26 instructions in 4 places on x64, 13 in 2 on ARM64 |
+| WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
+| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 48 instructions in 6 places on x64, 38 in 4 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
-| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 4 instructions in 4 places on each |
+| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 58 instructions in 9 places on x64, 59 in 11 on ARM64 |
 
-The assembly sources come to 621 instructions in 68 places (counted on 2026-12-25). This is how
+The assembly sources come to 798 instructions in 85 places (counted on 2026-12-26). This is how
 they get into a release:
 
 ```mermaid

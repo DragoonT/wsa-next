@@ -587,6 +587,7 @@ BEGIN
     IDS_DATA_SIZE_NOT_BIGGER         "Android's data disk is {} already, and it cannot get smaller: choose a bigger size."
     IDS_COMPACT_CHECKING             "Checking {}"
     IDS_CAPS_FAILED                  "Windows refuses to start WSA (0x800701C4): it has lost its record of what WSA may use. Stop WSA, restart Windows, then press Repair. Your Android data stays."
+    IDS_VMP_BY_HAND                  "Windows refused. Turn it on yourself: press Win+R, type optionalfeatures, press Enter, tick Virtual Machine Platform and press OK. Then restart the PC and install again. If Windows refuses there too, C:\\Windows\\Logs\\DISM\\dism.log says why."
 
     // Android (prompts of the bridges)
     IDS_HELLO_PROMPT                 "Android in WSA-Next asks you to verify your identity."

@@ -824,3 +824,4 @@
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.
 18070=Đang kiểm tra {}
 18071=Windows từ chối khởi động WSA (0x800701C4): đã mất bản ghi về những gì WSA được phép dùng. Hãy dừng WSA, khởi động lại Windows rồi nhấn Sửa chữa. Dữ liệu Android của bạn được giữ lại.
+18072=Windows đã từ chối. Hãy tự bật: nhấn Win+R, gõ optionalfeatures, nhấn Enter, đánh dấu Nền tảng máy ảo rồi nhấn OK. Sau đó khởi động lại PC và cài đặt lại. Nếu Windows vẫn từ chối ở đó, lý do nằm trong C:\\Windows\\Logs\\DISM\\dism.log.

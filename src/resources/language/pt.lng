@@ -824,3 +824,4 @@
 18069=O disco de dados do Android já tem {} e não pode ser reduzido: escolha um tamanho maior.
 18070=Verificando {}
 18071=O Windows se recusa a iniciar o WSA (0x800701C4): perdeu o registro do que o WSA pode usar. Pare o WSA, reinicie o Windows e depois pressione Reparar. Seus dados do Android ficam.
+18072=O Windows recusou. Ative você mesmo: pressione Win+R, digite optionalfeatures, pressione Enter, marque Plataforma de Máquina Virtual e clique em OK. Depois reinicie o PC e instale novamente. Se o Windows recusar ali também, o motivo está em C:\\Windows\\Logs\\DISM\\dism.log.

@@ -824,3 +824,4 @@
 18069=Android 数据磁盘已经是 {}，且无法缩小：请选择更大的大小。
 18070=正在检查 {}
 18071=Windows 拒绝启动 WSA (0x800701C4)：它丢失了 WSA 可使用哪些功能的记录。请停止 WSA，重新启动 Windows，然后按“修复”。你的 Android 数据会保留。
+18072=Windows 拒绝了此操作。请手动启用：按 Win+R，输入 optionalfeatures 并按 Enter，勾选“虚拟机平台”，然后单击“确定”。之后重启电脑并重新安装。如果 Windows 在那里也拒绝，原因记录在 C:\\Windows\\Logs\\DISM\\dism.log 中。

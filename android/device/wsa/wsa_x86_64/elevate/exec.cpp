@@ -86,9 +86,11 @@ int ParseInt(const char* text) {
   return static_cast<int>(value);
 }
 
+constexpr char kDataRoot[] = "/data/data";
 constexpr char kGmsPrefs[] = "/data/data/com.google.android.gms/shared_prefs";
 constexpr char kCheckin[] = "/data/data/com.google.android.gms/shared_prefs/Checkin.xml";
 constexpr char kGservices[] = "/data/data/com.google.android.gms/databases/gservices.db";
+constexpr std::string_view kSucceeded = "CheckinService_lastCheckinSuccessTime";  // milliseconds since 1970
 
 // The digits of one entry in Play services' check-in preferences, either form:
 // <string name="android_id">1234567890123456789</string> or <long name="..." value="123" />.
@@ -403,7 +405,6 @@ int RemoveVerdictCache(const char* root, std::initializer_list<const char*> dire
 // Empty on success, else what went wrong.
 std::string CheckInWithGoogle() {
   constexpr int kWaitMs = 60000;
-  constexpr std::string_view kSucceeded = "CheckinService_lastCheckinSuccessTime";
   constexpr std::string_view kAnnounced = "CheckinService_checkinCompleteBroadcastTime";
   const int watch = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
   if (watch < 0 || inotify_add_watch(watch, kGmsPrefs, IN_CLOSE_WRITE | IN_MOVED_TO) < 0) {  // before the first read
@@ -506,45 +507,52 @@ void ForgetVerdictInGoogleApps(const char* root) {
   }
 }
 
-int AnswerRefreshGooglePlay(const char* root) {
-  if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) {
-    Answer(kInstallFailed, "Android did not finish starting");
-    return 1;
-  }
+// Whether Play services' last check-in with Google came after this start of Android.
+bool CheckedInSinceStart() {
+  timespec now{}, running{};
+  clock_gettime(CLOCK_REALTIME, &now);
+  clock_gettime(CLOCK_BOOTTIME, &running);
+  return strtoll(ReadCheckinNumber(kSucceeded).c_str(), nullptr, 10) / 1000 > now.tv_sec - running.tv_sec;
+}
+
+// A check-in with Google (checkIn), then its verdict fetched anew. Empty on success, else what went
+// wrong.
+std::string RefreshGooglePlay(const char* root, bool checkIn) {
+  if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::minutes(5))) return "Android did not finish starting";
   std::string output;
   if (Run({"/system/bin/cmd", "package", "path", "--user", "0", "com.android.vending"}, output) != 0 ||
       output.find("package:") == std::string::npos) {
-    Answer(kInstallFailed, "Google Play Store is not installed for the primary Android user");
-    return 1;
+    return "Google Play Store is not installed for the primary Android user";
   }
-  if (ReadGsfId().empty()) {
-    Answer(kInstallFailed, "Google Play services have not checked in yet");
-    return 1;
-  }
+  if (ReadGsfId().empty()) return "Google Play services have not checked in yet";
   // The check-in first: the verdict is Google's signed answer, fetched again once its cache is
   // gone. Removed before the check-in, Play services starting up could fetch it from a server
   // that has not seen the check-in yet, and keep the old answer for days.
-  if (const std::string error = CheckInWithGoogle(); !error.empty()) {
-    Answer(kInstallFailed, error);
-    return 1;
+  if (checkIn) {
+    if (std::string error = CheckInWithGoogle(); !error.empty()) return error;
   }
   // Either running package can put the old verdict back. Stop both before changing either file.
   for (const char* package : {"com.android.vending", "com.google.android.gms"}) {
     output.clear();
     if (Run({"/system/bin/cmd", "activity", "force-stop", "--user", "0", package}, output) != 0) {
-      Answer(kInstallFailed, std::string("Could not stop ") + package + ": " + Trimmed(output));
-      return 1;
+      return std::string("Could not stop ") + package + ": " + Trimmed(output);
     }
   }
   const int store = RemoveVerdictCache(root, {"com.android.vending", "cache"}, "gmscompliance.pb");
   const int services = RemoveVerdictCache(root, {"com.google.android.gms", "files", "gmscompliance", "shared"}, "cache.pb");
   if (store || services) {
-    Answer(kInstallFailed, std::string("Could not clear the verdict cache in ") +
-                             (store ? "Google Play Store: " : "Google Play services: ") +
-                             strerror(store ? store : services));
-    return 1;
+    return std::string("Could not clear the verdict cache in ") + (store ? "Google Play Store: " : "Google Play services: ") +
+           strerror(store ? store : services);
   }
   ForgetVerdictInGoogleApps(root);
+  return {};
+}
+
+int AnswerRefreshGooglePlay(const char* root) {
+  if (const std::string error = RefreshGooglePlay(root, true); !error.empty()) {
+    Answer(kInstallFailed, error);
+    return 1;
+  }
   // Google's answer, or none at all when it could not be read.
   const std::optional<GoogleAnswer> google = ReadGoogleAnswer();
   Answer(kInstallDone, google ? "android_id=" + ReadGsfId() + "\nuncertified_status=" + google->status +
@@ -785,7 +793,7 @@ int InstallFromHost() {
       Answer(kInstallInvalid, "Unsupported request");
       return 1;
     }
-    return AnswerRefreshGooglePlay("/data/data");
+    return AnswerRefreshGooglePlay(kDataRoot);
   }
   if (header.magic == kInstalledPackagesMagic) {
     if (header.version != kInstallVersion || header.packageLength != 0 || header.count != 0) {
@@ -939,6 +947,14 @@ int InstallFromHost() {
 int main(int argc, char** argv) {
   if (getuid() != 0) return 126;
   if (argc == 2 && strcmp(argv[1], "--gsf-id") == 0) return PrintGsfId();
+  if (argc == 2 && strcmp(argv[1], kRefreshGooglePlayOption) == 0) {
+    signal(SIGPIPE, SIG_IGN);
+    // Play services check in after many starts, not after every one: a check-in of our own only
+    // when there was none since this one.
+    const std::string error = RefreshGooglePlay(kDataRoot, !CheckedInSinceStart());
+    (void)fputs(error.c_str(), stdout);
+    return error.empty() ? 0 : 1;
+  }
   if (argc == 2 && strcmp(argv[1], kInstallOption) == 0) {
     signal(SIGPIPE, SIG_IGN);
     const gid_t rootGroup = 0;

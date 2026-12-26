@@ -593,6 +593,7 @@
 #define IDS_DATA_SIZE_NOT_BIGGER         18069
 #define IDS_COMPACT_CHECKING             18070
 #define IDS_CAPS_FAILED                  18071
+#define IDS_VMP_BY_HAND                  18072
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001

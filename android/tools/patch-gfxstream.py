@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes six faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them with
-# Vulkan for apps on, and apps. Patches the file in place: x64 gets all six, ARM64 gets 2, 3, 5 and 6.
+# Fixes seven faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them
+# with Vulkan for apps on, and apps. Patches the file in place: x64 gets all seven, ARM64 gets 2, 3,
+# 5, 6 and 7.
 #
 # 1. Closed hardware video decoders keep their memory (x64)
 #
@@ -121,6 +122,30 @@
 #
 #   x64 RVA 0x3e3c6a..0x3e3c78, ARM64 RVA 0x3de678..0x3de68c. Nothing jumps into either range.
 #
+# 7. Every closed window and every played video leaves its GPU memory behind (x64, ARM64)
+#
+# Each graphics buffer of Android is a ColorBuffer on the host, with a shared Direct3D 11 texture.
+# ColorBufferGl::create() wraps that texture in an EGL image, binds it to the buffer's GL texture
+# and keeps it in a field. A few lines later it makes a second image, from the GL texture this time,
+# and puts it into the same field. Nobody knows the first one any more, so it is never destroyed,
+# and it holds the Direct3D texture for good. Even if it were destroyed, nothing would be freed:
+# eglDestroyImageKHR() hands an image back to the host's EGL only when it is marked as native, and
+# the ones made from a Direct3D texture are not.
+#
+# So WsaClient kept about 40 MB for each window that was closed and 75 to 105 MB for each video or
+# TV channel, until WSA stopped (#217). Measured on T14 (Intel Arc 140V): 24 windows opened and
+# closed took its GPU memory from 307 to 1255 MB, patched it stays at 404 MB; 38 zaps through a
+# 1080p stream left it at 438 MB, before each one added about 105 MB.
+#
+# The patch does both: create() destroys the first image before the field gets the second one, and
+# eglDestroyImageKHR() frees the host's image whenever there is one that gfxstream made. The GL
+# texture it was bound to holds the Direct3D texture itself, for as long as the buffer lives. The
+# room in create() comes from four glTexParameteri calls in a row, now a loop.
+#
+#   create(): x64 RVA 0x17b905..0x17b979, ARM64 RVA 0x161830..0x1618b0. eglDestroyImageKHR(): x64
+#   RVA 0x1851ce..0x1851dd, ARM64 RVA 0x16bc5c..0x16bc64. Nothing jumps into the ranges, and the
+#   functions keep their prologues and epilogues.
+#
 # Usage: patch-gfxstream.py <gfxstream_backend.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -137,10 +162,14 @@ import asmpatch  # noqa: E402
 CODE_X64 = {
     0x22CD5: "498b0e8b4910894810",                                                  # 4
     0x170D44: "488b0555aa2c008338000f84200100004889ce",                             # 1
+    0x17B905: "488b056c2d4a00b9e10d0000ba0028000041b800260000ff15ee264d00",         # 7
+    0x1851CE: "803800743580780100752f488b5808",                                     # 7
     0x2DEFAF: "837808010f85d80000004889c7c680a30100000080b8a4010000000f84ac000000",  # 5
     0x3E3C6A: "488b0587c62300b9e10d000031d2",                                        # 6
 }
 CODE_ARM64 = {
+    0x161830: "884f43f9490340f9ef0308aa20013fd620bc815201008552",                    # 7
+    0x16BC5C: "09014039a9020034",                                                    # 7
     0x2BE090: "080840b91f05007181080054f40300aa089046391f8c0639080a0034e00314aa",    # 5
     0x3DE678: "c8f640f9ef0308aa20013fd620bc8152e1031f2a",                            # 6
 }
@@ -173,14 +202,14 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
-        "a9adaaf719dbc8f9922902b0d202df1998ebcaf65ed61192f25e12a27a5d230d",
+        "8d7d934c0d1258fc385526602ac13c4ce2bb798f46ac7f2e0089d0d0b2706fa3",
         lambda: code("gfxstream-x64.S", "x86_64", CODE_X64) + [no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
-        "e18251c99f164a2a744602c8bfe0bde1c5d0ced4a7cf0a5226a5bf9e5a919b2f",
+        "5303d46761242ba75cd12140075fc206550bd10cb8482ef2f6f16e8c23ace336",
         lambda: code("gfxstream-arm64.S", "aarch64", CODE_ARM64) + [no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
@@ -228,8 +257,8 @@ def main() -> int:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU, shared programs, multisampled windows" if arch == "x64" \
-        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows"
+    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU, shared programs, multisampled windows, buffers freed on close" if arch == "x64" \
+        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close"
     print(f"gfxstream: {path} patched ({arch}: {fixes})")
     return 0
 

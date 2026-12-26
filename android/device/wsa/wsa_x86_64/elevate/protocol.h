@@ -88,6 +88,14 @@ constexpr uint8_t kRegistrationDone = 'O';  // not 'D': kDenied
 constexpr uint8_t kRegistrationNotShown = 'N';
 constexpr char kGsfIdOption[] = "--gsf-id";  // wsa-elevate-exec --gsf-id prints it
 
+// After an update of the image the same app asks once, when there is an Internet connection, for what
+// "Refresh Google Play" on Windows does (#284): Play services notice the new build first, ask
+// Google for a verdict before their check-in has told Google about it, and keep the refusal.
+// Client -> daemon "RGGP"; daemon -> client kGranted once it is done, kFailed or kDenied. No
+// Windows Hello: it only drops cached answers, and only for that one app.
+constexpr uint32_t kRefreshAfterUpdateMagic = 0x50474752;  // 'R','G','G','P'
+constexpr char kRefreshGooglePlayOption[] = "--refresh-google-play";  // of wsa-elevate-exec
+
 // Installing Android apps from Windows (WSA-Next.exe install-apk, a double click on an .apk, .apks
 // or .xapk file): WSA-Next on Windows connects to vsock port "WSAP" and sends an InstallHeader,
 // the package name (for its OBB folder), then for each file an InstallFile, its name and its bytes.

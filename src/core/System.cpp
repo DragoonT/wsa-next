@@ -183,7 +183,10 @@ Result<bool> VirtualMachinePlatform(bool enable, const LogFn& log) {
     DWORD code = 0;
     GetExitCodeProcess(process.get(), &code);
     if (code == ERROR_SUCCESS_REBOOT_REQUIRED) return true;
-    if (code != 0) return Fail(ErrorText(Text::Get(IDS_CTX_VMP), code));
+    if (code != 0) {  // DISM's own reason is only in its log: a policy, a security program, a damaged component store
+        std::wstring error = ErrorText(Text::Get(IDS_CTX_VMP), code);
+        return Fail(enable ? error + L" " + Text::Get(IDS_VMP_BY_HAND) : error);
+    }
     return false;
 }
 

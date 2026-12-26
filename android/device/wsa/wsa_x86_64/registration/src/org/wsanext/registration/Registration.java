@@ -27,6 +27,7 @@ import android.graphics.drawable.Icon;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
 import android.net.Uri;
+import android.os.Build;
 import android.util.Log;
 
 import java.io.DataInputStream;
@@ -51,6 +52,7 @@ final class Registration {
     private static final Uri GSERVICES = Uri.parse("content://com.google.android.gsf.gservices");
     private static final String PREFS = "registration";
     private static final String KEY_DONE = "done_for";
+    private static final String KEY_REFRESHED = "refreshed_for";
     private static final String TAG = "WsaNextRegistration";
     private static final String ELEVATE_SOCKET = "/dev/socket/wsa_elevate";
 
@@ -100,14 +102,19 @@ final class Registration {
     // "RGWN"), whose notification copies it and opens the page in the Windows browser. The
     // answer: 'S' shown there, 'O' registered from Windows before, anything else - not shown.
     private static int offerOnWindows() {
+        return ask('R', 'G', 'W', 'N');
+    }
+
+    // One request to wsa-elevated and its answer, one byte; -1 without one.
+    private static int ask(char... request) {
         try (LocalSocket socket = new LocalSocket()) {
             socket.connect(new LocalSocketAddress(ELEVATE_SOCKET, LocalSocketAddress.Namespace.FILESYSTEM));
             final OutputStream out = socket.getOutputStream();
-            out.write(new byte[] {'R', 'G', 'W', 'N'});
+            out.write(new String(request).getBytes(StandardCharsets.US_ASCII));
             out.flush();
             return new DataInputStream(socket.getInputStream()).readUnsignedByte();
         } catch (IOException | RuntimeException e) {  // no wsa-elevated (not a debuggable build)
-            Log.w(TAG, "No notice on Windows: " + e);
+            Log.w(TAG, new String(request) + ": no answer from wsa-elevated: " + e);
             return -1;
         }
     }
@@ -134,6 +141,27 @@ final class Registration {
                 if (!done) show(context, id);
                 break;
         }
+    }
+
+    /**
+     * After an update of the image, once: Play services notice the new build and ask Google for a
+     * verdict before a check-in has told Google about it. The refusal they get stays in their cache,
+     * and Play Store shows "This device isn't Play Protect certified" until "Refresh Google Play" in
+     * WSA-Next. That refresh now follows the update by itself, as soon as there is an Internet
+     * connection (RefreshJob). A new installation is not an update, and nothing there interrupts
+     * the first sign-in.
+     */
+    static void refreshAfterUpdate(Context context) {
+        if (context.getPackageManager().isDeviceUpgrading() && !Build.FINGERPRINT.equals(prefs(context).getString(KEY_REFRESHED, null))) {
+            RefreshJob.schedule(context);
+        }
+    }
+
+    /** Has wsa-elevated refresh Google Play for this build; false when it did not work out. */
+    static boolean refresh(Context context) {
+        if (ask('R', 'G', 'G', 'P') != 'G') return false;
+        prefs(context).edit().putString(KEY_REFRESHED, Build.FINGERPRINT).apply();
+        return true;
     }
 
     static void done(Context context, String id) {

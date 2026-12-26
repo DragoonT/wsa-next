@@ -9,6 +9,12 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.0 (2026-12-26)
+
+With Android `15.0.20261226`.
+
+- **A refused Virtual Machine Platform comes with the way out** - issue #285 by @yosakornw. When Windows would not turn the Virtual Machine Platform on, setup ended with DISM's bare error code. It now also says how to turn it on by hand in **Windows Features**, that a restart comes after it, and which log has Windows' own reason.
+
 ### 0.5.9 (2026-12-25)
 
 With Android `15.0.20261225`.
@@ -301,6 +307,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261226 (2026-12-26)
+
+- **Live TV no longer stops Android** - issue #287 by @0o-Sam-o0, whose traces showed where everything waited. A lot of live TV is interlaced H.264, and Android stopped at the third picture of it: Windows makes two pictures out of each interlaced one, Microsoft's `WSACodecs.dll` took only one of them, and the decoder then waited forever while every app waited for the decoder. IPTV apps such as TiviMate froze together with the rest of Android until WSA was restarted. Now both pictures are taken. Streams that switch between 720p, 1080i and 576i play through, also with fast channel changes. x64 (Windows part, `WSACodecs.dll`); ARM64 decodes video another way.
+- **Graphics memory of closed windows and videos comes back** - issue #217 by @relvinarsenio. Every closed Android window left about 40 MB of graphics memory behind and every video or TV channel 75 to 105 MB, until WSA stopped. Microsoft's graphics host kept a reference to each texture it had shown and never let go of it. 24 windows opened and closed took WSA from 307 to 1255 MB on Intel graphics and from 317 to 1221 MB on an NVIDIA card with the old file. With the new one it stays level on both. x64 and ARM64 (Windows part, `gfxstream_backend.dll`), checked on x64.
+- **A touchpad scrolls as far as your fingers move** - issue #283 by @arasif10. Android apps get the Windows wheel as a finger that swipes, and WSA always moved it as far as one notch of a mouse wheel. A touchpad sends many small steps, so the smallest move threw the list by a whole screen. Now the finger goes as far as the touchpad says, and moving a little to the side no longer cuts a scroll short. A notch of a mouse wheel goes as far as before. x64 and ARM64 (Windows part, `WsaClient.exe`), checked on x64.
+- **Google Play refreshes itself after an update of Android** - issue #284 by @ABDO-TECK, who found the order of events in the log. After an update Play services see a new build and ask Google about the device before they have told Google about that build. Google refuses, and Play Store kept showing that until you ran **Refresh Google Play check**. Now the refresh follows an update by itself, once, as soon as Android is online. If Play Store is open right then, it closes once.
 
 ### 15.0.20261225 (2026-12-25)
 

@@ -824,3 +824,4 @@
 18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.
 18070={} controleren
 18071=Windows weigert WSA te starten (0x800701C4): het is kwijt wat WSA mag gebruiken. Stop WSA, start Windows opnieuw op en druk dan op Herstellen. Uw Android-gegevens blijven.
+18072=Windows heeft dit geweigerd. Schakel het zelf in: druk op Win+R, typ optionalfeatures, druk op Enter, vink Platform voor virtuele machines aan en klik op OK. Start daarna de pc opnieuw op en installeer nogmaals. Weigert Windows het daar ook, dan staat de reden in C:\\Windows\\Logs\\DISM\\dism.log.

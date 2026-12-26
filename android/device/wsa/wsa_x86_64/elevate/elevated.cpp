@@ -680,32 +680,38 @@ std::optional<ClientRequest> ReadRequest(int fd, uint32_t magic) {
 
 void SendReply(int fd, uint8_t code) { (void)SendAll(fd, &code, 1); }
 
-// The Google Services Framework ID (decimal), or empty before Play services have checked in.
-// It lives in Play services' own data (shared_prefs/Checkin.xml), which this narrow domain
-// cannot read: the launcher reads it in the elevated domain and prints nothing but the number.
-std::string ReadGsfId() {
+// wsa-elevate-exec with one of its own options, in the elevated domain: whether it succeeded, and
+// the first bytes of what it printed.
+bool Launch(const char* what, std::string& output) {
   int out[2];
-  if (pipe2(out, O_CLOEXEC) != 0) return {};
+  if (pipe2(out, O_CLOEXEC) != 0) return false;
+  std::string option = what;
   const pid_t child = fork();
   if (child == 0) {
     if (dup2(out[1], 1) < 0) _exit(126);  // dup2 clears close-on-exec
     syscall(__NR_close_range, 3, ~0U, 0);
-    char launcher[] = "wsa-elevate-exec", option[sizeof kGsfIdOption];
-    memcpy(option, kGsfIdOption, sizeof option);
-    char* argv[] = {launcher, option, nullptr};
+    char launcher[] = "wsa-elevate-exec";
+    char* argv[] = {launcher, option.data(), nullptr};
     char* envp[] = {nullptr};
     execve(kLauncher, argv, envp);
     _exit(127);
   }
   close(out[1]);
-  std::string id;
-  char buffer[32];
+  char buffer[256];
   ssize_t n = 0;
-  while (id.size() <= 20 && (n = TEMP_FAILURE_RETRY(read(out[0], buffer, sizeof buffer))) > 0) id.append(buffer, static_cast<size_t>(n));
+  while ((n = TEMP_FAILURE_RETRY(read(out[0], buffer, sizeof buffer))) > 0)
+    if (output.size() < 1024) output.append(buffer, static_cast<size_t>(n));
   close(out[0]);
   int status = 0;
-  const bool exited = child > 0 && TEMP_FAILURE_RETRY(waitpid(child, &status, 0)) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-  if (!exited || id.empty() || id.size() > 20 || id.find_first_not_of("0123456789") != std::string::npos) return {};
+  return child > 0 && TEMP_FAILURE_RETRY(waitpid(child, &status, 0)) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+// The Google Services Framework ID (decimal), or empty before Play services have checked in.
+// It lives in Play services' own data (shared_prefs/Checkin.xml), which this narrow domain
+// cannot read: the launcher reads it in the elevated domain and prints nothing but the number.
+std::string ReadGsfId() {
+  std::string id;
+  if (!Launch(kGsfIdOption, id) || id.empty() || id.size() > 20 || id.find_first_not_of("0123456789") != std::string::npos) return {};
   return id;  // empty above: Play services have not checked in yet, or there are none
 }
 
@@ -736,6 +742,15 @@ void ServeRegisterOnWindows(int client, uid_t uid) {
   SendReply(client, id.empty() ? kFailed : RegistrationHost().Offer(id));
 }
 
+void ServeRefreshAfterUpdate(int client, uid_t uid) {
+  if (!FromRegistrationApp(client, uid, "refresh Google Play after an update")) return;
+  std::string error;
+  const bool done = Launch(kRefreshGooglePlayOption, error);
+  if (done) ALOGI("Google Play refreshed after the update of Android");
+  else ALOGW("Google Play not refreshed after the update of Android: %s", error.empty() ? "?" : error.c_str());
+  SendReply(client, done ? kGranted : kFailed);
+}
+
 void Serve(int client) {
   ucred peer{};
   socklen_t size = sizeof peer;
@@ -748,6 +763,10 @@ void Serve(int client) {
   }
   if (magic == kRegisterOnWindowsMagic) {
     ServeRegisterOnWindows(client, peer.uid);
+    return;
+  }
+  if (magic == kRefreshAfterUpdateMagic) {
+    ServeRefreshAfterUpdate(client, peer.uid);
     return;
   }
   // A reference to exactly this client process (its pid cannot be reused while held).
