@@ -86,8 +86,8 @@ Play Store still say "Authentication is required", remove the Google account in 
 settings and sign in again, so it gets fresh sign-in tokens after the check-in.
 
 After an update of Android this refresh runs by itself, once (#284). Play services notice the new
-build and ask Google for a verdict before their check-in has told Google about it, and they used to
-keep that refusal until somebody ran the refresh by hand. Now an Android job runs it once the
+build and ask Google for a verdict before their check-in has told Google about it, and on some PCs
+they kept that refusal until somebody ran the refresh by hand. Now an Android job runs it once the
 Internet connection is there, and tries again later when Google did not answer. If Play Store is
 open in that moment, it closes once, just open it again.
 
