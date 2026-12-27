@@ -329,6 +329,12 @@ mBank (native x86_64), Google Authenticator (Java only) and Microsoft Edge (ARM6
 `ndk_translation`). Most current Play apps ship x86_64 code, so the translators matter
 mainly for ARM-only apps and games.
 
+> [!WARNING]
+> An online game that starts here does not have to allow playing on a PC. ReStrike runs since
+> 15.0.20261227, and it banned my own account for good the next morning (#288), as "third-party
+> software". Root and debugging tools were in that Android, so I can't tell what it was. Ask the
+> developers of a game with an anti-cheat before you sign in with an account you care about.
+
 ## The installer (`WSA-Next.exe`)
 
 `WSA-Next.exe` installs and updates WSA-Next: one native C++23 executable (no runtime, about
@@ -963,7 +969,7 @@ FlClash's dashboard only the round button in the corner was there, and it could 
 gfxstream now turns the scissor off for that copy, as it already did when an app reads the picture
 back.
 
-The last one is graphics memory that never came back (#217, x64 and ARM64). Every buffer Android
+Another one is graphics memory that never came back (#217, x64 and ARM64). Every buffer Android
 shows in a window or plays a video through is a Direct3D 11 texture that gfxstream wraps in an
 image for OpenGL ES. While it set the buffer up it wrote a second image over the first one, and
 when the buffer was closed it skipped the image of every such texture, so the texture stayed. Each
@@ -971,6 +977,15 @@ closed window cost about 40 MB and each video or TV channel 75 to 105 MB until W
 Intel PC 24 windows opened and closed took WSA from 307 to 1255 MB before and stay at 404 MB now, on
 an NVIDIA one the card went from 317 to 1221 MB and now stays at 190 MB.
 gfxstream destroys both images now.
+
+The last one is a freeze of everything Android shows, when an app that draws with Vulkan is closed at
+the wrong moment (x64 and ARM64). Android's Vulkan driver numbers an app's commands across its
+threads, and on the host each thread waits for the number before its own. A thread that Android
+killed after it took a number, but before it sent the command, left the others waiting for good.
+Their channels could not be closed then, and the thread that closes them is the one that serves all
+of Android's graphics. A small app that calls Vulkan from six threads and is then killed did it at
+the first try. Now a thread whose channel is closed gives up after 2 seconds in which no command of
+its app was finished or running, and ends. After 60 apps killed that way Android went on every time.
 
 **Scrolling with a touchpad** (#283, x64 and ARM64). Android apps get the Windows mouse wheel as a
 finger that swipes, because many of them know nothing about a wheel, and `WsaClient.exe` always
@@ -1561,7 +1576,12 @@ android/                      everything that builds the Android images
                               linker in /proc/self/maps (#94), calls that change sp (#99),
                               an ARM64 /proc/self/auxv for Go libraries (D#117),
                               libnativebridge state queries from ARM64 code (#147), old host
-                              sigaction conversion without reading its x86_64 restorer (#188)
+                              sigaction conversion without reading its x86_64 restorer (#188),
+                              the ARM64 files also through their folder and in stat(), the CPU's
+                              features and the memory map also by the names of a thread (#288),
+                              byte and halfword swaps with a clean result, the ARMv8.0
+                              instructions it did not know, signals with the details an ARM64
+                              kernel gives, faults of SIMD loads and stores for the app's handler
     patch-wsldevicehost.py    WSA's device host no longer looks at memory Android has given back,
                               which froze picture and network and damaged files, and no longer
                               ends itself on a virtiofs request it cannot read
@@ -1569,10 +1589,11 @@ android/                      everything that builds the Android images
     patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189),
                               interlaced TV no longer stops Android (#287)
     patch-gfxstream.py        closed video decoders freed, whole ETC2 textures, no old frames and
-                              ASTC unpacked on the CPU in Vulkan games (#205), no crash when two
+                              ASTC unpacked on the CPU in Vulkan games (#205), the ones it
+                              cannot do left to the GPU, no crash when two
                               contexts share a program (#24), windows with 4x multisampling
                               shown whole (#270), graphics memory of closed windows and videos
-                              given back (#217)
+                              given back (#217), no freeze when a Vulkan app is closed mid-frame
     patch-wsaclient.py        WSA starts also where Windows refuses a setting for its crash report
                               helper (#46), a touchpad scrolls as far as the fingers move (#283)
     asm/                      the machine code these scripts put into the files, as assembly
@@ -1666,6 +1687,18 @@ are tested:
   NVIDIA, as with OpenGL ES. The unpacked copy of each ASTC texture stays in WsaClient while the
   texture lives, about 550 MB for Stick War. ARM64 gets the first two fixes; its ASTC stays on the
   GPU until it can be tested on Snapdragon.
+  That CPU unpacker only knows a texture that comes whole, in one command, one layer at a time.
+  Until 15.0.20261227 it got every ASTC texture all the same: a cube map uploaded as one region
+  made room for one of its six faces, the copy to the GPU read past the end, Direct3D refused it
+  and removed the device, and WSA closed with every app in it. A second upload to a texture freed
+  data the GPU could still be reading, and a texture uploaded in parts stayed empty. Now the CPU
+  takes only the uploads it can do, and the GPU unpacks every other texture, as it did before.
+* **A command Direct3D refuses costs one frame, not all of WSA.** Every Android app that draws with
+  Vulkan shares one Direct3D 12 device. Direct3D removes that device when it is given a command
+  list with an error in it, and neither the apps nor gfxstream look at what `vkEndCommandBuffer`
+  returned. Dozen now leaves such a list out and signals its fences, so the app goes on with its
+  next frame and the others notice nothing
+  ([graphics/patches/mesa-wsa-failed-command-lists.patch](graphics/patches/mesa-wsa-failed-command-lists.patch)).
 * **A Vulkan driver WSA-Next did not set** (#239). WSA Settings and other WSA builds can leave
   `VulkanDriver` at `1`, the "system default", which runs Android's Vulkan on the GPU's own driver.
   On NVIDIA that works. On Intel Arc gfxstream picks a host-visible memory type for its color
@@ -1695,9 +1728,9 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 |---|---|---|
 | `libEGL.dll`, `libGLESv2.dll` | ANGLE `chromium/8037` (M154), Clang | `angle_force_context_check_every_call=true`, [graphics/patches/angle-chromium-8037-context-switch-rebind.patch](graphics/patches/angle-chromium-8037-context-switch-rebind.patch) and, from 15.0.20261202, [angle-chromium-8037-vulkan-d3d11-interop.patch](graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch) ([angle-chromium-8037-egl-trace.patch](graphics/patches/angle-chromium-8037-egl-trace.patch) is for diagnosis: compiled out unless `angle_enable_trace=true`); signed by WSA-Next's publisher |
 | `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
-| `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [graphics/patches/mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
+| `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch), [mesa-wsa-gfxstream-video-upload.patch](graphics/patches/mesa-wsa-gfxstream-video-upload.patch) and, from 15.0.20261227, [mesa-wsa-failed-command-lists.patch](graphics/patches/mesa-wsa-failed-command-lists.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
-| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU) and two answers patched in memory, as described above |
+| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU where it can) and two answers patched in memory, as described above |
 
 gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
 threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per
@@ -1736,15 +1769,15 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 |---|---|---|
 | Android 15 (AOSP) | [79 in 23 projects](android/patches) | 4,070 changed lines |
 | Linux 6.18 kernel | [8, and 4 for KernelSU-Next](android/tools/kernel) | 3,269 changed lines |
-| ANGLE and Mesa's Dozen | [6](graphics/patches) | 3,563 changed lines |
-| Google's ARM64 translator | `libndk_translation.so`: 9 patches in x86_64 assembly | 318 instructions in 33 places |
+| ANGLE and Mesa's Dozen | [7](graphics/patches) | 3,630 changed lines |
+| Google's ARM64 translator | `libndk_translation.so`: 15 patches in x86_64 assembly | 1211 instructions in 63 places |
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
-| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 48 instructions in 6 places on x64, 38 in 4 on ARM64 |
+| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 132 instructions in 11 places on x64, 97 in 7 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
 | WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 58 instructions in 9 places on x64, 59 in 11 on ARM64 |
 
-The assembly sources come to 798 instructions in 85 places (counted on 2026-12-26). This is how
+The assembly sources come to 1834 instructions in 123 places (counted on 2026-12-27). This is how
 they get into a release:
 
 ```mermaid
@@ -2404,6 +2437,50 @@ Android 16 (API 36), which apps call only after checking the Android version.
   the result goes back as from a normal call. These four take no arguments and only report the
   bridge's state, so the app gets the true answer. Every other jump into host code fails as
   before.
+* A ninth patch lets an app ask for the signal handler that was there before its own (#188). When
+  that handler is the host's, the translator tried to take apart the x86_64 code it returns
+  through, and Blockman GO closed at start.
+* A tenth patch gives an app the same files through their folder (#288). The translator knew the
+  linker, `/proc/self/maps`, `/proc/self/auxv`, `/proc/cpuinfo` and `/proc/self/exe` only by their
+  full path. An app that opens `/apex/com.android.runtime/bin` and then `linker64` in it got the
+  x86_64 linker, and `stat` had that one's inode and size by either way. ReStrike compares the
+  files in its memory with the ones on the disk, and its `libunity.so` refused to load. Now the
+  translator puts the folder and the name together before it looks, and `stat` has the ARM64
+  linker's numbers. A file of the app's own that is called `linker64` stays the app's.
+* An eleventh patch closes the other ways to the host's CPU features and memory map (#288). Since
+  Linux 6.4 an app can ask the kernel for its auxv with `prctl(PR_GET_AUXV)`, and each thread has its
+  own `auxv` and `maps` in `/proc`. All of them still had the x86_64 values. Right after the sign-in
+  ReStrike loads a library with its own loader and gives libc's `memmove` those CPU features to pick
+  the fastest version. Read as ARM64 bits they allow `mrs MIDR_EL1`, which the translator does not
+  run, and the game closed. They all give the same ARM64 values as `getauxval` now, and the files of
+  other processes stay as they are.
+* A twelfth patch corrects the atomic swaps of one or two bytes (`swpb`, `swph`, `casb`, `cash`). ARM64
+  clears the rest of the register that gets the old value, and the generated x86_64 code left there
+  what it had before. A lock that swaps in a byte and then tests the whole register could see itself
+  as taken and wait forever.
+* A thirteenth patch adds the ARMv8.0 instructions the translator did not know: `fcvtzs` and `fcvtzu`
+  with a fixed-point result in a SIMD register, `frecpe` on doubles, `frecpx`, `dc zva` and
+  `mrs tpidrro_el0`. An app that used one got SIGILL.
+* A fourteenth patch makes the signal after a fault say what an ARM64 kernel says. `brk` raised SIGILL,
+  not SIGTRAP, a SIGILL looked as if somebody had sent it, and the handler's context had no
+  `fault_address` and no condition flags.
+* A fifteenth patch brings an app's own SIGSEGV or SIGBUS handler the faults of SIMD loads and stores.
+  The translator could only recover from those of general registers; for the others the process ended
+  although the app had a handler. An app that makes its pages readable at the first touch is hit by
+  that, because `memcpy` uses SIMD registers. The atomic instructions (`swp`, `cas`, `ldadd`, `ldxr`
+  and their families) still end the process there.
+
+  I found the last four by running the same 15,000 ARM64 instructions, each with random and with
+  awkward values, through the translator and on a Raspberry Pi 5, and comparing every register and
+  the memory around the address. Loads, stores, atomics, integer and bit operations agree on every
+  bit now. Ordinary floating point math agrees too, also when an app rounds up or toward zero. What is
+  left are the sign and payload of some NaNs, the exception flags in FPSR, rare values in `frecpe`,
+  `frsqrte`, `frecps`, `frsqrts`, `fmulx`, `fcvtxn`, `fmaxnmv` and `fminnmv`, and denormals in `fmin`
+  and `fmax` when an app turns on flush-to-zero. Half precision (FP16) is not part of it: the
+  translator does not have it and tells apps so. The same comparison of 92 loads and stores that
+  fault, each one before and after the heavy optimizer took over, gives the same registers, memory and
+  signal as on the Pi, but for the atomic ones. A tag in the top byte of an address, which ARM64
+  ignores, still faults here.
 * Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
   platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
   because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy

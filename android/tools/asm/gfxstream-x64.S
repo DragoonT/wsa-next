@@ -12,6 +12,38 @@
     nop
     end_patch
 
+/* 8. The app's counter of finished Vulkan commands gets a second number behind it: the command that
+      is running now. FrameBuffer allocates the block and sets it to 0. */
+    patch   0x5641c                     /* was: mov ecx, 4 */
+    mov     ecx, 8
+    end_patch
+
+    patch   0x56426                     /* was: mov dword ptr [rax], 0 */
+    and     qword ptr [rax], 0
+    nop
+    nop
+    end_patch
+
+/* 4. The barrier after an upload, on_vkCmdPipelineBarrier(): an ASTC texture the CPU did not decode
+      is decoded by the GPU. r12: the CompressedImageInfo, r13: the DeviceInfo. */
+    symbol  is_astc, 0x1bd5f0
+    symbol  barrier_as_it_is, 0x108670
+    symbol  decode_on_gpu, 0x108710
+
+    patch   0x108760
+    mov     rcx, r12
+    call    is_astc                     /* leaves rcx alone */
+    and     al, byte ptr [r13 + 0x59]   /* emulateTextureAstc */
+    je      barrier_as_it_is
+    mov     rcx, qword ptr [rcx + 0x88] /* the AstcTexture, null with the GPU decoder */
+    jrcxz   decode_on_gpu
+    cmp     byte ptr [rcx], 0           /* its last upload was decoded on the CPU? */
+    je      decode_on_gpu
+    jmp     barrier_as_it_is
+    nop
+    nop
+    end_patch
+
 /* 1. LatteDecoderTelemetryPlugin::destroyContext() deletes the WSACodecPlugin it created. The code
       takes the place of a log line. rcx: this. */
     symbol  destroy_context_epilogue, 0x170e74
@@ -74,6 +106,118 @@ second_texture_done:
     je      image_erase
     cmp     byte ptr [rax + 1], 0
     jne     image_erase
+    end_patch
+
+/* 4. isRegionValid(rcx: region, edx: width, r8d: height) in AstcTexture.cpp says whether the CPU can
+      decode a region. Its only caller keeps the AstcTexture at [rbp + 0xb0]. */
+    patch   0x1c95e0
+    sub     rsp, 0x38                   /* as before: .pdata describes it */
+    xor     eax, eax
+    mov     r9, qword ptr [rbp + 0xb0]
+    cmp     qword ptr [r9 + 0x38], 0    /* the buffer of an earlier upload, the GPU may be reading it */
+    jne     region_done
+    cmp     qword ptr [r9 + 0x40], 0    /* and its memory */
+    jne     region_done
+    cmp     qword ptr [rcx + 0x08], 0   /* bufferRowLength, bufferImageHeight: packed data only */
+    jne     region_done
+    cmp     qword ptr [rcx + 0x20], 0   /* imageOffset.x, y */
+    jne     region_done
+    cmp     dword ptr [rcx + 0x28], 0   /* imageOffset.z */
+    jne     region_done
+    cmp     dword ptr [rcx + 0x2c], edx /* imageExtent: the whole mipmap */
+    jne     region_done
+    cmp     dword ptr [rcx + 0x30], r8d
+    jne     region_done
+    cmp     dword ptr [rcx + 0x34], 1
+    jne     region_done
+    cmp     dword ptr [rcx + 0x1c], 1   /* layerCount: the decoder makes room for one layer */
+    sete    al
+region_done:
+    add     rsp, 0x38
+    ret
+    .org    0x1c96ab, 0xcc
+    end_patch
+
+/* 8. A Vulkan thread of an app that is gone stops waiting for a command that will never come.
+      VkDecoder::decode() waits in this loop until the app's commands before this one are done. It
+      gives up when the guest closed this thread's channel and for 2 s no command was finished and
+      none was running: a slow command of a living app is never left behind. Then it takes the
+      messages of the closed channel, as RingStream::read() does when the ring is empty: the thread
+      that closes the channel may be waiting for room to send the last one. The code goes to the
+      place of the health monitor's watchdog for the loop, which could only write a log line and
+      cost each command two allocations. r14: the number of this command, zero-extended. rbx, rdi
+      and the volatile registers are free here, and nothing is called while it waits. */
+    symbol  ring_stream_vftable, 0x53d588
+    symbol  free_annotations, 0x4ea90   /* std::unique_ptr<HangAnnotations>::~unique_ptr() */
+    symbol  guard_dispatch, 0x64e010    /* __guard_dispatch_icall_fptr: calls rax */
+    symbol  decode_done, 0x274138       /* after the last command: clean up, return ptr - buf */
+    .set    process_resources, 0x12e0   /* from rbp */
+    .set    running, 4                  /* the second number of the block above */
+    .set    stream, 0x11d8
+    .set    end_of_data, 0xf80
+    .set    ptr, 0x1008
+    .set    annotations, 0xff0
+    .set    decoder, 0x11e0
+    .set    host_state, 0x30            /* RingStream */
+    .set    on_unavailable_read, 0xa8   /* std::function<int()>, -1: the channel is closed */
+    .set    should_exit, 0x569
+    .set    state_exit, 2               /* ~AddressSpaceGraphicsContext() is waiting for us */
+    .set    interrupt_time, 0x7ffe0008  /* KUSER_SHARED_DATA, in 100 ns */
+    .set    give_up, 20000000           /* 2 s */
+
+    patch   0x21ad9f
+    mov     rdi, qword ptr [rbp + process_resources]
+    mov     edx, dword ptr [rdi]        /* how many commands of the app are done */
+still_alive:
+    mov     rbx, qword ptr ds:[interrupt_time]
+not_yet:
+    mov     eax, dword ptr [rdi]
+    mov     ecx, r14d
+    sub     ecx, eax
+    cmp     ecx, 1
+    je      our_turn
+    pause
+    cmp     eax, edx
+    mov     edx, eax
+    jne     still_alive                 /* one more is done */
+    inc     eax
+    cmp     eax, dword ptr [rdi + running]
+    je      still_alive                 /* the next one is running */
+    mov     rax, qword ptr [rbp + stream]
+    lea     rcx, [rip + ring_stream_vftable]
+    cmp     qword ptr [rax], rcx
+    jne     not_yet
+    mov     rcx, qword ptr [rax + host_state]
+    cmp     dword ptr [rcx], state_exit
+    jne     not_yet
+    mov     rcx, qword ptr ds:[interrupt_time]
+    sub     rcx, rbx
+    cmp     rcx, give_up
+    jb      not_yet
+no_exit_yet:
+    mov     rcx, qword ptr [rbp + stream]
+    mov     rcx, qword ptr [rcx + on_unavailable_read]
+    mov     rax, qword ptr [rcx]
+    mov     rax, qword ptr [rax + 0x10]
+    call    qword ptr [rip + guard_dispatch]
+    cmp     eax, -1
+    jne     no_exit_yet
+    mov     rax, qword ptr [rbp + stream]
+    mov     byte ptr [rax + should_exit], 1 /* the next read ends the thread, as on a normal exit */
+    lea     rcx, [rbp + annotations]
+    call    free_annotations
+    mov     rax, qword ptr [rbp + end_of_data] /* nothing of this data is run */
+    mov     qword ptr [rbp + ptr], rax
+    jmp     decode_done
+our_turn:
+    mov     dword ptr [rdi + running], r14d
+    movabs  rax, 0x100000000            /* as before: std::optional m_prevSeqno = seqno */
+    or      r14, rax
+    mov     rax, qword ptr [rbp + decoder]
+    mov     qword ptr [rax + 0x280], r14
+    jmp     seqno_done
+    .org    0x21aff0, 0xcc
+seqno_done:
     end_patch
 
 /* 5. s_unUseCurrentProgram() returns when the share group no longer knows the program. rax: what

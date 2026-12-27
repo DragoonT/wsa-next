@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes seven faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them
-# with Vulkan for apps on, and apps. Patches the file in place: x64 gets all seven, ARM64 gets 2, 3,
-# 5, 6 and 7.
+# Fixes eight faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them
+# with Vulkan for apps on, and apps. Patches the file in place: x64 gets all eight, ARM64 gets 2, 3,
+# 5, 6, 7 and 8.
 #
 # 1. Closed hardware video decoders keep their memory (x64)
 #
@@ -78,11 +78,28 @@
 # instead of 18 with OpenGL ES. The old GPU decoder in the same file is slower still. gfxstream's
 # own CPU decoder (astcenc on worker threads) does the same textures at about 70 Mpix/s and the
 # game reaches its menu in 20 seconds. The price is memory: the decoded copy of each ASTC texture
-# stays in WsaClient while the texture lives (about 550 MB more for Stick War). gfxstream skips
-# the CPU decoder for partial uploads and uses the GPU one for those.
+# stays in WsaClient while the texture lives (about 550 MB more for Stick War).
+#
+# That decoder was never finished for everything an app may do, and until 15.0.20261227 this patch
+# only switched it on. It takes a texture that comes whole, in one command, one layer at a time:
+#
+#   - A cube map or an array uploaded with one region for all its layers got room for one layer.
+#     The copy to the GPU then read past the end of the decoded data. Direct3D refuses such a
+#     command and removes the device, and WsaClient and Android go down with it. Counter Flame and
+#     Stick War did it while they loaded, in about every second start.
+#   - A second upload to the same texture (its next mip, its next layer, new content) freed the
+#     decoded data of the first one, which the GPU could still be reading.
+#   - A texture uploaded in parts, or with gaps between the rows, stayed empty.
+#
+# gfxstream always hands the compressed data to the GPU as well. So now the CPU takes only the
+# uploads it can do whole and never touches the data of an earlier one, and at the barrier after an
+# upload every other ASTC texture is decoded by the GPU, as with Microsoft's setting.
 #
 #   RVA 0x22cd5: while setting up VkEmulation, gfxstream copies the ASTC emulation mode (field
 #   +0x10, 0 off, 1 CPU, 2 GPU) from the features WsaClient passes. The patch stores 1 instead.
+#   RVA 0x1c95e0..0x1c96ab: isRegionValid() of AstcTexture.cpp, in place of its three log lines.
+#   RVA 0x108760..0x108787: on_vkCmdPipelineBarrier() asked only for the mode, now it asks whether
+#   the texture was decoded. Nothing jumps into the ranges from outside.
 #   ARM64 keeps Microsoft's GPU decoder: a code patch there cannot be tested on Snapdragon here.
 #
 # 5. WSA goes down when two OpenGL ES contexts share a program (x64, ARM64)
@@ -146,6 +163,30 @@
 #   RVA 0x1851ce..0x1851dd, ARM64 RVA 0x16bc5c..0x16bc64. Nothing jumps into the ranges, and the
 #   functions keep their prologues and epilogues.
 #
+# 8. Closing an app that draws with Vulkan can stop everything Android shows (x64, ARM64)
+#
+# Android's Vulkan driver numbers the commands of an app across its threads, and each thread's
+# decoder on the host waits in a loop until the command before its own is done
+# (VkDecoder::decode()). When Android kills an app, one of its threads may have taken a number and
+# not yet sent the command. The next number then waits forever, at full load of one processor. The
+# app's channel can't be closed while its thread waits, WsaClient closes channels in the thread
+# that serves all of Android's graphics, and so every window stood still until WSA was restarted;
+# "Stop" took half a minute from there. Found when Stick War was closed in the middle of a frame.
+# A small app that calls Vulkan from six threads and is then killed did it at the first try.
+#
+# The loop now gives up when the guest has closed the thread's channel and for 2 seconds no command
+# of the app was finished and none was running. The commands that are left are not run, the thread
+# takes the channel's last messages, as it does when it ends normally, and ends. A slow command of
+# an app that lives holds nobody up for good and is never left behind: the counter of finished
+# commands has the number of the running one behind it now. 60 apps killed that way, with six and
+# ten threads: four waits of 2 seconds, no freeze, and an app that waited on a 5 second command
+# next to them went on as before.
+#
+#   The counter: x64 RVA 0x5641c and 0x56426, ARM64 RVA 0x502d0 and 0x502dc (its allocation, 4 to 8
+#   bytes). The loop: x64 RVA 0x21ad9f..0x21aff0, ARM64 RVA 0x2101d4..0x210450, in the place of
+#   the loop's health monitor, which could only write to the log. No jump from outside goes into
+#   the ranges, and VkDecoder::decode() keeps its prologue and epilogue.
+#
 # Usage: patch-gfxstream.py <gfxstream_backend.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -160,16 +201,24 @@ import asmpatch  # noqa: E402
 # The new code is in asm/gfxstream-x64.S and asm/gfxstream-arm64.S. Here: the original bytes at
 # each address it goes to (the beginning of the log block for 1).
 CODE_X64 = {
-    0x22CD5: "498b0e8b4910894810",                                                  # 4
-    0x170D44: "488b0555aa2c008338000f84200100004889ce",                             # 1
-    0x17B905: "488b056c2d4a00b9e10d0000ba0028000041b800260000ff15ee264d00",         # 7
-    0x1851CE: "803800743580780100752f488b5808",                                     # 7
-    0x2DEFAF: "837808010f85d80000004889c7c680a30100000080b8a4010000000f84ac000000",  # 5
-    0x3E3C6A: "488b0587c62300b9e10d000031d2",                                        # 6
+    0x22CD5: "498b0e8b4910894810",                                                                 # 4
+    0x5641C: "b904000000",                                                                         # 8
+    0x56426: "c70000000000",                                                                       # 8
+    0x108760: "4c89e1e8884e0b0041807d59000f95c120c83c010f85f6feffff41807d5a000f85ebfeffffeb89",    # 4
+    0x170D44: "488b0555aa2c008338000f84200100004889ce",                                            # 1
+    0x17B905: "488b056c2d4a00b9e10d0000ba0028000041b800260000ff15ee264d00",                        # 7
+    0x1851CE: "803800743580780100752f488b5808",                                                    # 7
+    0x1C95E0: "4883ec388b41080b410c754d8b41200b4124757939512c750cb001443941300f84a1000000b90200",  # 4
+    0x21AD9F: "488b85880f000048898570100000b930000000e8058520004889c148c785b00f000000000000488d",  # 8
+    0x2DEFAF: "837808010f85d80000004889c7c680a30100000080b8a4010000000f84ac000000",                # 5
+    0x3E3C6A: "488b0587c62300b9e10d000031d2",                                                      # 6
 }
 CODE_ARM64 = {
+    0x502D0: "80008052",                                                            # 8
+    0x502DC: "1f0000b9",                                                            # 8
     0x161830: "884f43f9490340f9ef0308aa20013fd620bc815201008552",                    # 7
     0x16BC5C: "09014039a9020034",                                                    # 7
+    0x2101D4: "68de40f9682a01f900068052381a08940819009009811391",                    # 8
     0x2BE090: "080840b91f05007181080054f40300aa089046391f8c0639080a0034e00314aa",    # 5
     0x3DE678: "c8f640f9ef0308aa20013fd620bc8152e1031f2a",                            # 6
 }
@@ -202,14 +251,14 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
-        "8d7d934c0d1258fc385526602ac13c4ce2bb798f46ac7f2e0089d0d0b2706fa3",
+        "0d60c43033d05f2980a9f40e65bb7d8cf80dba4890b4fd006e8bd3cadde62bd9",
         lambda: code("gfxstream-x64.S", "x86_64", CODE_X64) + [no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
-        "5303d46761242ba75cd12140075fc206550bd10cb8482ef2f6f16e8c23ace336",
+        "e187ac641cb3c05ea78e514ec30d9961feda696a13c9fa33864823a36412c5df",
         lambda: code("gfxstream-arm64.S", "aarch64", CODE_ARM64) + [no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
@@ -257,8 +306,8 @@ def main() -> int:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU, shared programs, multisampled windows, buffers freed on close" if arch == "x64" \
-        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close"
+    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU where it can, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps" if arch == "x64" \
+        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps"
     print(f"gfxstream: {path} patched ({arch}: {fixes})")
     return 0
 

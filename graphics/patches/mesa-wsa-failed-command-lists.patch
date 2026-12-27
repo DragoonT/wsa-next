@@ -1,0 +1,80 @@
+From: Marek Wesolowski (wesmar) - WSA-Next
+Subject: [PATCH] dzn: leave out a command list whose Close() failed
+
+D3D12 refuses a bad command only when the list is closed, and removes the device when such a list
+is executed all the same. WSA's gfxstream runs the Vulkan of every Android app in one process, so
+they share one D3D12 device. Neither the apps nor gfxstream look at what vkEndCommandBuffer
+returned, so one bad command of one app ended WsaClient and Android with it. Found with a texture
+copy that read past the end of its buffer (fixed in android/tools/patch-gfxstream.py, 4).
+
+dzn_queue_submit() now skips these lists. The fences, semaphores and events of the submit are
+signalled as before, so the app that made the mistake goes on with its next frame.
+
+--- a/src/microsoft/vulkan/dzn_private.h
++++ b/src/microsoft/vulkan/dzn_private.h
+@@ -718,6 +718,9 @@
+    ID3D12GraphicsCommandList8 *cmdlist8;
+    ID3D12GraphicsCommandList9 *cmdlist9;
+ 
++   /* Close() failed: D3D12 refused one of the recorded commands. */
++   bool close_failed;
++
+    D3D12_COMMAND_LIST_TYPE type;
+    D3D12_BARRIER_SYNC valid_sync;
+    D3D12_BARRIER_ACCESS valid_access;
+--- a/src/microsoft/vulkan/dzn_cmd_buffer.c
++++ b/src/microsoft/vulkan/dzn_cmd_buffer.c
+@@ -752,6 +752,7 @@
+ {
+    VK_FROM_HANDLE(dzn_cmd_buffer, cmdbuf, commandBuffer);
+    vk_command_buffer_begin(&cmdbuf->vk, info);
++   cmdbuf->close_failed = false;
+    if (cmdbuf->vk.level == VK_COMMAND_BUFFER_LEVEL_PRIMARY)
+       ID3D12GraphicsCommandList1_Reset(cmdbuf->cmdlist, cmdbuf->cmdalloc, NULL);
+    return vk_command_buffer_get_record_result(&cmdbuf->vk);
+@@ -1112,8 +1113,10 @@
+       dzn_cmd_buffer_gather_events(cmdbuf);
+       dzn_cmd_buffer_gather_queries(cmdbuf);
+       HRESULT hres = ID3D12GraphicsCommandList1_Close(cmdbuf->cmdlist);
+-      if (FAILED(hres))
++      if (FAILED(hres)) {
++         cmdbuf->close_failed = true;
+          vk_command_buffer_set_error(&cmdbuf->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
++      }
+    }
+ 
+    return vk_command_buffer_end(&cmdbuf->vk);
+--- a/src/microsoft/vulkan/dzn_device.c
++++ b/src/microsoft/vulkan/dzn_device.c
+@@ -2181,12 +2181,20 @@
+    }
+ 
+    ID3D12CommandList **cmdlists = alloca(info->command_buffer_count * sizeof(ID3D12CommandList*));
++   uint32_t cmdlist_count = 0;
+ 
+    for (uint32_t i = 0; i < info->command_buffer_count; i++) {
+       struct dzn_cmd_buffer *cmd_buffer =
+          container_of(info->command_buffers[i], struct dzn_cmd_buffer, vk);
+ 
+-      cmdlists[i] = (ID3D12CommandList *)cmd_buffer->cmdlist;
++      /* D3D12 removes the device when it is given a list whose Close() failed.
++       * In WSA's gfxstream one device serves every Android app, and neither the
++       * app nor gfxstream looks at what vkEndCommandBuffer returned, so a single
++       * bad command of one app would end all of them. Leave such a list out. The
++       * fences and semaphores of this submit are still signalled below.
++       */
++      if (!cmd_buffer->close_failed)
++         cmdlists[cmdlist_count++] = (ID3D12CommandList *)cmd_buffer->cmdlist;
+ 
+       util_dynarray_foreach(&cmd_buffer->queries.reset, struct dzn_cmd_buffer_query_range, range) {
+          mtx_lock(&range->qpool->queries_lock);
+@@ -2203,7 +2211,8 @@
+    }
+ 
+    WSA_DZN_TRACE_CALL("ExecuteCommandLists begin", queue->cmdqueue, info->command_buffer_count);
+-   ID3D12CommandQueue_ExecuteCommandLists(queue->cmdqueue, info->command_buffer_count, cmdlists);
++   if (cmdlist_count)
++      ID3D12CommandQueue_ExecuteCommandLists(queue->cmdqueue, cmdlist_count, cmdlists);
+    WSA_DZN_TRACE_CALL("ExecuteCommandLists end", queue->cmdqueue, queue->fence_point + 1);
+ 
+    for (uint32_t i = 0; i < info->command_buffer_count; i++) {

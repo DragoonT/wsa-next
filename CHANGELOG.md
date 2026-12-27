@@ -9,6 +9,12 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.1 (2026-12-27)
+
+With Android `15.0.20261227`.
+
+Nothing changed in the Windows app itself, the number moves together with Android. Everything new is in the Android image and in the Windows parts of WSA that come with it, listed under [`15.0.20261227`](#15020261227-2026-12-27).
+
 ### 0.6.0 (2026-12-26)
 
 With Android `15.0.20261226`.
@@ -307,6 +313,15 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261227 (2026-12-27)
+
+- **ReStrike starts, and so can other ARM64 apps that check themselves** - issue #288 by @rbmagalhaes2. It showed Unity's "failed to load libunity.so" and closed. The game compares the system files in its memory with the ones on the disk, and opens them through their folder. That way WSA's ARM64 translator gave it the x86_64 `linker64`, not the ARM64 one. Right after the sign-in it closed again, because one way to ask the system about the CPU (`prctl(PR_GET_AUXV)`) still answered for the PC's Intel or AMD processor. Files, CPU features and the memory map are the ARM64 ones now whichever way an app asks. x64; ARM64 PCs run these apps without a translator. **Careful with your account:** the game starts, but it banned mine for good the next morning, as "third-party software". I had root and debugging tools in that Android, so I can't tell if WSA alone is enough for it. Ask its developers before you sign in with an account you care about.
+- **ARM64 apps get exact results from more instructions** - I ran the same 15,000 ARM64 instructions through WSA's translator and on a Raspberry Pi 5 and compared them. Swapping one or two bytes between threads (`swpb`, `casb` and their family) left old bits in the result, and an app that uses them for a lock could wait forever. A few instructions every ARM64 CPU has, such as `fcvtzs` to fixed point in a SIMD register, closed the app. Both are corrected, and loads, stores, atomics and integer math now agree with the Pi on every bit. x64.
+- **ARM64 apps that handle their own memory faults keep running** - some apps protect a page and make it readable at the first touch. If that touch was a copy with SIMD registers, WSA's translator closed the app and never asked it. Now the app's handler gets the fault, with the same address and registers as on a phone, and `brk` gives SIGTRAP as it should. x64.
+- **Vulkan games no longer take WSA down while they load, and no texture stays empty** - this one was my own mistake, in every release since `0.5.6`, with **Vulkan for Android apps** on. That release moved the unpacking of ASTC textures to the CPU, and the CPU part of gfxstream only knows a texture that comes whole and in one piece. A cube map or a texture array made it read past the end of its data, Direct3D gave up and WSA closed with every app in it. A texture sent size by size or in parts stayed black. Now the CPU takes what it can do and the GPU the rest. I wrote a test that uploads textures in 11 ways and checks every pixel: 2 of them were right before, now all 11 are. x64, checked on Intel and NVIDIA.
+- **A bad drawing command of one app stays with that app** - all Android apps with Vulkan share one Direct3D device, and Direct3D gives the whole device up when it gets a command list with an error in it. WSA-Next's Vulkan driver now leaves such a list out, so that app may lose a frame and the others go on. x64 and ARM64, checked on x64.
+- **Closing a Vulkan app no longer freezes Android** - when a game with Vulkan was closed or killed in the middle of a frame, one of its threads could wait forever for a command that never came, and with it everything Android shows, until WSA was restarted. Even **Stop** took half a minute from there. I found it when Stick War was closed at the wrong moment, and a small test app killed while it draws did it at the first try. Now WSA lets such a thread go after 2 seconds. 60 apps killed that way, no freeze. x64 and ARM64 (Windows part, `gfxstream_backend.dll`), checked on x64.
 
 ### 15.0.20261226 (2026-12-26)
 

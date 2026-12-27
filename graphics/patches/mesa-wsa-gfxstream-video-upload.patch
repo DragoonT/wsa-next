@@ -11,6 +11,11 @@ x64 only) and forwards whole YV12 frames (2026-12-15) and whole RGBA8 frames (GL
 GL_UNSIGNED_BYTE; 2026-12-22, Android's software renderer gives Vulkan apps RGBA since
 frameworks/av 0004) to the Vulkan backing too.
 
+gfxstream rounds the width of these copies up to 32 pixels, past the edge of a plane whose width
+is not a multiple of that. The second part keeps the row length and cuts the copied area to the
+plane, because D3D12 refuses a copy that leaves its texture. It has shipped since December 2026,
+only this file missed it until 2026-12-27.
+
 diff --git a/src/microsoft/vulkan/dzn_dxcore.cpp b/src/microsoft/vulkan/dzn_dxcore.cpp
 --- a/src/microsoft/vulkan/dzn_dxcore.cpp
 +++ b/src/microsoft/vulkan/dzn_dxcore.cpp
@@ -274,3 +279,62 @@ new file mode 100644
 +
 +} // namespace
 +#endif
+--- a/src/microsoft/vulkan/dzn_cmd_buffer.c
++++ b/src/microsoft/vulkan/dzn_cmd_buffer.c
+@@ -4689,17 +4689,49 @@
+                      (unsigned long long)info->pRegions[i].bufferOffset, info->pRegions[i].bufferRowLength);
+    }
+ 
+-   for (int i = 0; i < info->regionCount; i++) {
+-      const VkBufferImageCopy2 *region = info->pRegions + i;
+-
+-      dzn_foreach_aspect(aspect, region->imageSubresource.aspectMask) {
++   for (uint32_t i = 0; i < info->regionCount; i++) {
++      dzn_foreach_aspect(aspect, info->pRegions[i].imageSubresource.aspectMask) {
++         VkBufferImageCopy2 clamped = info->pRegions[i];
++         VkCopyBufferToImageInfo2 local_info = *info;
++         uint32_t reg_idx = i;
++
++         /* gfxstream computeImageCopyRegions aligns imageExtent.width up to 32 px
++          * together with bufferRowLength; keep the row stride and clamp extent to
++          * the destination plane bounds so D3D12 CopyTextureRegion stays in range.
++          */
++         if (vk_format_get_plane_count(dst_image->vk.format) > 1 &&
++             clamped.imageOffset.x >= 0 && clamped.imageOffset.y >= 0) {
++            uint32_t plane = dzn_aspect_to_plane_slice(aspect);
++            uint32_t mip_w = vk_format_get_plane_width(dst_image->vk.format, plane,
++                                                       u_minify(dst_image->vk.extent.width,
++                                                                clamped.imageSubresource.mipLevel));
++            uint32_t mip_h = vk_format_get_plane_height(dst_image->vk.format, plane,
++                                                        u_minify(dst_image->vk.extent.height,
++                                                                 clamped.imageSubresource.mipLevel));
++            uint32_t ox = (uint32_t)clamped.imageOffset.x;
++            uint32_t oy = (uint32_t)clamped.imageOffset.y;
++            if (ox <= mip_w && oy <= mip_h &&
++                (clamped.imageExtent.width > mip_w - ox ||
++                 clamped.imageExtent.height > mip_h - oy)) {
++               if (!clamped.bufferRowLength)
++                  clamped.bufferRowLength = clamped.imageExtent.width;
++               if (!clamped.bufferImageHeight)
++                  clamped.bufferImageHeight = clamped.imageExtent.height;
++               clamped.imageExtent.width = MIN2(clamped.imageExtent.width, mip_w - ox);
++               clamped.imageExtent.height = MIN2(clamped.imageExtent.height, mip_h - oy);
++               local_info.pRegions = &clamped;
++               local_info.regionCount = 1;
++               reg_idx = 0;
++            }
++         }
++
+          if (emulated_3plane &&
+              (aspect & (VK_IMAGE_ASPECT_PLANE_1_BIT | VK_IMAGE_ASPECT_PLANE_2_BIT))) {
+-            dzn_cmd_buffer_copy_buf2chroma(cmdbuf, info, i, aspect);
++            dzn_cmd_buffer_copy_buf2chroma(cmdbuf, &local_info, reg_idx, aspect);
+             continue;
+          }
+-         for (uint32_t l = 0; l < region->imageSubresource.layerCount; l++)
+-            dzn_cmd_buffer_copy_buf2img_region(cmdbuf, info, i, aspect, l);
++         for (uint32_t l = 0; l < local_info.pRegions[reg_idx].imageSubresource.layerCount; l++)
++            dzn_cmd_buffer_copy_buf2img_region(cmdbuf, &local_info, reg_idx, aspect, l);
+       }
+    }
+ }
