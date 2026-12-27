@@ -1,0 +1,255 @@
+From fd15740bb0438c7336fed7019503b9ecdb229596 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Marek=20Weso=C5=82owski?=
+ <61203372+wesmar@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 16:50:12 +0100
+Subject: [PATCH] fuse, inotify: watch the file behind a FUSE path (Android)
+
+An app that watches a folder of Android's shared storage with a FileObserver
+did not see files other apps save there through MediaStore (issue #295).
+MediaStore writes them straight to the lower file system (/data/media), while
+the watch sat on the inode of the FUSE file system in front of it.
+
+Android's common kernel solves this with d_canonical_path: inotify asks the
+file system for the path behind the one being watched, FUSE asks its daemon
+(FUSE_CANONICAL_PATH, opcode 2016) and the answer is looked up in the daemon's
+context. MediaProvider has always answered it, this kernel never asked.
+
+Ported from kernel/common android17-6.18, without FUSE BPF, and with three
+differences: virtiofs is never asked, since the path would be the host's and
+WSA's device host does not expect unknown requests; the watch stays on the
+FUSE inode when the file behind it is on 9p (/sdcard/PC), which makes a new
+inode for every open, so that a watch there sees nothing; and a request that
+is aborted after the lookup, or answered without one, does not leak the path
+or use an uninitialized one.
+---
+ fs/fuse/args.h                   |  4 +++
+ fs/fuse/dev.c                    | 14 ++++++++
+ fs/fuse/dir.c                    | 58 ++++++++++++++++++++++++++++++++
+ fs/fuse/fuse_i.h                 |  3 ++
+ fs/fuse/virtio_fs.c              |  2 ++
+ fs/notify/inotify/inotify_user.c | 12 +++++++
+ include/linux/dcache.h           |  1 +
+ include/uapi/linux/fuse.h        |  3 ++
+ 8 files changed, 97 insertions(+)
+
+diff --git a/fs/fuse/args.h b/fs/fuse/args.h
+index ecfe51a19..a0879c2aa 100644
+--- a/fs/fuse/args.h
++++ b/fs/fuse/args.h
+@@ -19,6 +19,8 @@ struct fuse_arg {
+ 	void *value;
+ };
+ 
++struct path;
++
+ struct fuse_args {
+ 	u64 nodeid;
+ 	u32 opcode;
+@@ -47,6 +49,8 @@ struct fuse_args {
+ 	void (*end)(struct fuse_args *args, int error);
+ 	/* Used for kvec iter backed by vmalloc address */
+ 	void *vmap_base;
++	/* FUSE_CANONICAL_PATH: where the path the daemon answered with goes */
++	struct path *canonical_path;
+ };
+ 
+ /** FUSE folio descriptor */
+diff --git a/fs/fuse/dev.c b/fs/fuse/dev.c
+index edeecb1e4..7ce085e5b 100644
+--- a/fs/fuse/dev.c
++++ b/fs/fuse/dev.c
+@@ -18,6 +18,7 @@
+ #include <linux/miscdevice.h>
+ #include <linux/pagemap.h>
+ #include <linux/file.h>
++#include <linux/namei.h>
+ #include <linux/slab.h>
+ #include <linux/pipe_fs_i.h>
+ #include <linux/swap.h>
+@@ -2296,6 +2297,19 @@ static ssize_t fuse_dev_do_write(struct fuse_dev *fud,
+ 		err = fuse_copy_out_args(cs, req->args, nbytes);
+ 	fuse_copy_finish(cs);
+ 
++	/* The answer is a path in the mount namespace of the daemon, which is here */
++	if (!err && !oh.error && req->in.h.opcode == FUSE_CANONICAL_PATH) {
++		struct fuse_arg *arg = &req->args->out_args[0];
++		char *name = arg->value;
++
++		if (arg->size) {
++			name[arg->size - 1] = 0;
++			req->out.h.error = kern_path(name, 0, req->args->canonical_path);
++		} else {
++			req->out.h.error = -EBADMSG;
++		}
++	}
++
+ 	spin_lock(&fpq->lock);
+ 	clear_bit(FR_LOCKED, &req->flags);
+ 	if (!fpq->connected)
+diff --git a/fs/fuse/dir.c b/fs/fuse/dir.c
+index 757848eea..f165d57aa 100644
+--- a/fs/fuse/dir.c
++++ b/fs/fuse/dir.c
+@@ -11,6 +11,7 @@
+ #include <linux/pagemap.h>
+ #include <linux/file.h>
+ #include <linux/fs_context.h>
++#include <linux/magic.h>
+ #include <linux/moduleparam.h>
+ #include <linux/sched.h>
+ #include <linux/namei.h>
+@@ -340,12 +341,69 @@ static struct vfsmount *fuse_dentry_automount(struct path *path)
+ 	return mnt;
+ }
+ 
++/*
++ * The file behind a FUSE path, for inotify. A daemon that keeps its files on
++ * another file system (Android's MediaProvider) also lets its clients change
++ * them there, where a watch on the FUSE inode sees nothing. The daemon answers
++ * with a path and fuse_dev_do_write() looks it up in the daemon's context.
++ */
++static int fuse_dentry_canonical_path(const struct path *path,
++				      struct path *canonical_path)
++{
++	struct inode *inode = d_inode(path->dentry);
++	struct fuse_mount *fm = get_fuse_mount(inode);
++	FUSE_ARGS(args);
++	char *name;
++	ssize_t err;
++
++	*canonical_path = (struct path) {};
++	if (fm->fc->no_canonical_path)
++		goto out;
++
++	name = (char *)get_zeroed_page(GFP_KERNEL);
++	if (!name)
++		return -ENOMEM;
++
++	args.opcode = FUSE_CANONICAL_PATH;
++	args.nodeid = get_node_id(inode);
++	args.out_numargs = 1;
++	args.out_argvar = true;
++	args.out_args[0].size = PATH_MAX;
++	args.out_args[0].value = name;
++	args.canonical_path = canonical_path;
++
++	err = fuse_simple_request(fm, &args);
++	free_page((unsigned long)name);
++	if (err > 0 && canonical_path->dentry) {
++		if (canonical_path->dentry->d_sb->s_magic != V9FS_MAGIC)
++			return 0;
++		/*
++		 * 9p makes a new inode for every open unless it caches metadata:
++		 * a watch there sees nothing, one on the FUSE inode sees what
++		 * goes through FUSE.
++		 */
++		path_put(canonical_path);
++		goto out;
++	}
++	if (err < 0 && err != -ENOSYS) {
++		path_put(canonical_path);	/* aborted after the lookup */
++		return err;
++	}
++	if (err == -ENOSYS)
++		fm->fc->no_canonical_path = true;
++out:
++	*canonical_path = *path;
++	path_get(canonical_path);
++	return 0;
++}
++
+ const struct dentry_operations fuse_dentry_operations = {
+ 	.d_revalidate	= fuse_dentry_revalidate,
+ 	.d_delete	= fuse_dentry_delete,
+ 	.d_init		= fuse_dentry_init,
+ 	.d_release	= fuse_dentry_release,
+ 	.d_automount	= fuse_dentry_automount,
++	.d_canonical_path = fuse_dentry_canonical_path,
+ };
+ 
+ int fuse_valid_type(int m)
+diff --git a/fs/fuse/fuse_i.h b/fs/fuse/fuse_i.h
+index 7d26159af..3b1a233df 100644
+--- a/fs/fuse/fuse_i.h
++++ b/fs/fuse/fuse_i.h
+@@ -854,6 +854,9 @@ struct fuse_conn {
+ 	/* Is link not implemented by fs? */
+ 	unsigned int no_link:1;
+ 
++	/* Is canonical_path not implemented by fs? */
++	unsigned int no_canonical_path:1;
++
+ 	/* Is synchronous FUSE_INIT allowed? */
+ 	unsigned int sync_init:1;
+ 
+diff --git a/fs/fuse/virtio_fs.c b/fs/fuse/virtio_fs.c
+index 5105b8eb2..1c0a5cbfe 100644
+--- a/fs/fuse/virtio_fs.c
++++ b/fs/fuse/virtio_fs.c
+@@ -1755,6 +1755,8 @@ static int virtio_fs_get_tree(struct fs_context *fsc)
+ 	fc->release = fuse_free_conn;
+ 	fc->delete_stale = true;
+ 	fc->auto_submounts = true;
++	/* The path would be the host's: never ask it */
++	fc->no_canonical_path = true;
+ 	fc->sync_fs = true;
+ 	fc->use_pages_for_kvec_io = true;
+ 
+diff --git a/fs/notify/inotify/inotify_user.c b/fs/notify/inotify/inotify_user.c
+index 6eaf0d382..a2788561c 100644
+--- a/fs/notify/inotify/inotify_user.c
++++ b/fs/notify/inotify/inotify_user.c
+@@ -761,12 +761,24 @@ SYSCALL_DEFINE3(inotify_add_watch, int, fd, const char __user *, pathname,
+ 	if (ret)
+ 		return ret;
+ 
++	/* a stacked file system: the inode where the changes are seen */
++	if (path.dentry->d_op && path.dentry->d_op->d_canonical_path) {
++		struct path canonical_path;
++
++		ret = path.dentry->d_op->d_canonical_path(&path, &canonical_path);
++		if (ret)
++			goto out;
++		path_put(&path);
++		path = canonical_path;
++	}
++
+ 	/* inode held in place by reference to path; group by fget on fd */
+ 	inode = path.dentry->d_inode;
+ 	group = fd_file(f)->private_data;
+ 
+ 	/* create/update an inode mark */
+ 	ret = inotify_update_watch(group, inode, mask);
++out:
+ 	path_put(&path);
+ 	return ret;
+ }
+diff --git a/include/linux/dcache.h b/include/linux/dcache.h
+index c83e02b94..b691a5176 100644
+--- a/include/linux/dcache.h
++++ b/include/linux/dcache.h
+@@ -166,6 +166,7 @@ struct dentry_operations {
+ 	struct dentry *(*d_real)(struct dentry *, enum d_real_type type);
+ 	bool (*d_unalias_trylock)(const struct dentry *);
+ 	void (*d_unalias_unlock)(const struct dentry *);
++	int (*d_canonical_path)(const struct path *, struct path *);
+ } ____cacheline_aligned;
+ 
+ /*
+diff --git a/include/uapi/linux/fuse.h b/include/uapi/linux/fuse.h
+index c13e1f9a2..7af43966b 100644
+--- a/include/uapi/linux/fuse.h
++++ b/include/uapi/linux/fuse.h
+@@ -664,6 +664,9 @@ enum fuse_opcode {
+ 	FUSE_STATX		= 52,
+ 	FUSE_COPY_FILE_RANGE_64	= 53,
+ 
++	/* Android: the path of the file behind a node, in the daemon's view */
++	FUSE_CANONICAL_PATH	= 2016,
++
+ 	/* CUSE specific operations */
+ 	CUSE_INIT		= 4096,
+ 
+-- 
+2.53.0
+

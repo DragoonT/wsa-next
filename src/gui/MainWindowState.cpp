@@ -196,6 +196,7 @@ bool MainWindow::Can(UINT command) const {
                !NoGappsUnavailable();
     case CmdUpdateApp: return idle && !StandardUser() && !m_appUpdate.empty();  // Setup is downloaded into Program Files
     case CmdUpdateCheck: return Signature::OfficialFeatures();  // the background host looks
+    case CmdUpdateInstall: return !StandardUser() && Signature::OfficialFeatures();  // it writes into Program Files
     case CmdCancel: return m_busy ? !m_removing : m_startStep != StartStep::None;  // or Android's start
     case CmdUninstall: return idle && !StandardUser() && m_system && Core::Removable(m_folder, *m_system);
     case CmdBtStart: return !m_removing && m_btAdapter && !m_btRunning && Signature::OfficialFeatures();

@@ -158,6 +158,9 @@
 13132=WSA sẽ dừng trong khi WSA-Next duyệt các ổ đĩa của Android, hiện chiếm {} trên ổ, và trả lại những phần chỉ chứa số 0. Không có gì thay đổi trong Android, và Android sẽ khởi động lại sau đó nếu đang chạy. Mất khoảng nửa phút cho mỗi 40 GB trên SSD nhanh, lâu hơn trên ổ chậm hơn.\n\nAndroid đã tự trả lại những gì nó xóa, nên ổ đĩa do WSA quản lý chỉ giải phóng được ít. Ổ đĩa được sao chép bằng File Explorer hoặc công cụ khác, hoặc được khôi phục bằng WSA-Next trước 0.5.1, có thể giải phóng nhiều.
 13133=Giải phóng
 13134=bị hỏng trong Windows: nhấn Sửa chữa
+13135=Người dùng Windows
+13136={} (đang đăng nhập: {})
+13137=WSA sẽ không khởi động
 
 # Status line
 14000=Đang đọc bản phát hành…
@@ -271,6 +274,8 @@
 16039=Android không khởi động được: Kiểm soát Ứng dụng Thông minh đã chặn WsaClient.exe của WSA. Khi tính năng này bật, Windows chỉ chạy các chương trình đã ký hoặc được biết đến (Trình xem Sự kiện: Microsoft-Windows-CodeIntegrity/Operational, sự kiện 3077).
 16040=Bản phát hành {0} không có NoGApps, biến thể đang được chọn ở đây. WSA-Next sẽ không tự thay bằng Google Play: hãy chọn Google Play (menu Nguồn, hoặc install --google-play) để cài bản phát hành này.
 16041=Android đã cài là biến thể NoGApps: không có Google Play để đăng ký hoặc làm mới.
+16042=WSA-Next đang chạy dưới tài khoản {0}, nhưng người đăng nhập Windows là {1}. Windows chỉ đăng ký WSA cho tài khoản cài đặt nó, nên WSA sẽ không khởi động cho {1}. Để dùng WSA với {1}: cấp quyền quản trị viên cho {1}, đăng xuất rồi đăng nhập lại và cài đặt. Sau đó {1} có thể trở lại là người dùng thường, WSA vẫn hoạt động.
+16043={0}\n\nVẫn cài đặt cho {1}?
 
 # Log
 17000={} {} đã khởi động.
@@ -572,7 +577,7 @@
 11075=Bộ nhớ Android làm ổ đĩa trong Windows
 11076=Ứng dụng Android
 15049=Bàn phím và chuột trong trò chơi
-15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTinh chỉnh, khi đã chọn một điều khiển, đặt các giá trị chi tiết hơn của nó. Với camera còn có Giới hạn xoay camera: mặc định tắt, dành cho các game xoay ít hơn khi chuột di chuyển nhanh (khoảng 2.6 trong Evil Lands).\n\nTổ hợp phím: giữ Ctrl hoặc Shift khi nhấn một phím, nhờ vậy Ctrl+Q có thể chạm một nút còn Q chạm nút khác.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nGame MOBA: + MOBA cho nút chuột phải đưa tướng của bạn tới con trỏ (giữ để đi theo con trỏ, nhấp để đi tới đó) và hiện một hình người để kéo lên tướng. + Kỹ năng đặt lên nút của một kỹ năng: phím của nó ngắm từ tướng về con trỏ và tung ra khi thả. Cần điều khiển do + MOBA thêm vào không có phím, nên các chữ cái vẫn trống cho trang bị và phép; chọn nó rồi nhấn bốn phím để thêm lên, trái, xuống và phải. Hình bầu dục xanh quanh tướng là tầm của kỹ năng: nếu nó không khớp với vòng tròn trò chơi vẽ khi bạn giữ kỹ năng, hãy kéo chấm xanh của hình bầu dục tới cạnh vòng tròn và chấm trắng tới đỉnh của nó. Khi đó kỹ năng sẽ rơi đúng dưới con trỏ.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).\n\nHai phím nữa hoạt động trên mọi cửa sổ Android, có hoặc không có ánh xạ phím: Ctrl+Shift+S lưu ảnh chụp màn hình của ứng dụng ở độ phân giải riêng của Android (trong Pictures\\Screenshots), và Ctrl+Shift+M tắt và bật âm thanh của WSA trong Windows. Menu này đổi cả hai phím và thư mục.\n\nChuột cho trò chơi chiếm con trỏ (menu này, mặc định tắt): Android có chuột riêng. Khi một trò chơi yêu cầu con trỏ, như game bắn súng điều khiển bằng chuột và máy tính từ xa, Windows giữ con trỏ trong cửa sổ trò chơi và chuột đi vào trò chơi dưới dạng chuột, không phải chạm. Giữ Alt trái để lấy lại con trỏ trong chốc lát; Alt+Tab và phím Windows hoạt động như thường lệ.
+15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTinh chỉnh, khi đã chọn một điều khiển, đặt các giá trị chi tiết hơn của nó. Với camera còn có Giới hạn xoay camera: mặc định tắt, dành cho các game xoay ít hơn khi chuột di chuyển nhanh (khoảng 2.6 trong Evil Lands).\n\nTổ hợp phím: giữ Ctrl hoặc Shift khi nhấn một phím, nhờ vậy Ctrl+Q có thể chạm một nút còn Q chạm nút khác.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nGame MOBA: + MOBA cho nút chuột phải đưa tướng của bạn tới con trỏ (giữ để đi theo con trỏ, nhấp để đi tới đó) và hiện một hình người để kéo lên tướng. + Kỹ năng đặt lên nút của một kỹ năng: phím của nó ngắm từ tướng về con trỏ và tung ra khi thả. Cần điều khiển do + MOBA thêm vào không có phím, nên các chữ cái vẫn trống cho trang bị và phép; chọn nó rồi nhấn bốn phím để thêm lên, trái, xuống và phải. Hình bầu dục xanh quanh tướng là tầm của kỹ năng: nếu nó không khớp với vòng tròn trò chơi vẽ khi bạn giữ kỹ năng, hãy kéo chấm xanh của hình bầu dục tới cạnh vòng tròn và chấm trắng tới đỉnh của nó. Khi đó kỹ năng sẽ rơi đúng dưới con trỏ.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).\n\nHai phím nữa hoạt động trên mọi cửa sổ Android, có hoặc không có ánh xạ phím: Ctrl+Shift+S lưu ảnh chụp màn hình của ứng dụng ở độ phân giải riêng của Android (trong Pictures\\Screenshots), và Ctrl+Shift+M tắt và bật âm thanh của WSA trong Windows. Menu này đổi cả hai phím và thư mục.\n\nChuột cho trò chơi chiếm con trỏ (menu này, mặc định tắt): Android có chuột riêng. Khi một trò chơi yêu cầu con trỏ, như game bắn súng điều khiển bằng chuột và máy tính từ xa, Windows giữ con trỏ trong cửa sổ trò chơi và chuột đi vào trò chơi dưới dạng chuột, không phải chạm. Giữ Alt trái để lấy lại con trỏ trong chốc lát; Alt+Tab và phím Windows hoạt động như thường lệ. Khi camera của sơ đồ phím đang bật, chuột xoay camera; nhấn phím camera để trả chuột lại cho trò chơi.
 15051=Nhập ánh xạ phím
 15052=Ánh xạ phím
 15053=Thay thế ánh xạ phím?
@@ -754,6 +759,8 @@
 19030={} bật lại âm thanh.
 19031=Âm thanh WSA đang bật
 19032={} tắt tiếng lại.
+19033=Đã tự động cập nhật
+19034=Đã cài đặt {}. Nhấp vào đây để xem có gì mới.
 
 # Unused memory back to Windows
 11100=Trả bộ nhớ không dùng cho Windows
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (không có ứng dụng Google)
 11114=Mở liên kết web trong ứng dụng Android
+11115=Tự động cài đặt bản cập nhật
 15088=Mở rộng ổ dữ liệu Android
 15089=Ổ dữ liệu Android sẽ tăng từ {0} lên {1}. Android dùng dung lượng mới khi khởi động.\n\nTệp của ổ trên Windows chỉ lớn bằng những gì Android lưu trong đó (hiện là {2}) và chỉ tăng khi Android lưu thêm. Sau đó không thể thu nhỏ ổ lại. WSA dừng một lát và khởi động lại nếu trước đó đang chạy.
 15090=Mở rộng
@@ -819,6 +827,8 @@
 17119=Liên kết web mở trong các ứng dụng Android hỗ trợ chúng, chẳng hạn như YouTube.
 17120=Liên kết web ở lại Windows: chúng mở trong trình duyệt của bạn, không phải trong ứng dụng Android.
 17121=Windows đã mất bản sao WsaProxy.dll của mình, và thiếu nó WSA sẽ đóng ngay sau khi khởi động. WSA đang được đăng ký lại, dữ liệu Android của bạn được giữ lại.
+17122=Từ bây giờ, các bản cập nhật sẽ tự cài đặt khi Android và cửa sổ WSA-Next đã đóng. Ứng dụng và dữ liệu Android được giữ nguyên.
+17123=Các bản cập nhật lại chờ bạn nhấp chuột.
 18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
 18068=Ổ dữ liệu Android tối đa là {}.
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.

@@ -6,8 +6,9 @@
 // logon and when Windows reports a change of the network (host/Updates.h), at most once in
 // kCheckInterval and only with Internet access; the window reads it whenever it refreshes. What was found is kept in the settings, so the
 // notification-area icon shows its dot without going to the network itself. Nothing is downloaded
-// without a click: WSA-Next Setup (about 1.5 MB) when the person asks for it, the Android images
-// through Install / Update as before.
+// without a click - WSA-Next Setup (about 1.5 MB) when the person asks for it, the Android images
+// through Install / Update - unless the person turned on Install updates automatically
+// (host/AutoUpdate.h).
 #pragma once
 #include "core/Manifest.h"
 #include "support/Common.h"
@@ -31,6 +32,10 @@ inline constexpr std::chrono::hours kCheckInterval{20};
 // Help > Check for updates automatically (on by default).
 [[nodiscard]] bool AutomaticCheck();
 void SetAutomaticCheck(bool on);
+// Help > Install updates automatically (off by default; D#299). It needs the look above: turning it
+// on turns that on too, and without the look nothing installs itself.
+[[nodiscard]] bool AutomaticInstall();
+void SetAutomaticInstall(bool on);
 // The last successful check is at least kCheckInterval ago.
 [[nodiscard]] bool CheckDue();
 
@@ -55,7 +60,9 @@ struct Pending {
 // only write there), checks its size, SHA-256 and publisher signature, and starts Windows Installer
 // on it. Windows Installer stops the background hosts, replaces WSA-Next.exe and starts the host
 // again; then the Setup file is deleted and WSA-Next opens again. The caller (the window) closes
-// right after.
-Result<> DownloadAndStartSetup(const AppRelease& app, const ProgressFn& progress, const LogFn& log, std::stop_token stop);
+// right after. `automatic`: nobody asked for it now - Windows Installer shows nothing, only the
+// background host starts again, and none of it happens once Android or the window is open.
+Result<> DownloadAndStartSetup(const AppRelease& app, const ProgressFn& progress, const LogFn& log, std::stop_token stop,
+                               bool automatic = false);
 
 }  // namespace WN::Core::Update

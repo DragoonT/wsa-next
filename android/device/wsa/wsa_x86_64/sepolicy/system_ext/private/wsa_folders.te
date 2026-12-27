@@ -26,6 +26,12 @@ allow wsa_folders media_rw_data_file:file { create_file_perms relabelfrom relabe
 allow wsa_folders unlabeled:filesystem relabelfrom;
 allow wsa_folders media_rw_data_file:filesystem { relabelfrom relabelto mount unmount };
 
+# wsa-folders --label: the folder the context is copied from gets MediaProvider's categories. It is
+# MediaProvider's folder (fowner), and MediaProvider's uid comes from the package manager's list.
+allow wsa_folders self:global_capability_class_set fowner;
+allow wsa_folders system_data_file:dir search;
+allow wsa_folders packages_list_file:file r_file_perms;
+
 # MediaProvider reaches /sdcard/Windows (WSA's virtiofs) and /sdcard/PC below its FUSE daemon
 # (/mnt/pass_through) and asks statfs(2) about them while it scans, about once a second. A file
 # system mounted with context= carries that file type, not an fs_type, so domain.te's

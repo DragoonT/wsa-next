@@ -6,8 +6,8 @@
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
 #                           [--overlay <dir>] [--arch x64|arm64] [--vendor-audio <file>] [--kernelsu "<tag> <version>"]
-#   --images    tools/build.sh output with system.vhdx, system_ext.vhdx, product.vhdx and,
-#               on x64, vendor/lib64/libsoft_attestation_cert.so
+#   --images    tools/build.sh output with system.vhdx, system_ext.vhdx, product.vhdx and
+#               vendor/lib64/libsoft_attestation_cert.so
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
 #   --kernel    kernel from the same build as system_ext (defaults to <wsa>/Tools/kernel)
@@ -205,9 +205,22 @@ VENDOR=$WSA/vendor.vhdx
 VENDOR_RC=/etc/init/init.windows_$([[ $ARCH == arm64 ]] && echo arm64 || echo x86_64).rc
 vendor_in=$(sha256sum "$VENDOR" | cut -d' ' -f1)
 vendor_key=$vendor_in
+# Keymaster runs from Microsoft's vendor disk. Rebuilding system.img alone leaves the
+# expired EC intermediate in place. Take the vendor variant from the same AOSP build.
+attest_path=/lib64/libsoft_attestation_cert.so
+[[ -s $IMAGES/vendor$attest_path ]] ||
+    { echo "vendor: build libsoft_attestation_cert.vendor first" >&2; exit 1; }
+cp "$IMAGES/vendor$attest_path" "$WORK/attest.so"
+python3 -I "$(dirname "${BASH_SOURCE[0]}")/check-soft-attestation.py" "$ARCH" "$WORK/attest.so"
+attest_result=$(sha256sum "$WORK/attest.so" | cut -d' ' -f1)
+# Microsoft's library in the 2407 vendor disk.
+case $ARCH in
+    x64) attest_known=c58e24bc67dd52550e43bacb0bd0944f42cda85a2edfd46030056f0bd0cdf116 ;;
+    arm64) attest_known=247ef7e6e2211f5d14c5220bff3dc9a4a26e941cb6c4130f7d8cf7bb9bd25a26 ;;
+esac
 if [[ $ARCH == arm64 ]]; then
     [[ -f $VENDOR_AUDIO ]] || { echo "--vendor-audio (64-bit android.hardware.audio.service) is required for arm64" >&2; exit 2; }
-    vendor_key="$vendor_in $(sha256sum "$VENDOR_AUDIO" | cut -d' ' -f1) arm64-vendor-2"
+    vendor_key="$vendor_in $(sha256sum "$VENDOR_AUDIO" | cut -d' ' -f1) $attest_result arm64-vendor-2"
 else
     for tool in qemu-img debugfs; do
         command -v "$tool" >/dev/null || { echo "vendor: $tool is required for the x64 OMX patch" >&2; exit 1; }
@@ -219,14 +232,6 @@ else
     # The key names the patched decoder, not the script: a change that gives the same decoder must
     # not give every user another vendor disk to download.
     omx_result=$(sed -n 's/^PATCHED = "\([0-9a-f]\{64\}\)"$/\1/p' "$OMX_PATCH")
-    # Keymaster runs from Microsoft's vendor disk. Rebuilding system.img alone leaves the
-    # expired EC intermediate in place. Take the vendor variant from the same AOSP build.
-    attest_path=/lib64/libsoft_attestation_cert.so
-    [[ -s $IMAGES/vendor$attest_path ]] ||
-        { echo "vendor: build libsoft_attestation_cert.vendor for x64 first" >&2; exit 1; }
-    cp "$IMAGES/vendor$attest_path" "$WORK/attest.so"
-    python3 -I "$(dirname "${BASH_SOURCE[0]}")/check-soft-attestation.py" "$WORK/attest.so"
-    attest_result=$(sha256sum "$WORK/attest.so" | cut -d' ' -f1)
     vendor_key="$vendor_in ${omx_result:?no PATCHED digest in $OMX_PATCH} $attest_result x64-omx-2"
 fi
 # Replaces a file and keeps the original's mode, owner and SELinux label.
@@ -246,6 +251,28 @@ sif $path gid $gid
 ea_set -f $WORK/label.bin $path security.selinux
 EOF
     rm -f "$WORK/label.bin"
+}
+# The digest of the attestation library in the image: Microsoft's, or the one built here.
+vendor_attestation_digest() {
+    local digest
+    digest=$(debugfs -R "cat $attest_path" "$1" 2>/dev/null | sha256sum | cut -d' ' -f1)
+    [[ $digest == "$attest_known" || $digest == "$attest_result" ]] ||
+        { echo "vendor: unexpected $attest_path ($digest)" >&2; exit 1; }
+    echo "$digest"
+}
+# The image must be writable already (blocks unshared, room for a larger file).
+vendor_refresh_attestation() {
+    local img=$1
+    debugfs -R "ea_get -f $WORK/attest-label $attest_path security.selinux" "$img" >/dev/null 2>&1
+    [[ $(tr -d '\000' < "$WORK/attest-label") == u:object_r:vendor_file:s0 ]] ||
+        { echo "vendor: unexpected label on $attest_path" >&2; exit 1; }
+    vendor_replace "$img" "$attest_path" "$WORK/attest.so"
+    debugfs -R "dump $attest_path $WORK/attest-verify.so" "$img" >/dev/null 2>&1
+    debugfs -R "ea_get -f $WORK/attest-label-after $attest_path security.selinux" "$img" >/dev/null 2>&1
+    cmp -s "$WORK/attest.so" "$WORK/attest-verify.so" &&
+        cmp -s "$WORK/attest-label" "$WORK/attest-label-after" ||
+        { echo "vendor: verification failed for $attest_path" >&2; exit 1; }
+    log "vendor: refreshed $ARCH EC software attestation chain"
 }
 vendor_enable_arm64_codec2() {
     local img=$1 written
@@ -288,10 +315,7 @@ EOF
         sha_before=$(sha256sum "$WORK/omx.so" | cut -d' ' -f1)
         python3 -I "$OMX_PATCH" "$WORK/omx.so"
         sha_after=$(sha256sum "$WORK/omx.so" | cut -d' ' -f1)
-        attest_before=$(debugfs -R "cat $attest_path" "$WORK/vendor.img" 2>/dev/null | sha256sum | cut -d' ' -f1)
-        [[ $attest_before == c58e24bc67dd52550e43bacb0bd0944f42cda85a2edfd46030056f0bd0cdf116 ||
-           $attest_before == "$attest_result" ]] ||
-            { echo "vendor: unexpected $attest_path ($attest_before)" >&2; exit 1; }
+        attest_before=$(vendor_attestation_digest "$WORK/vendor.img")
         if [[ $sha_before != "$sha_after" || $attest_before != "$attest_result" ]]; then
             blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
             [[ $blocks =~ ^[0-9]+$ ]] || { echo "vendor: could not read block count" >&2; exit 1; }
@@ -301,18 +325,7 @@ EOF
             truncate -s +64M "$WORK/vendor.img"
             resize2fs "$WORK/vendor.img" >/dev/null 2>&1
             e2fsck -fy -E unshare_blocks "$WORK/vendor.img" >/dev/null 2>&1 || [[ $? -le 1 ]] || { echo "vendor: unsharing blocks failed" >&2; exit 1; }
-            if [[ $attest_before != "$attest_result" ]]; then
-                debugfs -R "ea_get -f $WORK/attest-label $attest_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
-                [[ $(tr -d '\000' < "$WORK/attest-label") == u:object_r:vendor_file:s0 ]] ||
-                    { echo "vendor: unexpected label on $attest_path" >&2; exit 1; }
-                vendor_replace "$WORK/vendor.img" "$attest_path" "$WORK/attest.so"
-                debugfs -R "dump $attest_path $WORK/attest-verify.so" "$WORK/vendor.img" >/dev/null 2>&1
-                debugfs -R "ea_get -f $WORK/attest-label-after $attest_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
-                cmp -s "$WORK/attest.so" "$WORK/attest-verify.so" &&
-                    cmp -s "$WORK/attest-label" "$WORK/attest-label-after" ||
-                    { echo "vendor: verification failed for $attest_path" >&2; exit 1; }
-                log "vendor: refreshed x64 EC software attestation chain"
-            fi
+            [[ $attest_before == "$attest_result" ]] || vendor_refresh_attestation "$WORK/vendor.img"
             if [[ $sha_before != "$sha_after" ]]; then
                 vendor_replace "$WORK/vendor.img" "$omx_path" "$WORK/omx.so"
             fi
@@ -343,6 +356,8 @@ EOF
             debugfs -w -R "rm $f" "$WORK/vendor.img" >/dev/null 2>&1
         done
         vendor_enable_arm64_codec2 "$WORK/vendor.img"
+        attest_before=$(vendor_attestation_digest "$WORK/vendor.img")
+        [[ $attest_before == "$attest_result" ]] || vendor_refresh_attestation "$WORK/vendor.img"
         # Back to the original size plus 2 MB, so that the disk stays as small as Microsoft's.
         resize2fs "$WORK/vendor.img" $((blocks + 512)) >/dev/null 2>&1 || { echo "vendor: shrinking failed" >&2; exit 1; }
         truncate -s $(((blocks + 512) * 4096)) "$WORK/vendor.img"

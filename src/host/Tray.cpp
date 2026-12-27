@@ -3,6 +3,7 @@
 #include "bluetooth/Bridge.h"
 #include "bluetooth/Log.h"
 #include "core/Update.h"
+#include "host/AutoUpdate.h"
 #include "host/Guest.h"
 #include "host/Host.h"
 #include "host/Share.h"
@@ -11,6 +12,7 @@
 #include "install/Privacy.h"
 #include "resources/resource.h"
 #include "support/Browser.h"
+#include "support/Config.h"
 #include "support/HostEvents.h"
 #include "support/Settings.h"
 #include "support/Text.h"
@@ -20,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <memory>
 #include <string>
 #include <vector>
@@ -294,6 +297,12 @@ void Tray::Refresh() {
     Copy(data.szTip, tip);
     Shell_NotifyIconW(NIM_MODIFY, &data);
     NoticeBlockedDevices();
+    // What an automatic update has installed (host/AutoUpdate.h); a click opens what is new.
+    if (const std::wstring installed = AutoUpdate::TakeInstalled(); !installed.empty()) {
+        ShowBalloon(Text::Get(IDS_TRAY_UPDATED), Text::Format(IDS_TRAY_UPDATED_TEXT, installed));
+        m_registrationShown = false;
+        m_clickPage = std::format(L"https://github.com/{}/releases", Config::kGitHubRepo);
+    }
 }
 
 // Windows' consent for WSA's microphone and camera (install/Privacy.h): Android shows its own
@@ -381,7 +390,7 @@ void Tray::Command(UINT id) {
     switch (id) {
     case CmdOpen:
     case CmdUpdate:
-        if (HWND existing = FindWindowW(L"WSANext.MainWindow", nullptr)) {
+        if (HWND existing = FindWindowW(kMainWindowClass, nullptr)) {
             if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
             SetForegroundWindow(existing);
         } else {

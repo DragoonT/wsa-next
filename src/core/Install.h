@@ -74,6 +74,7 @@ struct Options {
     bool keepDownloads = false;    // keep the .zst files after unpacking
     bool allowOlder = false;       // install a release older than the installed one (Roll back, --older)
     bool noGapps = false;          // install the Google-free variant when the manifest provides it
+    bool automatic = false;        // nobody asked for it now (host/AutoUpdate.h): Android and the window go first
 };
 
 // Callbacks of a running installation. `confirm` asks the person (UI thread); false = stop.
@@ -86,6 +87,7 @@ struct Callbacks {
 struct Outcome {
     bool restartNeeded = false;  // Virtual Machine Platform was just enabled
     unsigned installed = 0;      // components written
+    bool postponed = false;      // automatic, and Android or the window was open: nothing changed
 };
 
 Result<Outcome> Run(const Manifest& manifest, const Options& options, const Callbacks& cb, std::stop_token stop);

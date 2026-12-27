@@ -158,6 +158,9 @@
 13132=WSA berhenti selagi WSA-Next memeriksa disk Android, yang kini memakai {} di drive, dan mengembalikan bagian yang hanya berisi nol. Tidak ada yang berubah di Android, dan Android mulai lagi setelahnya jika tadi berjalan. Butuh sekitar setengah menit untuk setiap 40 GB di SSD yang cepat, lebih lama di drive yang lebih lambat.\n\nAndroid sudah mengembalikan apa yang dihapusnya, jadi disk yang dikelola WSA hanya membebaskan sedikit. Disk yang disalin dengan File Explorer atau alat lain, atau dipulihkan oleh WSA-Next sebelum 0.5.1, bisa membebaskan banyak.
 13133=Kosongkan ruang
 13134=rusak di Windows: tekan Perbaiki
+13135=Pengguna Windows
+13136={} (yang masuk: {})
+13137=WSA tidak akan berjalan
 
 # Status line
 14000=Membaca rilis…
@@ -271,6 +274,8 @@
 16039=Android tidak dimulai: Kontrol Aplikasi Cerdas memblokir WsaClient.exe milik WSA. Selama aktif, Windows hanya menjalankan program yang ditandatangani atau dikenal (Penampil Peristiwa: Microsoft-Windows-CodeIntegrity/Operational, peristiwa 3077).
 16040=Rilis {0} tidak memiliki NoGApps, varian yang dipilih di sini. WSA-Next tidak akan menggantinya dengan Google Play sendiri: pilih Google Play (menu Sumber, atau install --google-play) untuk memasang rilis ini.
 16041=Android yang terpasang adalah varian NoGApps: tidak ada Google Play yang bisa didaftarkan atau diperbarui.
+16042=WSA-Next berjalan sebagai {0}, tetapi yang masuk ke Windows adalah {1}. Windows hanya mendaftarkan WSA untuk akun yang memasangnya, jadi WSA tidak akan berjalan untuk {1}. Untuk memakai WSA sebagai {1}: jadikan {1} administrator, keluar lalu masuk lagi, dan pasang. Setelah itu {1} boleh kembali menjadi pengguna standar, WSA tetap berfungsi.
+16043={0}\n\nTetap pasang untuk {1}?
 
 # Log
 17000={} {} dimulai.
@@ -572,7 +577,7 @@
 11075=Penyimpanan Android sebagai drive di Windows
 11076=Aplikasi Android
 15049=Keyboard dan mouse di game
-15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nPenyetelan, dengan kontrol terpilih, mengatur nilai yang lebih halus. Untuk kamera ada juga Batas putaran kamera: mati secara bawaan, untuk game yang berputar lebih sedikit saat mouse bergerak cepat (sekitar 2.6 di Evil Lands).\n\nKombinasi: tahan Ctrl atau Shift sambil menekan tombol keyboard, sehingga Ctrl+Q dapat mengetuk satu tombol dan Q tombol lain.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas. Joystick yang ditambahkan + MOBA tidak punya tombol keyboard, jadi huruf tetap bebas untuk item dan spell; pilih joystick itu lalu tekan empat tombol keyboard untuk menambahkan atas, kiri, bawah, dan kanan. Oval hijau di sekitar hero adalah jangkauan skill: jika tidak pas dengan lingkaran yang digambar game saat Anda menahan skill, seret titik hijau oval ke sisi lingkaran dan titik putih ke bagian atasnya. Dengan begitu skill jatuh tepat di bawah kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).\n\nDua tombol lagi bekerja di atas setiap jendela Android, dengan atau tanpa pemetaan tombol: Ctrl+Shift+S menyimpan tangkapan layar aplikasi dengan resolusi Android sendiri (di Pictures\\Screenshots), dan Ctrl+Shift+M mematikan dan menyalakan suara WSA di Windows. Kedua tombol dan foldernya diubah di menu ini.\n\nMouse untuk game yang menangkap kursor (menu ini, mati secara default): Android mendapat mouse sendiri. Saat game meminta kursor, seperti game tembak-tembakan dengan kontrol mouse dan desktop jarak jauh, Windows menahan kursor di jendela game dan mouse masuk ke game sebagai mouse, bukan sentuhan. Tahan Alt kiri untuk mendapatkan kursor kembali sejenak; Alt+Tab dan tombol Windows berfungsi seperti biasa.
+15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nPenyetelan, dengan kontrol terpilih, mengatur nilai yang lebih halus. Untuk kamera ada juga Batas putaran kamera: mati secara bawaan, untuk game yang berputar lebih sedikit saat mouse bergerak cepat (sekitar 2.6 di Evil Lands).\n\nKombinasi: tahan Ctrl atau Shift sambil menekan tombol keyboard, sehingga Ctrl+Q dapat mengetuk satu tombol dan Q tombol lain.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas. Joystick yang ditambahkan + MOBA tidak punya tombol keyboard, jadi huruf tetap bebas untuk item dan spell; pilih joystick itu lalu tekan empat tombol keyboard untuk menambahkan atas, kiri, bawah, dan kanan. Oval hijau di sekitar hero adalah jangkauan skill: jika tidak pas dengan lingkaran yang digambar game saat Anda menahan skill, seret titik hijau oval ke sisi lingkaran dan titik putih ke bagian atasnya. Dengan begitu skill jatuh tepat di bawah kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).\n\nDua tombol lagi bekerja di atas setiap jendela Android, dengan atau tanpa pemetaan tombol: Ctrl+Shift+S menyimpan tangkapan layar aplikasi dengan resolusi Android sendiri (di Pictures\\Screenshots), dan Ctrl+Shift+M mematikan dan menyalakan suara WSA di Windows. Kedua tombol dan foldernya diubah di menu ini.\n\nMouse untuk game yang menangkap kursor (menu ini, mati secara default): Android mendapat mouse sendiri. Saat game meminta kursor, seperti game tembak-tembakan dengan kontrol mouse dan desktop jarak jauh, Windows menahan kursor di jendela game dan mouse masuk ke game sebagai mouse, bukan sentuhan. Tahan Alt kiri untuk mendapatkan kursor kembali sejenak; Alt+Tab dan tombol Windows berfungsi seperti biasa. Selama kamera peta tombol aktif, mouse memutar kamera; tekan tombol kamera dan game mendapatkan mouse kembali.
 15051=Impor pemetaan tombol
 15052=Pemetaan tombol
 15053=Ganti pemetaan tombol?
@@ -754,6 +759,8 @@
 19030={} menyalakan suara lagi.
 19031=Suara WSA menyala
 19032={} membisukannya lagi.
+19033=Diperbarui secara otomatis
+19034={} telah terinstal. Klik di sini untuk melihat yang baru.
 
 # Unused memory back to Windows
 11100=Kembalikan memori yang tidak dipakai ke Windows
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (tanpa aplikasi Google)
 11114=Buka tautan web di aplikasi Android
+11115=Instal pembaruan secara otomatis
 15088=Perbesar disk data Android
 15089=Disk data Android akan bertambah dari {0} menjadi {1}. Android memakai ruang baru saat dimulai.\n\nFile disk di Windows hanya sebesar isi yang disimpan Android ({2} sekarang) dan baru bertambah saat Android menyimpan lebih banyak. Disk tidak bisa diperkecil lagi. WSA berhenti sebentar dan berjalan lagi jika sebelumnya berjalan.
 15090=Perbesar
@@ -819,6 +827,8 @@
 17119=Tautan web terbuka di aplikasi Android yang mendukungnya, misalnya YouTube.
 17120=Tautan web tetap di Windows: terbuka di browser Anda, bukan di aplikasi Android.
 17121=Windows kehilangan salinan WsaProxy.dll miliknya, dan tanpa itu WSA berhenti segera setelah dimulai. WSA didaftarkan ulang, data Android Anda tetap ada.
+17122=Mulai sekarang pembaruan terinstal sendiri selama Android dan jendela WSA-Next tertutup. Aplikasi dan data Android tetap ada.
+17123=Pembaruan kembali menunggu klik.
 18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
 18068=Disk data Android paling besar {}.
 18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.

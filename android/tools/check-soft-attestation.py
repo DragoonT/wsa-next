@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Reject a stale or mismatched vendor library before packaging x64."""
+"""Reject a stale or mismatched vendor library before packaging.
+
+    check-soft-attestation.py <x64|arm64> <libsoft_attestation_cert.so>
+"""
 
 from hashlib import sha256
 from pathlib import Path
@@ -20,10 +23,13 @@ FIXTURES = {
 }
 
 
-def check(data):
-    # ELF64, little endian, ET_DYN, EM_X86_64.
-    if data[:7] != b"\x7fELF\x02\x01\x01" or data[16:20] != struct.pack("<HH", 3, 62):
-        raise ValueError("expected an x86-64 shared object")
+MACHINES = {"x64": 62, "arm64": 183}  # EM_X86_64, EM_AARCH64
+
+
+def check(arch, data):
+    # ELF64, little endian, ET_DYN.
+    if data[:7] != b"\x7fELF\x02\x01\x01" or data[16:20] != struct.pack("<HH", 3, MACHINES[arch]):
+        raise ValueError(f"expected a shared object for {arch}")
     if b"libc++_shared.so\0" in data:
         raise ValueError("the NDK app runtime is unavailable to the vendor service")
     for name, (size, expected) in FIXTURES.items():
@@ -38,6 +44,6 @@ def check(data):
 
 if __name__ == "__main__":
     try:
-        check(Path(sys.argv[1]).read_bytes())
+        check(sys.argv[1], Path(sys.argv[2]).read_bytes())
     except (OSError, ValueError) as error:
         sys.exit(f"vendor: libsoft_attestation_cert.so: {error}")

@@ -50,8 +50,11 @@ Share test results in [Discussion #24](https://github.com/wesmar/wsa-next/discus
 WSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows
 restarts once). When it is done, Android apps open as normal Windows windows.
 
-**A standard or domain account works too**, see #231. An administrator installs WSA-Next once, and
-the user without administrator rights then runs Android, Google Play and the Bluetooth, Windows
+**A standard or domain account works too**, see #231 and #291. Windows registers WSA only for the
+account that installs it, and only an administrator can install it. So make the account an
+administrator, sign out and in again, install, and take the rights back. An administrator's password
+at the UAC prompt is not enough: WSA then belongs to that administrator, and WSA-Next warns before
+the download. After that the user without administrator rights runs Android, Google Play and the Bluetooth, Windows
 Hello, NFC and root bridges as usual. The window opens without a UAC prompt and greys out what needs
 an administrator: installing, updating, removing, backups, moving Android's data, and turning on
 Magisk or KernelSU-Next. To update Android for such a user, an administrator runs
@@ -302,7 +305,7 @@ Microsoft's Android 13 vendor partition, SELinux **enforcing** and no manual twe
 | Google Play variant: Play services, Play Store, Chrome and Google WebView (x86 and x86_64), all kept current by Google Play; sign-in and new accounts; Google Password Manager for autofill and passkeys; font and emoji updates from Google | works |
 | NoGApps variant: the same Android without Google's apps and services, with AOSP's WebView 128 in place of Google's (from 0.5.5, **Source › NoGApps**, `install --nogapps`) | works; apps that need Play services do not |
 | App data backup to the Google account | works (WSA 2407 had no backup service) |
-| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code, SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
+| Bluetooth | the PC's adapter through `WSA-Next.exe` (**Bluetooth** menu): LE scanning, GATT (reads, writes, notifications, indications), pairing through Windows; classic Bluetooth: discovery and pairing through Windows with Android asking for the same code (a device that was reset is paired again, also when Windows still has its old pairing), SDP, and RFCOMM for serial port and companion app channels (in testing with more devices); headphones that Windows has connected count as connected for Android's audio (A2DP) and headset (HFP) profiles, and Android announces when Windows connects or drops them, so companion apps such as Sennheiser Smart Control and Smart Control Plus find them (from Android 15.0.20261203.2); audio, hands-free calls and HID stay with Windows (WSA 2407 has no Bluetooth) |
 | Fingerprint | Windows Hello (fingerprint, face or PIN) as Android's fingerprint sensor, class WEAK (WSA 2407 has none); Android's prompt waits while the Windows Hello dialog asks (from Android 15.0.20261202); the elevated background host asks Windows Hello through a helper with the user's own token, because Windows Hello Face can refuse an elevated caller (WSA-Next 0.2.0), and the helper's own window owns the dialog, because Face can refuse another program's window too (#27) |
 | Screen lock | optional PIN, password or pattern (from 0.4.0 and the Android release that comes with it, #172): Android locks with Windows and when it starts, unlocks with Windows when Windows Hello is linked, otherwise a WSA window asks for it; apps and work accounts that need a secure device accept it (WSA 2407 had no screen lock) |
 | NFC | the PC's contactless card reader as Android's NFC reader (from 0.3.9, **Android › Hardware › NFC reader for Android**, off by default): NFC tags and contactless cards, no tap-to-pay (WSA 2407 has no NFC) |
@@ -421,6 +424,7 @@ WSA-Next.exe share [--package <package>] <file>...
                                      hand files to an Android app (Explorer: Send to > Android app)
 WSA-Next.exe share [--package <package>] --text <text> | --clipboard
                                      hand a link or other text to an Android app
+WSA-Next.exe auto-update [on|off]    install new releases without a click while Android and the window are closed
 WSA-Next.exe auto-stop [on|off]      stop WSA as soon as the last Android window closes
 WSA-Next.exe running [always|ready|needed]
                                      how WSA runs without an Android window
@@ -649,7 +653,8 @@ reads only the release manifest (about 14 KB with its catalog), at logon and whe
 a change of the network (`NotifyNetworkConnectivityHintChange`), at most once in 20 hours and
 only with Internet access; a failed read is silent and the next change of the network tries
 again. There is no timer. The window reads the manifest whenever it refreshes and records what
-it found for the icon. Nothing is downloaded without a click: a newer Android release through
+it found for the icon. Nothing is downloaded without a click, unless you turn that on (below): a
+newer Android release through
 **Update** as before, a newer WSA-Next through **Update app** (left of **Donate**, shown only
 then) or **Help › Update WSA-Next…**. That downloads WSA-Next Setup into
 `%ProgramFiles%\WSA-Next\.download` (only administrators write there), checks its size, SHA-256
@@ -659,6 +664,22 @@ Setup file is deleted and WSA-Next opens again, in a few seconds. Each Setup is 
 that replaces the previous one (no patches): Windows Installer keeps exactly one copy of it in
 `C:\Windows\Installer`. Without Setup (`WSA-Next.zip`) the button opens the release page.
 **Help › Check for updates automatically** turns the host's look off; `check` shows the same.
+
+**Help › Install updates automatically** (off by default; `WSA-Next.exe auto-update on`) lets the
+host install what its look finds, WSA-Next first and then Android. It does that only while
+Android and WSA-Next's window are closed. Android started meanwhile stops it at once, and an
+installation or a removal you run yourself goes first; what was downloaded stays and is used the
+next time. The host tries again when Android ends, when the window closes, when the network
+changes and at the next logon. It listens for those events and has no timer. The work runs in a
+process of its own (`auto-update --background`), because an update replaces and restarts the host. The checks are
+those of an update with a click: the publisher's signature on the release and on Setup, the
+SHA-256 of every file, never an older release. Android's apps and data stay. Questions an update
+may have (another account, Virtual Machine Platform) are never answered for you: the update then
+waits for you in the window. A version that failed is tried again after 20 hours, one whose
+download lost the Internet as soon as it is back; `auto-update` and the log
+(`%LOCALAPPDATA%\WSA-Next\bluetooth.log`) say why. A Windows notification says what was
+installed. WSA-Next itself updates this way when it was installed with Setup, not from the zip, and
+Android only in a folder that is not behind a junction or a link.
 
 Pages the window or the host open (the releases, Google's registration page, **Donate**) open
 through Explorer: the browser runs with the user's rights, not elevated like WSA-Next.
@@ -788,7 +809,7 @@ flowchart LR
 | Direction | How it works |
 |---|---|
 | Android's storage as `Z:` in Windows (**Android's storage as a drive in Windows**, `android-drive on`, off by default) | `wsa-smbd` hands `/sdcard` to the kernel's SMB server (`ksmbd`), which listens on Android's loopback only. The background host turns it on over vsock `WSSM` with the NT hash of a password derived from the seed DPAPI keeps for this Windows user (nobody types it, it is stored nowhere), listens on `127.0.0.1` on a port Windows picks, relays each connection to Android over vsock, and maps `\\127.0.0.1\Android` to a free drive letter in the user's own logon session. Files copied from Windows reach `MediaStore` at once (`frameworks/base` 0013). SMB on a port other than 445 needs Windows 11 24H2 (build 26100). |
-| Windows drives and folders in Android (**Windows drives in Android**, **Windows folders in Android › Add a folder…**, `windows-folders`) | The host starts Windows' own file server for virtual machines, the Plan9 server WSL's drvfs uses (`vp9fs.dll`), for WSA's VM on vsock `WSP9`, in a process of its own with the user's rights but not an administrator's: Android reaches files as the user would in Explorer, whatever runs as root in Android. `wsa-folders` learns over vsock `WSFD` what to mount with 9P2000.L: drives at `/sdcard/PC/C`, `/sdcard/PC/D`..., folders at `/sdcard/PC/<name>`. The media scan stays out of `/sdcard/PC` (`MediaProvider` 0001). Works on Windows 10 and 11. |
+| Windows drives and folders in Android (**Windows drives in Android**, **Windows folders in Android › Add a folder…**, `windows-folders`) | The host starts Windows' own file server for virtual machines, the Plan9 server WSL's drvfs uses (`vp9fs.dll`), for WSA's VM on vsock `WSP9`, in a process of its own with the user's rights but not an administrator's: Android reaches files as the user would in Explorer, whatever runs as root in Android. `wsa-folders` learns over vsock `WSFD` what to mount with 9P2000.L: drives at `/sdcard/PC/C`, `/sdcard/PC/D`..., folders at `/sdcard/PC/<name>`. The media scan stays out of `/sdcard/PC` (`MediaProvider` 0001). The mounts, WSA's own `/sdcard/Windows` too, take their SELinux context from `/sdcard/Documents`; `wsa-folders --label` first gives that folder MediaProvider's MLS categories, which data from an older WSA lacks, or no app could make a file there. Works on Windows 10 and 11. |
 | Your Windows user folder as `/sdcard/Windows` (**Share Windows folders**, `share-folders on`) | WSA's own "Share user folders" over virtiofs, off by default and hidden among WSA's experimental features. Android restarts to take it; **Open the shared folder** opens it in Explorer. |
 
 Explorer's **Send to › Android app** (or `share`) hands files to an Android app the way Android
@@ -796,6 +817,18 @@ shares files. **Android › Windows integration › Send the clipboard's text or
 app…** (or `share --clipboard`, `share --text <text>`) does the same with a link or other text. An app
 that takes no shared text but opens such links, as YouTube does, opens the link. This needs
 Android 15.0.20261220.
+
+#### Apps see files that other apps save
+
+An app that watches a folder in Android's storage, with `FileObserver` or `inotify`, got no word
+of files another app saved there through MediaStore (#295, reported by @gregko with a script that
+shows it). Apps reach `/sdcard` through a storage daemon (FUSE), MediaStore writes to the real files
+under `/data/media`, and the watch was only on the first of the two. Google's kernels ask the daemon
+for the real path when a watch is added and put the watch there. WSA's kernel comes from WSL and had
+no such question. Now it has (`android/tools/kernel/patches/0009`, from Google's `android17-6.18`),
+and the script prints the same events as in Google's emulator. A folder an app may not open stays
+closed for its watches too. For Windows folders the watch stays where it was, because there the real
+path is one of Windows.
 
 ### Network: the Windows Wi-Fi state and the Windows proxy
 
@@ -1092,7 +1125,9 @@ flowchart LR
   0019), `wsa-touch` passes it over its vsock connection, and WSA-Next holds and hides the cursor
   in the game's window the way the camera does and sends the mouse's movement, wheels and buttons
   to that device. Android hands them to the app as captured pointer events; WsaClient sees no
-  mouse meanwhile. When the app lets go (a menu, Esc), the cursor is back at once. Holding `Left Alt`
+  mouse meanwhile. While a key map's camera is on, Android has no mouse at all and the game is played
+  by touch: one that sees a mouse may take it and stop looking at touches (#293). The camera's key
+  gives the mouse back. When the app lets go (a menu, Esc), the cursor is back at once. Holding `Left Alt`
   gives the cursor back for a moment, and `Alt+Tab` or the Windows key work as always. It is off
   by default because a game that sees a mouse may switch its controls.
 
@@ -1593,7 +1628,8 @@ android/                      everything that builds the Android images
                               cannot do left to the GPU, no crash when two
                               contexts share a program (#24), windows with 4x multisampling
                               shown whole (#270), graphics memory of closed windows and videos
-                              given back (#217), no freeze when a Vulkan app is closed mid-frame
+                              given back (#217), no freeze when a Vulkan app is closed mid-frame,
+                              ASTC textures in OpenGL ES games (#300)
     patch-wsaclient.py        WSA starts also where Windows refuses a setting for its crash report
                               helper (#46), a touchpad scrolls as far as the fingers move (#283)
     asm/                      the machine code these scripts put into the files, as assembly
@@ -1719,6 +1755,17 @@ are tested:
   Vulkan is a switch of its own for the games that need it. OpenGL ES 3.1 alone keeps Chrome on
   OpenGL ES and runs cleanly on Intel and NVIDIA.
 
+* **ASTC textures in OpenGL ES games** (#300, from 15.0.20261228). Android's OpenGL ES driver
+  counted the 28 ASTC formats among the compressed ones, but refused every such texture, so a game
+  that trusts the list drew a black world (Rio Rise). Two things were missing. ANGLE's Direct3D 11
+  backend had no ASTC, because Direct3D 11 has none: it now decodes these textures on the CPU, as
+  it does with ETC2
+  ([graphics/patches/angle-chromium-8037-d3d11-astc.patch](graphics/patches/angle-chromium-8037-d3d11-astc.patch)).
+  And gfxstream left `GL_KHR_texture_compression_astc_ldr` off the list it gives Android whatever
+  the host could do: one jump in `gfxstream_backend.dll`. A probe in Android uploads all formats
+  with odd sizes, mip levels, partial updates, arrays, cube maps and buffer objects, draws them and
+  reads every block back, with OpenGL ES 3.0 and 3.1.
+
 <details>
 <summary><b>What was replaced, and why ANGLE needed a branch choice and a patch</b> (15.0.20261130.5)</summary>
 
@@ -1730,7 +1777,7 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 | `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
 | `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch), [mesa-wsa-gfxstream-video-upload.patch](graphics/patches/mesa-wsa-gfxstream-video-upload.patch) and, from 15.0.20261227, [mesa-wsa-failed-command-lists.patch](graphics/patches/mesa-wsa-failed-command-lists.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
-| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU where it can) and two answers patched in memory, as described above |
+| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU where it can, ASTC in OpenGL ES) and two answers patched in memory, as described above |
 
 gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
 threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per
@@ -1767,17 +1814,17 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 
 | Layer | Patches | Size |
 |---|---|---|
-| Android 15 (AOSP) | [79 in 23 projects](android/patches) | 4,070 changed lines |
-| Linux 6.18 kernel | [8, and 4 for KernelSU-Next](android/tools/kernel) | 3,269 changed lines |
-| ANGLE and Mesa's Dozen | [7](graphics/patches) | 3,630 changed lines |
+| Android 15 (AOSP) | [80 in 24 projects](android/patches) | 4,234 changed lines |
+| Linux 6.18 kernel | [9, and 4 for KernelSU-Next](android/tools/kernel) | 3,368 changed lines |
+| ANGLE and Mesa's Dozen | [8](graphics/patches) | 4,160 changed lines |
 | Google's ARM64 translator | `libndk_translation.so`: 15 patches in x86_64 assembly | 1211 instructions in 63 places |
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
-| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 132 instructions in 11 places on x64, 97 in 7 on ARM64 |
+| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 133 instructions in 12 places on x64, 98 in 8 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
 | WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 58 instructions in 9 places on x64, 59 in 11 on ARM64 |
 
-The assembly sources come to 1834 instructions in 123 places (counted on 2026-12-27). This is how
+The assembly sources come to 1836 instructions in 125 places (counted on 2026-12-27). This is how
 they get into a release:
 
 ```mermaid
@@ -2258,7 +2305,7 @@ repo sync -c -j8
 android/tools/build.sh /path/to/aosp [vendor_wsa_dir] [userdebug|user]
 ```
 
-On x64 the default build also produces `vendor/lib64/libsoft_attestation_cert.so`.
+The default build also produces `vendor/lib64/libsoft_attestation_cert.so`.
 Keep it with the images passed to `package-release.sh`. If you specify build targets,
 include `libsoft_attestation_cert.vendor`. The vendor Keymaster service uses this
 library for software attestation. The [AOSP EC chain](https://android.googlesource.com/platform/system/keymaster/+/f9007833c668b90f0c0f9b78808788cb86275113/contexts/soft_attestation_cert.cpp)
@@ -2360,8 +2407,11 @@ F-Droid client) stay in Android, and sign-ins that leave an app for a web page c
 `config_defaultBrowser` in the Google Play variant's overlay (`rro/GoogleServices`) names Chrome
 for a new installation. WSA's own way stays a choice: WSA's UserApp handles http(s) and custom
 tabs and forwards them to the Windows default browser - pick it in Android's **Settings › Apps ›
-Default apps › Browser app**, where the choice is kept. Upgraded installations keep the browser
-they had (in WSA 2407 UserApp was the only browser, so that is the Windows one until changed).
+Default apps › Browser app**, where the choice is kept. Data from an older WSA still names UserApp,
+the only browser WSA 2407 had, so `FirstBootDefaults` in `vendor/wsa/services` puts Chrome in its
+place once (from Android 15.0.20261228). Some apps leave no other way: Samsung's sign-in takes
+Chrome only when it is the default browser, and otherwise hands its page to UserApp by name, where
+the Windows browser gets "Browser not supported".
 
 ### ARM translation
 

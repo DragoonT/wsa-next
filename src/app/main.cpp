@@ -3,6 +3,7 @@
 #include "app/Cli.h"
 #include "app/SetupActions.h"
 #include "biometrics/WindowsHello.h"
+#include "host/AutoUpdate.h"
 #include "host/Folders.h"
 #include "host/Host.h"
 #include "gui/ApkDialog.h"
@@ -76,6 +77,11 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
         (_wcsicmp(argv.get()[1], L"host") == 0 || _wcsicmp(argv.get()[1], L"bluetooth") == 0)) {
         WN::Text::UseSaved();  // its icon and the Windows Hello dialogs speak the user's language
         return WN::Host::RunBackground();
+    }
+    // What installs updates by itself, started by the host (host/AutoUpdate.h): no console, no window.
+    if (argv && argc == 3 && _wcsicmp(argv.get()[1], L"auto-update") == 0 && _wcsicmp(argv.get()[2], L"--background") == 0) {
+        WN::Text::UseSaved();  // the names of the Start menu entries are in the user's language
+        return WN::Host::AutoUpdate::Run();
     }
     // The Plan9 file server for Windows folders in Android, started by the host with the user's rights
     // without an administrator's (host/Folders.h): no console, no window; its pipes are its input and output.

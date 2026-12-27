@@ -158,6 +158,9 @@
 13132=WSA stopt terwijl WSA-Next de schijven van Android doorloopt, die nu {} op het station innemen, en geeft de delen vrij die alleen nullen bevatten. In Android verandert niets, en Android start daarna weer als het draaide. Het duurt ongeveer een halve minuut per 40 GB op een snelle SSD, langer op een trager station.\n\nAndroid geeft wat het verwijdert al zelf vrij, dus een schijf die WSA bijhield levert weinig op. Een schijf die met Verkenner of een ander hulpmiddel is gekopieerd, of met WSA-Next van vóór 0.5.1 is teruggezet, kan veel opleveren.
 13133=Vrijmaken
 13134=beschadigd in Windows: druk op Herstellen
+13135=Windows-gebruiker
+13136={} (aangemeld: {})
+13137=WSA zou niet starten
 
 # Status line
 14000=Release lezen…
@@ -271,6 +274,8 @@
 16039=Android is niet gestart: Slim app-beheer heeft WsaClient.exe van WSA geblokkeerd. Zolang het aan staat, start Windows alleen ondertekende of bekende programma's (Logboeken: Microsoft-Windows-CodeIntegrity/Operational, gebeurtenis 3077).
 16040=Release {0} heeft geen NoGApps, de variant die hier gekozen is. WSA-Next zet niet uit zichzelf Google Play in de plaats: kies Google Play (menu Bron, of install --google-play) om deze release te installeren.
 16041=De geïnstalleerde Android is de variant NoGApps: er is geen Google Play om te registreren of te vernieuwen.
+16042=WSA-Next draait als {0}, maar bij Windows is {1} aangemeld. Windows registreert WSA alleen voor het account dat het installeert, dus voor {1} zou het niet starten. Zo gebruikt u WSA als {1}: maak {1} beheerder, meld u af en weer aan, en installeer. Daarna kan {1} weer een standaardgebruiker zijn, WSA blijft werken.
+16043={0}\n\nToch installeren voor {1}?
 
 # Log
 17000={} {} gestart.
@@ -572,7 +577,7 @@
 11075=Android-opslag als station in Windows
 11076=Android-app
 15049=Toetsenbord en muis in games
-15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, veegbewegingen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Sleep de pijlpunt van een veegbeweging om die te richten. Het muiswiel wijzigt het geselecteerde element: de tikduur van een knop of vasthouden zolang de toets is ingedrukt, de duur van een veegbeweging, de grootte van de joystick en de snelheid van de camera. Enter slaat op, Esc annuleert.\n\nAfstellen, met een element geselecteerd, stelt de fijnere waarden in. Voor de camera staat daar ook Draaigrens van de camera: standaard uit, voor games die minder draaien als de muis snel beweegt (in Evil Lands ongeveer 2.6).\n\nCombinaties: houd Ctrl of Shift ingedrukt terwijl je een toets indrukt; zo tikt Ctrl+Q op de ene knop en Q op een andere.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nMOBA-games: + MOBA laat de rechtermuisknop je held naar de cursor lopen (ingedrukt volgt hij de cursor, een klik stuurt hem erheen) en toont een figuur die je op je held sleept. + Vaardigheid komt op de knop van een vaardigheid: de toets mikt van de held naar de cursor en gebruikt hem bij loslaten. De joystick die + MOBA toevoegt heeft geen toetsen, zodat je letters vrij blijven voor items en spreuken; kies hem en druk vier toetsen om omhoog, links, omlaag en rechts toe te voegen. Het groene ovaal rond de held is het bereik van een vaardigheid: past het niet op de cirkel die het spel tekent terwijl je de vaardigheid vasthoudt, sleep dan de groene stip van het ovaal naar de zijkant van de cirkel en de witte naar de bovenkant. Dan landt de vaardigheid onder de cursor.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).\n\nNog twee toetsen werken boven elk Android-venster, met of zonder toetstoewijzing: Ctrl+Shift+S slaat een schermafbeelding van de app op in de eigen resolutie van Android (in Afbeeldingen\\Schermafbeeldingen), en Ctrl+Shift+M zet het geluid van WSA in Windows uit en aan. In dit menu verander je beide toetsen en de map.\n\nMuis voor games die de cursor vangen (dit menu, standaard uit): Android krijgt een eigen muis. Als een game om de cursor vraagt, zoals shooters met muisbesturing en externe bureaubladen doen, houdt Windows de cursor in het venster van de game en gaat de muis als muis naar de game, niet als aanraking. Houd linker-Alt ingedrukt om de cursor even terug te krijgen; Alt+Tab en de Windows-toets werken zoals altijd.
+15050=Open een game en druk op Ctrl+Shift+K: de editor van de toetstoewijzing opent boven de game. Voeg knoppen, veegbewegingen, een joystick en een camera toe, sleep ze op de bediening van de game en druk voor elk een toets. Sleep de pijlpunt van een veegbeweging om die te richten. Het muiswiel wijzigt het geselecteerde element: de tikduur van een knop of vasthouden zolang de toets is ingedrukt, de duur van een veegbeweging, de grootte van de joystick en de snelheid van de camera. Enter slaat op, Esc annuleert.\n\nAfstellen, met een element geselecteerd, stelt de fijnere waarden in. Voor de camera staat daar ook Draaigrens van de camera: standaard uit, voor games die minder draaien als de muis snel beweegt (in Evil Lands ongeveer 2.6).\n\nCombinaties: houd Ctrl of Shift ingedrukt terwijl je een toets indrukt; zo tikt Ctrl+Q op de ene knop en Q op een andere.\n\nIn de game:\nF12 zet de toetstoewijzing aan en uit.\nDe toets van de camera (in de hoek ervan) zet de camera aan en uit: dan draait de muis het beeld.\nHoud Alt ingedrukt voor de cursor terwijl de camera aan staat.\nDe linkermuisknop tikt waar de cursor wijst.\n\nMOBA-games: + MOBA laat de rechtermuisknop je held naar de cursor lopen (ingedrukt volgt hij de cursor, een klik stuurt hem erheen) en toont een figuur die je op je held sleept. + Vaardigheid komt op de knop van een vaardigheid: de toets mikt van de held naar de cursor en gebruikt hem bij loslaten. De joystick die + MOBA toevoegt heeft geen toetsen, zodat je letters vrij blijven voor items en spreuken; kies hem en druk vier toetsen om omhoog, links, omlaag en rechts toe te voegen. Het groene ovaal rond de held is het bereik van een vaardigheid: past het niet op de cirkel die het spel tekent terwijl je de vaardigheid vasthoudt, sleep dan de groene stip van het ovaal naar de zijkant van de cirkel en de witte naar de bovenkant. Dan landt de vaardigheid onder de cursor.\n\nElke game heeft een eigen toetstoewijzing in de map met toetstoewijzingen. Een toewijzing van iemand anders komt binnen via dit menu (Een toetstoewijzing importeren).\n\nNog twee toetsen werken boven elk Android-venster, met of zonder toetstoewijzing: Ctrl+Shift+S slaat een schermafbeelding van de app op in de eigen resolutie van Android (in Afbeeldingen\\Schermafbeeldingen), en Ctrl+Shift+M zet het geluid van WSA in Windows uit en aan. In dit menu verander je beide toetsen en de map.\n\nMuis voor games die de cursor vangen (dit menu, standaard uit): Android krijgt een eigen muis. Als een game om de cursor vraagt, zoals shooters met muisbesturing en externe bureaubladen doen, houdt Windows de cursor in het venster van de game en gaat de muis als muis naar de game, niet als aanraking. Houd linker-Alt ingedrukt om de cursor even terug te krijgen; Alt+Tab en de Windows-toets werken zoals altijd. Zolang de camera van een toetsindeling aan staat, draait de muis de camera; druk op de cameratoets en het spel krijgt de muis terug.
 15051=Een toetstoewijzing importeren
 15052=Toetstoewijzingen
 15053=Toetstoewijzing vervangen?
@@ -754,6 +759,8 @@
 19030={} zet het geluid weer aan.
 19031=Het geluid van WSA staat aan
 19032={} dempt het weer.
+19033=Automatisch bijgewerkt
+19034={} is geïnstalleerd. Klik hier om te zien wat er nieuw is.
 
 # Unused memory back to Windows
 11100=Ongebruikt geheugen teruggeven aan Windows
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (zonder Google-apps)
 11114=Weblinks openen in Android-apps
+11115=Updates automatisch installeren
 15088=Android-gegevensschijf vergroten
 15089=De Android-gegevensschijf groeit van {0} naar {1}. Android neemt de nieuwe ruimte in gebruik bij het starten.\n\nHet bestand van de schijf in Windows is zo groot als wat Android erin bewaart (nu {2}) en groeit pas als Android meer opslaat. De schijf kan daarna niet meer kleiner worden. WSA stopt even en start opnieuw als het actief was.
 15090=Vergroten
@@ -819,6 +827,8 @@
 17119=Weblinks worden geopend in de Android-apps die ze ondersteunen, zoals YouTube.
 17120=Weblinks blijven in Windows: ze worden geopend in uw browser, niet in Android-apps.
 17121=Windows is zijn kopie van WsaProxy.dll kwijt en zonder die kopie stopt WSA direct na het starten. WSA wordt opnieuw geregistreerd, uw Android-gegevens blijven.
+17122=Vanaf nu installeren updates zichzelf zolang Android en het venster van WSA-Next gesloten zijn. De apps en gegevens van Android blijven behouden.
+17123=Updates wachten weer op een klik.
 18067=Er is nog geen Android-gegevensschijf: start Android eerst één keer.
 18068=De Android-gegevensschijf kan hoogstens {} zijn.
 18069=De Android-gegevensschijf is al {} en kan niet kleiner worden: kies een grotere grootte.

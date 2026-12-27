@@ -86,6 +86,7 @@ int MainWindow::Run() {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    RequestUpdateLook();  // the window is closed: an automatic update may go on
     return static_cast<int>(msg.wParam);
 }
 

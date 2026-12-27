@@ -1,10 +1,12 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "core/Update.h"
 #include "core/Install.h"
+#include "host/AutoUpdate.h"
 #include "host/Host.h"
 #include "net/Downloader.h"
 #include "support/Config.h"
 #include "support/Handle.h"
+#include "support/HostEvents.h"
 #include "support/Settings.h"
 #include "support/Signature.h"
 #include "support/Text.h"
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <cwctype>
 #include <format>
+#include <optional>
 
 namespace WN::Core::Update {
 namespace fs = std::filesystem;
@@ -19,6 +22,7 @@ namespace {
 
 // Settings (HKCU\Software\KVC\WSA-Next).
 constexpr wchar_t kAutomaticSetting[] = L"UpdateCheck";      // DWORD, 0 = no background check
+constexpr wchar_t kInstallSetting[] = L"UpdateInstall";      // DWORD, 1 = what the check finds installs itself
 constexpr wchar_t kCheckedSetting[] = L"UpdateChecked";      // seconds since 1970 of the last successful check
 constexpr wchar_t kAppSetting[] = L"UpdateApp";              // the newer WSA-Next found, "" = none
 constexpr wchar_t kReleaseSetting[] = L"UpdateRelease";      // the newer release found, "" = none
@@ -71,7 +75,18 @@ fs::path SavedFolder() {
 
 bool AutomaticCheck() { return Settings::ReadDword(kAutomaticSetting, 1) != 0; }
 
-void SetAutomaticCheck(bool on) { Settings::WriteDword(kAutomaticSetting, on ? 1 : 0); }
+void SetAutomaticCheck(bool on) {
+    Settings::WriteDword(kAutomaticSetting, on ? 1 : 0);
+    if (!on) Settings::WriteDword(kInstallSetting, 0);
+}
+
+bool AutomaticInstall() { return AutomaticCheck() && Settings::ReadDword(kInstallSetting, 0) != 0; }
+
+void SetAutomaticInstall(bool on) {
+    if (on) SetAutomaticCheck(true);
+    Settings::WriteDword(kInstallSetting, on ? 1 : 0);
+    if (on) RequestUpdateLook();  // the host: what it found already
+}
 
 bool CheckDue() {
     const std::wstring text = Settings::Read(kCheckedSetting);
@@ -119,7 +134,9 @@ Pending Available(const fs::path& folder) {
     return pending;
 }
 
-Result<> DownloadAndStartSetup(const AppRelease& app, const ProgressFn& progress, const LogFn& log, std::stop_token stop) {
+Result<> DownloadAndStartSetup(const AppRelease& app, const ProgressFn& progress, const LogFn& log, std::stop_token stop, bool automatic) {
+    std::optional<Host::AutoUpdate::Turn> turn;
+    if (!automatic) turn.emplace();
     const fs::path folder = SetupFolder();
     const fs::path setup = folder / (kSetupPrefix + (PlainVersion(app.version) ? app.version : std::wstring(L"update")) + L".msi");
     // Setup of another version left by an update that was stopped (this one's part is resumed).
@@ -148,8 +165,10 @@ Result<> DownloadAndStartSetup(const AppRelease& app, const ProgressFn& progress
     GetSystemDirectoryW(system, MAX_PATH);
     const std::wstring cmd = std::format(L"{}\\cmd.exe", system);
     std::wstring line = std::format(
-        L"\"{0}\" /d /s /c \"start \"\" /wait \"{1}\\msiexec.exe\" /i \"{2}\" /passive /norestart & del /f /q \"{2}\" & rd \"{3}\" 2>nul & start \"\" \"{4}\"\"",
-        cmd, system, setup.wstring(), folder.wstring(), (HostFolder() / Config::kExeName).wstring());
+        L"\"{0}\" /d /s /c \"start \"\" /wait \"{1}\\msiexec.exe\" /i \"{2}\" {5} /norestart & del /f /q \"{2}\" & rd \"{3}\" 2>nul & start \"\" \"{4}\"{6}\"",
+        cmd, system, setup.wstring(), folder.wstring(), (HostFolder() / Config::kExeName).wstring(), automatic ? L"/qn" : L"/passive",
+        automatic ? L" host --background" : L"");  // a host Setup has started already ends the second one
+    if (automatic && (stop.stop_requested() || !Host::AutoUpdate::Idle())) return Fail(Text::Get(IDS_CANCELED));
     // This session's background host holds WSA-Next.exe open: stopped first, so that Windows Installer
     // does not wait for it to give the file up (Setup starts it again when it is done).
     Host::Stop();

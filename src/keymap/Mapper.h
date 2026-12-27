@@ -64,6 +64,8 @@ public:
     // The mouse drives the look finger now: on, the profile has a look control, its key turned
     // the camera on, and the cursor is not freed (freeCursor held).
     bool Looking() const noexcept;
+    // The camera is on, also while its free cursor is held.
+    bool CameraOn() const noexcept;
 
     // The next input frame for Android, only what changed (empty: nothing to send). `content` is
     // the game's part of its window and `display` Android's display, both in physical pixels.

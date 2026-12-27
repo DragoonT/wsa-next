@@ -37,6 +37,8 @@ public:
     // and sets `status` to an HCI error code.
     static std::unique_ptr<LeLink> Connect(const LinkAddresses& addresses, SendFn send, ClosedFn closed, std::uint8_t& status);
 
+    // The host has the event of this connection: the link may send it frames of its own from here on.
+    void OnAnnounced();
     // The host has encrypted the link (LE Start Encryption): pairing goes on with key distribution.
     void OnEncrypted();
     ~LeLink();

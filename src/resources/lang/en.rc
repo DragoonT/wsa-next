@@ -138,6 +138,7 @@ BEGIN
     IDS_MI_VARIANT_GAPPS             "Google Play"
     IDS_MI_VARIANT_NOGAPPS           "NoGApps (no Google apps)"
     IDS_MI_WEB_LINKS                 "Open web links in Android apps"
+    IDS_MI_UPDATE_INSTALL            "Install updates automatically"
     // Buttons and labels
     IDS_BTN_INSTALL                  "Install"
     IDS_BTN_UPDATE                   "Update"
@@ -231,6 +232,9 @@ BEGIN
     IDS_COMPACT_TEXT                 "WSA stops while WSA-Next looks through Android's disks, which take {} on the drive now, and gives back the parts that hold only zeros. Nothing in Android changes, and Android starts again afterwards if it ran. It takes about half a minute for every 40 GB on a fast SSD, longer on a slower drive.\n\nAndroid already gives back what it deletes, so a disk WSA kept frees little. A disk copied with Explorer or another tool, or put back by a restore in WSA-Next before 0.5.1, can free a lot."
     IDS_COMPACT_OK                   "Free space"
     IDS_SYS_PKG_LOST                 "damaged in Windows: press Repair"
+    IDS_SYS_ACCOUNT                  "Windows user"
+    IDS_SYS_TWO_ACCOUNTS             "{} (signed in: {})"
+    IDS_SYS_TWO_ACCOUNTS_HINT        "WSA would not start"
 
     // Status line
     IDS_STATUS_READING               "Reading the release…"
@@ -319,7 +323,7 @@ BEGIN
     IDS_DISCARD_TEXT                 "{0} of Android's data from before the last restore is kept in {1}, in case the restored data did not work.\n\nDelete it once Android works with the restored data."
     IDS_DISCARD_OK                   "Delete"
     IDS_KEYMAPPER_HELP_HEADING       "Keys and mouse in games"
-    IDS_KEYMAPPER_HELP_TEXT          "Open a game and press Ctrl+Shift+K: the key map editor opens over it. Add buttons, swipes, a joystick and a camera, drag them onto the game's own controls and press a key for each. Drag a swipe's arrow tip to aim it. The mouse wheel changes the selected control: a button's tap length, or hold while the key is down; a swipe's duration; the joystick's size; the camera's speed. Enter saves, Esc cancels.\n\nTuning, with a control selected, sets its finer values. For the camera it also has Camera turn limit: off by default, for games that turn less when the mouse moves fast (about 2.6 in Evil Lands).\n\nCombinations: hold Ctrl or Shift while you press a key, so Ctrl+Q can tap one button and Q another.\n\nIn the game:\nF12 turns the key map on and off.\nThe camera's key (shown at its corner) turns the camera on and off: then the mouse turns the view.\nHold Alt for the cursor while the camera is on.\nThe left mouse button taps where the cursor points.\n\nMOBA games: + MOBA lets the right mouse button walk your hero to the cursor (hold it to follow the cursor, click to walk there) and shows a figure to drag onto your hero. + Skill goes on a skill's button: its key aims from the hero to the cursor and casts when you let go. The joystick + MOBA adds has no keys, so your letters stay free for items and spells; choose it and press four keys to add up, left, down and right. Around the hero, a skill's green oval is its range: if it does not match the circle the game draws while you hold the skill, drag the oval's green dot to the circle's side and its white dot to its top. Then the skill lands under the cursor.\n\nEvery game has its own key map in the key maps folder. A key map from someone else comes in through this menu (Import a key map).\n\nTwo more keys work over every Android window, with or without a key map: Ctrl+Shift+S saves a screenshot of the app at Android's own resolution (in Pictures\\Screenshots), and Ctrl+Shift+M turns WSA's sound off and on in Windows. This menu changes both keys and the folder.\n\nMouse for games that capture it (this menu, off by default): Android gets a mouse of its own. When a game asks for the cursor, as shooters with mouse controls and remote desktops do, Windows holds the cursor in the game's window and the mouse goes to the game as a mouse, not as touches. Hold Left Alt to get the cursor back for a moment; Alt+Tab and the Windows key work as always."
+    IDS_KEYMAPPER_HELP_TEXT          "Open a game and press Ctrl+Shift+K: the key map editor opens over it. Add buttons, swipes, a joystick and a camera, drag them onto the game's own controls and press a key for each. Drag a swipe's arrow tip to aim it. The mouse wheel changes the selected control: a button's tap length, or hold while the key is down; a swipe's duration; the joystick's size; the camera's speed. Enter saves, Esc cancels.\n\nTuning, with a control selected, sets its finer values. For the camera it also has Camera turn limit: off by default, for games that turn less when the mouse moves fast (about 2.6 in Evil Lands).\n\nCombinations: hold Ctrl or Shift while you press a key, so Ctrl+Q can tap one button and Q another.\n\nIn the game:\nF12 turns the key map on and off.\nThe camera's key (shown at its corner) turns the camera on and off: then the mouse turns the view.\nHold Alt for the cursor while the camera is on.\nThe left mouse button taps where the cursor points.\n\nMOBA games: + MOBA lets the right mouse button walk your hero to the cursor (hold it to follow the cursor, click to walk there) and shows a figure to drag onto your hero. + Skill goes on a skill's button: its key aims from the hero to the cursor and casts when you let go. The joystick + MOBA adds has no keys, so your letters stay free for items and spells; choose it and press four keys to add up, left, down and right. Around the hero, a skill's green oval is its range: if it does not match the circle the game draws while you hold the skill, drag the oval's green dot to the circle's side and its white dot to its top. Then the skill lands under the cursor.\n\nEvery game has its own key map in the key maps folder. A key map from someone else comes in through this menu (Import a key map).\n\nTwo more keys work over every Android window, with or without a key map: Ctrl+Shift+S saves a screenshot of the app at Android's own resolution (in Pictures\\Screenshots), and Ctrl+Shift+M turns WSA's sound off and on in Windows. This menu changes both keys and the folder.\n\nMouse for games that capture it (this menu, off by default): Android gets a mouse of its own. When a game asks for the cursor, as shooters with mouse controls and remote desktops do, Windows holds the cursor in the game's window and the mouse goes to the game as a mouse, not as touches. Hold Left Alt to get the cursor back for a moment; Alt+Tab and the Windows key work as always. While a key map's camera is on, the mouse turns the camera; press the camera's key and the game gets the mouse back."
     IDS_KEYMAP_IMPORT_TITLE          "Import a key map"
     IDS_KEYMAP_FILTER                "Key maps"
     IDS_KEYMAP_REPLACE_HEADING       "Replace the key map?"
@@ -400,6 +404,8 @@ BEGIN
     IDS_SAC_BLOCKED                  "Android did not start: Smart App Control blocked WSA's WsaClient.exe. While it is on, Windows starts only signed or well-known programs (Event Viewer: Microsoft-Windows-CodeIntegrity/Operational, event 3077)."
     IDS_NOGAPPS_UNAVAILABLE          "Release {0} comes without NoGApps, the variant chosen here. WSA-Next won't swap in Google Play by itself: pick Google Play (Source menu, or install --google-play) to install this release."
     IDS_NOGAPPS_NO_GOOGLE_PLAY       "The installed Android is the NoGApps variant: it has no Google Play to register or refresh."
+    IDS_TWO_ACCOUNTS                 "WSA-Next runs as {0}, but {1} is signed in to Windows. Windows registers WSA only for the account that installs it, so it would not start for {1}. To use WSA as {1}: make {1} an administrator, sign out and in again, and install. After that {1} can be a standard user again, WSA keeps working."
+    IDS_ASK_TWO_ACCOUNTS             "{0}\n\nInstall it for {1} anyway?"
     // Log
     IDS_LOG_STARTED                  "{} {} started."
     IDS_LOG_MANIFEST                 "Release {0} ({1}, {2}) from {3}"
@@ -523,6 +529,8 @@ BEGIN
     IDS_LOG_WEB_LINKS_ON             "Web links open in the Android apps that take them, such as YouTube."
     IDS_LOG_WEB_LINKS_OFF            "Web links stay in Windows: they open in your browser, not in Android apps."
     IDS_LOG_PROXY_LOST               "Windows has lost its copy of WsaProxy.dll, and WSA ends right after its start without it. WSA is registered again, your Android data stays."
+    IDS_LOG_UPDATE_INSTALL_ON        "From now on updates install themselves while Android and WSA-Next's window are closed. Android's apps and data stay."
+    IDS_LOG_UPDATE_INSTALL_OFF       "Updates wait for a click again."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."
@@ -623,6 +631,8 @@ BEGIN
     IDS_TRAY_MUTED_TEXT              "{} turns the sound back on."
     IDS_TRAY_UNMUTED                 "WSA's sound is on"
     IDS_TRAY_UNMUTED_TEXT            "{} mutes it again."
+    IDS_TRAY_UPDATED                 "Updated automatically"
+    IDS_TRAY_UPDATED_TEXT            "{} is installed. Click here to see what is new."
 
     // Installing Android apps from Windows
     IDS_APK_TITLE                    "Install Android app"

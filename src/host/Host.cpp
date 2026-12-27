@@ -317,6 +317,7 @@ int RunBackground() {
         Adb::ForgetInAdbServer();
         RemoveVerifiedApkCopies();
         Apk::WsaVmEnded();
+        RequestUpdateLook();  // Android is off: an automatic update may go on
     });
 
     // The bridges serve an official WSA-Next release only, as published: the WSA package's folder

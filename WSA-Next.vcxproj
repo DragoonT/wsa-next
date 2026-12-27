@@ -157,6 +157,7 @@
     <ClCompile Include="src\core\ApkStore.cpp" />
     <ClCompile Include="src\core\KernelSu.cpp" />
     <ClCompile Include="src\host\Updates.cpp" />
+    <ClCompile Include="src\host\AutoUpdate.cpp" />
     <ClCompile Include="src\gui\Dialogs.cpp" />
     <ClCompile Include="src\gui\UsbDialog.cpp" />
     <ClCompile Include="src\gui\ApkDialog.cpp" />

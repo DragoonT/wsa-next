@@ -29,13 +29,19 @@ package) is GPL-2.0 and is built from these sources:
      configuration has no debugfs);
   8. `0008` a backport from the main Linux kernel (`df3e2150f3ea` by ChenXiaoSong): `ksmbd` signs
      a whole answer also when its data sits in a second buffer. Without it Windows refused to copy
-     files from Android's drive ("Invalid Signature").
+     files from Android's drive ("Invalid Signature");
+  9. `0009` ACK's `FUSE_CANONICAL_PATH` (`android17-6.18`): a watch on a file under `/sdcard` goes to
+     the real file behind it, so apps see files that others save through MediaStore (#295). Never
+     asked on virtiofs, where the path would be a Windows one, and not followed to 9p
+     (`/sdcard/PC`), where a watch would see nothing.
 * **`config-6.18-x86_64`**, **`config-6.18-arm64`**: the complete configurations of the released
   kernels. Each is Microsoft's WSA 2407 kernel configuration (built into that kernel, read with
   `scripts/extract-ikconfig`) merged with `wsa-next-6.18.fragment`, then `make olddefconfig`.
   Since 15.0.20261211.2 the fragment also turns on four hardening defaults (PR #84 by
   maartix1): kernel stack offset randomization, hardened and randomized slab freelists, and
-  unprivileged BPF off; and it builds USB/IP's import side (`usbip-core`, `vhci-hcd`) as modules.
+  unprivileged BPF off (only until Android's own `netbpfload` turns it on again early in the
+  boot, as on every Android phone with a kernel since 5.13; SELinux decides there who may use it);
+  and it builds USB/IP's import side (`usbip-core`, `vhci-hcd`) as modules.
 * `port-ack.py` and `fix-ack-618.py` made patches 1 and 3 from the ACK files: the first copies
   them into the tree, the second adapts them to 6.18.
 * **`kernelsu/`**: the KernelSU-Next release whose module goes with the kernel, and our four

@@ -13,6 +13,11 @@
     str     xzr, [x0]
     end_patch
 
+/* 9. OpenGL ES offers ASTC textures, as on x64. x20: where the translator's list has the name, -1. */
+    patch   0x148ce0
+    nop                                 /* was: b.eq past the name */
+    end_patch
+
 /* 7. ColorBufferGl::create() lets go of the EGL image it made from the buffer's Direct3D texture,
       as on x64, in the room of the same four glTexParameteri calls. x20: the color buffer,
       [x20, #8] its image, x23: the display, x19 and x28: the page of gfxstream's OpenGL pointers,

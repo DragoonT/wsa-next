@@ -9,6 +9,7 @@
 #include "biometrics/HelloBridge.h"
 #include "biometrics/WindowsHello.h"
 #include "bluetooth/Bridge.h"
+#include "host/AutoUpdate.h"
 #include "host/Folders.h"
 #include "host/Host.h"
 #include "proxy/ProxyBridge.h"
@@ -161,6 +162,12 @@ std::wstring VulkanText() {
     }
 }
 
+// Whether updates are looked for, and what happens to those found (D#299).
+std::wstring UpdatesText() {
+    if (Core::Update::AutomaticInstall()) return L"install themselves while Android and WSA-Next's window are closed";
+    return Core::Update::AutomaticCheck() ? L"looked for, installed with a click" : L"looked for by the window only";
+}
+
 // What the Launch button opens (#150).
 std::wstring LaunchButtonText() {
     const std::wstring app = Install::LaunchButtonApp();
@@ -280,6 +287,9 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Supported                 {}", s.Supported() ? L"yes" : L"no (Windows 11 required)"));
     con.Line(std::format(L"Virtual Machine Platform  {}", YesNo(s.virtualMachinePlatform)));
     if (s.x64OnArm64) con.Line(L"Architecture              x64 build on an ARM64 PC: x64 Android cannot run here, install WSA-Next-arm64.msi");
+    if (s.twoAccounts)
+        con.Line(std::format(L"Windows account           {}, but {} is signed in: WSA installed from here would not start for {}", s.twoAccounts->mine,
+                             s.twoAccounts->desktop, s.twoAccounts->desktop));
     if (s.virtualizationOff) con.Line(L"Virtualization            OFF in the BIOS/UEFI: turn on Intel VT-x or AMD SVM there, Android cannot start");
     con.Line(std::format(L"Developer mode            {}", s.developerMode ? L"on" : L"off"));
     if (s.NeedsPatch()) con.Line(L"WSAPatch                  needed on this build");
@@ -306,6 +316,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Android data disk         {}", DataDiskText()));
     con.Line(std::format(L"Installed release         {}", state.version.empty() ? std::wstring(L"none") : state.version));
     if (!state.version.empty()) con.Line(std::format(L"Variant                   {}", state.noGapps ? L"NoGApps" : L"Google Play"));
+    con.Line(std::format(L"Updates                   {}", UpdatesText()));
     using Core::Release::State;
     const State verdict = Core::Release::HostVerdict();
     con.Line(std::format(L"Release check (host)      {}", verdict == State::Official   ? L"official release, unchanged"
@@ -1138,6 +1149,10 @@ std::vector<HelpRow> HelpRows() {
         command(L"status", L"Windows, Virtual Machine Platform, developer mode, installed WSA"),
         command(L"check", L"read the release manifest and show what would be downloaded"),
         command(L"install", L"download, verify, unpack and register WSA-Next (administrator)"),
+        command(L"auto-update [on|off]",
+                L"install new WSA-Next and Android releases without a click (off by default): the background host does it "
+                L"while Android and WSA-Next's window are closed, after the same signature checks; Android's apps and data "
+                L"stay. Without on or off it shows the setting, what waits and why the last one failed"),
         command(L"verify [folder]", L"check that the installed Android is an official release, unchanged"),
         command(L"uninstall", L"remove WSA-Next; Android apps and data stay for the next installation"),
         command(L"uninstall --all",
@@ -2068,6 +2083,32 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_WEB_LINKS_ON : IDS_LOG_WEB_LINKS_OFF));
+        return kOk;
+    }
+    if (args.command == L"auto-update") {
+        // Updates that install themselves (host/AutoUpdate.h): shown, or switched.
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Updates  {}", UpdatesText()));
+            const Core::Update::Pending pending = Core::Update::Available(Core::Update::SavedFolder());
+            if (!pending.app.empty()) con.Line(std::format(L"Waiting  WSA-Next {}", pending.app));
+            if (!pending.release.empty()) con.Line(std::format(L"Waiting  Android {}", pending.release));
+            if (const std::wstring error = Host::AutoUpdate::LastError(); !error.empty() && pending.Any()) con.Line(std::format(L"Failed   {}", error));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"auto-update: on or off\n");
+            return kUsage;
+        }
+        const bool on = value == L"on";
+        if (on && !CanElevate() && !IsElevated()) {
+            con.Status(Level::Error, L"only an administrator's background host can install updates");
+            return kUnavailable;
+        }
+        Core::Update::SetAutomaticInstall(on);
+        if (on)
+            if (auto r = Host::Start(); !r) con.Status(Level::Warning, r.error());
+        con.Status(Level::Success, Text::Get(on ? IDS_LOG_UPDATE_INSTALL_ON : IDS_LOG_UPDATE_INSTALL_OFF));
         return kOk;
     }
     if (args.command == L"gles31" || args.command == L"vulkan-apps") {

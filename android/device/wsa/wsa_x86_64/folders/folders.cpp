@@ -33,13 +33,17 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include <android-base/file.h>
 #include <android-base/properties.h>
 #include <android-base/stringprintf.h>
 #include <log/log.h>
+#include <private/android_filesystem_config.h>
+#include <selinux/android.h>
 #include <selinux/selinux.h>
 
 #include "protocol.h"
@@ -52,6 +56,7 @@ using android::base::StringPrintf;
 constexpr char kRoot[] = "/data/media/0/PC";  // /sdcard/PC
 constexpr char kNoMedia[] = "/data/media/0/PC/.nomedia";
 constexpr char kContextSource[] = "/data/media/0/Documents";
+constexpr char kPackageList[] = "/data/system/packages.list";
 // Set by WSA's init.windows_x86_64.rc once Android's storage is mounted and its own folders are made
 // (MediaProvider waits for it too): /data/media/0 exists and is unlocked.
 constexpr char kStorageReady[] = "external_storage.emulated_0.on_mounted_done";
@@ -116,6 +121,50 @@ std::string StorageContext() {
   std::string text = context;
   freecon(context);
   return text;
+}
+
+// MediaProvider's uid (user 0), from the package manager's list: a line per app, its name and uid first.
+uid_t MediaProviderUid() {
+  std::string text;
+  if (!android::base::ReadFileToString(kPackageList, &text)) {
+    ALOGE("Cannot read %s: %s", kPackageList, strerror(errno));
+    return 0;
+  }
+  std::istringstream lines(text);
+  for (std::string line; std::getline(lines, line);) {
+    std::istringstream fields(line);
+    std::string name;
+    uid_t uid = 0;
+    if (fields >> name >> uid && (name == "com.android.providers.media.module" || name == "com.google.android.providers.media.module"))
+      return uid;
+  }
+  ALOGE("No MediaProvider in %s", kPackageList);
+  return 0;
+}
+
+// wsa-folders --label, run by init before anything takes its context from Documents. Data that came
+// along from an older WSA, or a Documents folder made anew over drive Z:, has the plain context without
+// MediaProvider's MLS categories. MediaProvider may read and write in a mount with that context, but
+// SELinux lets it create only what carries its own categories: /sdcard/Windows and /sdcard/PC took no
+// new file. Documents gets the label MediaProvider gives the folders it makes.
+int LabelContextSource() {
+  const uid_t uid = MediaProviderUid();
+  const std::string current = StorageContext();
+  if (uid < AID_APP_START || current.empty()) return 1;
+  char* wanted = nullptr;
+  if (selinux_android_context_with_level(current.c_str(), &wanted, 0, uid - AID_APP_START) != 0 || wanted == nullptr) {
+    ALOGE("No context for uid %u from %s", uid, current.c_str());
+    return 1;
+  }
+  const std::string label = wanted;
+  freecon(wanted);
+  if (label == current) return 0;
+  if (setfilecon(kContextSource, label.c_str()) != 0) {
+    ALOGE("Cannot label %s: %s", kContextSource, strerror(errno));
+    return 1;
+  }
+  ALOGI("%s: %s -> %s", kContextSource, current.c_str(), label.c_str());
+  return 0;
 }
 
 // A folder of /sdcard as MediaProvider makes them: media_rw's (this daemon's user), setgid, with the
@@ -279,7 +328,8 @@ void Serve(int fd, uint64_t generation) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc == 2 && strcmp(argv[1], "--label") == 0) return LabelContextSource();
   signal(SIGPIPE, SIG_IGN);
   UnmountLeftovers();
   const int listener = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);

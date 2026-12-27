@@ -138,6 +138,9 @@ SystemInfo Inspect() {
     info.developerMode = RegDword(kAppModelUnlock, L"AllowDevelopmentWithoutDevLicense", 0) != 0;
     info.package = Install::FindWsa();
     if (!info.package) info.otherUser = Install::FindWsaOfOtherUser();
+    info.twoAccounts = Install::FindTwoAccounts();
+    if (info.twoAccounts && info.otherUser && _wcsicmp(info.otherUser->sid.c_str(), info.twoAccounts->desktopSid.c_str()) == 0)
+        info.twoAccounts.reset();  // already registered for the desktop's user: an update works from here
     info.capabilitiesLost = info.package && Install::CapabilitiesLost(*info.package);
     info.proxyCopyLost = info.package && Install::ProxyCopyLost(*info.package);
     if (info.build >= Config::kPatchFromBuild && info.package && !info.package->location.empty())

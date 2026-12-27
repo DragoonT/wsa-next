@@ -468,6 +468,19 @@ void SetVmEndedHandler(std::function<void()> handler) {
     g_vmEnded = std::move(handler);
 }
 
+bool WaitForVm(std::stop_token stop) {
+    const KernelHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!stopEvent) return false;
+    const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
+    VmListWatch vms;
+    while (!stop.stop_requested()) {
+        vms.Arm();
+        if (FindWsaVm()) return true;
+        vms.Wait(stopEvent.get());
+    }
+    return false;
+}
+
 std::uintptr_t ConnectOnce(const GUID& vm, std::uint32_t port) { return static_cast<std::uintptr_t>(Connect(vm, port)); }
 
 std::uintptr_t ConnectWhenReady(std::uint32_t port, std::stop_token stop, unsigned limitMs, const std::function<void()>& start) {

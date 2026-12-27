@@ -254,6 +254,14 @@ Server::Server(std::vector<Record> records) : m_records(std::move(records)) {
     for (Record& record : m_records) record.attributes[kRecordHandle] = UInt32(handle++);
 }
 
+std::vector<Uuid128> Server::Missing(std::span<const std::uint8_t> request) const {
+    if (request.size() < kPduHeader || (request[0] != kSearchRequest && request[0] != kSearchAttributeRequest)) return {};
+    const auto element = Parse(request.subspan(kPduHeader));
+    auto pattern = element ? Pattern(*element) : std::nullopt;
+    if (!pattern || std::ranges::any_of(m_records, [&](const Record& record) { return Matches(record, *pattern); })) return {};
+    return *std::move(pattern);
+}
+
 Bytes Server::Handle(std::span<const std::uint8_t> request, std::size_t mtu) const {
     if (request.size() < kPduHeader) return Error(0, kInvalidPduSize);
     const std::uint8_t pdu = request[0];

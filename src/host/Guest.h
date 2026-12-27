@@ -37,6 +37,9 @@ std::wstring ComputeSystemsJson();
 void Serve(std::uint32_t port, const char* peerName, const std::function<void(std::uintptr_t socket, std::stop_token)>& session,
            std::stop_token stop, const std::function<void(bool)>& vm = {});
 
+// Waits until WSA's VM runs (true), told by the registry, or until `stop` is requested (false).
+bool WaitForVm(std::stop_token stop);
+
 // Runs `handler` once after each end of WSA's VM that Serve sees, on the thread of the first port
 // that saw it end. Set once, before the bridges start.
 void SetVmEndedHandler(std::function<void()> handler);

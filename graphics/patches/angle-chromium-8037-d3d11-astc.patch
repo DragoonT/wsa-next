@@ -1,0 +1,852 @@
+From: Marek Wesolowski (wesmar) - WSA-Next
+Subject: [PATCH] D3D11: ASTC LDR textures, decoded on the CPU
+
+Direct3D 11 has no ASTC formats, so the D3D11 backend left all 28 of them
+out and GL_KHR_texture_compression_astc_ldr was not there. The loader that
+decodes ASTC with astcenc exists already: Vulkan uses it. The table maps the
+14 linear formats to R8G8B8A8_UNORM and the 14 sRGB ones to
+R8G8B8A8_UNORM_SRGB with it, as ETC2 is handled.
+
+astcenc writes its rows without gaps, while a staging texture has a row pitch
+of its own. An image whose pitch differs is decoded into a buffer and copied
+row by row.
+
+Android games ship ASTC textures without asking (Rio Rise, wsa-next #300).
+
+diff --git a/src/image_util/loadimage_astc.cpp b/src/image_util/loadimage_astc.cpp
+index 04e3632..5a22c4a 100644
+--- a/src/image_util/loadimage_astc.cpp
++++ b/src/image_util/loadimage_astc.cpp
+@@ -6,6 +6,9 @@
+ 
+ // loadimage_astc.cpp: Decodes ASTC encoded textures.
+ 
++#include <cstring>
++#include <vector>
++
+ #include "common/unsafe_buffers.h"
+ #include "image_util/AstcDecompressor.h"
+ #include "image_util/loadimage.h"
+@@ -43,15 +46,32 @@ void LoadASTCToRGBA8Inner(const ImageLoadContext &context,
+     // Space needed for 16 bytes of output per compressed block
+     size_t blockSize = blockCountX * blockCountY * 16;
+ 
++    // The decompressor writes rows without a gap. A mapped D3D11 texture usually has one, so rows go
++    // there through memory of our own (mapped memory can be write-combined too).
++    const size_t rowBytes = width * 4;
++    std::vector<uint8_t> packed;
++    if (outputRowPitch != rowBytes)
++    {
++        packed.resize(rowBytes * height);
++    }
++
+     for (size_t slice = 0; slice < depth; ++slice)
+     {
+-        int32_t result =
+-            decompressor.decompress(context.singleThreadPool, context.multiThreadPool, imgWidth,
+-                                    imgHeight, blockWidth, blockHeight, input, blockSize, output);
++        int32_t result = decompressor.decompress(
++            context.singleThreadPool, context.multiThreadPool, imgWidth, imgHeight, blockWidth,
++            blockHeight, input, blockSize, packed.empty() ? output : packed.data());
+         if (result != 0)
+         {
+             WARN() << "ASTC decompression failed: " << decompressor.getStatusString(result);
+         }
++        else if (!packed.empty())
++        {
++            for (size_t y = 0; y < height; ++y)
++            {
++                ANGLE_UNSAFE_TODO(memcpy(output + y * outputRowPitch,
++                                         packed.data() + y * rowBytes, rowBytes));
++            }
++        }
+ 
+         ANGLE_UNSAFE_TODO({
+             input += inputDepthPitch;
+diff --git a/src/libANGLE/renderer/d3d/d3d11/texture_format_map.json b/src/libANGLE/renderer/d3d/d3d11/texture_format_map.json
+index 0969dd8..c2b9ee3 100644
+--- a/src/libANGLE/renderer/d3d/d3d11/texture_format_map.json
++++ b/src/libANGLE/renderer/d3d/d3d11/texture_format_map.json
+@@ -10,36 +10,36 @@
+   "GL_COMPRESSED_RGB8_ETC2": "R8G8B8A8_UNORM",
+   "GL_COMPRESSED_RGB8_PUNCHTHROUGH_ALPHA1_ETC2": "R8G8B8A8_UNORM",
+   "GL_COMPRESSED_RGBA8_ETC2_EAC": "R8G8B8A8_UNORM",
+-  "GL_COMPRESSED_RGBA_ASTC_4x4_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_5x4_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_5x5_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_6x5_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_6x6_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_8x5_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_8x6_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_8x8_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_10x5_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_10x6_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_10x8_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_10x10_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_12x10_KHR": "NONE",
+-  "GL_COMPRESSED_RGBA_ASTC_12x12_KHR": "NONE",
++  "GL_COMPRESSED_RGBA_ASTC_4x4_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_5x4_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_5x5_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_6x5_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_6x6_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_8x5_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_8x6_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_8x8_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_10x5_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_10x6_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_10x8_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_10x10_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_12x10_KHR": "R8G8B8A8_UNORM",
++  "GL_COMPRESSED_RGBA_ASTC_12x12_KHR": "R8G8B8A8_UNORM",
+   "GL_COMPRESSED_SIGNED_R11_EAC": "R16_SNORM",
+   "GL_COMPRESSED_SIGNED_RG11_EAC": "R16G16_SNORM",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x4_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x5_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x5_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x5_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x6_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x8_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x5_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x6_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x8_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x10_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x10_KHR": "NONE",
+-  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR": "NONE",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x4_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x5_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x5_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x5_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x6_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x8_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x5_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x6_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x8_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x10_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x10_KHR": "R8G8B8A8_UNORM_SRGB",
++  "GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR": "R8G8B8A8_UNORM_SRGB",
+   "GL_COMPRESSED_RGBA_ASTC_3x3x3_OES": "NONE",
+   "GL_COMPRESSED_RGBA_ASTC_4x3x3_OES": "NONE",
+   "GL_COMPRESSED_RGBA_ASTC_4x4x3_OES": "NONE",
+diff --git a/src/libANGLE/renderer/d3d/d3d11/texture_format_table_autogen.cpp b/src/libANGLE/renderer/d3d/d3d11/texture_format_table_autogen.cpp
+index 42157be..867506c 100644
+--- a/src/libANGLE/renderer/d3d/d3d11/texture_format_table_autogen.cpp
++++ b/src/libANGLE/renderer/d3d/d3d11/texture_format_table_autogen.cpp
+@@ -382,102 +382,102 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_10x10_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_10x10_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_10x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_10x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_10x6_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_10x6_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_10x8_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_10x8_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_12x10_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_12x10_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_12x12_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_12x12_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -518,17 +518,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_4x4_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_4x4_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -569,17 +569,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_5x4_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_5x4_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -603,17 +603,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_5x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_5x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -654,17 +654,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_6x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_6x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -688,17 +688,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_6x6_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_6x6_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -739,51 +739,51 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_RGBA_ASTC_8x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_8x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_8x6_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_8x6_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_RGBA_ASTC_8x8_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_RGBA_ASTC_8x8_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          DXGI_FORMAT_UNKNOWN,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_RGBA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1045,102 +1045,102 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x10_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x10_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x6_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x6_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x8_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_10x8_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x10_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x10_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1181,17 +1181,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1232,17 +1232,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x4_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x4_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1266,17 +1266,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_5x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1317,17 +1317,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1351,17 +1351,17 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+@@ -1402,51 +1402,51 @@ const Format &Format::Get(GLenum internalFormat, const Renderer11DeviceCaps &dev
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x5_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x5_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x6_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x6_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }
+         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x8_KHR:
+         {
+             static constexpr Format info(GL_COMPRESSED_SRGB8_ALPHA8_ASTC_8x8_KHR,
+-                                         angle::FormatID::NONE,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
+-                                         DXGI_FORMAT_UNKNOWN,
++                                         angle::FormatID::R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+                                          DXGI_FORMAT_UNKNOWN,
+-                                         GL_NONE,
++                                         DXGI_FORMAT_R8G8B8A8_UNORM,
++                                         DXGI_FORMAT_R8G8B8A8_TYPELESS,
++                                         GL_SRGB8_ALPHA8,
+                                          nullptr);
+             return info;
+         }

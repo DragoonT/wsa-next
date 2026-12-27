@@ -4,6 +4,7 @@
 #include "core/KernelSu.h"
 #include "core/Magisk.h"
 #include "core/Release.h"
+#include "host/AutoUpdate.h"
 #include "host/Guest.h"
 #include "bluetooth/Log.h"
 #include "biometrics/Protocol.h"
@@ -175,6 +176,7 @@ bool Removable(const fs::path& folder, const SystemInfo& system) {
 
 Result<RemovalOutcome> Uninstall(const fs::path& requested, Removal mode, const Callbacks& cb) {
     RemovalOutcome outcome;
+    const Host::AutoUpdate::Turn turn;  // an automatic update under way lets go first
     const bool everything = mode == Removal::Everything;
     auto log = [&](Level level, std::wstring text) { cb.log(level, std::move(text)); };
     auto info = [&](std::wstring text) { cb.log(Level::Info, std::move(text)); };

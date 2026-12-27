@@ -44,6 +44,12 @@
     nop
     end_patch
 
+/* 9. OpenGL ES offers ASTC textures. rcGetGLString() leaves the extension's name off the guest's
+      list when gfxstream's own translator does not name it, which it never does. */
+    patch   0x161ce6
+    .nops   6                           /* was: je past the name */
+    end_patch
+
 /* 1. LatteDecoderTelemetryPlugin::destroyContext() deletes the WSACodecPlugin it created. The code
       takes the place of a log line. rcx: this. */
     symbol  destroy_context_epilogue, 0x170e74

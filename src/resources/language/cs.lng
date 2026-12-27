@@ -158,6 +158,9 @@
 13132=WSA se zastaví, zatímco WSA-Next projde disky Androidu, které teď zabírají {}, a uvolní části, ve kterých jsou jen nuly. V Androidu se nic nezmění a Android se potom znovu spustí, pokud běžel. Na rychlém SSD to trvá asi půl minuty na každých 40 GB, na pomalejším disku déle.\n\nAndroid uvolňuje to, co smaže, už sám, takže disk, o který se staral WSA, uvolní málo. Disk zkopírovaný Průzkumníkem nebo jiným nástrojem, nebo obnovený pomocí WSA-Next starším než 0.5.1, může uvolnit hodně.
 13133=Uvolnit místo
 13134=poškozen ve Windows: stiskněte Opravit
+13135=Uživatel Windows
+13136={} (přihlášen: {})
+13137=WSA by se nespustilo
 
 # Status line
 14000=Načítání verze…
@@ -271,6 +274,8 @@
 16039=Android se nespustil: Inteligentní řízení aplikací zablokovalo WsaClient.exe z WSA. Dokud je zapnuté, Windows spouští jen podepsané nebo známé programy (Prohlížeč událostí: Microsoft-Windows-CodeIntegrity/Operational, událost 3077).
 16040=Vydání {0} nemá NoGApps, variantu zvolenou zde. WSA-Next místo ní sám nedosadí Google Play: chcete-li toto vydání nainstalovat, zvolte Google Play (nabídka Zdroj nebo install --google-play).
 16041=Nainstalovaný Android je varianta NoGApps: nemá Google Play, který by šel zaregistrovat nebo obnovit.
+16042=WSA-Next běží pod účtem {0}, ale do Windows je přihlášen {1}. Windows registruje WSA jen pro účet, který je instaluje, takže uživateli {1} by se nespustilo. Chcete-li WSA používat na účtu {1}: udělejte z něj správce, odhlaste se, znovu se přihlaste a nainstalujte. Potom může být {1} zase běžný uživatel, WSA bude fungovat dál.
+16043={0}\n\nPřesto nainstalovat pro {1}?
 
 # Log
 17000={} {} spuštěn.
@@ -572,7 +577,7 @@
 11075=Úložiště Androidu jako disk ve Windows
 11076=Aplikace pro Android
 15049=Klávesnice a myš ve hrách
-15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nDoladění u vybraného prvku nastaví jeho jemnější hodnoty. Pro kameru je tam i Omezení otáčení kamery: ve výchozím stavu vypnuté, pro hry, které se při rychlém pohybu myši otočí méně (v Evil Lands asi 2.6).\n\nKombinace: podržte Ctrl nebo Shift a stiskněte klávesu. Ctrl+Q tak může klepat na jedno tlačítko a Q na jiné.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nHry MOBA: + MOBA nechá pravé tlačítko myši vést vašeho hrdinu ke kurzoru (podržené jde za kurzorem, kliknutí ho tam pošle) a ukáže postavu, kterou přetáhnete na svého hrdinu. + Schopnost patří na tlačítko schopnosti: její klávesa míří od hrdiny ke kurzoru a sešle ji po puštění. Joystick přidaný tlačítkem + MOBA nemá klávesy, takže písmena zůstanou volná pro předměty a kouzla; vyberte ho a stiskněte čtyři klávesy, abyste přidali nahoru, doleva, dolů a doprava. Zelený ovál kolem hrdiny je dosah schopnosti: pokud nesedí s kruhem, který hra kreslí, když schopnost držíte, přetáhněte zelenou tečku oválu na bok kruhu a bílou na jeho horní okraj. Pak schopnost dopadne pod kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).\n\nDvě další klávesy fungují nad každým oknem Androidu, s mapováním kláves i bez něj: Ctrl+Shift+S uloží snímek obrazovky aplikace ve vlastním rozlišení Androidu (do Obrázky\\Snímky obrazovky) a Ctrl+Shift+M ve Windows vypne a zapne zvuk WSA. V této nabídce změníte obě klávesy i složku.\n\nMyš pro hry, které zachytávají kurzor (tato nabídka, ve výchozím stavu vypnuto): Android dostane vlastní myš. Když hra požádá o kurzor, jako to dělají střílečky s ovládáním myší a vzdálené plochy, Windows drží kurzor v okně hry a myš jde do hry jako myš, ne jako dotyk. Podržením levého Altu kurzor na chvíli získáte zpět; Alt+Tab a klávesa Windows fungují jako vždy.
+15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nDoladění u vybraného prvku nastaví jeho jemnější hodnoty. Pro kameru je tam i Omezení otáčení kamery: ve výchozím stavu vypnuté, pro hry, které se při rychlém pohybu myši otočí méně (v Evil Lands asi 2.6).\n\nKombinace: podržte Ctrl nebo Shift a stiskněte klávesu. Ctrl+Q tak může klepat na jedno tlačítko a Q na jiné.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nHry MOBA: + MOBA nechá pravé tlačítko myši vést vašeho hrdinu ke kurzoru (podržené jde za kurzorem, kliknutí ho tam pošle) a ukáže postavu, kterou přetáhnete na svého hrdinu. + Schopnost patří na tlačítko schopnosti: její klávesa míří od hrdiny ke kurzoru a sešle ji po puštění. Joystick přidaný tlačítkem + MOBA nemá klávesy, takže písmena zůstanou volná pro předměty a kouzla; vyberte ho a stiskněte čtyři klávesy, abyste přidali nahoru, doleva, dolů a doprava. Zelený ovál kolem hrdiny je dosah schopnosti: pokud nesedí s kruhem, který hra kreslí, když schopnost držíte, přetáhněte zelenou tečku oválu na bok kruhu a bílou na jeho horní okraj. Pak schopnost dopadne pod kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).\n\nDvě další klávesy fungují nad každým oknem Androidu, s mapováním kláves i bez něj: Ctrl+Shift+S uloží snímek obrazovky aplikace ve vlastním rozlišení Androidu (do Obrázky\\Snímky obrazovky) a Ctrl+Shift+M ve Windows vypne a zapne zvuk WSA. V této nabídce změníte obě klávesy i složku.\n\nMyš pro hry, které zachytávají kurzor (tato nabídka, ve výchozím stavu vypnuto): Android dostane vlastní myš. Když hra požádá o kurzor, jako to dělají střílečky s ovládáním myší a vzdálené plochy, Windows drží kurzor v okně hry a myš jde do hry jako myš, ne jako dotyk. Podržením levého Altu kurzor na chvíli získáte zpět; Alt+Tab a klávesa Windows fungují jako vždy. Dokud je kamera mapy kláves zapnutá, myš otáčí kamerou; stiskněte klávesu kamery a hra dostane myš zpět.
 15051=Importovat mapování kláves
 15052=Mapování kláves
 15053=Nahradit mapování kláves?
@@ -754,6 +759,8 @@
 19030={} zvuk znovu zapne.
 19031=Zvuk WSA je zapnutý
 19032={} ho znovu ztlumí.
+19033=Aktualizováno automaticky
+19034=Nainstalováno: {}. Kliknutím zobrazíte novinky.
 
 # Unused memory back to Windows
 11100=Vracet nevyužitou paměť systému Windows
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (bez aplikací Google)
 11114=Otevírat webové odkazy v aplikacích Androidu
+11115=Automaticky instalovat aktualizace
 15088=Zvětšení datového disku Androidu
 15089=Datový disk Androidu se zvětší z {0} na {1}. Android nové místo využije při spuštění.\n\nSoubor disku ve Windows je tak velký, kolik v něm Android uchovává (nyní {2}), a roste jen tehdy, když Android uloží víc. Disk už pak nepůjde zmenšit. WSA se na chvíli zastaví a znovu se spustí, pokud běžel.
 15090=Zvětšit
@@ -819,6 +827,8 @@
 17119=Webové odkazy se otevírají v aplikacích Androidu, které je podporují, například v YouTube.
 17120=Webové odkazy zůstávají ve Windows: otevírají se v prohlížeči, ne v aplikacích Androidu.
 17121=Windows ztratil svou kopii WsaProxy.dll a WSA bez ní hned po spuštění skončí. WSA se znovu zaregistruje, data Androidu zůstanou.
+17122=Aktualizace se odteď instalují samy, když je Android vypnutý a okno WSA-Next zavřené. Aplikace a data Androidu zůstávají.
+17123=Aktualizace opět čekají na kliknutí.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.

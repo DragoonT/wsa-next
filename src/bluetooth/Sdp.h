@@ -66,6 +66,9 @@ public:
     // is longer.
     [[nodiscard]] Bytes Handle(std::span<const std::uint8_t> request, std::size_t mtu) const;
 
+    // The UUIDs a service search asks for when no record has them; empty for any other request.
+    [[nodiscard]] std::vector<Uuid128> Missing(std::span<const std::uint8_t> request) const;
+
 private:
     std::vector<Record> m_records;
 };

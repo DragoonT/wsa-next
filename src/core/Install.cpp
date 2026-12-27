@@ -1,5 +1,6 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "core/Install.h"
+#include "core/DataLock.h"
 #include "core/Update.h"
 #include "install/Package.h"
 #include "install/Setup.h"
@@ -9,6 +10,7 @@
 #include "net/Downloader.h"
 #include "support/Config.h"
 #include "core/Release.h"
+#include "host/AutoUpdate.h"
 #include "host/Host.h"
 #include "support/Json.h"
 #include "support/Signature.h"
@@ -332,10 +334,20 @@ std::vector<const Component*> JohnsonOrder(const Plan& plan) {
     return order;
 }
 
+// The drive of `folder`, which may not exist yet, is FAT32 or exFAT.
+bool OnFat(const fs::path& folder) {
+    wchar_t root[MAX_PATH]{}, system[MAX_PATH + 1]{};
+    return GetVolumePathNameW(folder.c_str(), root, MAX_PATH) &&
+           GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, nullptr, system, MAX_PATH + 1) &&
+           (_wcsicmp(system, L"exFAT") == 0 || _wcsnicmp(system, L"FAT", 3) == 0);
+}
+
 }  // namespace
 
 Result<Outcome> Run(const Manifest& manifest, const Options& options, const Callbacks& cb, std::stop_token stop) {
     Outcome outcome;
+    std::optional<Host::AutoUpdate::Turn> turn;  // an automatic update under way lets go first
+    if (!options.automatic) turn.emplace();
     Meter meter(cb.progress);
     auto log = [&](Level level, std::wstring text) { cb.log(level, std::move(text)); };
     const fs::path& folder = options.folder;
@@ -362,6 +374,9 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     const bool update = !state.version.empty();
     // NoGApps chosen and a release without it: never Google's apps in its place unasked.
     if (options.noGapps && !manifest.HasNoGapps()) return Fail(Text::Format(IDS_NOGAPPS_UNAVAILABLE, manifest.version));
+    // Windows registers no package from FAT32 or exFAT ("cannot deploy to path of file system type exFAT",
+    // 0x80073D19), which came only after the whole download.
+    if (options.registerPackage && OnFat(folder)) return Fail(Text::Format(IDS_MOVE_NOT_LOCAL, folder.wstring()));
     const Plan plan = MakePlan(manifest, state, system, folder, options.noGapps);
     if (plan.older && !options.allowOlder) return Fail(Text::Format(IDS_RELEASE_OLDER, manifest.version, state.version));
     if (!state.components.empty() && plan.noGapps != state.noGapps)
@@ -385,6 +400,13 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
             return Fail(Text::Format(IDS_OTHER_USER_FOLDER, other.user, other.location.wstring()));
         if (Guest::FindWsaVm()) return Fail(Text::Format(IDS_OTHER_USER_RUNNING, other.user));
         log(Level::Info, Text::Format(IDS_LOG_OTHER_USER, other.user));
+    }
+    // Windows registers WSA for the account that runs this, not for the one on the desktop. Said before
+    // the download: afterwards WSA only ended at its start, without a reason (#69, #291).
+    if (system.twoAccounts && !forOtherUser && options.registerPackage) {
+        const Install::TwoAccounts& two = *system.twoAccounts;
+        if (!cb.confirm(Text::Format(IDS_ASK_TWO_ACCOUNTS, Text::Format(IDS_TWO_ACCOUNTS, two.mine, two.desktop), two.mine)))
+            return Fail(Text::Get(IDS_CANCELED));
     }
 
     // --- Downloads and unpacking, overlapped (WSA may keep running meanwhile) -----------------
@@ -543,6 +565,17 @@ Result<Outcome> Run(const Manifest& manifest, const Options& options, const Call
     if (unpackError) return Fail(*unpackError);
 
     // --- The switch: WSA must not use the disks while they are replaced ----------------------
+    // An automatic update shuts nothing down: it waits for a backup or a move of Android's data that
+    // runs, and leaves the installed release as it is once Android or the window is open.
+    std::optional<DataLock::Exclusive> still;
+    if (options.automatic) {
+        still.emplace();
+        if (stop.stop_requested()) return Fail(Text::Get(IDS_CANCELED));
+        if (!Host::AutoUpdate::Idle()) {
+            outcome.postponed = true;
+            return outcome;
+        }
+    }
     bool webLinks = true;
     if (steps) {
         // WSA shuts down the way its own settings do it, and the VM's end is awaited (HCS

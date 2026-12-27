@@ -9,6 +9,20 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.2 (2026-12-28)
+
+With Android `15.0.20261228`.
+
+- **Updates can install themselves** - discussion #299 by @eladavron. **Help › Install updates automatically**, or `WSA-Next.exe auto-update on`. It is off until you turn it on. WSA-Next and Android are then updated while Android and WSA-Next's window are closed, never under a running app. If you start Android in the middle, the update steps aside and goes on later. The signature checks are the same as with a click, your apps and data stay, and a notification says what was installed.
+- **The key map's camera and Mouse for games that capture it work together** - issue #293 by @rbmagalhaes2. With both on, a game like ReStrike took the mouse for itself, and the camera's key looked dead. Now the mouse is the camera's while the camera is on, and the game is played by touch. The camera's key gives the mouse back to the game.
+- **No finger stays on the screen when a game takes the mouse** - games take it at a click, and the release of that click went to the game instead of the key map. The button stayed pressed until you left the window.
+- **More fixes in the key map** - the editor takes clicks also while a game has the mouse. The camera's key works at once after **F12** was pressed with it held. The hints no longer blink in a game that lets go of the mouse every few seconds.
+- **Long Bluetooth LE values arrive whole** - issue #292 by @seifwalidsaqr-spec. An app that did not ask for a larger packet size got only the first 20 bytes of a device's longer messages, seen with a Huawei band. WSA-Next now asks for the larger size itself, in the device's name.
+- **A Bluetooth device that was reset pairs again** - found with my Galaxy Watch. After a reset the watch had forgotten the PC, but Windows still called it paired, and WSA-Next passed that on. Android said "paired" and nothing worked. WSA-Next now tries Windows' old key on the device first. If the device no longer knows it, the old pairing goes away and the device is paired from scratch. Confirm the code on the device and in every window that asks, Windows may show one of its own. Headphones and speakers keep the pairing they have in Windows.
+- **A service a Bluetooth device offers only later is found** - my Galaxy Watch5 Pro opens the channel its app needs in the middle of the setup, after WSA-Next had already read the list of its services, so the setup stopped at 90%. When Android asks for a service that is not in the list, WSA-Next now asks the device again. The watch went through its whole setup with it, only copying the Google account to the watch did not work.
+- **Two Windows accounts are noticed** - issue #291 by @MohamedAtef-EG and #69. When you sign in with one account and approve the administrator prompt with another, Windows registers WSA for the other one, and Android never started on your desktop. WSA-Next now says so before the download, together with what to do, and `status` shows it too.
+- **A FAT32 or exFAT drive is refused before the download** - Windows cannot register WSA from one, and said so only after everything was downloaded, with a message about a user who signed out.
+
 ### 0.6.1 (2026-12-27)
 
 With Android `15.0.20261227`.
@@ -313,6 +327,15 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261228 (2026-12-28)
+
+- **Games with ASTC textures draw their world** - issue #300 by @gdk2323. In Rio Rise the menus were fine, but the 3D world was black. Android listed the ASTC formats and then refused every such texture. The graphics library on Windows did not know them on Direct3D 11, and Microsoft's part in between left their name off the list. Both are fixed, for OpenGL ES 3.0 and 3.1.
+- **A valid certificate for keys kept in software** - pull request #297 by @quxtin. Apps that ask Android to prove where a key is kept got a chain with a certificate that expired in January 2026, from Microsoft's vendor disk. It has Google's current one now, on x64 and ARM64. The keys are still reported as kept in software, which is what they are.
+- **Apps see files that other apps save** - issue #295 by @gregko. An app that watches a folder in Android's storage got no word of files saved there through MediaStore. The kernel now has the part of Google's Android kernel that sends the watch to the real file (`FUSE_CANONICAL_PATH`), and the events are the same as in Google's emulator. Folders of Windows in `/sdcard/PC` report what Android's apps write there, as before.
+- **Android can save files in the Windows folders again, also with data from an older WSA** - when Android's data came along from another WSA, `/sdcard/Windows` and `/sdcard/PC` showed the files and let apps change them, but no app could make a new file or folder there. The folder WSA copies the access label from had an old label without MediaProvider's own part. It is corrected at every start now, before anything is mounted.
+- **Links open in Chrome also with data from an older WSA** - WSA 2407 had one browser, which sent every link to Windows, and Android's data that came along from it kept that choice. Samsung's sign-in then opened in the Windows browser and said "Browser not supported". Chrome takes over once at the first start of this version. If you like the Windows browser better, pick it in **Settings › Apps › Default apps › Browser app**, and it stays. The variant without Google apps is not changed.
+- **Apps that expect Wi-Fi Direct start** - Samsung's Galaxy Watch manager crashed at its start and showed only a white page, because Android had no Wi-Fi Direct service. The service is there now. It stays off, since WSA has no Wi-Fi adapter of its own, so sending files over Wi-Fi Direct does not work.
 
 ### 15.0.20261227 (2026-12-27)
 

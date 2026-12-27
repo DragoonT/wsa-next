@@ -50,6 +50,7 @@ constexpr std::size_t kMaxAttributeValue = 512;
 // The link to the host is virtual: Android may use ATT's largest MTU; Windows negotiates the real
 // one with the device and splits long values itself.
 constexpr std::uint16_t kServerMtu = 517;
+constexpr std::uint16_t kSmallestMtu = 23;  // ATT's default, until one side asks for more
 // Prepared writes the link keeps for one Execute Write (Android's longest value is 512 bytes);
 // each entry also costs its bookkeeping, so a flood of empty ones fills the queue as well.
 constexpr std::size_t kPreparedLimit = 64 * 1024;
@@ -65,6 +66,8 @@ enum : std::uint8_t {
 
 // Queue item for "the host has encrypted the link" (not an L2CAP channel).
 constexpr std::uint16_t kEncrypted = 0xFFFF;
+// Queue item for "ask Android for a larger MTU, if the device has one with Windows".
+constexpr std::uint16_t kLargerMtu = 0xFFFE;
 
 // A UUID as ATT carries it (least significant byte first); 16-bit form for Bluetooth base UUIDs.
 struct Uuid {
@@ -188,10 +191,12 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
     bool pairing = false, keysToSend = false;
     BluetoothLEDevice device{nullptr};
     GattSession session{nullptr};
-    winrt::event_token sessionChanged{};
+    winrt::event_token sessionChanged{}, pduSizeChanged{};
     std::vector<Service> services;
     std::vector<Attribute> attributes;  // sorted by handle
-    std::atomic<std::uint16_t> mtu{23};  // set by the worker, read by value-changed handlers
+    std::atomic<std::uint16_t> mtu{kSmallestMtu};  // set by the worker, read by value-changed handlers
+    std::atomic<bool> announced{false};            // Android knows the connection: frames may go to it
+    bool mtuAsked = false;                         // the worker's
     unsigned writesLogged = 0;           // the worker's: the first writes go to the log with their bytes
     // Prepared writes per handle, handles in the order of their first Prepare Write.
     std::vector<std::pair<std::uint16_t, std::vector<std::pair<std::uint16_t, std::vector<std::uint8_t>>>>> prepared;
@@ -327,6 +332,14 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
 
     // --- Worker ----------------------------------------------------------------------------------
 
+    void Queue(std::uint16_t cid, std::vector<std::uint8_t> payload) {
+        {
+            std::lock_guard lock(queueLock);
+            queue.emplace_back(cid, std::move(payload));
+        }
+        queueReady.notify_one();
+    }
+
     void Run(std::stop_token stop) {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         for (;;) {
@@ -342,6 +355,7 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
                 else if (item.first == kCidLeSignaling) Signaling(item.second);
                 else if (item.first == kCidSmp) Smp(item.second);
                 else if (item.first == kEncrypted) DistributeKeys();
+                else if (item.first == kLargerMtu) AskForLargerMtu();
             } catch (const winrt::hresult_error& e) {
                 Log("gatt {:012X}: 0x{:08X} {}", address, static_cast<unsigned>(e.code()), winrt::to_string(e.message()));
                 if (item.first == kCidAtt && !item.second.empty() && (item.second[0] & 0x40) == 0) Error(item.second[0], 0, kUnlikelyError);
@@ -357,6 +371,22 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
 
     // --- ATT -------------------------------------------------------------------------------------
 
+    // Windows agrees on a large MTU with the device by itself, and the device then sends values longer
+    // than 20 bytes. Android learns of it only when its app asks for a larger MTU too, and not every
+    // app does (Huawei Health, #292): its values arrived cut. A device may ask as well (Core Vol 3
+    // Part F 3.4.2), so the bridge does that in the device's name, once, unless an app already asked
+    // for as much as the device sends.
+    void AskForLargerMtu() {
+        if (mtuAsked || !announced || !session || session.MaxPduSize() <= mtu) return;
+        mtuAsked = true;
+        Send(kCidAtt, Bytes().u8(kMtuReq).u16(kServerMtu).take());
+    }
+
+    void SetMtu(std::uint16_t android, const char* asked) {
+        mtu = std::clamp(android, kSmallestMtu, kServerMtu);
+        Log("att {:012X}: MTU {} with Android ({} asked), {} with the device", address, mtu.load(), asked, session ? session.MaxPduSize() : 0);
+    }
+
     void Att(const std::vector<std::uint8_t>& pdu) {
         if (pdu.empty()) return;
         const std::uint8_t op = pdu[0];
@@ -364,10 +394,13 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
         switch (op) {
         case kMtuReq: {
             const std::uint16_t client = r.u16();
-            mtu = std::clamp<std::uint16_t>(std::min(client, kServerMtu), std::uint16_t{23}, kServerMtu);
+            SetMtu(client, "an app");
             Reply(Bytes().u8(kMtuRsp).u16(kServerMtu));
             break;
         }
+        case kMtuRsp:  // to AskForLargerMtu
+            if (mtuAsked) SetMtu(r.u16(), "WSA-Next");
+            break;
         case kFindInfoReq: {
             const std::uint16_t start = r.u16(), end = r.u16();
             FindInformation(start, end);
@@ -802,6 +835,7 @@ struct LeLink::Impl : std::enable_shared_from_this<LeLink::Impl> {
                     }
             if (session) {
                 session.SessionStatusChanged(sessionChanged);
+                session.MaxPduSizeChanged(pduSizeChanged);
                 session.Close();
             }
             for (auto& s : services) s.object.Close();
@@ -845,6 +879,12 @@ std::unique_ptr<LeLink> LeLink::Connect(const LinkAddresses& addresses, SendFn s
             const std::shared_lock running(self->delivering);
             if (!self->shut) self->OnSessionClosed();
         });
+        impl->pduSizeChanged = impl->session.MaxPduSizeChanged([weak = std::weak_ptr<Impl>(impl)](const GattSession&, const auto&) {
+            const auto self = weak.lock();
+            if (!self) return;
+            const std::shared_lock running(self->delivering);
+            if (!self->closing) self->Queue(kLargerMtu, {});
+        });
         // The device may have gone during the database snapshot, before the handler existed.
         if (impl->session.SessionStatus() == GattSessionStatus::Closed && impl->device.ConnectionStatus() == BluetoothConnectionStatus::Disconnected)
             impl->OnSessionClosed();
@@ -858,12 +898,11 @@ std::unique_ptr<LeLink> LeLink::Connect(const LinkAddresses& addresses, SendFn s
     return std::unique_ptr<LeLink>(new LeLink(std::move(impl)));
 }
 
-void LeLink::OnFrame(std::uint16_t cid, std::vector<std::uint8_t> payload) {
-    {
-        std::lock_guard lock(m_impl->queueLock);
-        m_impl->queue.emplace_back(cid, std::move(payload));
-    }
-    m_impl->queueReady.notify_one();
+void LeLink::OnFrame(std::uint16_t cid, std::vector<std::uint8_t> payload) { m_impl->Queue(cid, std::move(payload)); }
+
+void LeLink::OnAnnounced() {
+    m_impl->announced = true;
+    m_impl->Queue(kLargerMtu, {});
 }
 
 void LeLink::OnEncrypted() { OnFrame(kEncrypted, {}); }

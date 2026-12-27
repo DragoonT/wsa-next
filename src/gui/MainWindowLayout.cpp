@@ -447,6 +447,9 @@ std::vector<MainWindow::SystemRow> MainWindow::SystemRows() const {
     else row(IDS_SYS_WINDOWS, s.Version(), RowMark::Ok);
 
     if (s.x64OnArm64) row(IDS_SYS_WINDOWS, Text::Get(IDS_SYS_X64_ON_ARM64), RowMark::Bad, Text::Get(IDS_X64_ON_ARM64));
+    if (s.twoAccounts)
+        row(IDS_SYS_ACCOUNT, Text::Format(IDS_SYS_TWO_ACCOUNTS, s.twoAccounts->mine, s.twoAccounts->desktop), RowMark::Bad,
+            Text::Get(IDS_SYS_TWO_ACCOUNTS_HINT));
     if (s.virtualizationOff) row(IDS_SYS_VMP, Text::Get(IDS_SYS_VIRT_OFF), RowMark::Alert, Text::Get(IDS_SYS_VIRT_HINT));
     else if (!s.virtualMachinePlatform) row(IDS_SYS_VMP, Text::Get(IDS_UNKNOWN), RowMark::Wait);
     else if (*s.virtualMachinePlatform) row(IDS_SYS_VMP, Text::Get(IDS_SYS_ENABLED), RowMark::Ok);

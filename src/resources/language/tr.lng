@@ -158,6 +158,9 @@
 13132=WSA-Next, şu anda sürücüde {} yer kaplayan Android disklerini tararken WSA durur ve yalnızca sıfır içeren kısımları geri verir. Android'de hiçbir şey değişmez; Android çalışıyorsa ardından yeniden başlar. Hızlı bir SSD'de her 40 GB için yaklaşık yarım dakika, daha yavaş bir sürücüde daha uzun sürer.\n\nAndroid sildiğini zaten kendisi geri verir, bu yüzden WSA'nın tuttuğu bir disk az yer açar. Dosya Gezgini veya başka bir araçla kopyalanmış ya da 0.5.1 öncesi WSA-Next ile geri yüklenmiş bir disk çok yer açabilir.
 13133=Alanı boşalt
 13134=Windows'ta bozulmuş: Onar'a basın
+13135=Windows kullanıcısı
+13136={} (oturum açan: {})
+13137=WSA başlamaz
 
 # Status line
 14000=Sürüm okunuyor…
@@ -271,6 +274,8 @@
 16039=Android başlatılamadı: Akıllı Uygulama Denetimi WSA'nın WsaClient.exe dosyasını engelledi. Açık olduğu sürece Windows yalnızca imzalı veya bilinen programları başlatır (Olay Görüntüleyicisi: Microsoft-Windows-CodeIntegrity/Operational, olay 3077).
 16040={0} sürümünde burada seçili olan NoGApps varyantı yok. WSA-Next onun yerine kendiliğinden Google Play koymaz: bu sürümü yüklemek için Google Play'i seçin (Kaynak menüsü veya install --google-play).
 16041=Yüklü Android, NoGApps sürümü: kaydedilecek veya yenilenecek Google Play yok.
+16042=WSA-Next {0} olarak çalışıyor, ancak Windows oturumu {1} kullanıcısına ait. Windows, WSA’yı yalnızca onu yükleyen hesap için kaydeder, bu yüzden {1} için başlamaz. WSA’yı {1} olarak kullanmak için: {1} kullanıcısını yönetici yapın, oturumu kapatıp yeniden açın ve yükleyin. Ardından {1} yeniden standart kullanıcı olabilir, WSA çalışmaya devam eder.
+16043={0}\n\nYine de {1} için yüklensin mi?
 
 # Log
 17000={} {} başlatıldı.
@@ -572,7 +577,7 @@
 11075=Android depolama alanı Windows'ta sürücü olarak
 11076=Android uygulaması
 15049=Oyunlarda klavye ve fare
-15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nİnce ayar, seçili kontrolün daha hassas değerlerini ayarlar. Kamera için orada Kamera dönüş sınırı da var: varsayılan olarak kapalı, fare hızlı hareket ettiğinde daha az dönen oyunlar için (Evil Lands'te yaklaşık 2.6).\n\nKombinasyonlar: bir tuşa basarken Ctrl veya Shift'i basılı tutun; böylece Ctrl+Q bir düğmeye, Q başka birine dokunabilir.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır. + MOBA'nın eklediği joystick'in tuşu yoktur, böylece harfler eşyalar ve büyüler için boş kalır; onu seçin ve yukarı, sol, aşağı ve sağ eklemek için dört tuşa basın. Kahramanın çevresindeki yeşil oval bir yeteneğin menzilidir: yeteneği basılı tutarken oyunun çizdiği daireyle örtüşmüyorsa ovalin yeşil noktasını dairenin yanına, beyaz noktasını da üstüne sürükleyin. Böylece yetenek imlecin altına düşer.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).\n\nİki tuş daha, tuş eşlemesi olsun ya da olmasın her Android penceresinin üzerinde çalışır: Ctrl+Shift+S uygulamanın ekran görüntüsünü Android'in kendi çözünürlüğünde kaydeder (Resimler\\Ekran Görüntüleri içine), Ctrl+Shift+M ise WSA'nın sesini Windows'ta kapatıp açar. İki tuşu ve klasörü bu menüden değiştirirsiniz.\n\nİmleci yakalayan oyunlar için fare (bu menü, varsayılan olarak kapalı): Android kendi faresini alır. Fare kontrollü nişancı oyunları ve uzak masaüstleri gibi bir oyun imleci istediğinde Windows imleci oyunun penceresinde tutar ve fare oyuna dokunma olarak değil, fare olarak gider. İmleci kısa süreliğine geri almak için sol Alt'ı basılı tutun; Alt+Tab ve Windows tuşu her zamanki gibi çalışır.
+15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nİnce ayar, seçili kontrolün daha hassas değerlerini ayarlar. Kamera için orada Kamera dönüş sınırı da var: varsayılan olarak kapalı, fare hızlı hareket ettiğinde daha az dönen oyunlar için (Evil Lands'te yaklaşık 2.6).\n\nKombinasyonlar: bir tuşa basarken Ctrl veya Shift'i basılı tutun; böylece Ctrl+Q bir düğmeye, Q başka birine dokunabilir.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır. + MOBA'nın eklediği joystick'in tuşu yoktur, böylece harfler eşyalar ve büyüler için boş kalır; onu seçin ve yukarı, sol, aşağı ve sağ eklemek için dört tuşa basın. Kahramanın çevresindeki yeşil oval bir yeteneğin menzilidir: yeteneği basılı tutarken oyunun çizdiği daireyle örtüşmüyorsa ovalin yeşil noktasını dairenin yanına, beyaz noktasını da üstüne sürükleyin. Böylece yetenek imlecin altına düşer.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).\n\nİki tuş daha, tuş eşlemesi olsun ya da olmasın her Android penceresinin üzerinde çalışır: Ctrl+Shift+S uygulamanın ekran görüntüsünü Android'in kendi çözünürlüğünde kaydeder (Resimler\\Ekran Görüntüleri içine), Ctrl+Shift+M ise WSA'nın sesini Windows'ta kapatıp açar. İki tuşu ve klasörü bu menüden değiştirirsiniz.\n\nİmleci yakalayan oyunlar için fare (bu menü, varsayılan olarak kapalı): Android kendi faresini alır. Fare kontrollü nişancı oyunları ve uzak masaüstleri gibi bir oyun imleci istediğinde Windows imleci oyunun penceresinde tutar ve fare oyuna dokunma olarak değil, fare olarak gider. İmleci kısa süreliğine geri almak için sol Alt'ı basılı tutun; Alt+Tab ve Windows tuşu her zamanki gibi çalışır. Bir tuş haritasının kamerası açıkken fare kamerayı döndürür; kamera tuşuna basın, oyun fareyi geri alır.
 15051=Tuş eşleme içe aktar
 15052=Tuş eşlemeleri
 15053=Tuş eşleme değiştirilsin mi?
@@ -754,6 +759,8 @@
 19030={} sesi yeniden açar.
 19031=WSA'nın sesi açık
 19032={} sesi yeniden kapatır.
+19033=Otomatik olarak güncellendi
+19034={} yüklendi. Yenilikleri görmek için buraya tıklayın.
 
 # Unused memory back to Windows
 11100=Kullanılmayan belleği Windows'a geri ver
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (Google uygulamaları olmadan)
 11114=Web bağlantılarını Android uygulamalarında aç
+11115=Güncellemeleri otomatik yükle
 15088=Android veri diskini büyüt
 15089=Android veri diski {0} boyutundan {1} boyutuna büyüyecek. Android yeni alanı başlarken kullanır.\n\nDiskin Windows’taki dosyası, Android’in içinde tuttuğu kadar yer kaplar (şu an {2}) ve yalnızca Android daha fazla kaydettikçe büyür. Disk sonra küçültülemez. WSA kısa bir süre durur, çalışıyorduysa yeniden başlar.
 15090=Büyüt
@@ -819,6 +827,8 @@
 17119=Web bağlantıları, onları destekleyen Android uygulamalarında açılır, örneğin YouTube.
 17120=Web bağlantıları Windows’ta kalır: Android uygulamalarında değil, tarayıcınızda açılır.
 17121=Windows, WsaProxy.dll dosyasının kendi kopyasını kaybetti ve bu kopya olmadan WSA başladıktan hemen sonra kapanıyor. WSA yeniden kaydediliyor, Android verileriniz kalır.
+17122=Bundan sonra Android ve WSA-Next penceresi kapalıyken güncellemeler kendiliğinden yüklenir. Android uygulamaları ve verileri kalır.
+17123=Güncellemeler yeniden tıklama bekliyor.
 18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
 18068=Android veri diski en fazla {} olabilir.
 18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.

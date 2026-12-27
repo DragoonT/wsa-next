@@ -12,12 +12,14 @@
 #include <Windows.h>
 #include <ShlObj.h>
 #include <RestartManager.h>
+#include <WtsApi32.h>
 #include <TlHelp32.h>
 #include <winevt.h>
 #include <algorithm>
 #include <charconv>
 #pragma comment(lib, "rstrtmgr.lib")
 #pragma comment(lib, "wevtapi.lib")
+#pragma comment(lib, "wtsapi32.lib")
 #include <sddl.h>
 #include <shellapi.h>
 #include <intrin.h>
@@ -180,7 +182,7 @@ std::optional<OtherRegistration> FindWsaOfOtherUser() {
                         location = std::wstring(package.InstalledLocation().Path());
                     } catch (const winrt::hresult_error&) {
                     }
-                    other = OtherRegistration{AccountName(sid), location};
+                    other = OtherRegistration{sid, AccountName(sid), location};
                 }
             }
         }
@@ -188,6 +190,35 @@ std::optional<OtherRegistration> FindWsaOfOtherUser() {
     } catch (const winrt::hresult_error&) {
         return std::nullopt;  // not an administrator: Windows lists only the current user's packages
     }
+}
+
+std::optional<TwoAccounts> FindTwoAccounts() {
+    // The session's user as Windows names it (empty in session 0). Whose Explorer runs here is no
+    // question to ask: another account's process shows its owner only to a debugger.
+    const auto ask = [](WTS_INFO_CLASS what) {
+        std::wstring answer;
+        PWSTR text = nullptr;
+        DWORD bytes = 0;
+        if (WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, what, &text, &bytes)) {
+            answer = text;
+            WTSFreeMemory(text);
+        }
+        return answer;
+    };
+    const std::wstring user = ask(WTSUserName), domain = ask(WTSDomainName);
+    if (user.empty()) return std::nullopt;
+    alignas(SID) BYTE sid[SECURITY_MAX_SID_SIZE];
+    wchar_t found[256]{};
+    DWORD sidSize = sizeof sid, foundSize = 256;
+    SID_NAME_USE use{};
+    PWSTR text = nullptr;
+    if (!LookupAccountNameW(nullptr, (domain.empty() ? user : domain + L"\\" + user).c_str(), sid, &sidSize, found, &foundSize, &use) ||
+        !ConvertSidToStringSidW(sid, &text))
+        return std::nullopt;
+    const std::wstring desktop(text), mine = CurrentUserSid();
+    LocalFree(text);
+    if (mine.empty() || _wcsicmp(mine.c_str(), desktop.c_str()) == 0) return std::nullopt;
+    return TwoAccounts{AccountName(mine), desktop, user};
 }
 
 Result<> InstallDependencies(const fs::path& folder, const LogFn& log) {

@@ -141,6 +141,7 @@
 #define IDS_MI_VARIANT_GAPPS             11112
 #define IDS_MI_VARIANT_NOGAPPS           11113
 #define IDS_MI_WEB_LINKS                 11114
+#define IDS_MI_UPDATE_INSTALL            11115
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -234,6 +235,9 @@
 #define IDS_COMPACT_TEXT                 13132
 #define IDS_COMPACT_OK                   13133
 #define IDS_SYS_PKG_LOST                 13134
+#define IDS_SYS_ACCOUNT                  13135
+#define IDS_SYS_TWO_ACCOUNTS             13136
+#define IDS_SYS_TWO_ACCOUNTS_HINT        13137
 
 // Status line
 #define IDS_STATUS_READING               14000
@@ -405,6 +409,8 @@
 #define IDS_SAC_BLOCKED                  16039
 #define IDS_NOGAPPS_UNAVAILABLE          16040
 #define IDS_NOGAPPS_NO_GOOGLE_PLAY       16041
+#define IDS_TWO_ACCOUNTS                 16042
+#define IDS_ASK_TWO_ACCOUNTS             16043
 // Log
 #define IDS_LOG_STARTED                  17000
 #define IDS_LOG_MANIFEST                 17001
@@ -529,6 +535,8 @@
 #define IDS_LOG_WEB_LINKS_ON             17119
 #define IDS_LOG_WEB_LINKS_OFF            17120
 #define IDS_LOG_PROXY_LOST               17121
+#define IDS_LOG_UPDATE_INSTALL_ON        17122
+#define IDS_LOG_UPDATE_INSTALL_OFF       17123
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -628,6 +636,8 @@
 #define IDS_TRAY_MUTED_TEXT              19030
 #define IDS_TRAY_UNMUTED                 19031
 #define IDS_TRAY_UNMUTED_TEXT            19032
+#define IDS_TRAY_UPDATED                 19033
+#define IDS_TRAY_UPDATED_TEXT            19034
 
 // Installing Android apps from Windows (open-apk, install-apk)
 #define IDS_APK_TITLE                    19100

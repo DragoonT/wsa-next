@@ -11,6 +11,7 @@ cc_binary {
     system_ext_specific: true,
     init_rc: ["wsa-folders.rc"],
     srcs: ["folders.cpp"],
+    header_libs: ["libcutils_headers"],
     shared_libs: [
         "libbase",
         "liblog",

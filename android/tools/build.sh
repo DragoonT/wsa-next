@@ -6,7 +6,7 @@
 #   aosp_dir        AOSP checkout (android-15.0.0_r36)
 #   vendor_wsa_dir  optional private WSA integration layer, copied to vendor/wsa
 #   variant         userdebug (default) or user
-#   targets         make targets (default: three system images, plus the x64 vendor attestation library)
+#   targets         make targets (default: three system images and the vendor attestation library)
 # Environment:
 #   WSA_PRODUCT     lunch product (default wsa_x86_64; wsa_x86_64_gapps needs vendor/gapps)
 #   BUILD_NUMBER    build number in the fingerprint (default: the build's date and time, UTC)
@@ -171,10 +171,7 @@ set -u
 log "build number $BUILD_NUMBER"
 
 if (( ${#TARGETS[@]} == 0 )); then
-    TARGETS=(systemimage systemextimage productimage)
-    if [[ $PRODUCT == wsa_x86_64* ]]; then
-        TARGETS+=(libsoft_attestation_cert.vendor)
-    fi
+    TARGETS=(systemimage systemextimage productimage libsoft_attestation_cert.vendor)
 fi
 
 start=$(date +%s)

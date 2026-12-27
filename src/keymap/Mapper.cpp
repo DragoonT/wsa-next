@@ -63,7 +63,8 @@ void Mapper::Gamepad(const PadState& state) {
     m_pad = state;
 }
 
-bool Mapper::Looking() const noexcept { return m_enabled && m_camera && !m_free && m_profile.Looks(); }
+bool Mapper::CameraOn() const noexcept { return m_enabled && m_camera && m_profile.Looks(); }
+bool Mapper::Looking() const noexcept { return CameraOn() && !m_free; }
 
 const Control* Mapper::LookControl() const noexcept {
     for (const Control& c : m_profile.controls) {
@@ -134,8 +135,10 @@ bool Mapper::Button(unsigned key, bool down, unsigned mods) {
         m_toggleHeld = down;
         return true;
     }
-    if (!m_enabled) return false;
     const Control* look = LookControl();
+    // Let go also while the key map is off, or the camera key's next press counted as its auto-repeat.
+    if (look && !down && KeyMatches(look->key, key)) m_cameraHeld = false;
+    if (!m_enabled) return false;
     if (look && KeyMatches(m_profile.freeCursor, key)) {
         m_free = down;
         return false;  // Windows still sees it: Alt+Tab works while the mouse looks around

@@ -16,12 +16,14 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cwchar>
 #include <deque>
 #include <map>
 #include <mutex>
 #include <stdexcept>
+#include <stop_token>
 #include <thread>
 
 namespace WN::Bt {
@@ -30,12 +32,15 @@ namespace {
 using winrt::Windows::Devices::Bluetooth::BluetoothCacheMode;
 using winrt::Windows::Devices::Bluetooth::BluetoothDevice;
 using winrt::Windows::Devices::Bluetooth::BluetoothError;
+using winrt::Windows::Devices::Bluetooth::BluetoothMajorClass;
 using winrt::Windows::Devices::Bluetooth::Rfcomm::RfcommDeviceService;
+using winrt::Windows::Devices::Bluetooth::Rfcomm::RfcommDeviceServicesResult;
 using winrt::Windows::Devices::Enumeration::DeviceInformationCustomPairing;
 using winrt::Windows::Devices::Enumeration::DevicePairingKinds;
 using winrt::Windows::Devices::Enumeration::DevicePairingRequestedEventArgs;
 using winrt::Windows::Devices::Enumeration::DevicePairingResult;
 using winrt::Windows::Devices::Enumeration::DevicePairingResultStatus;
+using winrt::Windows::Devices::Enumeration::DeviceUnpairingResultStatus;
 using winrt::Windows::Foundation::AsyncStatus;
 using winrt::Windows::Foundation::Deferral;
 using winrt::Windows::Foundation::IAsyncOperation;
@@ -62,6 +67,12 @@ constexpr std::size_t kMaxChannels = 64;  // L2CAP channels of one link (SDP and
 // What Android may have queued for a device. Its RFCOMM credits allow 32 frames of at most
 // kLocalMtu bytes, so only a host that ignores them reaches this.
 constexpr std::size_t kMaxQueued = 1 << 20;
+// How long a device may take to list its services and to open one, when Windows' key is tried.
+constexpr std::chrono::seconds kKeyCheckLimit{10};
+// How long the link waits for the services of a device that is connected already.
+constexpr std::chrono::seconds kServicesLimit{5};
+// Windows' answers when the device no longer knows that key: ERROR_NOT_FOUND, after some tries ERROR_FILE_NOT_FOUND.
+constexpr winrt::hresult kNoSuchElement{static_cast<std::int32_t>(0x80070490)}, kNoSuchFile{static_cast<std::int32_t>(0x80070002)};
 
 // Security events (Core Vol 4 Part E 7.7) and their values.
 enum : std::uint8_t {
@@ -94,6 +105,17 @@ Sdp::Uuid128 ToUuid(const winrt::guid& g) {
             static_cast<std::uint8_t>(g.Data1), static_cast<std::uint8_t>(g.Data2 >> 8), static_cast<std::uint8_t>(g.Data2),
             static_cast<std::uint8_t>(g.Data3 >> 8), static_cast<std::uint8_t>(g.Data3), g.Data4[0], g.Data4[1], g.Data4[2], g.Data4[3],
             g.Data4[4], g.Data4[5], g.Data4[6], g.Data4[7]};
+}
+
+// Whether a service missing from the list is worth asking the device for again. Protocols and browse
+// groups (below 0x1100) only describe services, and what Windows keeps never gets into the list: a
+// headset would be asked at every connection for nothing.
+bool MayAppearLater(const Sdp::Uuid128& id) {
+    winrt::guid g{(std::uint32_t{id[0]} << 24) | (std::uint32_t{id[1]} << 16) | (std::uint32_t{id[2]} << 8) | id[3],
+                  static_cast<std::uint16_t>((id[4] << 8) | id[5]), static_cast<std::uint16_t>((id[6] << 8) | id[7]), {}};
+    std::copy_n(id.begin() + 8, 8, std::begin(g.Data4));
+    if (g.Data1 < 0x1100 && g.Data2 == 0x0000 && g.Data3 == 0x1000) return false;
+    return !KeptByWindows(g);
 }
 
 Sdp::Bytes Seq(std::initializer_list<Sdp::Bytes> items) { return Sdp::Sequence(std::vector<Sdp::Bytes>(items)); }
@@ -133,8 +155,10 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
     std::uint8_t nextId = 1;
 
     bool servicesRead = false;
+    bool pairedNow = false;  // Windows paired on this link: its cached services may be from before
     std::optional<Sdp::Server> sdp;
     std::map<std::uint8_t, RfcommDeviceService> byChannel;
+    std::map<std::string, std::uint8_t> channelOf;  // by the service's ID, 0 for those that stay with Windows
 
     // One RFCOMM data link connection carried by a Windows socket: a reader thread (device to
     // Android, waits for Android's credits) and a writer thread (Android to the device).
@@ -231,6 +255,7 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
         if (it == channels.end()) return;
         if (it->second.psm == kPsmSdp) {
             ReadServices();
+            if (std::ranges::any_of(sdp->Missing(payload), MayAppearLater)) RefreshServices();
             Send(it->second.remote, sdp->Handle(payload, it->second.peerMtu));
         } else if (it->second.rfcomm) {
             it->second.rfcomm->OnPdu(payload);
@@ -371,19 +396,47 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
     void ReadServices() {
         if (servicesRead) return;
         servicesRead = true;
-        std::vector<Sdp::Record> records;
         try {
-            auto result = device.GetRfcommServicesAsync(BluetoothCacheMode::Cached).get();
+            auto result = device.GetRfcommServicesAsync(pairedNow ? BluetoothCacheMode::Uncached : BluetoothCacheMode::Cached).get();
             if (result.Error() != BluetoothError::Success || result.Services().Size() == 0) {
-                Log("sdp {:012X}: no records in Windows' cache, asking the device", address);
-                result = device.GetRfcommServicesAsync(BluetoothCacheMode::Uncached).get();
+                Log("sdp {:012X}: no records {}", address, pairedNow ? "from the device, taking Windows' cache" : "in Windows' cache, asking the device");
+                result = device.GetRfcommServicesAsync(pairedNow ? BluetoothCacheMode::Cached : BluetoothCacheMode::Uncached).get();
             }
             if (result.Error() != BluetoothError::Success) Log("sdp {:012X}: Windows cannot read the services (error {})", address, static_cast<int>(result.Error()));
+            return PublishServices(result);
+        } catch (const winrt::hresult_error& e) {
+            Log("sdp {:012X}: cannot read the services: 0x{:08X} {}", address, static_cast<unsigned>(e.code()), winrt::to_string(e.message()));
+        }
+        sdp.emplace(std::vector<Sdp::Record>{});
+    }
+
+    // Android asks for a service the list does not have. A device may offer it only now (a Galaxy Watch
+    // does so in the middle of its setup), so the device itself is asked, as a phone would.
+    void RefreshServices() {
+        try {
+            const auto query = device.GetRfcommServicesAsync(BluetoothCacheMode::Uncached);
+            if (Await(query, kServicesLimit) != AsyncStatus::Completed) return;
+            if (const auto result = query.GetResults(); result.Error() == BluetoothError::Success && result.Services().Size() > 0) PublishServices(result);
+        } catch (const winrt::hresult_error& e) {
+            Log("sdp {:012X}: cannot ask the device for its services: 0x{:08X}", address, static_cast<unsigned>(e.code()));
+        }
+    }
+
+    // Makes the services the ones Android sees. A service keeps its channel for as long as the link lives.
+    void PublishServices(const RfcommDeviceServicesResult& result) {
+        std::vector<Sdp::Record> records;
+        byChannel.clear();
+        try {
             std::uint8_t spare = 30;  // channels for records without a readable one
+            const auto taken = [this](std::uint8_t channel) {
+                return byChannel.contains(channel) || std::ranges::any_of(channelOf, [channel](const auto& known) { return known.second == channel; });
+            };
             for (const RfcommDeviceService& service : result.Services()) {
                 const winrt::guid id = service.ServiceId().Uuid();
+                const std::string name = GuidText(id);
+                const auto known = channelOf.find(name);
                 if (KeptByWindows(id)) {
-                    Log("sdp {:012X}: service {} stays with Windows", address, GuidText(id));
+                    if (channelOf.emplace(name, std::uint8_t{0}).second) Log("sdp {:012X}: service {} stays with Windows", address, name);
                     continue;
                 }
                 Sdp::Record record;
@@ -400,17 +453,21 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
                 }
                 record.attributes.erase(Sdp::kRecordHandle);
                 if (!record.attributes.contains(Sdp::kServiceClassIdList)) record.attributes[Sdp::kServiceClassIdList] = Seq({Sdp::Uuid(ToUuid(id))});
-                std::uint8_t channel = record.RfcommChannel();
-                if (!channel || byChannel.contains(channel)) {
-                    while (spare > 0 && byChannel.contains(spare)) --spare;
+                const bool again = known != channelOf.end() && !byChannel.contains(known->second);
+                const std::uint8_t own = record.RfcommChannel();
+                std::uint8_t channel = again ? known->second : own;
+                if (!again && (!channel || taken(channel))) {
+                    while (spare > 0 && taken(spare)) --spare;
                     if (!spare) continue;
                     channel = spare;
+                }
+                if (channel != own) {
                     record.attributes[Sdp::kProtocolDescriptorList] =
                         Seq({Seq({Sdp::UuidShort(Sdp::kUuidL2cap)}), Seq({Sdp::UuidShort(Sdp::kUuidRfcomm), Sdp::UInt8(channel)})});
                 }
                 if (!record.attributes.contains(Sdp::kBrowseGroupList)) record.attributes[Sdp::kBrowseGroupList] = Seq({Sdp::UuidShort(Sdp::kUuidPublicBrowseRoot)});
                 byChannel.emplace(channel, service);
-                Log("sdp {:012X}: service {} on channel {} ({} attributes)", address, GuidText(id), channel, record.attributes.size());
+                if (channelOf.emplace(name, channel).second) Log("sdp {:012X}: service {} on channel {} ({} attributes)", address, name, channel, record.attributes.size());
                 records.push_back(std::move(record));
             }
         } catch (const winrt::hresult_error& e) {
@@ -553,6 +610,67 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
         }
     }
 
+    // Waits for a Windows operation on the link's thread; Shutdown() cancels it.
+    template <typename Operation>
+    AsyncStatus Await(const Operation& operation, std::chrono::seconds limit) {
+        const std::stop_callback cancel(worker.get_stop_token(), [&operation] { operation.Cancel(); });
+        const AsyncStatus status = operation.wait_for(limit);
+        if (status == AsyncStatus::Started) operation.Cancel();
+        return status;
+    }
+
+    // Android pairs a device that Windows has paired before. A device that was reset has forgotten that
+    // key and refuses its services, while Windows and then Android go on calling it paired (seen with a
+    // Galaxy Watch). So a service Android may use is opened with that key to find out, one the device
+    // has just listed. Any other answer keeps the pairing (a good key gave "connected", "in use" and
+    // "no such service"), and so does a device out of reach. Headphones and speakers are never tried:
+    // Windows plays through them.
+    bool WindowsKeyRefused() {
+        try {
+            if (device.ClassOfDevice().MajorClass() == BluetoothMajorClass::AudioVideo) return false;
+            const auto query = device.GetRfcommServicesAsync(BluetoothCacheMode::Uncached);
+            if (Await(query, kKeyCheckLimit) != AsyncStatus::Completed) return false;
+            const auto result = query.GetResults();
+            if (result.Error() != BluetoothError::Success) return false;
+            for (const RfcommDeviceService& service : result.Services()) {
+                if (KeptByWindows(service.ServiceId().Uuid())) continue;
+                const StreamSocket socket;
+                const auto connect = socket.ConnectAsync(service.ConnectionHostName(), service.ConnectionServiceName(),
+                                                         SocketProtectionLevel::BluetoothEncryptionAllowNullAuthentication);
+                const AsyncStatus status = Await(connect, kKeyCheckLimit);
+                const winrt::hresult error = status == AsyncStatus::Error ? connect.ErrorCode() : winrt::hresult{};
+                socket.Close();
+                Log("pairing {:012X}: Windows' key tried on service {}: {} 0x{:08X}", address, GuidText(service.ServiceId().Uuid()),
+                    status == AsyncStatus::Completed ? "accepted" : status == AsyncStatus::Error ? "not connected" : "no answer",
+                    static_cast<unsigned>(error));
+                return error == kNoSuchElement || error == kNoSuchFile;
+            }
+        } catch (const winrt::hresult_error& e) {
+            Log("pairing {:012X}: Windows' key could not be tried: 0x{:08X}", address, static_cast<unsigned>(e.code()));
+        }
+        return false;
+    }
+
+    // Removes Windows' pairing the device no longer knows, so that Windows can pair with it again.
+    bool ForgetInWindows() {
+        try {
+            const auto status = device.DeviceInformation().Pairing().UnpairAsync().get().Status();
+            Log("pairing {:012X}: the device was reset, Windows' old pairing removed (result {})", address, static_cast<int>(status));
+            if (status != DeviceUnpairingResultStatus::Unpaired && status != DeviceUnpairingResultStatus::AlreadyUnpaired) return false;
+            const BluetoothDevice again = BluetoothDevice::FromBluetoothAddressAsync(address).get();
+            if (!again) return false;
+            device = again;
+            byChannel.clear();
+            channelOf.clear();
+            sdp.reset();
+            servicesRead = false;
+            return true;
+        } catch (const winrt::hresult_error& e) {
+            Log("pairing {:012X}: Windows' old pairing not removed: 0x{:08X}", address, static_cast<unsigned>(e.code()));
+            return false;
+        }
+    }
+
     void OnAuthenticate() {
         if (step != Step::Idle) return;
         step = Step::LinkKey;
@@ -573,13 +691,15 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
         windowsDone = windowsPaired = androidAgreed = legacy = rejected = false;
         keyType = kUnauthenticatedP192;
         step = Step::Windows;
+        if (WindowsPaired() && WindowsKeyRefused() && !ForgetInWindows()) return Finish(kAuthenticationFailure);
         const auto pairing = device.DeviceInformation().Pairing();
-        if (pairing.IsPaired() || !pairing.CanPair()) {
+        if (pairing.IsPaired()) {
             windowsDone = windowsPaired = true;
             kind = DevicePairingKinds::ConfirmOnly;
             AskAndroid();
             return;
         }
+        // Also when CanPair() is false: Windows then says why it cannot, and Android is told it failed.
         Log("pairing {:012X}: pairing in Windows", address);
         custom = pairing.Custom();
         const std::weak_ptr<Impl> weak = weak_from_this();
@@ -688,6 +808,7 @@ struct ClassicLink::Impl : std::enable_shared_from_this<ClassicLink::Impl> {
         windowsPaired = result == DevicePairingResultStatus::Paired || result == DevicePairingResultStatus::AlreadyPaired;
         Log("pairing {:012X}: Windows pairing result {}", address, static_cast<int>(result));
         if (!windowsPaired || rejected) return Finish(kAuthenticationFailure);
+        pairedNow = true;
         if (androidAgreed) return Finish(kSuccess);
         if (step == Step::Windows && !request) {  // Windows paired without a question: "Just Works" towards Android
             kind = DevicePairingKinds::ConfirmOnly;

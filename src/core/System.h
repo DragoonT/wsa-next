@@ -22,6 +22,8 @@ struct SystemInfo {
     std::optional<Install::PackageInfo> package;
     // Without a package of its own: WSA registered for another Windows user (one user at a time).
     std::optional<Install::OtherRegistration> otherUser;
+    // This process belongs to another account than the desktop, and WSA is not the desktop's yet.
+    std::optional<Install::TwoAccounts> twoAccounts;
     // Windows refuses to start the registered package until it is registered again (#246).
     bool capabilitiesLost = false;
     // Windows has no copy of the package's WsaProxy.dll, and WsaClient ends right after its start.

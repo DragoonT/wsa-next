@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes eight faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them
-# with Vulkan for apps on, and apps. Patches the file in place: x64 gets all eight, ARM64 gets 2, 3,
-# 5, 6, 7 and 8.
+# Fixes nine faults of Microsoft's gfxstream_backend.dll (WSA 2407) that hit games, most of them
+# with Vulkan for apps on, and apps. Patches the file in place: x64 gets all nine, ARM64 gets 2, 3,
+# 5, 6, 7, 8 and 9.
 #
 # 1. Closed hardware video decoders keep their memory (x64)
 #
@@ -187,6 +187,23 @@
 #   the loop's health monitor, which could only write to the log. No jump from outside goes into
 #   the ranges, and VkDecoder::decode() keeps its prologue and epilogue.
 #
+# 9. OpenGL ES games with ASTC textures are black (x64, ARM64)
+#
+# Android's OpenGL ES driver offers an app GL_KHR_texture_compression_astc_ldr only when the host
+# names it. gfxstream's rcGetGLString() names it only when its own OpenGL ES translator does, and that
+# translator never does, whatever the host's OpenGL can do. So glCompressedTexImage2D() refused every
+# ASTC texture with GL_INVALID_ENUM. But the same driver lists the 28 ASTC formats among the
+# compressed ones, and a game that believes the list draws a black world (Rio Rise, #300).
+#
+# The rest of the way is there: the translator passes ASTC data on when the host's OpenGL has the
+# extension, which ANGLE's Vulkan backend always had and WSA-Next's ANGLE has on Direct3D 11 too
+# (graphics/patches/angle-chromium-8037-d3d11-astc.patch). The patch takes out the one jump that left
+# the name off the list. It belongs with that ANGLE: package-release.sh puts both into a release. A
+# guest probe uploads all 28 formats, odd sizes, mips, parts, arrays, cube maps and from a buffer
+# object, draws them and reads every block back: 2721 checks right on NVIDIA, OpenGL ES 3.0 and 3.1.
+#
+#   x64 RVA 0x161ce6, ARM64 RVA 0x148ce0: the branch on "the name was not found" becomes a no-op.
+#
 # Usage: patch-gfxstream.py <gfxstream_backend.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -205,6 +222,7 @@ CODE_X64 = {
     0x5641C: "b904000000",                                                                         # 8
     0x56426: "c70000000000",                                                                       # 8
     0x108760: "4c89e1e8884e0b0041807d59000f95c120c83c010f85f6feffff41807d5a000f85ebfeffffeb89",    # 4
+    0x161CE6: "0f848c010000",                                                                      # 9
     0x170D44: "488b0555aa2c008338000f84200100004889ce",                                            # 1
     0x17B905: "488b056c2d4a00b9e10d0000ba0028000041b800260000ff15ee264d00",                        # 7
     0x1851CE: "803800743580780100752f488b5808",                                                    # 7
@@ -216,6 +234,7 @@ CODE_X64 = {
 CODE_ARM64 = {
     0x502D0: "80008052",                                                            # 8
     0x502DC: "1f0000b9",                                                            # 8
+    0x148CE0: "20100054",                                                            # 9
     0x161830: "884f43f9490340f9ef0308aa20013fd620bc815201008552",                    # 7
     0x16BC5C: "09014039a9020034",                                                    # 7
     0x2101D4: "68de40f9682a01f900068052381a08940819009009811391",                    # 8
@@ -251,14 +270,14 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
-        "0d60c43033d05f2980a9f40e65bb7d8cf80dba4890b4fd006e8bd3cadde62bd9",
+        "9cd744ae97273e2a45a82d17609d896e1071d1732380223de3b0733a74c82b3a",
         lambda: code("gfxstream-x64.S", "x86_64", CODE_X64) + [no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
-        "e187ac641cb3c05ea78e514ec30d9961feda696a13c9fa33864823a36412c5df",
+        "681038e7b0bb0866f7923834fb0ba720034740da05baebcd6b3265cd2eacfa69",
         lambda: code("gfxstream-arm64.S", "aarch64", CODE_ARM64) + [no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
@@ -306,8 +325,8 @@ def main() -> int:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU where it can, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps" if arch == "x64" \
-        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps"
+    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU where it can, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps, ASTC in OpenGL ES" if arch == "x64" \
+        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps, ASTC in OpenGL ES"
     print(f"gfxstream: {path} patched ({arch}: {fixes})")
     return 0
 

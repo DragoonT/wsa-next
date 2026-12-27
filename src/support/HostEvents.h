@@ -18,6 +18,20 @@ namespace WN {
 // Auto-reset; created by the window (the only waiter). Signaling it without a window is a no-op.
 inline constexpr wchar_t kHostChangedEvent[] = L"Local\\WSA-Next.Host.Changed";
 
+// The class of WSA-Next's window: there is one window at most in a session.
+inline constexpr wchar_t kMainWindowClass[] = L"WSANext.MainWindow";
+
+// Auto-reset; created by the host for its look for updates (host/Updates.h). Set when something that
+// kept an automatic update waiting is over: WSA's VM ended, the window closed, the setting changed.
+inline constexpr wchar_t kHostUpdateEvent[] = L"Local\\WSA-Next.Host.Update";
+
+inline void RequestUpdateLook() {
+    if (const HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, kHostUpdateEvent)) {
+        SetEvent(event);
+        CloseHandle(event);
+    }
+}
+
 // Mutex; held while Android's data moves (core/DataMove.h) and while the host deletes the copies of
 // verified APKs in it as WSA's VM ends: the host's open folder there would make the move's rename
 // fail. The host skips its cleanup while a move holds it (the move cleans them itself).

@@ -252,6 +252,16 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     case CmdSupport: OpenInBrowser(Config::kSupportUrl); break;
     case CmdUpdateApp: UpdateApp(); break;
     case CmdUpdateCheck: Core::Update::SetAutomaticCheck(!Core::Update::AutomaticCheck()); break;
+    case CmdUpdateInstall: {
+        const bool on = !Core::Update::AutomaticInstall();
+        Core::Update::SetAutomaticInstall(on);
+        if (on)
+            if (auto r = Host::Start(); !r) Log(Level::Warning, r.error());  // the host does it
+        const std::wstring text = Text::Get(on ? IDS_LOG_UPDATE_INSTALL_ON : IDS_LOG_UPDATE_INSTALL_OFF);
+        Log(Level::Success, text);
+        SetStatus(Level::Success, text);
+        break;
+    }
     case CmdViewLog:
     case CmdExpand: SetLogVisible(!m_logVisible, true); break;
     case CmdCopyLog: CopyToClipboard(m_hwnd, m_log.Text()); break;

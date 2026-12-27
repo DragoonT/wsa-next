@@ -28,10 +28,22 @@ std::optional<PackageInfo> FindWsa();
 // account name and the folder it was registered from. Windows lets one user at a time register
 // an unpacked package (a second one gets 0x80073CFB). Administrator; nullopt without the right.
 struct OtherRegistration {
+    std::wstring sid;   // "S-1-5-21-..."
     std::wstring user;
     std::filesystem::path location;
 };
 std::optional<OtherRegistration> FindWsaOfOtherUser();
+
+// Two Windows accounts in one session: a standard user approved the UAC prompt with an administrator's
+// password, so this process is the administrator's while the desktop is the user's. WSA registered here
+// would be the administrator's and could not start on this desktop (#69, #291). nullopt when they are
+// the same account, or without a desktop (a service, ssh).
+struct TwoAccounts {
+    std::wstring mine;         // the account this process runs as
+    std::wstring desktopSid;   // the one signed in
+    std::wstring desktop;
+};
+std::optional<TwoAccounts> FindTwoAccounts();
 
 // Installs the dependency packages named in <folder>\AppxManifest.xml (VCLibs, UI.Xaml) from the
 // "<Name>_<arch>.appx" files next to it (Config::kArch), when the installed version is older than required.

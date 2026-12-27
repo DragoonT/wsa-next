@@ -193,6 +193,7 @@ void MainWindow::BuildMenus() {
     HMENU help = m.AddMenu(Text::Get(IDS_MENU_HELP));
     item(help, CmdUpdateApp, IDS_MI_UPDATE_APP);
     item(help, CmdUpdateCheck, IDS_MI_UPDATE_CHECK);
+    item(help, CmdUpdateInstall, IDS_MI_UPDATE_INSTALL);
     m.AddSeparator(help);
     item(help, CmdHelpCli, IDS_MI_HELP_CLI, L"F1");
     item(help, CmdAbout, IDS_MI_ABOUT);
@@ -275,6 +276,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
         } else {
             switch (id) {
             case CmdUpdateCheck: checked = Core::Update::AutomaticCheck(); break;
+            case CmdUpdateInstall: checked = Core::Update::AutomaticInstall(); break;
             case CmdSourceGitHub: checked = source == L"github"; break;
             case CmdSourceMirror: checked = source == L"mirror"; break;
             case CmdSourceLocal: checked = source == L"local"; break;

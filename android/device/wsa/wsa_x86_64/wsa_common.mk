@@ -162,6 +162,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     wsa-wifi
 
+# Wi-Fi Direct: the feature starts Android's own service (SystemServer), which stays off, since the VM
+# has no Wi-Fi adapter. Without it getSystemService(WIFI_P2P_SERVICE) is null, and an app that takes it
+# for granted crashes at its start: Samsung's Galaxy Watch manager showed only a white page.
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.wifi.direct.xml
+
 # Android's storage as a drive in Windows (github.com/wesmar/wsa-next/discussions/90): wsa-smbd
 # configures the kernel's SMB server for /sdcard and relays WSA-Next's connections from Windows
 # over vsock (device/wsa/wsa_x86_64/smb). The server starts only when the drive is turned on.

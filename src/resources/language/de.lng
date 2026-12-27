@@ -158,6 +158,9 @@
 13132=WSA hält an, während WSA-Next die Datenträger von Android durchsieht, die jetzt {} auf dem Laufwerk belegen, und den Platz freigibt, der nur Nullen enthält. In Android ändert sich nichts, und Android startet danach wieder, falls es lief. Das dauert auf einer schnellen SSD etwa eine halbe Minute je 40 GB, auf einem langsameren Laufwerk länger.\n\nAndroid gibt Gelöschtes schon selbst frei, daher bringt ein von WSA geführter Datenträger wenig. Ein mit dem Explorer oder einem anderen Werkzeug kopierter oder mit WSA-Next vor 0.5.1 wiederhergestellter Datenträger kann viel freigeben.
 13133=Freigeben
 13134=in Windows beschädigt: Reparieren drücken
+13135=Windows-Benutzer
+13136={} (angemeldet: {})
+13137=WSA würde nicht starten
 
 # Status line
 14000=Release wird gelesen…
@@ -271,6 +274,8 @@
 16039=Android wurde nicht gestartet: Die intelligente App-Steuerung hat WsaClient.exe von WSA blockiert. Solange sie aktiv ist, startet Windows nur signierte oder bekannte Programme (Ereignisanzeige: Microsoft-Windows-CodeIntegrity/Operational, Ereignis 3077).
 16040=Release {0} hat kein NoGApps, die hier gewählte Variante. WSA-Next setzt nicht von sich aus Google Play ein: Wählen Sie Google Play (Menü Quelle oder install --google-play), um dieses Release zu installieren.
 16041=Das installierte Android ist die Variante NoGApps: Es hat kein Google Play, das sich registrieren oder auffrischen ließe.
+16042=WSA-Next läuft als {0}, bei Windows ist aber {1} angemeldet. Windows registriert WSA nur für das Konto, das es installiert, bei {1} würde es also nicht starten. Um WSA als {1} zu nutzen: {1} zum Administrator machen, ab- und wieder anmelden, installieren. Danach kann {1} wieder Standardbenutzer sein, WSA funktioniert weiter.
+16043={0}\n\nTrotzdem für {1} installieren?
 
 # Log
 17000={} {} gestartet.
@@ -572,7 +577,7 @@
 11075=Android-Speicher als Laufwerk in Windows
 11076=Android-App
 15049=Tastatur und Maus in Spielen
-15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nFeinabstimmung stellt beim ausgewählten Element die feineren Werte ein. Für die Kamera gibt es dort auch die Drehgrenze der Kamera: standardmäßig aus, für Spiele, die sich bei schneller Mausbewegung weniger drehen (in Evil Lands etwa 2.6).\n\nKombinationen: Halten Sie Ctrl oder Shift gedrückt, während Sie eine Taste drücken. So tippt Ctrl+Q auf eine Schaltfläche und Q auf eine andere.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus. Der Joystick von + MOBA hat keine Tasten, damit Ihre Buchstaben für Gegenstände und Zauber frei bleiben; wählen Sie ihn aus und drücken Sie vier Tasten, um oben, links, unten und rechts hinzuzufügen. Das grüne Oval um den Helden ist die Reichweite einer Fähigkeit: Passt es nicht zum Kreis, den das Spiel beim Halten der Fähigkeit zeichnet, ziehen Sie den grünen Punkt des Ovals an die Seite des Kreises und den weißen an seinen oberen Rand. Dann landet die Fähigkeit unter dem Cursor.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).\n\nZwei weitere Tasten wirken über jedem Android-Fenster, mit oder ohne Tastenbelegung: Ctrl+Shift+S speichert ein Bildschirmfoto der App in der eigenen Auflösung von Android (in Bilder\\Screenshots), und Ctrl+Shift+M schaltet den Ton von WSA in Windows aus und ein. In diesem Menü ändern Sie beide Tasten und den Ordner.\n\nMaus für Spiele, die den Cursor übernehmen (dieses Menü, standardmäßig aus): Android bekommt eine eigene Maus. Fordert ein Spiel den Cursor an, wie Shooter mit Maussteuerung und Remotedesktops, hält Windows den Cursor im Spielfenster, und die Maus geht als Maus an das Spiel, nicht als Berührung. Halten Sie die linke Alt-Taste, um den Cursor kurz zurückzubekommen; Alt+Tab und die Windows-Taste funktionieren wie immer.
+15050=Öffnen Sie ein Spiel und drücken Sie Ctrl+Shift+K: Über dem Spiel öffnet sich der Editor der Tastenbelegung. Fügen Sie Schaltflächen, Wischgesten, einen Joystick und eine Kamera hinzu, ziehen Sie sie auf die Bedienelemente des Spiels und drücken Sie für jedes eine Taste. Ziehen Sie die Pfeilspitze einer Wischgeste, um sie auszurichten. Das Mausrad ändert das ausgewählte Element: die Tippdauer einer Schaltfläche oder Halten, solange die Taste gedrückt ist, die Dauer einer Wischgeste, die Größe des Joysticks und die Geschwindigkeit der Kamera. Enter speichert, Esc bricht ab.\n\nFeinabstimmung stellt beim ausgewählten Element die feineren Werte ein. Für die Kamera gibt es dort auch die Drehgrenze der Kamera: standardmäßig aus, für Spiele, die sich bei schneller Mausbewegung weniger drehen (in Evil Lands etwa 2.6).\n\nKombinationen: Halten Sie Ctrl oder Shift gedrückt, während Sie eine Taste drücken. So tippt Ctrl+Q auf eine Schaltfläche und Q auf eine andere.\n\nIm Spiel:\nF12 schaltet die Tastenbelegung ein und aus.\nDie Taste der Kamera (an ihrer Ecke angezeigt) schaltet die Kamera ein und aus: Dann dreht die Maus die Ansicht.\nHalten Sie Alt gedrückt, um bei eingeschalteter Kamera den Mauszeiger zu bekommen.\nDie linke Maustaste tippt dort, wohin der Mauszeiger zeigt.\n\nMOBA-Spiele: + MOBA lässt die rechte Maustaste Ihren Helden zum Cursor laufen (gehalten folgt er dem Cursor, ein Klick schickt ihn dorthin) und zeigt eine Figur, die Sie auf Ihren Helden ziehen. + Fähigkeit gehört auf die Schaltfläche einer Fähigkeit: deren Taste zielt vom Helden zum Cursor und löst beim Loslassen aus. Der Joystick von + MOBA hat keine Tasten, damit Ihre Buchstaben für Gegenstände und Zauber frei bleiben; wählen Sie ihn aus und drücken Sie vier Tasten, um oben, links, unten und rechts hinzuzufügen. Das grüne Oval um den Helden ist die Reichweite einer Fähigkeit: Passt es nicht zum Kreis, den das Spiel beim Halten der Fähigkeit zeichnet, ziehen Sie den grünen Punkt des Ovals an die Seite des Kreises und den weißen an seinen oberen Rand. Dann landet die Fähigkeit unter dem Cursor.\n\nJedes Spiel hat seine eigene Tastenbelegung im Ordner der Tastenbelegungen. Eine Tastenbelegung von jemand anderem kommt über dieses Menü dazu (Tastenbelegung importieren).\n\nZwei weitere Tasten wirken über jedem Android-Fenster, mit oder ohne Tastenbelegung: Ctrl+Shift+S speichert ein Bildschirmfoto der App in der eigenen Auflösung von Android (in Bilder\\Screenshots), und Ctrl+Shift+M schaltet den Ton von WSA in Windows aus und ein. In diesem Menü ändern Sie beide Tasten und den Ordner.\n\nMaus für Spiele, die den Cursor übernehmen (dieses Menü, standardmäßig aus): Android bekommt eine eigene Maus. Fordert ein Spiel den Cursor an, wie Shooter mit Maussteuerung und Remotedesktops, hält Windows den Cursor im Spielfenster, und die Maus geht als Maus an das Spiel, nicht als Berührung. Halten Sie die linke Alt-Taste, um den Cursor kurz zurückzubekommen; Alt+Tab und die Windows-Taste funktionieren wie immer. Solange die Kamera einer Tastenbelegung an ist, dreht die Maus die Kamera; drücken Sie die Kamerataste, und das Spiel bekommt die Maus zurück.
 15051=Tastenbelegung importieren
 15052=Tastenbelegungen
 15053=Tastenbelegung ersetzen?
@@ -754,6 +759,8 @@
 19030={} schaltet den Ton wieder ein.
 19031=Der Ton von WSA ist an
 19032={} schaltet ihn wieder stumm.
+19033=Automatisch aktualisiert
+19034={} ist installiert. Hier klicken, um zu sehen, was neu ist.
 
 # Unused memory back to Windows
 11100=Ungenutzten Speicher an Windows zurückgeben
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (ohne Google-Apps)
 11114=Weblinks in Android-Apps öffnen
+11115=Updates automatisch installieren
 15088=Datenträger für Android-Daten vergrößern
 15089=Der Datenträger für Android-Daten wächst von {0} auf {1}. Android nutzt den neuen Platz beim Start.\n\nDie Datei des Datenträgers unter Windows ist so groß wie das, was Android darin speichert (jetzt {2}), und wächst erst, wenn Android mehr speichert. Der Datenträger lässt sich danach nicht mehr verkleinern. WSA wird kurz beendet und wieder gestartet, falls es lief.
 15090=Vergrößern
@@ -819,6 +827,8 @@
 17119=Weblinks öffnen sich in den Android-Apps, die sie unterstützen, zum Beispiel in YouTube.
 17120=Weblinks bleiben in Windows: Sie öffnen sich in Ihrem Browser, nicht in Android-Apps.
 17121=Windows hat seine Kopie von WsaProxy.dll verloren, und ohne sie endet WSA gleich nach dem Start. WSA wird neu registriert, Ihre Android-Daten bleiben.
+17122=Ab jetzt installieren sich Updates selbst, solange Android und das Fenster von WSA-Next geschlossen sind. Die Apps und Daten von Android bleiben erhalten.
+17123=Updates warten wieder auf einen Klick.
 18067=Es gibt noch keinen Datenträger für Android-Daten: Starten Sie Android zuerst einmal.
 18068=Der Datenträger für Android-Daten kann höchstens {} groß sein.
 18069=Der Datenträger für Android-Daten hat bereits {} und lässt sich nicht verkleinern: Wählen Sie eine größere Größe.

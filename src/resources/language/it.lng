@@ -158,6 +158,9 @@
 13132=WSA si ferma mentre WSA-Next esamina i dischi di Android, che ora occupano {} sull'unità, e libera le parti che contengono solo zeri. In Android non cambia nulla, e Android si riavvia dopo se era in esecuzione. Ci vuole circa mezzo minuto ogni 40 GB su un SSD veloce, di più su un'unità più lenta.\n\nAndroid libera già ciò che elimina, quindi un disco gestito da WSA libera poco. Un disco copiato con Esplora file o un altro strumento, o ripristinato con WSA-Next prima della 0.5.1, può liberare molto.
 13133=Libera spazio
 13134=danneggiato in Windows: premi Ripara
+13135=Utente Windows
+13136={} (accesso eseguito: {})
+13137=WSA non si avvierebbe
 
 # Status line
 14000=Lettura della versione…
@@ -271,6 +274,8 @@
 16039=Android non si è avviato: il Controllo intelligente delle app ha bloccato WsaClient.exe di WSA. Finché è attivo, Windows avvia solo programmi firmati o noti (Visualizzatore eventi: Microsoft-Windows-CodeIntegrity/Operational, evento 3077).
 16040=La versione {0} non ha NoGApps, la variante scelta qui. WSA-Next non mette Google Play al suo posto da solo: scegli Google Play (menu Origine, oppure install --google-play) per installare questa versione.
 16041=L'Android installato è la variante NoGApps: non ha Google Play da registrare o aggiornare.
+16042=WSA-Next è in esecuzione come {0}, ma in Windows ha eseguito l’accesso {1}. Windows registra WSA solo per l’account che lo installa, quindi non si avvierebbe per {1}. Per usare WSA come {1}: rendilo amministratore, disconnettiti, accedi di nuovo e installa. Poi {1} può tornare un utente standard, WSA continua a funzionare.
+16043={0}\n\nInstallarlo comunque per {1}?
 
 # Log
 17000={} {} avviato.
@@ -572,7 +577,7 @@
 11075=Memoria di Android come unità in Windows
 11076=App Android
 15049=Tastiera e mouse nei giochi
-15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nRegolazione, con un controllo selezionato, ne imposta i valori più fini. Per la visuale c'è anche Limite di rotazione della visuale: disattivato di default, per i giochi che ruotano meno quando il mouse si muove veloce (circa 2.6 in Evil Lands).\n\nCombinazioni: tieni premuto Ctrl o Shift mentre premi un tasto, così Ctrl+Q può toccare un pulsante e Q un altro.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio. Il joystick aggiunto da + MOBA non ha tasti, così le lettere restano libere per oggetti e incantesimi; selezionalo e premi quattro tasti per aggiungere su, sinistra, giù e destra. L’ovale verde attorno all’eroe è la portata di un’abilità: se non coincide con il cerchio che il gioco disegna mentre tieni premuta l’abilità, trascina il punto verde dell’ovale sul lato del cerchio e quello bianco in cima. Così l’abilità arriva sotto il cursore.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).\n\nAltri due tasti funzionano su ogni finestra Android, con o senza mappatura dei tasti: Ctrl+Shift+S salva uno screenshot dell’app alla risoluzione propria di Android (in Immagini\\Screenshot) e Ctrl+Shift+M disattiva e riattiva l’audio di WSA in Windows. Questo menu cambia entrambi i tasti e la cartella.\n\nMouse per i giochi che catturano il cursore (questo menu, disattivato per impostazione predefinita): Android riceve un mouse tutto suo. Quando un gioco chiede il cursore, come fanno gli sparatutto con comandi da mouse e i desktop remoti, Windows tiene il cursore nella finestra del gioco e il mouse arriva al gioco come mouse, non come tocchi. Tieni premuto Alt sinistro per riavere il cursore per un momento; Alt+Tab e il tasto Windows funzionano come sempre.
+15050=Apri un gioco e premi Ctrl+Shift+K: sopra il gioco si apre l’editor della mappatura dei tasti. Aggiungi pulsanti, scorrimenti, un joystick e una visuale, trascinali sui comandi del gioco e premi un tasto per ciascuno. Trascina la punta della freccia di uno scorrimento per orientarlo. La rotellina del mouse cambia il controllo selezionato: la durata del tocco di un pulsante o la pressione prolungata finché il tasto è premuto, la durata di uno scorrimento, la dimensione del joystick e la velocità della visuale. Invio salva, Esc annulla.\n\nRegolazione, con un controllo selezionato, ne imposta i valori più fini. Per la visuale c'è anche Limite di rotazione della visuale: disattivato di default, per i giochi che ruotano meno quando il mouse si muove veloce (circa 2.6 in Evil Lands).\n\nCombinazioni: tieni premuto Ctrl o Shift mentre premi un tasto, così Ctrl+Q può toccare un pulsante e Q un altro.\n\nNel gioco:\nF12 attiva e disattiva la mappatura dei tasti.\nIl tasto della visuale (mostrato nel suo angolo) attiva e disattiva la visuale: allora il mouse ruota la vista.\nTieni premuto Alt per avere il cursore con la visuale attiva.\nIl tasto sinistro del mouse tocca dove punta il cursore.\n\nGiochi MOBA: + MOBA fa camminare il tuo eroe verso il cursore con il tasto destro del mouse (tenuto premuto segue il cursore, un clic lo manda lì) e mostra una figura da trascinare sul tuo eroe. + Abilità va sul pulsante di un’abilità: il suo tasto mira dall’eroe verso il cursore e la lancia al rilascio. Il joystick aggiunto da + MOBA non ha tasti, così le lettere restano libere per oggetti e incantesimi; selezionalo e premi quattro tasti per aggiungere su, sinistra, giù e destra. L’ovale verde attorno all’eroe è la portata di un’abilità: se non coincide con il cerchio che il gioco disegna mentre tieni premuta l’abilità, trascina il punto verde dell’ovale sul lato del cerchio e quello bianco in cima. Così l’abilità arriva sotto il cursore.\n\nOgni gioco ha la propria mappatura dei tasti nella cartella delle mappature. Una mappatura di qualcun altro si aggiunge da questo menu (Importa una mappatura dei tasti).\n\nAltri due tasti funzionano su ogni finestra Android, con o senza mappatura dei tasti: Ctrl+Shift+S salva uno screenshot dell’app alla risoluzione propria di Android (in Immagini\\Screenshot) e Ctrl+Shift+M disattiva e riattiva l’audio di WSA in Windows. Questo menu cambia entrambi i tasti e la cartella.\n\nMouse per i giochi che catturano il cursore (questo menu, disattivato per impostazione predefinita): Android riceve un mouse tutto suo. Quando un gioco chiede il cursore, come fanno gli sparatutto con comandi da mouse e i desktop remoti, Windows tiene il cursore nella finestra del gioco e il mouse arriva al gioco come mouse, non come tocchi. Tieni premuto Alt sinistro per riavere il cursore per un momento; Alt+Tab e il tasto Windows funzionano come sempre. Finché la telecamera di una mappa dei tasti è attiva, il mouse muove la telecamera; premi il tasto della telecamera e il gioco riavrà il mouse.
 15051=Importa una mappatura dei tasti
 15052=Mappature dei tasti
 15053=Sostituire la mappatura dei tasti?
@@ -754,6 +759,8 @@
 19030={} riattiva l’audio.
 19031=L’audio di WSA è attivo
 19032={} lo disattiva di nuovo.
+19033=Aggiornato automaticamente
+19034={} è installato. Fai clic qui per vedere le novità.
 
 # Unused memory back to Windows
 11100=Restituisci a Windows la memoria inutilizzata
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (senza app Google)
 11114=Apri i link web nelle app Android
+11115=Installa aggiornamenti automaticamente
 15088=Ingrandisci il disco dati di Android
 15089=Il disco dati di Android passa da {0} a {1}. Android usa il nuovo spazio all'avvio.\n\nIl file del disco su Windows è grande quanto ciò che Android ci tiene ({2} ora) e cresce solo quando Android salva di più. Il disco non si potrà più rimpicciolire. WSA si ferma un attimo e riparte, se era in esecuzione.
 15090=Ingrandisci
@@ -819,6 +827,8 @@
 17119=I link web si aprono nelle app Android che li supportano, come YouTube.
 17120=I link web restano in Windows: si aprono nel browser, non nelle app Android.
 17121=Windows ha perso la sua copia di WsaProxy.dll e senza di essa WSA si chiude subito dopo l’avvio. WSA viene registrato di nuovo, i dati Android restano.
+17122=D'ora in poi gli aggiornamenti si installano da soli quando Android e la finestra di WSA-Next sono chiusi. Le app e i dati di Android restano.
+17123=Gli aggiornamenti attendono di nuovo un clic.
 18067=Non c'è ancora un disco dati di Android: avvia prima Android una volta.
 18068=Il disco dati di Android può essere al massimo di {}.
 18069=Il disco dati di Android è già di {} e non si può rimpicciolire: scegli una dimensione maggiore.

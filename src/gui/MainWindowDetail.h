@@ -6,6 +6,7 @@
 #include "gui/AppsPanel.h"
 #include "gui/Widgets.h"
 #include "host/Guest.h"
+#include "support/HostEvents.h"
 #include "support/Text.h"
 #include <Windows.h>
 #include <format>
@@ -15,7 +16,7 @@
 
 namespace WN::Ui::MainWindowDetail {
 
-inline constexpr wchar_t kClassName[] = L"WSANext.MainWindow";
+inline constexpr const wchar_t* kClassName = kMainWindowClass;
 inline constexpr UINT_PTR kAnimationTimer = 1;
 inline constexpr UINT_PTR kLaunchTimer = 2;  // one shot: Launch got no Android window (MainWindow::WatchLaunch)
 inline constexpr UINT kLaunchWaitMs = 20000;
@@ -54,6 +55,7 @@ enum Command : UINT {
     CmdSupport,   // the "Support" button on the menu bar's line
     CmdUpdateApp,    // Help > Update WSA-Next, and the button left of "Support" while a newer one is out
     CmdUpdateCheck,  // Help > Check for updates automatically (the background host's look, core/Update.h)
+    CmdUpdateInstall,  // Help > Install updates automatically (host/AutoUpdate.h; off by default, D#299)
     CmdElevationMagisk,  // Android > Magisk: root for apps through the official Magisk (core/Magisk.h)
     CmdElevationKernelSu,  // Android > KernelSU-Next: root for apps through KernelSU-Next (core/KernelSu.h)
     CmdShareClipboard,   // Android > Windows integration > Send the clipboard's text to an Android app (D#120)

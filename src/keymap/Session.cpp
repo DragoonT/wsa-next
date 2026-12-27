@@ -36,7 +36,7 @@ constexpr UINT kScreenshot = WM_APP + 7;   // the screenshot key over the window
 constexpr UINT kMute = WM_APP + 8;         // the mute key
 constexpr UINT kKeysChanged = WM_APP + 9;  // the settings of the two keys (and the mouse's) changed
 constexpr UINT kCaptureChanged = WM_APP + 10;  // Android's pointer capture began (wParam 1) or ended (0)
-constexpr UINT kCaptureUpdate = WM_APP + 11;   // the free cursor's key went down or up
+constexpr UINT kCaptureUpdate = WM_APP + 11;   // the free cursor's key went down or up, the key map's camera on or off
 
 // Held, it gives the cursor back while an app has the mouse (the key map's default free cursor).
 constexpr unsigned kCaptureFreeKey = VK_LMENU;
@@ -85,6 +85,7 @@ struct Session {
     bool androidCapture = false;   // an app in Android has pointer capture (the link says)
     bool capturing = false;        // the mouse is Android's now
     bool captureFreed = false;     // the free cursor's key is held
+    bool camera = false;           // the key map's camera is on: the mouse is its, and Android has none (OfferMouse)
     std::uint8_t captureButtons = 0;
     std::uint8_t captureHeldBefore = 0;  // buttons held when it began: their press went to WsaClient, so does their release
     // Buttons Android had when the mouse stopped being its (the app let go, the free cursor's key):
@@ -234,8 +235,10 @@ void ShowOverlay(Session& s) {
         else s.overlay->Hide();
         return;
     }
-    if (game && s.capturing) {
-        // Over the whole game, drawing nothing: the cursor rests on it, hidden (Overlay::Play).
+    if (game && s.capturing && !(profile && enabled)) {
+        // Over the whole game, drawing nothing: the cursor rests on it, hidden (Overlay::Play). With a
+        // key map in play its hints stay: a game that lets go of the mouse for a moment every few
+        // seconds made them blink (#293).
         Profile cover;
         cover.package = game->package;
         cover.hints = false;
@@ -261,12 +264,17 @@ void QueueEditorKey(Session& s, unsigned key, unsigned mods = 0) {
 // movement, so the cursor does not move and each one is the distance from there. The overlay
 // owns the pixel it rests on, which hides it.
 void HoldCursor(Session& s) {
-    bool looking = false;
+    bool camera = false, looking = false;
     RECT content{};
     {
         const std::lock_guard guard(s.lock);
+        camera = s.mapper && s.game && s.mapper->CameraOn();
         looking = (s.mapper && s.game && s.mapper->Looking()) || (s.capturing && s.game);
         if (s.game) content = s.game->content;
+    }
+    if (camera != s.camera) {  // decided anew whose the mouse is, as a message: the hook calls this too
+        s.camera = camera;
+        PostThreadMessageW(GetCurrentThreadId(), kCaptureUpdate, 0, 0);
     }
     looking = looking && !EditingFront(s);
     if (looking == s.holding) return;
@@ -284,14 +292,25 @@ void EnsureLinkLocked(Session& s) {
     s.link = std::make_unique<TouchLink>([thread = s.watchThread](bool captured) {
         PostThreadMessageW(thread, kCaptureChanged, captured ? 1 : 0, 0);
     });
-    s.link->SetMouseDevice(s.nativeMouse);
+    s.link->SetMouseDevice(s.nativeMouse && !s.camera);
+}
+
+// Android's own mouse is there while the setting is on and the key map's camera is off. The camera is
+// a finger, and a game that sees a mouse may take the mouse and stop looking at touches: with both,
+// the player's camera key seemed dead in ReStrike (#293). While the camera is on the game is played
+// as on a phone, the same as with the setting off; its key gives the mouse back.
+void OfferMouse(Session& s) {
+    const std::lock_guard guard(s.lock);
+    if (s.nativeMouse) EnsureLinkLocked(s);
+    if (s.link) s.link->SetMouseDevice(s.nativeMouse && !s.camera);
 }
 
 // Whether the mouse is Android's now: an app there has pointer capture, its window is in front, the
-// editor is closed and the free cursor's key is not held. True when that changed.
+// editor is closed, the free cursor's key is not held and the key map's camera is off (OfferMouse).
+// True when that changed.
 bool CaptureChanged(Session& s) {
     if (s.captureFreed && !(GetAsyncKeyState(kCaptureFreeKey) & 0x8000)) s.captureFreed = false;  // let go elsewhere
-    bool want = s.nativeMouse && s.androidCapture && !s.captureFreed && s.frontWindow &&
+    bool want = s.nativeMouse && s.androidCapture && !s.captureFreed && !s.camera && s.frontWindow &&
                 s.frontWindow == GetForegroundWindow() && !EditingFront(s);
     {
         const std::lock_guard guard(s.lock);
@@ -353,6 +372,7 @@ bool ReleasedButton(Session& s, WPARAM message, const MSLLHOOKSTRUCT& m) {
 }
 
 void UpdateCapture(Session& s) {
+    OfferMouse(s);
     if (!CaptureChanged(s)) return;
     Hook(s);
     HoldCursor(s);
@@ -364,11 +384,6 @@ void ReadMouse(Session& s) {
     const bool on = Host::NativeMouseEnabled();
     if (on != s.nativeMouse) Bt::Log("keymapper: Android's mouse for games that capture it {}", on ? "on" : "off");
     s.nativeMouse = on;
-    {
-        const std::lock_guard guard(s.lock);
-        if (on) EnsureLinkLocked(s);
-        if (s.link) s.link->SetMouseDevice(on);
-    }
     UpdateCapture(s);
 }
 
@@ -440,6 +455,7 @@ void ToggleEditor(Session& s) {
     Bt::Log("keymapper: editing the key map of {}", ToUtf8(game->package));
     ++s.editGeneration;
     s.overlay->Edit(*game, std::move(edited));
+    UpdateCapture(s);  // the mouse is the editor's: left with a game that had it, the editor took no click
     HoldCursor(s);
     ShowOverlay(s);
     Hook(s);
@@ -459,12 +475,14 @@ void EditorDone(Session& s, std::optional<Profile> saved) {
             if (s.game && s.game->package == saved->package) {
                 EnsureLinkLocked(s);
                 s.link->SetTarget(s.game->package);
+                s.link->ReleaseAll();  // the old key map's fingers go with it
                 s.mapper = std::make_unique<Mapper>(std::move(*saved));
             }
         }
     }
     Hook(s);
     HoldCursor(s);
+    UpdateCapture(s);  // and back to the game that wants it
     ShowOverlay(s);
     SetEvent(s.input.get());
 }
@@ -583,9 +601,17 @@ bool Through(Session& s, unsigned key, bool down, bool altContext = false) {
     return taken;
 }
 
+// Injected input is not the user's: the cursor the host moves itself comes back injected. Debug
+// builds take what a test sends with SendInput and this mark in dwExtraInfo.
+#ifdef _DEBUG
+constexpr bool TestInput(ULONG_PTR extra) noexcept { return extra == 0x57534154; }  // 'WSAT'
+#else
+constexpr bool TestInput(ULONG_PTR) noexcept { return false; }
+#endif
+
 LRESULT CALLBACK OnKeyboard(int code, WPARAM message, LPARAM data) {
     const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
-    if (code == HC_ACTION && g_session && !(k->flags & LLKHF_INJECTED)) {
+    if (code == HC_ACTION && g_session && (!(k->flags & LLKHF_INJECTED) || TestInput(k->dwExtraInfo))) {
         const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
         if (g_session->frontWindow && g_session->frontWindow == GetForegroundWindow() &&
             Through(*g_session, k->vkCode, down, (k->flags & LLKHF_ALTDOWN) != 0)) return 1;
@@ -593,21 +619,33 @@ LRESULT CALLBACK OnKeyboard(int code, WPARAM message, LPARAM data) {
     return CallNextHookEx(nullptr, code, message, data);
 }
 
-// Injected input is not the user's: the cursor the host moves itself comes back injected. Debug
-// builds still take injected buttons and wheels, so that a test can press them with SendInput.
-#ifdef _DEBUG
-constexpr bool kTestButtons = true;
-#else
-constexpr bool kTestButtons = false;
-#endif
-
 LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
     const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
-    const bool injected = (m->flags & LLMHF_INJECTED) && !(kTestButtons && message != WM_MOUSEMOVE);
+    const bool injected = (m->flags & LLMHF_INJECTED) && !TestInput(m->dwExtraInfo);
     if (code != HC_ACTION || !g_session || injected) return CallNextHookEx(nullptr, code, message, data);
     Session& s = *g_session;
     if (s.frontWindow != GetForegroundWindow()) return CallNextHookEx(nullptr, code, message, data);
-    if (s.capturing) return CaptureMouse(s, message, *m) ? 1 : CallNextHookEx(nullptr, code, message, data);
+    unsigned key = 0;
+    bool down = false;
+    switch (message) {
+    case WM_LBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_LBUTTONUP: key = VK_LBUTTON; break;
+    case WM_RBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_RBUTTONUP: key = VK_RBUTTON; break;
+    case WM_MBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_MBUTTONUP: key = VK_MBUTTON; break;
+    case WM_XBUTTONDOWN: down = true; [[fallthrough]];
+    case WM_XBUTTONUP: key = HIWORD(m->mouseData) == XBUTTON2 ? VK_XBUTTON2 : VK_XBUTTON1; break;
+    default: break;
+    }
+    // The release of a press the key map took is the key map's, also when an app in Android took the
+    // mouse meanwhile (games take it at a click): given to Android, it left the key map's finger on
+    // the screen until the game left the front (#293).
+    const bool pointerUp = key == VK_LBUTTON && !down && s.pointerDown;
+    const bool takenUp = key && !down && s.mouseTaken.test(key);
+    if (down && s.capturing) s.mouseTaken.reset(key);  // this press is Android's, and so is its release
+    if (s.capturing && !pointerUp && !takenUp)
+        return CaptureMouse(s, message, *m) ? 1 : CallNextHookEx(nullptr, code, message, data);
     if (s.releasedButtons && ReleasedButton(s, message, *m)) return 1;
     if (message == WM_MOUSEMOVE) {
         bool changed = false;
@@ -643,19 +681,6 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
         }
         return CallNextHookEx(nullptr, code, message, data);  // otherwise the game's
     }
-    unsigned key = 0;
-    bool down = false;
-    switch (message) {
-    case WM_LBUTTONDOWN: down = true; [[fallthrough]];
-    case WM_LBUTTONUP: key = VK_LBUTTON; break;
-    case WM_RBUTTONDOWN: down = true; [[fallthrough]];
-    case WM_RBUTTONUP: key = VK_RBUTTON; break;
-    case WM_MBUTTONDOWN: down = true; [[fallthrough]];
-    case WM_MBUTTONUP: key = VK_MBUTTON; break;
-    case WM_XBUTTONDOWN: down = true; [[fallthrough]];
-    case WM_XBUTTONUP: key = HIWORD(m->mouseData) == XBUTTON2 ? VK_XBUTTON2 : VK_XBUTTON1; break;
-    default: break;
-    }
     if (!key) return CallNextHookEx(nullptr, code, message, data);
     const bool editing = EditingFront(s);
     bool inGame = false, playing = false;
@@ -669,24 +694,22 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
         playing = s.mapper && s.mapper->Enabled();
     }
     // A free cursor outside the game (the taskbar, WsaClient's caption, another window) is not
-    // the key map's, except the release of a click that began in the game.
-    const bool pointerUp = key == VK_LBUTTON && !down && s.pointerDown;
-    // The release of a button the key map took (the walk button let go beside the game) is its too.
-    const bool takenUp = !down && key < s.mouseTaken.size() && s.mouseTaken.test(key);
+    // the key map's, except the release of a press it took (the walk button let go beside the game).
     if (!s.holding && !editing && !inGame && !pointerUp && !takenUp) return CallNextHookEx(nullptr, code, message, data);
     bool taken = Through(s, key, down);
     if (key < s.mouseTaken.size()) s.mouseTaken.set(key, down && taken && !editing);
-    if (!taken && key == VK_LBUTTON && !editing && !s.holding) {
+    if (pointerUp) {  // whoever has the mouse by now: the camera, or a game that took it at this click
+        const std::lock_guard guard(s.lock);
+        if (s.mapper) s.mapper->Pointer(false, at);
+        s.pointerDown = false;
+        taken = true;
+    } else if (!taken && down && key == VK_LBUTTON && !editing && !s.holding && playing && inGame) {
         // The free cursor clicks with a finger of the keys' touchscreen where it points
         // (Mapper::Pointer): a click through WsaClient would cancel the fingers of held keys.
         const std::lock_guard guard(s.lock);
-        if (down && playing && inGame && s.mapper) {
+        if (s.mapper) {
             s.mapper->Pointer(true, at);
             s.pointerDown = taken = true;
-        } else if (pointerUp) {
-            if (s.mapper) s.mapper->Pointer(false, at);
-            s.pointerDown = false;
-            taken = true;
         }
     }
     if (taken) {

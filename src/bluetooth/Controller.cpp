@@ -515,6 +515,10 @@ void Controller::LeCreateConnection(std::span<const std::uint8_t> params) {
             Log("le: connection to {:012X} not established (status 0x{:02X})", peer, status);
         }
         LeMeta(kLeConnectionComplete, complete.data());
+        {
+            std::lock_guard guard(m_linksLock);
+            if (const auto listed = m_links.find(handle); handle && listed != m_links.end() && listed->second.link) listed->second.link->OnAnnounced();
+        }
         if (lost) {
             DestroyLater(std::move(lost));
             Event(kEvtDisconnectionComplete, Bytes().u8(Hci::kSuccess).u16(handle).u8(kConnectionTimeout).data());

@@ -158,6 +158,9 @@
 13132=WSA se detiene mientras WSA-Next recorre los discos de Android, que ahora ocupan {} en la unidad, y libera las partes que solo contienen ceros. En Android no cambia nada, y Android vuelve a arrancar después si estaba en marcha. Tarda alrededor de medio minuto por cada 40 GB en un SSD rápido, más en una unidad más lenta.\n\nAndroid ya libera lo que borra, así que un disco que llevó WSA libera poco. Un disco copiado con el Explorador u otra herramienta, o restaurado con WSA-Next anterior a 0.5.1, puede liberar mucho.
 13133=Liberar espacio
 13134=dañado en Windows: pulsa Reparar
+13135=Usuario de Windows
+13136={} (sesión iniciada: {})
+13137=WSA no se iniciaría
 
 # Status line
 14000=Leyendo la versión…
@@ -271,6 +274,8 @@
 16039=Android no se inició: el Control inteligente de aplicaciones bloqueó WsaClient.exe de WSA. Mientras está activado, Windows solo inicia programas firmados o conocidos (Visor de eventos: Microsoft-Windows-CodeIntegrity/Operational, evento 3077).
 16040=La versión {0} no incluye NoGApps, la variante elegida aquí. WSA-Next no pondrá Google Play en su lugar por su cuenta: elige Google Play (menú Origen, o install --google-play) para instalar esta versión.
 16041=El Android instalado es la variante NoGApps: no tiene Google Play que registrar ni actualizar.
+16042=WSA-Next se ejecuta como {0}, pero en Windows ha iniciado sesión {1}. Windows registra WSA solo para la cuenta que lo instala, así que no se iniciaría para {1}. Para usar WSA como {1}: hágalo administrador, cierre la sesión, vuelva a iniciarla e instale. Después {1} puede volver a ser un usuario estándar y WSA seguirá funcionando.
+16043={0}\n\n¿Instalarlo para {1} de todos modos?
 
 # Log
 17000=Se inició {} {}.
@@ -572,7 +577,7 @@
 11075=Almacenamiento de Android como unidad en Windows
 11076=Aplicación de Android
 15049=Teclado y ratón en juegos
-15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nAjuste fino, con un control seleccionado, ajusta sus valores más precisos. Para la cámara también incluye Límite de giro de cámara: desactivado por defecto, para juegos que giran menos cuando el ratón se mueve rápido (unos 2.6 en Evil Lands).\n\nCombinaciones: mantenga Ctrl o Shift mientras pulsa una tecla; así Ctrl+Q puede tocar un botón y Q otro.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla. El joystick que añade + MOBA no tiene teclas, así las letras quedan libres para objetos y hechizos; selecciónelo y pulse cuatro teclas para añadir arriba, izquierda, abajo y derecha. El óvalo verde alrededor del héroe es el alcance de una habilidad: si no coincide con el círculo que dibuja el juego mientras mantiene la habilidad, lleve el punto verde del óvalo al lado del círculo y el blanco a su parte superior. Así la habilidad cae bajo el cursor.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).\n\nDos teclas más funcionan sobre cualquier ventana de Android, con o sin mapeo de teclas: Ctrl+Shift+S guarda una captura de pantalla de la app con la resolución propia de Android (en Imágenes\\Capturas de pantalla) y Ctrl+Shift+M apaga y enciende el sonido de WSA en Windows. En este menú se cambian ambas teclas y la carpeta.\n\nRatón para juegos que capturan el cursor (este menú, desactivado de forma predeterminada): Android recibe su propio ratón. Cuando un juego pide el cursor, como hacen los shooters con control por ratón y los escritorios remotos, Windows retiene el cursor en la ventana del juego y el ratón llega al juego como ratón, no como toques. Mantén pulsado Alt izquierdo para recuperar el cursor un momento; Alt+Tab y la tecla Windows funcionan como siempre.
+15050=Abra un juego y pulse Ctrl+Shift+K: el editor del mapeo de teclas se abre sobre él. Añada botones, deslizamientos, un joystick y una cámara, arrástrelos sobre los controles del juego y pulse una tecla para cada uno. Arrastre la punta de la flecha de un deslizamiento para orientarlo. La rueda del ratón cambia el elemento seleccionado: la duración del toque de un botón o mantener mientras la tecla esté pulsada, la duración de un deslizamiento, el tamaño del joystick y la velocidad de la cámara. Enter guarda, Esc cancela.\n\nAjuste fino, con un control seleccionado, ajusta sus valores más precisos. Para la cámara también incluye Límite de giro de cámara: desactivado por defecto, para juegos que giran menos cuando el ratón se mueve rápido (unos 2.6 en Evil Lands).\n\nCombinaciones: mantenga Ctrl o Shift mientras pulsa una tecla; así Ctrl+Q puede tocar un botón y Q otro.\n\nEn el juego:\nF12 activa y desactiva el mapeo de teclas.\nLa tecla de la cámara (en su esquina) activa y desactiva la cámara: entonces el ratón gira la vista.\nMantenga Alt para tener el cursor con la cámara activada.\nEl botón izquierdo del ratón toca donde apunta el cursor.\n\nJuegos MOBA: + MOBA hace que el botón derecho del ratón lleve a su héroe hacia el cursor (mantenido sigue al cursor, un clic lo envía allí) y muestra una figura que se arrastra sobre su héroe. + Habilidad va sobre el botón de una habilidad: su tecla apunta desde el héroe hacia el cursor y la lanza al soltarla. El joystick que añade + MOBA no tiene teclas, así las letras quedan libres para objetos y hechizos; selecciónelo y pulse cuatro teclas para añadir arriba, izquierda, abajo y derecha. El óvalo verde alrededor del héroe es el alcance de una habilidad: si no coincide con el círculo que dibuja el juego mientras mantiene la habilidad, lleve el punto verde del óvalo al lado del círculo y el blanco a su parte superior. Así la habilidad cae bajo el cursor.\n\nCada juego tiene su propio mapeo de teclas en la carpeta de mapeos. Un mapeo de otra persona se añade desde este menú (Importar un mapeo de teclas).\n\nDos teclas más funcionan sobre cualquier ventana de Android, con o sin mapeo de teclas: Ctrl+Shift+S guarda una captura de pantalla de la app con la resolución propia de Android (en Imágenes\\Capturas de pantalla) y Ctrl+Shift+M apaga y enciende el sonido de WSA en Windows. En este menú se cambian ambas teclas y la carpeta.\n\nRatón para juegos que capturan el cursor (este menú, desactivado de forma predeterminada): Android recibe su propio ratón. Cuando un juego pide el cursor, como hacen los shooters con control por ratón y los escritorios remotos, Windows retiene el cursor en la ventana del juego y el ratón llega al juego como ratón, no como toques. Mantén pulsado Alt izquierdo para recuperar el cursor un momento; Alt+Tab y la tecla Windows funcionan como siempre. Mientras la cámara de un mapa de teclas está activada, el ratón mueve la cámara; pulse la tecla de la cámara y el juego recupera el ratón.
 15051=Importar un mapeo de teclas
 15052=Mapeos de teclas
 15053=¿Reemplazar el mapeo de teclas?
@@ -754,6 +759,8 @@
 19030={} vuelve a activar el sonido.
 19031=El sonido de WSA está activado
 19032={} lo vuelve a silenciar.
+19033=Actualizado automáticamente
+19034={} está instalado. Haga clic aquí para ver las novedades.
 
 # Unused memory back to Windows
 11100=Devolver a Windows la memoria sin usar
@@ -800,6 +807,7 @@
 11112=Google Play
 11113=NoGApps (sin apps de Google)
 11114=Abrir enlaces web en apps de Android
+11115=Instalar actualizaciones automáticamente
 15088=Ampliar el disco de datos de Android
 15089=El disco de datos de Android crecerá de {0} a {1}. Android usa el espacio nuevo al iniciarse.\n\nEl archivo del disco en Windows ocupa lo que Android guarda en él ({2} ahora) y solo crece cuando Android guarda más. El disco no se puede volver a reducir. WSA se detiene un momento y vuelve a iniciarse si estaba en marcha.
 15090=Ampliar
@@ -819,6 +827,8 @@
 17119=Los enlaces web se abren en las apps de Android que los admiten, como YouTube.
 17120=Los enlaces web se quedan en Windows: se abren en su navegador, no en apps de Android.
 17121=Windows ha perdido su copia de WsaProxy.dll y, sin ella, WSA se cierra justo después de iniciarse. WSA se registra de nuevo y tus datos de Android se conservan.
+17122=A partir de ahora, las actualizaciones se instalan solas mientras Android y la ventana de WSA-Next están cerrados. Las aplicaciones y los datos de Android se conservan.
+17123=Las actualizaciones vuelven a esperar un clic.
 18067=Aún no hay disco de datos de Android: inicia Android una vez primero.
 18068=El disco de datos de Android puede tener como máximo {}.
 18069=El disco de datos de Android ya tiene {} y no se puede reducir: elige un tamaño mayor.
