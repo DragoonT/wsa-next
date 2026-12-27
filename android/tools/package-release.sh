@@ -6,7 +6,8 @@
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
 #                           [--overlay <dir>] [--arch x64|arm64] [--vendor-audio <file>] [--kernelsu "<tag> <version>"]
-#   --images    folder with system.vhdx, system_ext.vhdx and product.vhdx (tools/build.sh output)
+#   --images    tools/build.sh output with system.vhdx, system_ext.vhdx, product.vhdx and,
+#               on x64, vendor/lib64/libsoft_attestation_cert.so
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
 #   --initrd    the initrd to boot with (tools/make_stock_initrd.sh)
 #   --kernel    kernel from the same build as system_ext (defaults to <wsa>/Tools/kernel)
@@ -218,7 +219,15 @@ else
     # The key names the patched decoder, not the script: a change that gives the same decoder must
     # not give every user another vendor disk to download.
     omx_result=$(sed -n 's/^PATCHED = "\([0-9a-f]\{64\}\)"$/\1/p' "$OMX_PATCH")
-    vendor_key="$vendor_in ${omx_result:?no PATCHED digest in $OMX_PATCH} x64-omx-2"
+    # Keymaster runs from Microsoft's vendor disk. Rebuilding system.img alone leaves the
+    # expired EC intermediate in place. Take the vendor variant from the same AOSP build.
+    attest_path=/lib64/libsoft_attestation_cert.so
+    [[ -s $IMAGES/vendor$attest_path ]] ||
+        { echo "vendor: build libsoft_attestation_cert.vendor for x64 first" >&2; exit 1; }
+    cp "$IMAGES/vendor$attest_path" "$WORK/attest.so"
+    python3 -I "$(dirname "${BASH_SOURCE[0]}")/check-soft-attestation.py" "$WORK/attest.so"
+    attest_result=$(sha256sum "$WORK/attest.so" | cut -d' ' -f1)
+    vendor_key="$vendor_in ${omx_result:?no PATCHED digest in $OMX_PATCH} $attest_result x64-omx-2"
 fi
 # Replaces a file and keeps the original's mode, owner and SELinux label.
 vendor_replace() {
@@ -279,7 +288,11 @@ EOF
         sha_before=$(sha256sum "$WORK/omx.so" | cut -d' ' -f1)
         python3 -I "$OMX_PATCH" "$WORK/omx.so"
         sha_after=$(sha256sum "$WORK/omx.so" | cut -d' ' -f1)
-        if [[ $sha_before != "$sha_after" ]]; then
+        attest_before=$(debugfs -R "cat $attest_path" "$WORK/vendor.img" 2>/dev/null | sha256sum | cut -d' ' -f1)
+        [[ $attest_before == c58e24bc67dd52550e43bacb0bd0944f42cda85a2edfd46030056f0bd0cdf116 ||
+           $attest_before == "$attest_result" ]] ||
+            { echo "vendor: unexpected $attest_path ($attest_before)" >&2; exit 1; }
+        if [[ $sha_before != "$sha_after" || $attest_before != "$attest_result" ]]; then
             blocks=$(dumpe2fs -h "$WORK/vendor.img" 2>/dev/null | awk -F: '/^Block count/ {gsub(/ /, "", $2); print $2}')
             [[ $blocks =~ ^[0-9]+$ ]] || { echo "vendor: could not read block count" >&2; exit 1; }
             debugfs -R "ea_get -f $WORK/omx-label $omx_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
@@ -288,7 +301,21 @@ EOF
             truncate -s +64M "$WORK/vendor.img"
             resize2fs "$WORK/vendor.img" >/dev/null 2>&1
             e2fsck -fy -E unshare_blocks "$WORK/vendor.img" >/dev/null 2>&1 || [[ $? -le 1 ]] || { echo "vendor: unsharing blocks failed" >&2; exit 1; }
-            vendor_replace "$WORK/vendor.img" "$omx_path" "$WORK/omx.so"
+            if [[ $attest_before != "$attest_result" ]]; then
+                debugfs -R "ea_get -f $WORK/attest-label $attest_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
+                [[ $(tr -d '\000' < "$WORK/attest-label") == u:object_r:vendor_file:s0 ]] ||
+                    { echo "vendor: unexpected label on $attest_path" >&2; exit 1; }
+                vendor_replace "$WORK/vendor.img" "$attest_path" "$WORK/attest.so"
+                debugfs -R "dump $attest_path $WORK/attest-verify.so" "$WORK/vendor.img" >/dev/null 2>&1
+                debugfs -R "ea_get -f $WORK/attest-label-after $attest_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
+                cmp -s "$WORK/attest.so" "$WORK/attest-verify.so" &&
+                    cmp -s "$WORK/attest-label" "$WORK/attest-label-after" ||
+                    { echo "vendor: verification failed for $attest_path" >&2; exit 1; }
+                log "vendor: refreshed x64 EC software attestation chain"
+            fi
+            if [[ $sha_before != "$sha_after" ]]; then
+                vendor_replace "$WORK/vendor.img" "$omx_path" "$WORK/omx.so"
+            fi
             debugfs -R "dump $omx_path $WORK/omx-verify.so" "$WORK/vendor.img" >/dev/null 2>&1
             debugfs -R "ea_get -f $WORK/omx-label-after $omx_path security.selinux" "$WORK/vendor.img" >/dev/null 2>&1
             cmp -s "$WORK/omx.so" "$WORK/omx-verify.so" &&

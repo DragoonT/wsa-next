@@ -2258,6 +2258,14 @@ repo sync -c -j8
 android/tools/build.sh /path/to/aosp [vendor_wsa_dir] [userdebug|user]
 ```
 
+On x64 the default build also produces `vendor/lib64/libsoft_attestation_cert.so`.
+Keep it with the images passed to `package-release.sh`. If you specify build targets,
+include `libsoft_attestation_cert.vendor`. The vendor Keymaster service uses this
+library for software attestation. The [AOSP EC chain](https://android.googlesource.com/platform/system/keymaster/+/f9007833c668b90f0c0f9b78808788cb86275113/contexts/soft_attestation_cert.cpp)
+replaces the intermediate that expired on 8 January 2026 and changes the software
+root for newly issued EC chains. Existing certificates keep their original dates.
+The signing material is public and provides no hardware identity.
+
 Google Play variant:
 
 ```
