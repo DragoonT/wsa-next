@@ -70,11 +70,17 @@ KNOWN = {
     ),
     # ARM64, the same version with WSAPatch
     "da71ab8c4e86ecc2242605cc66cb8b97e322c94068ebf3bc5408678fb1d594ae": (
-        "e160917bd67981d5806f6660d89c43291433e6bebbdca93e804b54617b8aa1af",
+        "e42443c359778b289d0431b5cdbeb87049144982f346db2bad1e27c4c893fbb9",
         "wsaclient-arm64.S",
         "aarch64",
         {
             0x28DCC: "c03b0034", 0x28E00: "a03a0034", 0x28E1C: "403a0034", 0x28E34: "003a0034",
+            0x4CF0C: "981400b4", 0x4CF88: "1f2003d5",
+            0x4D19C: (
+                "10e4004f3e6f42f92043049130c308ad30c309adf6031eaa30c30aad30c30bad30c30cad30c30dad30c30ead30c30fad"
+                "30c310ad30c311ad30c312ad30c313ad30c314ad30af803d"
+            ),
+            0x4D1F0: "1f040031c01b0054",
             0x1A1020: (
                 "695e40f9280540f90a65c0394a0100350a1d40b95f01146b6a000054080940f903000014e90308aa080140f90a65c039"
                 "0affff342865c03988000035281d40b99f02086b6a000054e00313aac70b0094680240f90881009100fddfc8481e00d0"

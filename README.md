@@ -1631,7 +1631,10 @@ android/                      everything that builds the Android images
                               given back (#217), no freeze when a Vulkan app is closed mid-frame,
                               ASTC textures in OpenGL ES games (#300)
     patch-wsaclient.py        WSA starts also where Windows refuses a setting for its crash report
-                              helper (#46), a touchpad scrolls as far as the fingers move (#283)
+                              helper (#46), a touchpad scrolls as far as the fingers move (#283);
+                              ARM64 maps British Columbia Standard Time to America/Vancouver
+                              even when Windows ICU cannot. Android needs tzdata 2026b or newer
+                              for Vancouver to stay at UTC-07:00 after March 2026.
     asm/                      the machine code these scripts put into the files, as assembly
                               sources: x86_64 and ARM64 for gfxstream, wsldevicehost and
                               WsaClient, x86_64 for the translator and WSACodecs.dll, i386 for
