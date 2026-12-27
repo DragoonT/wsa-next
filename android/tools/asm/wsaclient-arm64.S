@@ -21,6 +21,51 @@
     nop
     end_patch
 
+/* Windows ICU can return Etc/Unknown for British Columbia Standard Time. Read the Windows
+   key before either ICU path. x24 holds ucal_getHostTimeZone or null on older Windows.
+   Only BC enters the host result constructor with x24 null. */
+    symbol  host_zone, 0x4cf10
+    symbol  make_zone, 0x4cf78
+    symbol  use_zone, 0x4d0f0
+    symbol  read_zone, 0x4d1e4
+    symbol  region_zone, 0x4d1f8
+    symbol  zone_error, 0x4d56c
+
+    patch   0x4cf0c
+    b       check_zone
+    end_patch
+
+    patch   0x4cf88
+    cbz     x24, copy_zone
+    end_patch
+
+    patch   0x4d19c
+check_zone:
+    ldr     x22, [x25, #0x4d8]
+    add     x0, x25, #0x110             /* DYNAMIC_TIME_ZONE_INFORMATION */
+    mov     x9, x0
+    mov     w8, #27
+clear_zone:
+    stp     xzr, xzr, [x9], #16
+    subs    w8, w8, #1
+    b.ne    clear_zone
+    b       read_zone                   /* GetDynamicTimeZoneInformation */
+other_zone:
+    cbnz    x24, host_zone
+    cmn     w0, #1
+    b.eq    zone_error
+    b       region_zone
+copy_zone:
+    ldr     x9, [x25, #0x80]            /* 17 UTF-16 units: always heap-backed */
+    b       write_vancouver
+    .org    0x4d1e4
+    end_patch
+
+    patch   0x4d1f0
+    cmn     w0, #1
+    b       match_zone
+    end_patch
+
 /* 2. Touchpad scrolling. The field at [injector + 0xf4] holds wheel units, 120 to a notch.
 
    GestureInjector::InjectPan(). x19: the injector, w20: 0 a vertical pan, 1 a horizontal one,
@@ -58,6 +103,35 @@ running:                                /* its end looks at what is left */
     add     w8, w8, w22
     str     w8, [x19, #0xf4]
     b       pan_done
+
+/* The unused tail after the unconditional jump fits the two ASCII literals and the
+   comparison against TimeZoneKeyName, including its terminating UTF-16 zero. */
+match_zone:
+    b.eq    not_bc
+    add     x9, x25, #0x1bc
+    adr     x10, bc_key
+compare_key:
+    ldrh    w11, [x9], #2
+    ldrb    w12, [x10], #1
+    cmp     w11, w12
+    b.ne    not_bc
+    cbnz    w11, compare_key
+    mov     x24, xzr
+    mov     w23, #17
+    b       make_zone
+not_bc:
+    b       other_zone
+write_vancouver:
+    adr     x10, vancouver
+write_unit:
+    ldrb    w11, [x10], #1
+    strh    w11, [x9], #2
+    cbnz    w11, write_unit
+    b       use_zone
+bc_key:
+    .asciz  "British Columbia Standard Time"
+vancouver:
+    .asciz  "America/Vancouver"
     .org    0x1a10fc
     end_patch
 
