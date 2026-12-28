@@ -67,6 +67,7 @@ namespace {
 constexpr wchar_t kMutex[] = L"Local\\WSA-Next.Host";
 constexpr wchar_t kStopEvent[] = L"Local\\WSA-Next.Host.Stop";
 constexpr wchar_t kReloadEvent[] = L"Local\\WSA-Next.Host.Reload";
+constexpr wchar_t kUncHost[] = L"Local\\WSA-Next.Host.AndroidDrive.UNC";
 constexpr wchar_t kBluetoothSetting[] = L"Bluetooth";
 constexpr wchar_t kNfcSetting[] = L"Nfc";
 constexpr wchar_t kNfcReaderSetting[] = L"NfcReader";
@@ -343,6 +344,10 @@ int RunBackground() {
         return 4;
 #endif
     }
+
+    // 0.6.3 stored UNC as DWORD 2. Older hosts take any nonzero DWORD for a drive letter.
+    if (Settings::ReadDword(kAndroidDriveSetting, 0) == 2) Settings::Write(kAndroidDriveSetting, L"unc");
+    const KernelHandle uncHost(CreateEventW(nullptr, TRUE, TRUE, kUncHost));
 
     // Debug can exercise USB without signing the host, but the installed guest is still verified.
     std::jthread usb;
@@ -775,11 +780,65 @@ Result<> SetAndroidProxy(bool enabled) {
 }
 
 AndroidDriveMode GetAndroidDriveMode() {
-    const auto mode = static_cast<AndroidDriveMode>(Settings::ReadDword(kAndroidDriveSetting, 0));
-    return mode == AndroidDriveMode::Letter || mode == AndroidDriveMode::Unc ? mode : AndroidDriveMode::Off;
+    const DWORD value = Settings::ReadDword(kAndroidDriveSetting, 0);
+    if (value == 1) return AndroidDriveMode::Letter;
+    if (value == 2 || Settings::Read(kAndroidDriveSetting) == L"unc") return AndroidDriveMode::Unc;
+    return AndroidDriveMode::Off;
 }
 
+namespace {
+
+bool UncHostReady() {
+    const KernelHandle stop(OpenEventW(SYNCHRONIZE, FALSE, kStopEvent));
+    const KernelHandle unc(OpenEventW(SYNCHRONIZE, FALSE, kUncHost));
+    // A Stop takes precedence even while the host is still joining its bridges.
+    const HANDLE events[] = {stop.get(), unc.get()};
+    return stop && unc && WaitForMultipleObjects(2, events, FALSE, 0) == WAIT_OBJECT_0 + 1;
+}
+
+bool CanStartUncHost() {
+    // Start() prefers the installed host, which may be older than this client.
+    std::error_code ec;
+    return std::filesystem::equivalent(Executable(), ModulePath(), ec) && Signature::OfficialFeatures();
+}
+
+Result<> EnableUnc() {
+    // Access denied does not mean there is no host.
+    const KernelHandle host(OpenMutexW(SYNCHRONIZE, FALSE, kMutex));
+    if (!host && GetLastError() != ERROR_FILE_NOT_FOUND) return Fail(ErrorText(kAndroidDriveSetting, GetLastError()));
+    if (InSessionZero() || !(host ? UncHostReady() : CanStartUncHost()))
+        return Fail(ErrorText(Text::Get(IDS_MI_ANDROID_UNC), ERROR_REVISION_MISMATCH));
+    KernelHandle reload;
+    if (host) {
+        reload.reset(OpenEventW(EVENT_MODIFY_STATE, FALSE, kReloadEvent));
+        if (!reload) return Fail(ErrorText(kAndroidDriveSetting, GetLastError()));
+    }
+
+    const auto previous = GetAndroidDriveMode();
+    // A host that only reads DWORDs sees this as off after a downgrade.
+    Settings::Write(kAndroidDriveSetting, L"unc");
+    if (Settings::Read(kAndroidDriveSetting) != L"unc") return Fail(ErrorText(kAndroidDriveSetting, ERROR_WRITE_FAULT));
+
+    Result<> result;
+    if (host) {
+        if (!UncHostReady()) result = Fail(ErrorText(kAndroidDriveSetting, ERROR_NOT_READY));
+        else if (!SetEvent(reload.get())) result = Fail(ErrorText(kAndroidDriveSetting, GetLastError()));
+    } else if (Running() || !CanStartUncHost()) {
+        // Start() would accept an intervening host without checking its settings format.
+        result = Fail(ErrorText(kAndroidDriveSetting, ERROR_RETRY));
+    } else {
+        result = Start();
+    }
+    // Keep the previous choice if the host could not be notified and nobody changed it since.
+    if (!result && previous != AndroidDriveMode::Unc && Settings::Read(kAndroidDriveSetting) == L"unc")
+        Settings::WriteDword(kAndroidDriveSetting, static_cast<DWORD>(previous));
+    return result;
+}
+
+}  // namespace
+
 Result<> SetAndroidDrive(AndroidDriveMode mode) {
+    if (mode == AndroidDriveMode::Unc) return EnableUnc();
     Settings::WriteDword(kAndroidDriveSetting, static_cast<DWORD>(mode));
     if (Running()) {
         Signal(kReloadEvent);
