@@ -601,7 +601,7 @@ bool Through(Session& s, unsigned key, bool down, bool altContext = false) {
     return taken;
 }
 
-// Injected input is not the user's: the cursor the host moves itself comes back injected. Debug
+// An injected mouse is not the user's: the cursor the host moves itself comes back injected. Debug
 // builds take what a test sends with SendInput and this mark in dwExtraInfo.
 #ifdef _DEBUG
 constexpr bool TestInput(ULONG_PTR extra) noexcept { return extra == 0x57534154; }  // 'WSAT'
@@ -611,7 +611,9 @@ constexpr bool TestInput(ULONG_PTR) noexcept { return false; }
 
 LRESULT CALLBACK OnKeyboard(int code, WPARAM message, LPARAM data) {
     const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
-    if (code == HC_ACTION && g_session && (!(k->flags & LLKHF_INJECTED) || TestInput(k->dwExtraInfo))) {
+    // Injected keys are the user's all the same: the host sends none, but a remote session does
+    // (Sunshine and Moonlight, D#216), and so does the on-screen keyboard. VK_PACKET is a character, no key.
+    if (code == HC_ACTION && g_session && k->vkCode != VK_PACKET) {
         const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
         if (g_session->frontWindow && g_session->frontWindow == GetForegroundWindow() &&
             Through(*g_session, k->vkCode, down, (k->flags & LLKHF_ALTDOWN) != 0)) return 1;
