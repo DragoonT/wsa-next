@@ -44,7 +44,7 @@ constexpr wchar_t kLabelKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\
 constexpr char kPasswordLabel[] = "WSA-Next Android drive password 1";  // HMAC message (host/Identity.h)
 constexpr char kSidLabel[] = "WSA-Next Android drive SID 1";            // the server SID: apart from the password
 constexpr std::size_t kSidSize = 12;                                     // its three sub-authorities
-constexpr wchar_t kDriveSetting[] = L"AndroidDriveLetter";  // the letter while mapped
+constexpr wchar_t kDriveSetting[] = L"AndroidDriveLetter";  // active letter or UNC path
 constexpr wchar_t kLastDriveSetting[] = L"AndroidDriveLast";  // the letter mapped last: taken again when free
 constexpr unsigned kConnectLimitMs = 10000;
 constexpr std::size_t kMaxRelays = 64;
@@ -126,19 +126,28 @@ private:
 struct Uses {
     DWORD letters = 0;
     std::vector<std::wstring> ours;
+    bool unc = false;
 };
 
 Uses SessionUses() {
     Uses uses;
-    USE_INFO_0* list = nullptr;
+    USE_INFO_2* list = nullptr;
     DWORD read = 0, total = 0;
-    if (NetUseEnum(nullptr, 0, reinterpret_cast<LPBYTE*>(&list), MAX_PREFERRED_LENGTH, &read, &total, nullptr) == NERR_Success) {
+    if (NetUseEnum(nullptr, 2, reinterpret_cast<LPBYTE*>(&list), MAX_PREFERRED_LENGTH, &read, &total, nullptr) == NERR_Success) {
         for (DWORD i = 0; i < read; ++i) {
-            const wchar_t* local = list[i].ui0_local;
-            if (!local || !local[0] || local[1] != L':') continue;
+            const auto& use = list[i];
+            const bool ours = use.ui2_remote && _wcsicmp(use.ui2_remote, kRemote) == 0 &&
+                              use.ui2_username && _wcsicmp(use.ui2_username, kAccount) == 0;
+            const wchar_t* local = use.ui2_local;
+            if (!local || !local[0]) {
+                if (ours && use.ui2_usecount) uses.unc = true;
+                continue;
+            }
+            if (local[1] != L':') continue;
             const wchar_t letter = static_cast<wchar_t>(std::towupper(local[0]));
-            if (letter >= L'A' && letter <= L'Z') uses.letters |= 1u << (letter - L'A');
-            if (list[i].ui0_remote && _wcsicmp(list[i].ui0_remote, kRemote) == 0) uses.ours.emplace_back(local);
+            if (letter < L'A' || letter > L'Z') continue;
+            uses.letters |= 1u << (letter - L'A');
+            if (ours) uses.ours.emplace_back(local);
         }
     }
     if (list) NetApiBufferFree(list);
@@ -167,7 +176,8 @@ DWORD Map(const std::wstring& letter, const std::wstring& password, std::uint16_
     std::wstring local = letter, remote = kRemote, user = kAccount, secret = password;
     USE_INFO_5 info{};
     USE_INFO_2& use = info.ui4_ui3.ui3_ui2;
-    use.ui2_local = local.data();
+    // A null local name authenticates this UNC path without reserving a letter.
+    use.ui2_local = local.empty() ? nullptr : local.data();
     use.ui2_remote = remote.data();
     use.ui2_password = secret.data();
     use.ui2_asg_type = USE_DISKDEV;
@@ -181,11 +191,11 @@ DWORD Map(const std::wstring& letter, const std::wstring& password, std::uint16_
 }
 
 void Unmap(const std::wstring& letter) {
-    std::wstring local = letter;
-    NetUseDel(nullptr, local.data(), USE_LOTS_OF_FORCE);
+    std::wstring name = letter.empty() ? kRemote : letter;
+    NetUseDel(nullptr, name.data(), letter.empty() ? USE_FORCE : USE_LOTS_OF_FORCE);
 }
 
-// A drive letter for the log ("Z:").
+// The drive letter or UNC path for the log.
 std::string Ascii(const std::wstring& text) {
     std::string out;
     for (const wchar_t c : text) out += static_cast<char>(c);
@@ -291,7 +301,7 @@ void Accept(SOCKET listener, const std::atomic<bool>& closed) {
 
 // One control connection to wsa-smbd: the drive while it lasts.
 void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& hash, const std::array<BYTE, kSidSize>& sid,
-             const std::wstring& password) {
+             const std::wstring& password, bool unc) {
     std::array<char, sizeof kControlMagic + 16 + kSidSize> hello{};
     std::memcpy(hello.data(), &kControlMagic, sizeof kControlMagic);
     std::memcpy(hello.data() + sizeof kControlMagic, hash.data(), hash.size());
@@ -328,13 +338,13 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
         shutdown(control, SD_BOTH);
     });
 
-    // Two logon sessions keep drive letters of their own: the desktop's (Explorer and what it starts)
-    // and this host's (programs run as administrator: a file manager, a console). The drive gets one
-    // letter free in both and is mapped in both; a mapping a host that did not end cleanly left goes
-    // first. With UAC off, or for a standard user, the two are one.
+    // Connect in both the desktop and elevated logon sessions. Drive mode needs
+    // a letter free in both. With UAC off or for a standard user the two are one.
+    // Remove stale connections from an earlier host before connecting again.
     const KernelHandle shellToken = ShellToken();
     auto clearHere = [] {  // the letters this session uses, after removing our old mappings
         Uses uses = SessionUses();
+        if (uses.unc) Unmap({});
         for (const std::wstring& old : uses.ours) {
             Unmap(old);
             uses.letters &= ~(1u << (std::towupper(old[0]) - L'A'));
@@ -350,9 +360,10 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
         const AsShellUser asUser(shellToken.get());
         used |= clearHere();
     }
-    const std::wstring letter = FreeLetter(used);
+    const std::wstring letter = unc ? std::wstring{} : FreeLetter(used);
+    const std::wstring path = unc ? kRemote : letter;
     DWORD status = ERROR_NO_MORE_DEVICES;
-    if (!letter.empty()) {
+    if (!path.empty()) {
         const AsShellUser asUser(shellToken.get());
         // Android answers a moment before its SMB server takes connections (5 of 373 starts): the
         // connection then ends at once, and only another try brings the drive.
@@ -368,19 +379,21 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
         // With Windows' EnableLinkedConnections the mapping above is in both already, and the letter,
         // free a moment ago, is taken.
         const DWORD own = mapHere(letter);
-        mappedElevated = own == NERR_Success || own == ERROR_ALREADY_ASSIGNED;
-        if (!mappedElevated) Bt::Log("android drive: {} for programs run as administrator failed (error {})", Ascii(letter), own);
+        mappedElevated = own == NERR_Success || (!unc && own == ERROR_ALREADY_ASSIGNED);
+        if (!mappedElevated) Bt::Log("android drive: {} for programs run as administrator failed (error {})", Ascii(path), own);
     }
     if (mapped) {
-        Settings::Write(kDriveSetting, letter);
-        Settings::Write(kLastDriveSetting, letter);
-        static constexpr wchar_t kLabel[] = L"Android";
-        RegSetKeyValueW(HKEY_CURRENT_USER, kLabelKey, L"_LabelFromReg", REG_SZ, kLabel, sizeof kLabel);
-        TellExplorer(true, letter);
+        Settings::Write(kDriveSetting, path);
+        if (!unc) {
+            Settings::Write(kLastDriveSetting, letter);
+            static constexpr wchar_t kLabel[] = L"Android";
+            RegSetKeyValueW(HKEY_CURRENT_USER, kLabelKey, L"_LabelFromReg", REG_SZ, kLabel, sizeof kLabel);
+            TellExplorer(true, letter);
+        }
         NotifyHostChanged();
-        Bt::Log("android drive: {} = {} (port {})", Ascii(letter), "\\\\127.0.0.1\\Android", port);
+        Bt::Log("android drive: {} connected (port {})", Ascii(path), port);
     } else {
-        Bt::Log("android drive: mapping {} failed (error {})", Ascii(letter), status);
+        Bt::Log("android drive: mapping {} failed (error {})", Ascii(path), status);
     }
 
     WaitForEnd(control);  // Android or WSA ended, or the drive was turned off (a stop)
@@ -391,9 +404,9 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
         }
         if (mappedElevated) Unmap(letter);
         Settings::Write(kDriveSetting, L"");
-        TellExplorer(false, letter);
+        if (!unc) TellExplorer(false, letter);
         NotifyHostChanged();
-        Bt::Log("android drive: {} removed", Ascii(letter));
+        Bt::Log("android drive: {} removed", Ascii(path));
     }
     closed = true;
     closesocket(listener);  // ends the acceptor, which stops and joins the relays
@@ -409,9 +422,9 @@ bool AndroidDriveSupported() {
     return info.dwBuildNumber >= kAlternativePortBuild;
 }
 
-std::wstring AndroidDriveLetter() { return Settings::Read(kDriveSetting); }
+std::wstring AndroidDrivePath() { return Settings::Read(kDriveSetting); }
 
-void RunAndroidDrive(std::stop_token stop) {
+void RunAndroidDrive(std::stop_token stop, bool unc) {
     std::wstring password = Password();
     auto hash = password.empty() ? std::nullopt : NtHash(password);
     const auto sidKey = IdentityKey(kSidLabel);
@@ -424,7 +437,7 @@ void RunAndroidDrive(std::stop_token stop) {
     Settings::Write(kDriveSetting, L"");  // what a host that did not end cleanly left
     Guest::Serve(
         kSharePort, "Android drive",
-        [&](std::uintptr_t socket, std::stop_token s) { Session(static_cast<SOCKET>(socket), s, *hash, sid, password); }, stop);
+        [&](std::uintptr_t socket, std::stop_token s) { Session(static_cast<SOCKET>(socket), s, *hash, sid, password, unc); }, stop);
     SecureZeroMemory(password.data(), password.size() * sizeof(wchar_t));
     SecureZeroMemory(hash->data(), hash->size());
 }

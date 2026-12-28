@@ -99,6 +99,7 @@ BEGIN
     IDS_MI_APPS_IN_WINDOWS           "Android apps in the Start menu and Settings"
     IDS_MI_APPS_FOLDER               "Start menu folder for Android apps…"
     IDS_MI_ANDROID_DRIVE             "Android's storage as a drive in Windows"
+    IDS_MI_ANDROID_UNC               "Android storage without a drive letter (\\\\127.0.0.1\\Android)"
     IDS_SENDTO_ANDROID_APP           "Android app"
     IDS_MI_WINDOWS_DRIVES            "Windows drives in Android"
     IDS_MI_WINDOWS_FOLDERS           "Windows folders in Android"

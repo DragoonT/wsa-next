@@ -375,6 +375,7 @@ int RunBackground() {
     std::wstring appsPlace;  // where appsPlacing keeps them: kAppsHidden, a Start menu folder, or empty
     std::jthread bluetooth, nfc, elevation, adb, lastWindow, memoryReturn, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
     bool keymapperMapping = false;  // what the running keymapper was started with
+    AndroidDriveMode driveMode = AndroidDriveMode::Off;
     std::wstring nfcReader;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
@@ -429,7 +430,13 @@ int RunBackground() {
         follow(keymapper, keymapperMapping || !ScreenshotKey().empty() || !MuteKey().empty() || NativeMouseEnabled(),
                [mapping = keymapperMapping](std::stop_token stop) { Keymap::RunKeymapper(stop, mapping); });
         if (keymapper.joinable()) Keymap::NotifyKeysChanged(GetThreadId(keymapper.native_handle()));
-        follow(androidDrive, AndroidDriveEnabled() && AndroidDriveSupported(), [](std::stop_token stop) { RunAndroidDrive(stop); });
+        // Switching between drive letter and UNC must finish the old mapping first.
+        if (const auto wanted = GetAndroidDriveMode(); wanted != driveMode) {
+            follow(androidDrive, false, [](std::stop_token) {});
+            driveMode = wanted;
+        }
+        follow(androidDrive, driveMode != AndroidDriveMode::Off && AndroidDriveSupported(),
+               [driveMode](std::stop_token stop) { RunAndroidDrive(stop, driveMode == AndroidDriveMode::Unc); });
         follow(windowsFolders, WindowsDrivesEnabled() || !WindowsFolders().empty(), [](std::stop_token stop) { RunWindowsFolders(stop); });
         follow(proxy, AndroidProxyEnabled(), [](std::stop_token stop) { Proxy::RunBridge(stop); });
         WindowsFoldersChanged();  // a running bridge sends Android a changed list
@@ -767,15 +774,22 @@ Result<> SetAndroidProxy(bool enabled) {
     return enabled ? Start() : Result<>{};
 }
 
-bool AndroidDriveEnabled() { return Settings::ReadDword(kAndroidDriveSetting, 0) != 0; }
+AndroidDriveMode GetAndroidDriveMode() {
+    const auto mode = static_cast<AndroidDriveMode>(Settings::ReadDword(kAndroidDriveSetting, 0));
+    return mode == AndroidDriveMode::Letter || mode == AndroidDriveMode::Unc ? mode : AndroidDriveMode::Off;
+}
 
-Result<> SetAndroidDrive(bool enabled) {
-    Settings::WriteDword(kAndroidDriveSetting, enabled ? 1 : 0);
+Result<> SetAndroidDrive(AndroidDriveMode mode) {
+    Settings::WriteDword(kAndroidDriveSetting, static_cast<DWORD>(mode));
     if (Running()) {
         Signal(kReloadEvent);
         return {};
     }
-    return enabled ? Start() : Result<>{};
+    return mode != AndroidDriveMode::Off ? Start() : Result<>{};
+}
+
+Result<> ToggleAndroidDrive(AndroidDriveMode mode) {
+    return SetAndroidDrive(GetAndroidDriveMode() == mode ? AndroidDriveMode::Off : mode);
 }
 
 bool WindowsDrivesEnabled() { return Settings::ReadDword(kWindowsDrivesSetting, 0) != 0; }

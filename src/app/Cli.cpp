@@ -341,7 +341,7 @@ int Status(Console& con, const Args& args) {
         if (GooglePlayEndsSoon(google)) text += L": register it";  // a new ID's day without a registration
         con.Line(std::format(L"Google Play               {}", text));
     }
-    if (const std::wstring drive = Host::AndroidDriveLetter(); !drive.empty())
+    if (const std::wstring drive = Host::AndroidDrivePath(); !drive.empty())
         con.Line(std::format(L"Android's storage         {}", drive));
     if (const auto shares = Host::WindowsShares(); !shares.empty()) {
         std::wstring names;
@@ -1235,8 +1235,9 @@ std::vector<HelpRow> HelpRows() {
         command(L"windows-folders [drives on|off | add <folder> | remove <folder>]",
                 L"Windows drives and folders in Android while WSA runs: every local drive (off by default) at /sdcard/PC/C, "
                 L"/sdcard/PC/D..., and the folders added at /sdcard/PC/<name>, with your rights but not an administrator's"),
-        command(L"android-drive [on|off]",
-                L"Android's storage (/sdcard) as a drive in Windows while WSA runs (off by default; Windows 11 24H2 or later)"),
+        command(L"android-drive [on|unc|off]",
+                L"Android's storage (/sdcard) as a drive (on) or \\\\127.0.0.1\\Android without a drive letter (unc) "
+                L"while WSA runs (off by default, Windows 11 24H2 or later)"),
         command(L"backup <folder>",
                 L"copy Android's data (apps, accounts, files) into a new folder there; WSA stops while its disks are copied "
                 L"(administrator)"),
@@ -1736,27 +1737,31 @@ int Run(int argc, wchar_t** argv) {
         return kOk;
     }
     if (args.command == L"android-drive") {
-        // #90: Android's storage as a drive in Windows (host/Share.h).
+        using Mode = Host::AndroidDriveMode;
         if (args.positional.empty()) {
-            const std::wstring letter = Host::AndroidDriveLetter();
-            con.Line(std::format(L"Android's storage as a drive  {}{}", Host::AndroidDriveEnabled() ? L"on" : L"off",
-                                 letter.empty() ? std::wstring() : L"  (" + letter + L")"));
+            const auto mode = Host::GetAndroidDriveMode();
+            const std::wstring path = Host::AndroidDrivePath();
+            con.Line(std::format(L"Android's storage in Windows  {}{}", mode == Mode::Unc ? L"unc" : mode == Mode::Letter ? L"on" : L"off",
+                                 path.empty() ? std::wstring() : L"  (" + path + L")"));
             return kOk;
         }
         const std::wstring value = Lower(args.positional[0]);
-        if (value != L"on" && value != L"off") {
-            con.Err(L"android-drive: on or off\n");
+        if (args.positional.size() != 1 || (value != L"on" && value != L"unc" && value != L"off")) {
+            con.Err(L"android-drive: on, unc or off\n");
             return kUsage;
         }
-        if (value == L"on" && !Host::AndroidDriveSupported()) {
-            con.Status(Level::Error, L"Android's storage as a drive needs Windows 11 24H2 or later (SMB on a port of its own)");
+        const auto mode = value == L"unc" ? Mode::Unc : value == L"on" ? Mode::Letter : Mode::Off;
+        if (mode != Mode::Off && !Host::AndroidDriveSupported()) {
+            con.Status(Level::Error, L"Sharing Android's storage needs Windows 11 24H2 or later (SMB on a port of its own)");
             return kFailed;
         }
-        if (auto r = Host::SetAndroidDrive(value == L"on"); !r) {
+        if (auto r = Host::SetAndroidDrive(mode); !r) {
             con.Status(Level::Error, r.error());
             return kFailed;
         }
-        con.Status(Level::Success, value == L"on" ? L"Android's storage is a drive in Windows while WSA runs" : L"Android's drive is off");
+        con.Status(Level::Success, mode == Mode::Unc ? L"Android's storage is at \\\\127.0.0.1\\Android while WSA runs"
+                                  : mode == Mode::Letter ? L"Android's storage is a drive in Windows while WSA runs"
+                                                         : L"Android's drive is off");
         return kOk;
     }
     if (args.command == L"windows-folders") {

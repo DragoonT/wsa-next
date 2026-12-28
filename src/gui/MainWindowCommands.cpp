@@ -143,8 +143,11 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
         break;
     }
     case CmdAndroidDrive:
-        if (auto r = Host::SetAndroidDrive(!Host::AndroidDriveEnabled()); !r) Log(Level::Error, r.error());
+    case CmdAndroidUnc: {
+        const auto drive = id == CmdAndroidUnc ? Host::AndroidDriveMode::Unc : Host::AndroidDriveMode::Letter;
+        if (auto r = Host::ToggleAndroidDrive(drive); !r) Log(Level::Error, r.error());
         break;
+    }
     case CmdAndroidProxy: {
         const bool on = !Host::AndroidProxyEnabled();
         if (auto r = Host::SetAndroidProxy(on); !r) Log(Level::Error, r.error());

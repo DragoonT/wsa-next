@@ -87,6 +87,7 @@ enum Command : UINT {
     CmdAppsInWindows,       // Android > Android apps in the Start menu and Settings (Host::SetAppsInWindows, #51)
     CmdAppsFolder,          // Android > Start menu folder for Android apps (Host::SetAppsFolder, #53)
     CmdAndroidDrive,        // Android > Android's storage as a drive in Windows (Host::SetAndroidDrive, #90)
+    CmdAndroidUnc,          // Android storage over UNC, without a drive letter (D#286)
     CmdWindowsDrives,       // Android > Windows drives in Android (Host::SetWindowsDrives, host/Folders.h)
     CmdWindowsFolderAdd,    // Android > Windows folders in Android > Add a folder (Host::AddWindowsFolder)
     CmdAndroidProxy,        // Android > Android uses the Windows proxy (Host::SetAndroidProxy, D#112)
