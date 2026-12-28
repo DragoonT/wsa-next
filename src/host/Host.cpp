@@ -826,15 +826,22 @@ AndroidDriveMode GetAndroidDriveMode() {
 }
 
 Result<> SetAndroidDrive(AndroidDriveMode mode) {
-    // An older host (this WSA-Next started beside an installed one) would read it as off.
-    if (mode == AndroidDriveMode::Unc && Running() && !KernelHandle(OpenEventW(SYNCHRONIZE, FALSE, kUncHost)))
+    // An older host would read the path without a letter as off: the one that runs beside this WSA-Next,
+    // or the installed one, which Start() prefers.
+    std::error_code ec;
+    if (mode == AndroidDriveMode::Unc && !(Running() ? static_cast<bool>(KernelHandle(OpenEventW(SYNCHRONIZE, FALSE, kUncHost)))
+                                                     : std::filesystem::equivalent(Executable(), ModulePath(), ec)))
         return Fail(Text::Get(IDS_ERR_DRIVE_HOST));
+    const AndroidDriveMode before = GetAndroidDriveMode();
     SaveAndroidDriveMode(mode);
     if (Running()) {
         Signal(kReloadEvent);
         return {};
     }
-    return mode != AndroidDriveMode::Off ? Start() : Result<>{};
+    if (mode == AndroidDriveMode::Off) return {};
+    auto started = Start();
+    if (!started) SaveAndroidDriveMode(before);  // nothing shares the storage: the setting says so
+    return started;
 }
 
 bool AndroidDriveTaken(AndroidDriveMode mode, const std::wstring& before) {
