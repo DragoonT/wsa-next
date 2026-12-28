@@ -499,6 +499,17 @@ Uninstalling without keeping the data with `uninstall --all` deletes the moved f
 Why a junction and not a hard link: Windows hard links work only for files on one volume, and a
 directory can only be linked with a junction or a symbolic link.
 
+**The drive under Android's data must not run full.** Android sees a disk of 128 GB or more, but on
+Windows it is a sparse file that takes space only as Android writes. When Windows has no room left it
+can lose those writes, and Android may not start again. So WSA-Next tells Android how much it may
+still store: the free space of the drive less 2 GB, or half of it when less than 4 GB are free.
+Android keeps the rest of its disk reserved in ext4, shows the real free space and tells apps "not
+enough space" in time. What Android writes takes as much from the free space on both sides, so
+nothing has to be measured all the time: WSA-Next looks at the drive when Android starts and when
+another window comes to the front. Below 10 GB and again below 3 GB it also shows a notification, and
+`status` has the free space next to the place of the data. The reserve needs an Android image newer
+than `15.0.20261228.2`, the notification works with all of them.
+
 **File › Android data › Data disk size**, or `data-size <size>`, makes the disk with Android's data
 bigger than WSA's 128 GB: 256 GB, 512 GB, 1 TB or 2 TB in the menu, any size up to 16 TB on the
 command line. The disk is a dynamic VHDX, so its file still takes only what Android stores. WSA's file

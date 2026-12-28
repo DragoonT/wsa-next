@@ -762,6 +762,8 @@
 19032={} membisukannya lagi.
 19033=Diperbarui secara otomatis
 19034={} telah terinstal. Klik di sini untuk melihat yang baru.
+19035=Ruang untuk data Android tinggal sedikit
+19036={0} kosong di {1}, tempat Android menyimpan datanya. Jika drive penuh, Android bisa kehilangan data yang ditulisnya dan mungkin tidak bisa dimulai lagi. Kosongkan ruang di sana atau pindahkan data ke drive lain dengan WSA-Next.
 
 # Unused memory back to Windows
 11100=Kembalikan memori yang tidak dipakai ke Windows

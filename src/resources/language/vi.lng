@@ -762,6 +762,8 @@
 19032={} tắt tiếng lại.
 19033=Đã tự động cập nhật
 19034=Đã cài đặt {}. Nhấp vào đây để xem có gì mới.
+19035=Còn ít chỗ cho dữ liệu của Android
+19036=Còn trống {0} trên {1}, nơi Android lưu dữ liệu. Khi ổ đĩa đầy, Android có thể mất những gì đang ghi và có thể không khởi động lại được. Hãy giải phóng dung lượng ở đó hoặc dùng WSA-Next chuyển dữ liệu sang ổ đĩa khác.
 
 # Unused memory back to Windows
 11100=Trả bộ nhớ không dùng cho Windows

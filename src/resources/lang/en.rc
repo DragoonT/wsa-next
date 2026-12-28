@@ -636,6 +636,8 @@ BEGIN
     IDS_TRAY_UNMUTED_TEXT            "{} mutes it again."
     IDS_TRAY_UPDATED                 "Updated automatically"
     IDS_TRAY_UPDATED_TEXT            "{} is installed. Click here to see what is new."
+    IDS_TRAY_DATA_SPACE              "Little room left for Android's data"
+    IDS_TRAY_DATA_SPACE_TEXT         "{0} free on {1}, where Android keeps its data. On a full drive Android can lose what it writes and may not start again. Free some space there, or move the data to another drive with WSA-Next."
 
     // Installing Android apps from Windows
     IDS_APK_TITLE                    "Install Android app"

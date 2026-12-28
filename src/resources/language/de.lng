@@ -762,6 +762,8 @@
 19032={} schaltet ihn wieder stumm.
 19033=Automatisch aktualisiert
 19034={} ist installiert. Hier klicken, um zu sehen, was neu ist.
+19035=Wenig Platz für die Android-Daten
+19036={0} frei auf {1}, wo Android seine Daten hat. Auf einem vollen Laufwerk kann Android verlieren, was es schreibt, und startet vielleicht nicht mehr. Schaffen Sie dort Platz oder verschieben Sie die Daten mit WSA-Next auf ein anderes Laufwerk.
 
 # Unused memory back to Windows
 11100=Ungenutzten Speicher an Windows zurückgeben

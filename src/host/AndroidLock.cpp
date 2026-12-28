@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include "host/AndroidLock.h"
 #include "bluetooth/Log.h"
+#include "host/DataSpace.h"
 #include "host/Guest.h"
 #include "install/Package.h"
 #include "resources/resource.h"
@@ -380,6 +381,8 @@ void RunAndroidLock(std::stop_token stop) {
                 limit.emplace(*hold);
             }
             TellStart(up ? StartStep::System : StartStep::None);
+            if (up) DataSpaceAtStart();
+            else DataSpaceAtEnd();
         });
 }
 

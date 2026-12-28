@@ -762,6 +762,8 @@
 19032={} le coupe de nouveau.
 19033=Mise à jour automatique effectuée
 19034={} est installé. Cliquez ici pour voir les nouveautés.
+19035=Peu de place pour les données d'Android
+19036={0} libres sur {1}, où Android garde ses données. Si le lecteur est plein, Android peut perdre ce qu'il écrit et ne plus démarrer. Libérez de l'espace ou déplacez les données vers un autre lecteur avec WSA-Next.
 
 # Unused memory back to Windows
 11100=Rendre à Windows la mémoire inutilisée

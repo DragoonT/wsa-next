@@ -5,6 +5,7 @@
 #include <dpapi.h>
 #include "host/Identity.h"
 #include "bluetooth/Log.h"
+#include "host/DataSpace.h"
 #include "host/Guest.h"
 #include "support/Config.h"
 #include <array>
@@ -166,7 +167,9 @@ void RunIdentity(std::stop_token stop) {
             if (!SendAll(socket, message.data(), message.size()) || ::recv(socket, &reply, 1, 0) != 1) return;
             if (reply != kStored) Bt::Log("identity: Android refused the serial number");
             // Kept open until WSA or this host ends (a stop shuts the socket down): a session that
-            // ended would be connected again at once.
+            // ended would be connected again at once. Meanwhile Android hears on it how much room its
+            // data has on Windows.
+            const DataSpaceLink space(handle);
             char rest;
             while (::recv(socket, &rest, 1, 0) > 0) {
             }

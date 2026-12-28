@@ -27,6 +27,15 @@ struct Place {
 // Where Android's data is now; nullopt while there is none (Android never started for this user).
 [[nodiscard]] std::optional<Place> Current();
 
+// The drive Android's data is really on, through every link on the way to it; nullopt while there is
+// no data, or its drive is not there.
+struct Drive {
+    std::wstring root;        // "F:\\", or the folder the volume is mounted at
+    std::wstring system;      // "NTFS"
+    std::uint64_t free = 0, total = 0;
+};
+[[nodiscard]] std::optional<Drive> DriveRoom();
+
 // The size of the data in `place`, as it takes on a drive (sparse files without their holes).
 [[nodiscard]] std::uint64_t Size(const Place& place);
 

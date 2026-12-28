@@ -762,6 +762,8 @@
 19032={} silencia de novo.
 19033=Atualizado automaticamente
 19034={} está instalado. Clique aqui para ver as novidades.
+19035=Pouco espaço para os dados do Android
+19036={0} livres em {1}, onde o Android guarda os dados. Com a unidade cheia, o Android pode perder o que grava e talvez não inicie mais. Libere espaço nela ou mova os dados para outra unidade com o WSA-Next.
 
 # Unused memory back to Windows
 11100=Devolver ao Windows a memória não usada

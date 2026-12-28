@@ -191,8 +191,9 @@ std::wstring DataPlaceText() {
     const auto place = Core::DataMove::Current();
     if (!place) return L"none yet (Android has not started for this user)";
     if (!place->reachable) return std::format(L"moved to {}, which is not there (connect that drive)", place->real.wstring());
-    const std::wstring size = FormatBytes(Core::DataMove::Size(*place));
-    if (place->moved) return std::format(L"{} ({}, moved; its usual place links there)", place->real.wstring(), size);
+    std::wstring size = FormatBytes(Core::DataMove::Size(*place));
+    if (const auto drive = Core::DataMove::DriveRoom()) size += std::format(L", {} free on {} {}", FormatBytes(drive->free), drive->root, drive->system);
+    if (place->moved) return std::format(L"{} ({}; moved, its usual place links there)", place->real.wstring(), size);
     return std::format(L"{} ({})", place->real.wstring(), size);
 }
 

@@ -8,6 +8,8 @@
 //                              request confirmed with Windows Hello (src/biometrics)
 //   the look for updates       a newer WSA-Next or Android release (host/Updates.h): a dot on the
 //                              notification-area icon
+//   the look at the drive      free space where Android's data is (host/DataSpace.h): Android keeps
+//                              to it, and the user is warned before it runs out
 //   the last-window watch      while "Stop WSA when the last Android window closes" is on
 //                              (setting "StopWithLastWindow", host/LastWindow.h)
 //   the keymapper              while it is on (setting "Keymapper", on by default; src/keymap): keys

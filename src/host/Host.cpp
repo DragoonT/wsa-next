@@ -9,6 +9,7 @@
 #include "host/Folders.h"
 #include "keymap/Session.h"
 #include "keymap/Shortcuts.h"
+#include "host/DataSpace.h"
 #include "host/Guest.h"
 #include "host/AndroidLock.h"
 #include "host/Identity.h"
@@ -380,6 +381,9 @@ int RunBackground() {
     // Windows' consent for WSA's microphone and camera: each change is a change notice, on which
     // the icon tells once that Windows blocks a device (install/Privacy.h).
     std::jthread privacy = StartBridge([](std::stop_token stop) { Install::WatchDeviceAccess(stop); });
+    // Room for Android's data on its Windows drive: Android keeps to it, and the user is told before
+    // it runs out (host/DataSpace.h).
+    std::jthread dataSpace = StartBridge([](std::stop_token stop) { RunDataSpaceWatch(stop); });
     // Android apps installed from Windows (a double click on an .apk): this host relays them.
     std::jthread apps = StartBridge([](std::stop_token stop) { Apk::RunRelay(stop); });
     // A newer WSA-Next or Android release: the icon's dot (host/Updates.h).
@@ -542,7 +546,7 @@ int RunBackground() {
     // All are asked first and waited for after that: a bridge whose connection attempt is under way
     // (Android still boots) needs seconds to end, and one after the other they took longer than the
     // ten seconds Stop() and WSA-Next Setup give this process.
-    for (std::jthread* bridge : {&usb, &hello, &registration, &identity, &androidLock, &modem, &wifi, &privacy, &apps, &updates, &bluetooth,
+    for (std::jthread* bridge : {&usb, &hello, &registration, &identity, &androidLock, &modem, &wifi, &privacy, &dataSpace, &apps, &updates, &bluetooth,
                                  &nfc, &elevation, &adb, &lastWindow, &memoryReturn, &keymapper, &appsPlacing, &androidDrive, &windowsFolders,
                                  &proxy, &refetch, &systemShortcuts})
         bridge->request_stop();

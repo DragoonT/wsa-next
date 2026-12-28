@@ -232,6 +232,19 @@ constexpr uint32_t kIdentityMagic = 0x4F4E5253;  // 'S','R','N','O'
 constexpr uint8_t kIdentityStored = 'K';
 constexpr uint8_t kIdentityRefused = 'E';
 
+// Room for Android's data on Windows (D#309, src/host/DataSpace.h). The disk behind /data is a sparse
+// file on a Windows drive: it takes space there as Android writes, and once that drive is full Windows
+// loses the writes and /data is damaged. So on the identity connection, after the answer, the host
+// sends kRoomMagic and a uint64, the bytes Android may still store, at once and again when other
+// Windows programs changed the free space of the drive. wsa-elevate-exec --data-room=<bytes> makes
+// ext4 keep the rest of the disk back (/sys/fs/ext4/<disk>/reserved_clusters, which statfs leaves out
+// of the free space): Android and its apps see the real free space, and a write past it fails with
+// ENOSPC before any of it is lost. Android's own writes take as much from the free space here as on
+// Windows, so the reserve stays right between two messages. A new mount starts with ext4's own
+// reserve again. Nothing is answered; daemons before this ignore what comes after the answer.
+constexpr uint32_t kRoomMagic = 0x4D4F4F52;  // 'R','O','O','M'
+constexpr char kRoomOption[] = "--data-room=";
+
 // Memory back to Windows. WSA's VM hands Windows the memory Android leaves free (WSA turns on
 // Hyper-V's cold discard hint; the kernel's balloon driver reports free pages), but only free
 // blocks of page_reporting_order pages and more, and Android keeps what it read in its file cache:

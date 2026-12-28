@@ -641,6 +641,8 @@
 #define IDS_TRAY_UNMUTED_TEXT            19032
 #define IDS_TRAY_UPDATED                 19033
 #define IDS_TRAY_UPDATED_TEXT            19034
+#define IDS_TRAY_DATA_SPACE              19035
+#define IDS_TRAY_DATA_SPACE_TEXT         19036
 
 // Installing Android apps from Windows (open-apk, install-apk)
 #define IDS_APK_TITLE                    19100

@@ -428,6 +428,28 @@ std::optional<Place> Current() {
     return place;
 }
 
+std::optional<Drive> DriveRoom() {
+    const auto place = Current();
+    if (!place || !place->reachable) return std::nullopt;
+    std::wstring real(32768, L'\0');
+    {
+        const FileHandle folder(CreateFileW(place->real.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+        const DWORD length = folder ? GetFinalPathNameByHandleW(folder.get(), real.data(), static_cast<DWORD>(real.size()), VOLUME_NAME_DOS) : 0;
+        if (!length || length >= real.size()) return std::nullopt;
+        real.resize(length);
+    }
+    if (real.starts_with(L"\\\\?\\") && !real.starts_with(L"\\\\?\\UNC\\")) real.erase(0, 4);
+    Drive drive{VolumeRoot(real)};
+    wchar_t system[MAX_PATH + 1]{};
+    ULARGE_INTEGER free{}, total{};
+    if (drive.root.empty() || !GetDiskFreeSpaceExW(drive.root.c_str(), &free, &total, nullptr)) return std::nullopt;
+    if (GetVolumeInformationW(drive.root.c_str(), nullptr, 0, nullptr, nullptr, nullptr, system, MAX_PATH + 1)) drive.system = system;
+    drive.free = free.QuadPart;
+    drive.total = total.QuadPart;
+    return drive;
+}
+
 std::uint64_t Size(const Place& place) {
     if (!place.reachable) return 0;
     std::vector<Item> items;

@@ -35,6 +35,10 @@
 //
 // tells WSA-Next on Windows, on descriptor 0 (vsock port "WSLK"), whether Android started locked,
 // and checks the PIN, password or pattern the user types there (protocol.h, kLockPort).
+//
+//   wsa-elevate-exec --data-room=<bytes>
+//
+// lets /data take that many bytes more on Windows and no more (protocol.h, kRoomMagic).
 
 #include <ctype.h>
 #include <dirent.h>
@@ -50,7 +54,9 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
@@ -807,6 +813,56 @@ int MemoryFromHost() {
   }
 }
 
+// --- Room for Android's data on Windows (protocol.h, kRoomMagic) --------------------------------
+
+// What ext4 keeps back by itself (ext4_set_resv_clusters: 2 % of the disk, 4096 clusters at
+// most), never less than that. WSA's /data has clusters of one block.
+constexpr uint64_t kOwnReserve = 4096;
+
+// Written by Android and not yet on its disk, so Windows still counts it as free: bytes.
+uint64_t NotYetWritten() {
+  std::string meminfo;
+  if (!android::base::ReadFileToString("/proc/meminfo", &meminfo)) return 0;
+  uint64_t kilobytes = 0;
+  for (const std::string_view name : {"\nDirty:", "\nWriteback:"}) {
+    const size_t at = meminfo.find(name);
+    if (at != std::string::npos) kilobytes += strtoull(meminfo.c_str() + at + name.size(), nullptr, 10);
+  }
+  return kilobytes * 1024;
+}
+
+int LimitData(const char* text) {
+  char* end = nullptr;
+  errno = 0;
+  const uint64_t room = strtoull(text, &end, 10);
+  if (errno != 0 || end == text || *end != '\0') return 126;
+  struct stat data;
+  struct statvfs space;
+  if (stat("/data", &data) != 0 || statvfs("/data", &space) != 0 || space.f_frsize == 0) {
+    printf("/data: %s", strerror(errno));
+    return 1;
+  }
+  const std::string link = "/sys/dev/block/" + std::to_string(major(data.st_dev)) + ":" + std::to_string(minor(data.st_dev));
+  std::string device;
+  if (!android::base::Readlink(link, &device)) {
+    printf("%s: %s", link.c_str(), strerror(errno));
+    return 1;
+  }
+  // f_bfree is what is free on the disk, the reserve included: each message sets it anew.
+  const uint64_t pending = NotYetWritten();
+  const uint64_t usable = (room > pending ? room - pending : 0) / space.f_frsize;
+  const uint64_t reserve = std::max<uint64_t>(space.f_bfree > usable ? space.f_bfree - usable : 0, kOwnReserve);
+  const std::string file = "/sys/fs/ext4/" + android::base::Basename(device) + "/reserved_clusters";
+  if (!android::base::WriteStringToFile(std::to_string(reserve), file)) {
+    printf("%s: %s", file.c_str(), strerror(errno));
+    return 1;
+  }
+  constexpr uint64_t kMiB = 1024 * 1024;
+  printf("%llu MB, %llu MB of the disk kept back", static_cast<unsigned long long>(room / kMiB),
+         static_cast<unsigned long long>(reserve * space.f_frsize / kMiB));
+  return 0;
+}
+
 int LockFromHost() {
   std::thread(WatchLock).detach();
   for (;;) {
@@ -1008,6 +1064,7 @@ int main(int argc, char** argv) {
     (void)fputs(error.c_str(), stdout);
     return error.empty() ? 0 : 1;
   }
+  if (argc == 2 && strncmp(argv[1], kRoomOption, sizeof kRoomOption - 1) == 0) return LimitData(argv[1] + sizeof kRoomOption - 1);
   if (argc == 2 && strcmp(argv[1], kInstallOption) == 0) {
     signal(SIGPIPE, SIG_IGN);
     const gid_t rootGroup = 0;

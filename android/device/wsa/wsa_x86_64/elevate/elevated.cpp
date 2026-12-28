@@ -536,6 +536,8 @@ bool SerialNumber(const char* text, size_t length) {
          std::all_of(text, text + length, [](char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'); });
 }
 
+bool Launch(const char* what, std::string& output);  // below
+
 void KeepIdentity(int fd) {
   uint32_t magic = 0;
   uint8_t length = 0;
@@ -557,6 +559,14 @@ void KeepIdentity(int fd) {
     ALOGW("Serial number from Windows refused: malformed");
   }
   if (!SendAll(fd, &reply, 1)) return;
+  // The room for /data on Windows, whenever it changed there (protocol.h, kRoomMagic).
+  uint64_t room = 0;
+  while (RecvAll(fd, &magic, sizeof magic) && magic == kRoomMagic && RecvAll(fd, &room, sizeof room)) {
+    const std::string option = kRoomOption + std::to_string(room);
+    std::string output;
+    if (Launch(option.c_str(), output)) ALOGI("Room for /data on Windows: %s", output.c_str());
+    else ALOGE("Cannot limit /data to its room on Windows: %s", output.c_str());
+  }
   char rest;  // the host closes the connection when it or WSA ends
   while (TEMP_FAILURE_RETRY(read(fd, &rest, 1)) > 0) {
   }

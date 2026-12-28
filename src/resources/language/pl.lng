@@ -762,6 +762,8 @@
 19032={} wycisza go znowu.
 19033=Zaktualizowano automatycznie
 19034=Zainstalowano {}. Kliknij, aby zobaczyć, co nowego.
+19035=Mało miejsca na dane Androida
+19036=Na dysku {1}, gdzie Android trzyma dane, zostało {0}. Na pełnym dysku Android może stracić to, co zapisuje, i już się nie uruchomić. Zwolnij tam miejsce albo przenieś dane na inny dysk w WSA-Next.
 
 # Unused memory back to Windows
 11100=Oddawaj nieużywaną pamięć do Windows

@@ -762,6 +762,8 @@
 19032={} dempt het weer.
 19033=Automatisch bijgewerkt
 19034={} is geïnstalleerd. Klik hier om te zien wat er nieuw is.
+19035=Weinig ruimte voor de gegevens van Android
+19036={0} vrij op {1}, waar Android zijn gegevens bewaart. Op een vol station kan Android verliezen wat het schrijft en start het misschien niet meer. Maak daar ruimte vrij of verplaats de gegevens met WSA-Next naar een ander station.
 
 # Unused memory back to Windows
 11100=Ongebruikt geheugen teruggeven aan Windows

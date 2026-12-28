@@ -762,6 +762,8 @@
 19032={} ho znovu ztlumí.
 19033=Aktualizováno automaticky
 19034=Nainstalováno: {}. Kliknutím zobrazíte novinky.
+19035=Pro data Androidu zbývá málo místa
+19036=Na disku {1}, kde má Android svá data, je volných {0}. Na plném disku může Android přijít o to, co zapisuje, a nemusí se už spustit. Uvolněte tam místo nebo přesuňte data na jiný disk pomocí WSA-Next.
 
 # Unused memory back to Windows
 11100=Vracet nevyužitou paměť systému Windows

@@ -762,6 +762,8 @@
 19032={} sesi yeniden kapatır.
 19033=Otomatik olarak güncellendi
 19034={} yüklendi. Yenilikleri görmek için buraya tıklayın.
+19035=Android verileri için az yer kaldı
+19036=Android'in verilerini tuttuğu {1} sürücüsünde {0} boş alan var. Sürücü dolarsa Android yazdıklarını kaybedebilir ve bir daha başlamayabilir. Orada yer açın veya verileri WSA-Next ile başka bir sürücüye taşıyın.
 
 # Unused memory back to Windows
 11100=Kullanılmayan belleği Windows'a geri ver

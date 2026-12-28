@@ -14,6 +14,7 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 - **Turning the Android drive off never loses a file** - Windows writes files out a few seconds late. When the drive was turned off or switched to the other mode with a file still open in a program, the last part of that file was gone. This was in every version since 0.2.9. Now the drive stays while something is open there, WSA-Next tells you, and you try again after closing it. The path without a letter goes by itself when the last file there closes within 20 seconds. When WSA-Next itself has to end, for an update, it first gives Windows the time to write everything out.
 - **Switching between the drive letter and the path always works** - after a program had opened the drive by its path, Windows kept a dead connection, and the mode without a letter could not start until you signed out.
 - **Programs run as administrator always see the drive** - after a quick off and on Windows refused it to them for a moment, and WSA-Next did not try again.
+- **Android keeps to the space Windows really has** - found with discussion #309. Android sees a disk of 128 GB or more, but on Windows that disk is a file that grows as Android writes. When the drive under it runs full, Windows can lose what Android writes, and that damages Android's file system. WSA-Next now tells Android how much room there is, so Android shows the real free space and apps get a normal "not enough space" in time. This part needs the next Android image. With every image WSA-Next also warns you below 10 GB and again below 3 GB, and `status` shows the free space of that drive.
 
 ### 0.6.3 (2026-12-28)
 
@@ -345,6 +346,10 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### Next image (not released yet)
+
+- **/data is never bigger than its drive on Windows** - found with discussion #309. WSA-Next sends Android the room left on the Windows drive, and Android keeps the rest of its disk reserved in ext4. Free space in Settings, Play Store and every app is then the real one, and a write that would not fit fails cleanly before anything is lost.
 
 ### 15.0.20261228.2 (2026-12-28)
 

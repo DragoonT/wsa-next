@@ -105,6 +105,7 @@
     <ClCompile Include="src\host\Share.cpp" />
     <ClCompile Include="src\host\Tray.cpp" />
     <ClCompile Include="src\host\LastWindow.cpp" />
+    <ClCompile Include="src\host\DataSpace.cpp" />
     <ClCompile Include="src\host\MemoryReturn.cpp" />
     <ClCompile Include="src\biometrics\ElevationBridge.cpp" />
     <ClCompile Include="src\biometrics\HelloBridge.cpp" />
@@ -238,6 +239,7 @@
     <ClInclude Include="src\host\Share.h" />
     <ClInclude Include="src\host\Tray.h" />
     <ClInclude Include="src\host\LastWindow.h" />
+    <ClInclude Include="src\host\DataSpace.h" />
     <ClInclude Include="src\host\MemoryReturn.h" />
     <ClInclude Include="src\biometrics\ElevationBridge.h" />
     <ClInclude Include="src\biometrics\ElevationProtocol.h" />
