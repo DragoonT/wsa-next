@@ -39,6 +39,7 @@ constexpr std::uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr std::uint32_t kClearMagic = 0x43415357;    // 'W','S','A','C'
 constexpr std::uint32_t kDeveloperMagic = 0x44415357;  // 'W','S','A','D'
 constexpr std::uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
+constexpr std::uint32_t kLaunchableMagic = 0x4E415357;  // 'W','S','A','N'
 constexpr std::uint32_t kRefreshGooglePlayMagic = 0x47415357;  // 'W','S','A','G'
 constexpr std::uint32_t kShareTextMagic = 0x54415357;  // 'W','S','A','T'
 constexpr std::uint32_t kInstallVersion = 1;
@@ -53,6 +54,7 @@ constexpr char kStarting = 'A', kConnected = 'C', kNoAndroid = 'N';
 constexpr unsigned kBootLimitMs = 180000, kRunningLimitMs = 60000, kQueryLimitMs = 3000;
 // How long a second installation waits for the first one to end.
 constexpr DWORD kBusyWaitMs = 30000;
+constexpr DWORD kQueryBusyWaitMs = 1000;
 
 std::wstring PipeName(DWORD session) { return std::format(L"\\\\.\\pipe\\WSA-Next.Apk.{}", session); }
 
@@ -307,8 +309,8 @@ std::wstring PipeSecurity() {
 }
 
 // A connection to Android's installer: through the host's pipe, which relays it, or - elevated and
-// without a host (an unsigned build runs none) - straight over vsock. A query does not wait for
-// another installation and never starts Android.
+// without a host (an unsigned build runs none) - straight over vsock. A query does not wait
+// out another installation and never starts Android.
 Result<std::unique_ptr<Channel>> OpenChannel(bool query, const StageFn& progress, std::uint64_t total, std::stop_token stop) {
     // No virtual machine can run at all: say why now instead of waiting out Android's start.
     if (!query && Install::X64BuildOnArm64()) return Fail(Text::Get(IDS_X64_ON_ARM64));
@@ -319,8 +321,9 @@ Result<std::unique_ptr<Channel>> OpenChannel(bool query, const StageFn& progress
     };
     HANDLE pipe = open();
     if (pipe == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY) {
-        // Another app is being installed: its turn ends when the host takes the next client.
-        if (query || !WaitNamedPipeW(name.c_str(), kBusyWaitMs)) return Fail(Text::Get(IDS_APK_BUSY));
+        // Another app is being installed: its turn ends when the host takes the next client. For a
+        // query that is the one asked just before, whose end the host has not seen yet.
+        if (!WaitNamedPipeW(name.c_str(), query ? kQueryBusyWaitMs : kBusyWaitMs)) return Fail(Text::Get(IDS_APK_BUSY));
         pipe = open();
         if (pipe == INVALID_HANDLE_VALUE) return Fail(Text::Get(IDS_APK_BUSY));
     }
@@ -491,26 +494,48 @@ std::vector<LauncherApp> LauncherAppsIn(const std::filesystem::path& folder) {
     return found;
 }
 
-void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop) {
-    // Read before Android is asked, like `apps`: WsaClient writes an app's records only once its
-    // package is installed, so a record read here whose package the answer lacks is a removed app's.
-    const auto traces = Install::AndroidAppTraces();
-    if (traces.empty() && std::ranges::none_of(apps, &LauncherApp::wsaAlias)) return;
-    auto answer = Request(kInstalledPackagesMagic, {}, stop, false);
-    if (!answer || stop.stop_requested()) return;
-    std::unordered_set<std::wstring_view> packages;
+std::optional<std::map<std::wstring, std::wstring>> LaunchableApps(std::stop_token stop) {
+    const auto answer = Request(kLaunchableMagic, {}, stop, false);
+    if (!answer) return std::nullopt;
+    std::map<std::wstring, std::wstring> apps;  // "<package> <name>" lines
+    for (std::size_t at = 0; at < answer->size();) {
+        const std::size_t end = std::min(answer->find(L'\n', at), answer->size());
+        const std::wstring line = answer->substr(at, end - at);
+        const std::size_t space = line.find(L' ');
+        if (!line.empty()) apps.emplace(line.substr(0, space), space == std::wstring::npos ? std::wstring() : line.substr(space + 1));
+        at = end + 1;
+    }
+    if (!apps.contains(L"com.android.settings")) return std::nullopt;  // it can always be opened: not a whole answer
+    return apps;
+}
+
+std::optional<std::set<std::wstring>> InstalledPackages(std::stop_token stop) {
+    const auto answer = Request(kInstalledPackagesMagic, {}, stop, false);
+    if (!answer || stop.stop_requested()) return std::nullopt;
+    std::set<std::wstring> packages;
     std::wstring_view remaining(*answer);
     while (!remaining.empty()) {
         const auto end = remaining.find(L'\n');
         auto line = remaining.substr(0, end);
         if (line.ends_with(L'\r')) line.remove_suffix(1);
-        if (!line.starts_with(L"package:") || line.size() == 8) return;
-        packages.insert(line.substr(8));
+        if (!line.starts_with(L"package:") || line.size() == 8) return std::nullopt;
+        packages.emplace(line.substr(8));
         if (end == std::wstring_view::npos) break;
         remaining.remove_prefix(end + 1);
     }
     // Settings is always installed. An empty or partial answer must never remove anything.
-    if (!packages.contains(L"com.android.settings")) return;
+    if (!packages.contains(L"com.android.settings")) return std::nullopt;
+    return packages;
+}
+
+void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop) {
+    // Read before Android is asked, like `apps`: WsaClient writes an app's records only once its
+    // package is installed, so a record read here whose package the answer lacks is a removed app's.
+    const auto traces = Install::AndroidAppTraces();
+    if (traces.empty() && std::ranges::none_of(apps, &LauncherApp::wsaAlias)) return;
+    const auto installed = InstalledPackages(stop);
+    if (!installed) return;
+    const std::set<std::wstring>& packages = *installed;
     std::erase_if(apps, [&](const LauncherApp& app) {
         if (stop.stop_requested() || !app.wsaAlias || packages.contains(app.package)) return false;
         DeleteLauncherShortcut(app);
@@ -700,14 +725,13 @@ void RunRelay(std::stop_token stop) {
     const std::stop_callback onStop(stop, [event = stopEvent.get()] { SetEvent(event); });
     const DWORD session = OwnSession();
     const std::wstring name = PipeName(session);
-    while (!stop.stop_requested()) {
-        const FileHandle pipe(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                                               PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 1u << 18, 1u << 18, 0,
-                                               &attributes));
-        if (!pipe) {
-            Bt::Log("apk: cannot create {} ({})", ToUtf8(name), GetLastError());
-            break;
-        }
+    // One instance for all clients, one after another: it is never gone, so the next one can wait
+    // for its turn (WaitNamedPipe fails at once while no instance exists).
+    const FileHandle pipe(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                           PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 1u << 18, 1u << 18, 0,
+                                           &attributes));
+    if (!pipe) Bt::Log("apk: cannot create {} ({})", ToUtf8(name), GetLastError());
+    while (pipe && !stop.stop_requested()) {
         OVERLAPPED io{};
         io.hEvent = connected.get();
         ResetEvent(connected.get());

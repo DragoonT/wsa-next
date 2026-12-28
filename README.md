@@ -818,7 +818,7 @@ flowchart LR
 
 | Direction | How it works |
 |---|---|
-| Android's storage in Windows (`android-drive on` or `android-drive unc`, off by default) | `wsa-smbd` hands `/sdcard` to the kernel's SMB server (`ksmbd`), which listens on Android's loopback only. The background host turns it on over vsock `WSSM` with the NT hash of a password derived from the seed DPAPI keeps for this Windows user (nobody types it, it is stored nowhere), listens on `127.0.0.1` on a port Windows picks, relays each connection to Android over vsock, and maps `\\127.0.0.1\Android` in the user's own logon session, optionally assigning a free drive letter. Files copied from Windows reach `MediaStore` at once (`frameworks/base` 0013). SMB on a port other than 445 needs Windows 11 24H2 (build 26100). |
+| Android's storage in Windows (`android-drive on` or `android-drive unc`, off by default) | `wsa-smbd` hands `/sdcard` to the kernel's SMB server (`ksmbd`), which listens on Android's loopback only. The background host turns it on over vsock `WSSM` with the NT hash of a password derived from the seed DPAPI keeps for this Windows user (nobody types it, it is stored nowhere), listens on `127.0.0.1` on a port Windows picks once (it stays the same, since Windows takes only one port per server at a time), relays each connection to Android over vsock, and maps `\\127.0.0.1\Android` in the user's own logon session, optionally assigning a free drive letter. Files copied from Windows reach `MediaStore` at once (`frameworks/base` 0013). SMB on a port other than 445 needs Windows 11 24H2 (build 26100). |
 | Windows drives and folders in Android (**Windows drives in Android**, **Windows folders in Android › Add a folder…**, `windows-folders`) | The host starts Windows' own file server for virtual machines, the Plan9 server WSL's drvfs uses (`vp9fs.dll`), for WSA's VM on vsock `WSP9`, in a process of its own with the user's rights but not an administrator's: Android reaches files as the user would in Explorer, whatever runs as root in Android. `wsa-folders` learns over vsock `WSFD` what to mount with 9P2000.L: drives at `/sdcard/PC/C`, `/sdcard/PC/D`..., folders at `/sdcard/PC/<name>`. The media scan stays out of `/sdcard/PC` (`MediaProvider` 0001). The mounts, WSA's own `/sdcard/Windows` too, take their SELinux context from `/sdcard/Documents`; `wsa-folders --label` first gives that folder MediaProvider's MLS categories, which data from an older WSA lacks, or no app could make a file there. Works on Windows 10 and 11. |
 | Your Windows user folder as `/sdcard/Windows` (**Share Windows folders**, `share-folders on`) | WSA's own "Share user folders" over virtiofs, off by default and hidden among WSA's experimental features. Android restarts to take it; **Open the shared folder** opens it in Explorer. |
 
@@ -1447,7 +1447,10 @@ numbers in the scripts), builds with `/W4 /WX /sdl /guard:cf`, CET and `/Brepro`
 
 Release: `android/tools/package-release.sh` compresses the components and writes the manifest
 with the digests of the packed and the unpacked files (an unchanged component keeps its file, so
-an update only adds what changed). The vendor image as the WSA tools unpack it carries
+an update only adds what changed). The four Windows files it patches are signed by the publisher
+after the last patch and handed back with `--signed`: only a copy that is the freshly patched file
+plus a signature is taken, and a file whose signature is broken stops the packaging (#307). Without
+`--signed` a signature the patch has broken is taken off. The vendor image as the WSA tools unpack it carries
 `init.windows_x86_64.rc.backup` next to the patched `init.windows_x86_64.rc`, and init parsed it
 as a second script (Microsoft's early-init and fs actions ran twice); the script removes it with
 `debugfs` and keeps the cleaned image per input digest, so the vendor disk of a release changes
@@ -1642,9 +1645,12 @@ android/                      everything that builds the Android images
                               ASTC textures in OpenGL ES games (#300)
     patch-wsaclient.py        WSA starts also where Windows refuses a setting for its crash report
                               helper (#46), a touchpad scrolls as far as the fingers move (#283);
-                              ARM64 maps British Columbia Standard Time to America/Vancouver
-                              even when Windows ICU cannot. Android needs tzdata 2026b or newer
-                              for Vancouver to stay at UTC-07:00 after March 2026.
+                              British Columbia's time zone reaches Android as America/Vancouver
+                              although Windows' ICU has no name for it (#301), and an input
+                              method that closes its own window no longer ends WSA (#310, #311)
+    use-signed.py             puts the publisher's signed copy of a patched Windows file into the
+                              package when it is the very file patched there, and refuses a
+                              package with a broken signature (#307)
     asm/                      the machine code these scripts put into the files, as assembly
                               sources: x86_64 and ARM64 for gfxstream, wsldevicehost and
                               WsaClient, x86_64 for the translator and WSACodecs.dll, i386 for
@@ -1827,7 +1833,7 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 
 | Layer | Patches | Size |
 |---|---|---|
-| Android 15 (AOSP) | [80 in 24 projects](android/patches) | 4,234 changed lines |
+| Android 15 (AOSP) | [81 in 25 projects](android/patches) | 4,290 changed lines, and new time zone data |
 | Linux 6.18 kernel | [9, and 4 for KernelSU-Next](android/tools/kernel) | 3,368 changed lines |
 | ANGLE and Mesa's Dozen | [8](graphics/patches) | 4,160 changed lines |
 | Google's ARM64 translator | `libndk_translation.so`: 15 patches in x86_64 assembly | 1211 instructions in 63 places |
@@ -1835,9 +1841,9 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
 | WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 133 instructions in 12 places on x64, 98 in 8 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
-| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 58 instructions in 9 places on x64, 59 in 11 on ARM64 |
+| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 70 instructions in 11 places on x64, 95 in 16 on ARM64 |
 
-The assembly sources come to 1836 instructions in 125 places (counted on 2026-12-27). This is how
+The assembly sources come to 1884 instructions in 132 places (counted on 2026-12-28). This is how
 they get into a release:
 
 ```mermaid

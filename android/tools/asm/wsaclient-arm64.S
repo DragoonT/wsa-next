@@ -66,6 +66,14 @@ copy_zone:
     b       match_zone
     end_patch
 
+/* 4. The window procedure of WSA's windows, right after IsWindow(): was cbz to the throw at line 503,
+      now to its DefWindowProcW (x24, w22, x21, x20 hold the arguments). */
+    symbol  default_message, 0x11235c
+
+    patch   0x110d14
+    cbz     w0, default_message
+    end_patch
+
 /* 2. Touchpad scrolling. The field at [injector + 0xf4] holds wheel units, 120 to a notch.
 
    GestureInjector::InjectPan(). x19: the injector, w20: 0 a vertical pan, 1 a horizontal one,

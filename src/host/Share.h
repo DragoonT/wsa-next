@@ -8,7 +8,7 @@
 // - turns the drive on in Android over vsock "WSSM" with the NT hash of its password. The password
 //   is derived from the seed DPAPI keeps for this Windows user (host/Identity.h): nobody types it,
 //   and it is not stored anywhere;
-// - listens on 127.0.0.1 on a port Windows picks (Windows' SMB client reaches no other loopback
+// - listens on 127.0.0.1 on a port Windows picks once and that it keeps (Windows' SMB client reaches no other loopback
 //   address: 127.0.0.2 fails with 1231 before it connects), and relays each connection to Android
 //   over vsock. The drive does not depend on WSA's network mode or Android's
 //   address, and nothing outside this PC reaches it;

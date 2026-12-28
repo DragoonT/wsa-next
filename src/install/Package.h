@@ -82,6 +82,16 @@ void DefaultWsaSettings();
 // creates the Windows entries of the Android apps again at its next start).
 Result<> Unregister(const PackageInfo& package, bool keepData);
 
+// WsaClient makes its records of the Android apps (Start menu, "Installed apps", links, icons) once
+// and then only for an app that is installed or removed while it runs. After the Android data was
+// exchanged (a restored backup, #308), or when apps have no records at all, this has it make them
+// anew at its next start. It drops those of Android's own apps then: the copies made here bring them
+// back (the background host, Apk::RunSystemAppShortcuts), for the packages Android has.
+void RemakeAppRecords();
+// RemakeAppRecords was called and the host has not finished with the copies.
+[[nodiscard]] bool RemakingAppRecords();
+void AppRecordsRemade();
+
 // When Windows registers a package it also writes down which capabilities the package may use, in a
 // place of its own. Without that record it refuses to start the package's programs (0x800701C4,
 // "The application has not been provisioned"), while everything else says that WSA is registered.

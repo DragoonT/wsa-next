@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <map>
+#include <optional>
 #include <tuple>
 #include <unordered_set>
 
@@ -31,6 +33,8 @@ constexpr std::size_t kMaxFilter = 40;
 // The user's packages as an Android that ran listed them last ("\n" between): the split between the
 // user's apps and Android's own when Android does not run.
 constexpr wchar_t kUserAppsSetting[] = L"UserApps";
+// The apps WsaClient was asked to make its entries for because it had none (Install::RemakeAppRecords).
+constexpr wchar_t kUnknownAppsSetting[] = L"UnknownApps";
 
 // Layout, DIP
 constexpr float kPad = 16, kHeaderH = 56, kSearchH = 34, kSectionH = 34, kRowH = 52;
@@ -216,20 +220,46 @@ void AppsPanel::Load() {
         // Which apps are the user's: from an Android that runs now (not started for the panel),
         // else as it listed them the last time.
         std::vector<Apk::AppEntry> mine;
+        // Which of them open: Android says it while it runs, else as it said the last time. Asked
+        // of Android and not read from the Start menu, where a shortcut can be missing (#312). One
+        // it did not say anything about counts as an app that opens.
+        std::optional<std::map<std::wstring, std::wstring>> opening;
+        std::vector<std::wstring> closed;
         if (auto live = Apk::ListApps(stop, false)) {
             loaded->live = loaded->known = true;
             Apk::ReconcileLauncherApps(launcher, stop);
-            std::wstring keep;  // "<package>\t<label>" lines
-            for (const auto& a : *live) keep += a.package + L'\t' + a.label + L'\n';
+            opening = Apk::LaunchableApps(stop);
+            std::wstring keep;  // "<package>\t<label>" lines, with "\t-" for one that does not open
+            for (const auto& a : *live) {
+                const bool opens = !opening || opening->contains(a.package);
+                if (!opens) closed.push_back(a.package);
+                keep += a.package + L'\t' + a.label + (opens ? L"\n" : L"\t-\n");
+            }
             Settings::Write(kUserAppsSetting, keep);
+            // An app that opens, with neither a shortcut nor an "Installed apps" entry: WsaClient does
+            // not know it (its Android data came from a backup, #308). It makes them at its next
+            // start; asked once for the same apps, in case it has reasons of its own.
+            std::wstring unknown;
+            for (const auto& a : *live)
+                if (opening && opening->contains(a.package) && !Install::AndroidAppListed(a.package) &&
+                    std::ranges::none_of(launcher, [&](const Apk::LauncherApp& l) { return l.package == a.package; }))
+                    unknown += a.package + L'\n';
+            if (!unknown.empty() && unknown != Settings::Read(kUnknownAppsSetting)) {
+                Settings::Write(kUnknownAppsSetting, unknown);
+                Install::RemakeAppRecords();
+            }
             mine = std::move(*live);
         } else if (Settings::Exists(kUserAppsSetting)) {
             loaded->known = true;
             const std::wstring kept = Settings::Read(kUserAppsSetting);
             for (std::size_t at = 0; at < kept.size();) {
                 const std::size_t end = std::min(kept.find(L'\n', at), kept.size());
-                const std::wstring line = kept.substr(at, end - at);
+                std::wstring line = kept.substr(at, end - at);
                 const std::size_t tab = line.find(L'\t');
+                if (line.ends_with(L"\t-") && line.size() - 2 > tab) {
+                    line.resize(line.size() - 2);
+                    closed.push_back(line.substr(0, tab));
+                }
                 if (!line.empty()) mine.push_back({line.substr(0, tab), 0, tab == std::wstring::npos ? std::wstring() : line.substr(tab + 1)});
                 at = end + 1;
             }
@@ -238,11 +268,20 @@ void AppsPanel::Load() {
         auto isMine = [&](const std::wstring& package) {
             return std::ranges::any_of(mine, [&](const Apk::AppEntry& a) { return a.package == package; });
         };
-        for (const auto& l : launcher) loaded->apps.push_back({l.package, l.label, l.shortcut, isMine(l.package)});
-        // The user's apps without a launcher entry (a keyboard, a service) can still be removed.
+        for (const auto& l : launcher) loaded->apps.push_back({l.package, l.label, l.shortcut, isMine(l.package), true});
+        auto listed = [&](const std::wstring& package) {
+            return std::ranges::any_of(loaded->apps, [&](const App& app) { return app.package == package; });
+        };
+        // The user's apps without a shortcut. Those that do not open (a keyboard, a service) can
+        // still be removed.
         for (const auto& a : mine)
-            if (std::ranges::none_of(loaded->apps, [&](const App& app) { return app.package == a.package; }))
-                loaded->apps.push_back({a.package, a.label.empty() ? a.package : a.label, {}, true});
+            if (!listed(a.package))
+                loaded->apps.push_back({a.package, a.label.empty() ? a.package : a.label, {}, true, !std::ranges::contains(closed, a.package)});
+        // Android's own whose shortcut is gone, such as Google Play. WSA keeps these three to itself.
+        if (opening)
+            for (const auto& [package, label] : *opening)
+                if (!listed(package) && package != L"com.android.camera2" && package != L"com.android.contacts" && package != L"com.android.gallery3d")
+                    loaded->apps.push_back({package, label.empty() ? package : label, {}, false, true});
         std::ranges::sort(loaded->apps, [](const App& a, const App& b) { return LabelLess(a.label, b.label); });
 
         ComPtr<IWICImagingFactory> wic;
@@ -410,12 +449,12 @@ bool AppsPanel::Can(AppAction action) const {
     const App* app = Selected();
     if (!app) return false;
     switch (action) {
-    case AppAction::Launch: return !app->shortcut.empty() && app->busy.empty();
+    case AppAction::Launch: return app->opens && app->busy.empty();
     case AppAction::Settings: return app->busy.empty() && Install::AndroidPackageName(app->package);
     case AppAction::Uninstall: return app->user && app->busy.empty() && !m_managing;
     case AppAction::ClearData: return app->busy.empty() && !m_managing;
     case AppAction::Shortcut:
-    case AppAction::ForLaunch: return !app->shortcut.empty();  // an app WSA can open
+    case AppAction::ForLaunch: return !app->shortcut.empty();  // both need WSA's own entry
     case AppAction::Store:
     case AppAction::CopyName: return true;
     default: return false;
@@ -584,7 +623,7 @@ AppsPanel::HitResult AppsPanel::HitTest(POINT p) const {
         if (app.busy.empty()) {
             if (in(ActionRect(top, row.height, 0))) return {Hit::More, i};
             if (app.user && in(ActionRect(top, row.height, 1))) return {Hit::Uninstall, i};
-            if (!app.shortcut.empty() && in(ActionRect(top, row.height, 2))) return {Hit::Launch, i};
+            if (app.opens && in(ActionRect(top, row.height, 2))) return {Hit::Launch, i};
         }
         return {Hit::Row, i};
     }
@@ -637,7 +676,7 @@ void AppsPanel::PaintRow(Canvas& c, std::size_t index) {
         wchar_t glyph;
         bool shown;
     };
-    const Slot slots[] = {{2, Hit::Launch, Icon::Play, !app.shortcut.empty()},
+    const Slot slots[] = {{2, Hit::Launch, Icon::Play, app.opens},
                           {1, Hit::Uninstall, Icon::Delete, app.user},
                           {0, Hit::More, Icon::More, true}};
     for (const Slot& s : slots) {
@@ -1010,7 +1049,7 @@ void AppsPanel::AccessElements(std::vector<Access::Element>& out) {
             item.count = count;
             item.selectable = item.focusable = true;
             item.selected = static_cast<std::ptrdiff_t>(i) == m_selected;
-            item.invoke = !app.shortcut.empty() && app.busy.empty();
+            item.invoke = app.opens && app.busy.empty();
             item.offscreen = hidden;
         }
         if (!app.busy.empty()) continue;
@@ -1020,7 +1059,7 @@ void AppsPanel::AccessElements(std::vector<Access::Element>& out) {
             b.invoke = true;
             b.offscreen = hidden;
         };
-        if (!app.shortcut.empty()) button(1, 2, IDS_MI_APP_LAUNCH);
+        if (app.opens) button(1, 2, IDS_MI_APP_LAUNCH);
         if (app.user) button(2, 1, IDS_MI_APP_UNINSTALL);
         button(3, 0, IDS_ACC_MORE);
     }

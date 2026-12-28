@@ -554,6 +554,29 @@ struct ComScope {
     }
 };
 
+// The shortcuts in `folder` (not below it) that open an Android app, with the app's package.
+std::vector<std::pair<std::wstring, fs::path>> AppShortcutsIn(const fs::path& folder) {
+    std::vector<std::pair<std::wstring, fs::path>> found;
+    std::error_code ec;
+    if (folder.empty() || !fs::is_directory(folder, ec)) return found;
+    for (fs::directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+        if (_wcsicmp(it->path().extension().c_str(), L".lnk") != 0) continue;
+        ComPtr<IShellLinkW> link;
+        ComPtr<IPersistFile> file;
+        wchar_t arguments[1024]{};
+        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.GetAddressOf()))) ||
+            FAILED(link.As(&file)) || FAILED(file->Load(it->path().c_str(), STGM_READ)) ||
+            FAILED(link->GetArguments(arguments, static_cast<int>(std::size(arguments)))))
+            continue;
+        const std::wstring_view text(arguments);
+        const std::size_t at = text.find(L"wsa://");
+        if (at == std::wstring_view::npos) continue;
+        std::wstring package(text.substr(at + 6, text.find_first_of(L" \"/", at + 6) - (at + 6)));
+        if (IsPackageName(package)) found.emplace_back(std::move(package), it->path());
+    }
+    return found;
+}
+
 }  // namespace
 
 bool KeepAppRecords() {
@@ -631,7 +654,10 @@ bool KeepAppRecords() {
     return found;
 }
 
-void RestoreAppRecords() {
+void DropKeptConsent() { RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kKept) + L"\\Consent").c_str()); }
+
+void RestoreAppRecords(const std::set<std::wstring>* installed, bool drop) {
+    const auto wanted = [&](const std::wstring& package) { return !installed || installed->contains(package); };
     const std::wstring kept = kKept;
     const fs::path folder = KeptFolder();
     std::error_code ec;
@@ -642,17 +668,20 @@ void RestoreAppRecords() {
     const std::wstring family(kFamily);
     // Only what is missing: WsaClient may have written an app's records again meanwhile.
     for (const auto& app : SubKeys(kept + L"\\Uninstall"))
-        if (IsPackageName(app) && !KeyExists(uninstall + L"\\" + app)) CopyKey(kept + L"\\Uninstall\\" + app, uninstall + L"\\" + app);
+        if (IsPackageName(app) && wanted(app) && !KeyExists(uninstall + L"\\" + app)) CopyKey(kept + L"\\Uninstall\\" + app, uninstall + L"\\" + app);
     for (const auto& name : ValueNames(kept + L"\\RegisteredApplications"))
-        if (StringValue(kRegisteredApplications, name.c_str()).empty())
-            SetString(kRegisteredApplications, name, StringValue(kept + L"\\RegisteredApplications", name.c_str()));
+        if (const std::wstring target = StringValue(kept + L"\\RegisteredApplications", name.c_str());
+            KeyExists(target) && StringValue(kRegisteredApplications, name.c_str()).empty())  // its entry is there
+            SetString(kRegisteredApplications, name, target);
     const std::wstring classes = L"Software\\Classes";
     for (const auto& name : SubKeys(kept + L"\\Classes"))
-        if (StartsWith(name, L"wsa.") && !KeyExists(classes + L"\\" + name)) CopyKey(kept + L"\\Classes\\" + name, classes + L"\\" + name);
+        if (StartsWith(name, L"wsa.") && !KeyExists(classes + L"\\" + name) &&
+            wanted(LaunchedPackage(StringValue(kept + L"\\Classes\\" + name + L"\\Shell\\Open\\Command", nullptr))))
+            CopyKey(kept + L"\\Classes\\" + name, classes + L"\\" + name);
     for (const auto& type : SubKeys(kept + L"\\OpenWith")) {
         const std::wstring openWith = classes + L"\\" + type + L"\\OpenWithProgids";
         for (const auto& name : ValueNames(kept + L"\\OpenWith\\" + type))
-            if (!ValueExists(openWith, name)) CopyValue(kept + L"\\OpenWith\\" + type, openWith, name);
+            if (KeyExists(classes + L"\\" + name) && !ValueExists(openWith, name)) CopyValue(kept + L"\\OpenWith\\" + type, openWith, name);
     }
     // The user's own choice, as it was before the removal reset it. A Windows that dates its answers
     // (LastSetTime, 26H2 does) goes by a store of its own and asks again whatever is written here, so
@@ -665,13 +694,28 @@ void RestoreAppRecords() {
     }
     if (files) {
         // The host moves restored shortcuts on to the folder chosen for them, or out of the Start menu.
-        if (const fs::path programs = KnownFolder(FOLDERID_Programs); !programs.empty())
-            fs::copy(folder / L"Start menu", programs, fs::copy_options::skip_existing | fs::copy_options::recursive, ec);
-        if (const fs::path data = PackageDataFolder(); !data.empty())
-            fs::copy(folder / L"LocalState", data / L"LocalState", fs::copy_options::skip_existing | fs::copy_options::recursive, ec);
+        const ComScope com;
+        if (const fs::path programs = KnownFolder(FOLDERID_Programs); !programs.empty()) {
+            // An app that has a shortcut, also where the host moved it, gets no second one.
+            std::set<std::wstring> have;
+            for (const fs::path& place : {programs, AppsStartMenuFolder(), HiddenShortcutsFolder()})
+                for (const auto& [package, lnk] : AppShortcutsIn(place)) have.insert(package);
+            for (const auto& [package, lnk] : AppShortcutsIn(folder / L"Start menu"))
+                if (wanted(package) && !have.contains(package)) fs::copy_file(lnk, programs / lnk.filename(), fs::copy_options::skip_existing, ec);
+        }
+        if (const fs::path data = PackageDataFolder(); !data.empty()) {
+            ec.clear();
+            for (fs::directory_iterator it(folder / L"LocalState", fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+                 it.increment(ec)) {
+                std::error_code e;  // "<package>.png", "<package>.ico" and "<package>\"
+                const fs::path& path = it->path();
+                if (wanted(it->is_directory(e) ? path.filename().wstring() : path.stem().wstring()))
+                    fs::copy(path, data / L"LocalState" / path.filename(), fs::copy_options::skip_existing | fs::copy_options::recursive, e);
+            }
+        }
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-    DropAppRecords();
+    if (drop) DropAppRecords();
 }
 
 void DropAppRecords() {

@@ -156,6 +156,10 @@ constexpr uint32_t kUninstallMagic = 0x55415357;  // 'W','S','A','U'
 constexpr uint32_t kClearMagic = 0x43415357;      // 'W','S','A','C'
 // All installed packages for user 0, including system apps. The answer keeps pm's package: lines.
 constexpr uint32_t kInstalledPackagesMagic = 0x50415357;  // 'W','S','A','P'
+// The apps Android can open (a launcher activity), its own included, whether or not WsaClient has a
+// Start menu shortcut for them (#312): "<package> <name>" lines. kNotReady until the user is
+// unlocked: before that Android names only the few apps that run while it is locked.
+constexpr uint32_t kLaunchableMagic = 0x4E415357;  // 'W','S','A','N'
 // Refreshes the compliance verdict caches for Google Play on the primary user after registration
 // and has Play services check in with Google at once (the answer waits for the check-in).
 // The header has no package name or files. The guest chooses both packages and both cache paths.

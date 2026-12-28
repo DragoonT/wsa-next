@@ -82,7 +82,9 @@ stack_applied() {  # stack_applied <project dir> <patch>...
         if [[ ! -f $dir/$file ]]; then rm -rf "$tmp"; return 1; fi
         mkdir -p "$tmp/$(dirname "$file")"
         cp "$dir/$file" "$tmp/$file"
-    done < <(sed -n 's#^+++ b/##p' "$@" | cut -f1 | sort -u)  # a diff -u name may end in a tab and a date
+    # A diff -u name may end in a tab and a date; a binary change has its name only in the "diff --git" line.
+    done < <({ sed -n 's#^+++ b/##p' "$@" | cut -f1
+               awk '/^diff --git / { name = $NF; sub(/^b\//, "", name) } /^GIT binary patch/ { print name }' "$@"; } | sort -u)
     for (( i = $#; i >= 1; i-- )); do
         if ! (cd "$tmp" && git apply --reverse "${!i}" 2>/dev/null); then rm -rf "$tmp"; return 1; fi
     done

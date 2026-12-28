@@ -3,6 +3,7 @@
 #include "apk/Transfer.h"
 #include "bluetooth/Log.h"
 #include "host/Guest.h"
+#include "install/Package.h"
 #include "install/Traces.h"
 #include "resources/resource.h"
 #include "support/Config.h"
@@ -14,6 +15,8 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -224,6 +227,15 @@ void RunSystemAppShortcuts(std::stop_token stop, const fs::path& iconFile) {
     // From a making until the end of that VM: WsaClient goes over its entries again while the new
     // Android settles (seen half a minute after the making) and takes WSA-Next's away each time.
     bool guarding = false;
+    // WsaClient was told to make every app's entries (Install::RemakeAppRecords): it has made those
+    // of the user's apps, and the copies bring back the ones of Android's own, for the packages this
+    // Android has. Until that VM ends, as above: WsaClient takes some away again.
+    bool remade = false;
+    std::optional<std::set<std::wstring>> installed;
+    auto bringBack = [&](bool last) {
+        if (auto now = InstalledPackages(stop)) installed = std::move(now);
+        if (installed || last) Install::RestoreAppRecords(installed ? &*installed : nullptr, false);
+    };
     for (;;) {
         // The nearest of LocalState, the package's data folder and Packages that is there: a new
         // registration makes them at WSA's first start. Armed before anything is read, so that
@@ -251,8 +263,18 @@ void RunSystemAppShortcuts(std::stop_token stop, const fs::path& iconFile) {
             Settings::Write(kPopulatedSeenSetting, marker);
             made = MakeSystemAppShortcutsAgain(iconFile);
             guarding = Guest::FindWsaVm().has_value();
+            if (Install::RemakingAppRecords()) {
+                remade = true;
+                Bt::Log("apps in Windows: WSA made the Android apps' entries anew, those of Android's own come back from the copies");
+                bringBack(!guarding);
+            }
         } else if (guarding) {
             made = MakeSystemAppShortcutsAgain(iconFile);
+            if (remade) bringBack(false);
+        }
+        if (remade && !guarding) {
+            Install::AppRecordsRemade();
+            remade = false;
         }
         if (made)
             Bt::Log("apps in Windows: WSA made the Android apps' entries anew and took {} of WSA-Next's away (Android Settings, "
@@ -262,7 +284,10 @@ void RunSystemAppShortcuts(std::stop_token stop, const fs::path& iconFile) {
 
         const HANDLE events[] = {stopped.get(), vmEnded, changed.get(), entries.get()};
         const DWORD wait = WaitForMultipleObjects(entries ? 4 : 3, events, FALSE, INFINITE);  // no handle twice
-        if (wait == WAIT_OBJECT_0 + 1) guarding = false;
+        if (wait == WAIT_OBJECT_0 + 1) {
+            if (remade) bringBack(true);
+            guarding = false;
+        }
         else if (wait != WAIT_OBJECT_0 + 2 && wait != WAIT_OBJECT_0 + 3) break;  // stopped, or the wait failed
     }
 }

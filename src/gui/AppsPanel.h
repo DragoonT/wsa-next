@@ -68,8 +68,9 @@ public:
 private:
     struct App {
         std::wstring package, label;
-        std::filesystem::path shortcut;  // WSA's Start menu entry, empty = no launcher entry
+        std::filesystem::path shortcut;  // WSA's Start menu entry, empty = it made none, or it is gone
         bool user = false;               // installed by the user: can be uninstalled
+        bool opens = false;              // Android can open it: it has a launcher activity
         std::vector<std::uint8_t> icon;  // premultiplied BGRA, iconPx square
         int iconPx = 0;                  // 0 = no icon
         std::wstring busy;               // an action in progress ("Uninstalling…")

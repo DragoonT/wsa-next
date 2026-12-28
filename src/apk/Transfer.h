@@ -14,7 +14,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
+#include <set>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -62,6 +64,13 @@ struct LauncherApp {
 std::vector<LauncherApp> LauncherApps();
 // The same, read from one folder only.
 std::vector<LauncherApp> LauncherAppsIn(const std::filesystem::path& folder);
+// The apps Android can open, its own included, by package name with Android's name for them (empty
+// when it has none), whether WsaClient made a shortcut or not (#312). Asked only while Android runs;
+// nothing when it does not say (still starting or locked, or an image from before the question).
+std::optional<std::map<std::wstring, std::wstring>> LaunchableApps(std::stop_token stop);
+// Every installed package, Android's own included; nothing when Android does not run or the answer
+// is not the whole one.
+std::optional<std::set<std::wstring>> InstalledPackages(std::stop_token stop);
 // While Android runs, remove WSA shortcuts and WsaClient's other records (Install::AndroidAppTraces)
 // whose packages are absent from its complete package list.
 void ReconcileLauncherApps(std::vector<LauncherApp>& apps, std::stop_token stop);

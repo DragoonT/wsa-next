@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Lets WSA start on a PC where Windows refuses a setting for WSA's crash report helper, and makes a
-# touchpad scroll by as much as the fingers move.
+# touchpad scroll by as much as the fingers move, and gives Android the time zone of British Columbia.
 # Patches Microsoft's WsaClient.exe of the WSA 2407 package (x64 and ARM64) in place.
 #
 # 1. Every start of Android goes through InstanceManagerRun::StartNewSession. Before anything of
@@ -34,6 +34,25 @@
 #   x64:   RVA 0x174210 and 0x174445 (the pan), 0x17abd6, 0x17ac48, 0x17ac5f (its end)
 #   ARM64: RVA 0x1a1020, 0x1a12a4 and 0x1a12d0, 0x1a8f80, 0x1a8f9c, 0x1a901c, 0x1a9028
 #
+# 3. WsaClient asks Windows' ICU for the name of the time zone and hands it to Android. Windows has
+# "British Columbia Standard Time" since the province stopped changing its clocks in March 2026, but
+# its ICU has no name for it and answers Etc/Unknown (#301, ARM64 by @petero-dk). With the patch it is
+# America/Vancouver. x64 looks at the key name of the zone only after an Etc/Unknown, ARM64 before
+# it asks ICU. Android needs tzdata 2026b or newer to know that the clocks stay at UTC-07:00.
+#
+#   x64:   RVA 0x4c1b3 and the end of 0x174210
+#   ARM64: RVA 0x4cf0c, 0x4cf88, 0x4d19c, 0x4d1f0 and the end of 0x1a1020
+#
+# 4. When Android is ready WsaClient closes its start window. An input method can close a window of
+# its own at that moment, and Windows tells the start window about it while that one is half gone:
+# IsWindow() is false already, but its procedure still gets the message. It threw E_UNEXPECTED
+# (WindowBase.cpp line 503) through Windows' callback, and WsaClient ended with 0xC0000409, on such
+# a PC at every start (#310, #311 by @change-48, who found the window and the input method). Such a
+# message now goes to DefWindowProcW like every other one the procedure does not handle.
+#
+#   x64:   RVA 0xf80ca (je to the throw -> je to the DefWindowProcW at 0xf992a)
+#   ARM64: RVA 0x110d14 (cbz w0 to the throw -> to the DefWindowProcW at 0x11235c)
+#
 # Usage: patch-wsaclient.py <WsaClient.exe>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -50,11 +69,13 @@ import asmpatch  # noqa: E402
 KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0 with WSAPatch
     "7afc05347cc71fe412a17788317674b2ba25c24fc1636c3e8078657b2819b91e": (
-        "6492e58d198c84496ec89a5a406e3fbc83d2d063c7d7394581a39408b72d3379",
+        "d9d66561441c8ede7cd5e0fe8e0fcdd9fd609bd893fb3f226ef008d32eeda93f",
         "wsaclient-x64.S",
         "x86_64",
         {
             0x27AD0: "0f847f040000", 0x27B12: "0f8452040000", 0x27B31: "0f8448040000", 0x27B4B: "0f8443040000",
+            0xF80CA: "0f844e1a0000",
+            0x4C1B3: "488d458848837da007480f47458848894580488d4d80e8b2400000",
             0x174210: (
                 "488b8fb80000004889742478488b410880781900751739581c7d06488b4010eb06488bc8488b008078190074e9807919"
                 "0075053b591c7d08488bcfe8802f0000488b0f488b4920ff150bc135000f57c9660f6ec58bc00f5bc0f3480f2ac8f30f"
@@ -70,12 +91,12 @@ KNOWN = {
     ),
     # ARM64, the same version with WSAPatch
     "da71ab8c4e86ecc2242605cc66cb8b97e322c94068ebf3bc5408678fb1d594ae": (
-        "e42443c359778b289d0431b5cdbeb87049144982f346db2bad1e27c4c893fbb9",
+        "5ff18fae96786f761da86692658997523c052f53e72dba58e1d38da70d265342",
         "wsaclient-arm64.S",
         "aarch64",
         {
             0x28DCC: "c03b0034", 0x28E00: "a03a0034", 0x28E1C: "403a0034", 0x28E34: "003a0034",
-            0x4CF0C: "981400b4", 0x4CF88: "1f2003d5",
+            0x4CF0C: "981400b4", 0x4CF88: "1f2003d5", 0x110D14: "e0c00034",
             0x4D19C: (
                 "10e4004f3e6f42f92043049130c308ad30c309adf6031eaa30c30aad30c30bad30c30cad30c30dad30c30ead30c30fad"
                 "30c310ad30c311ad30c312ad30c313ad30c314ad30af803d"

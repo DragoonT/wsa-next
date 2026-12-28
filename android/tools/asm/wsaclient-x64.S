@@ -23,6 +23,34 @@
     .nops   6
     end_patch
 
+/* 3. The time zone of British Columbia (#301). Windows has "British Columbia Standard Time", its ICU
+      has no name for it, and Android got Etc/Unknown. The code below runs only for Etc/Unknown,
+      after the branch at 0x4c1ad. It takes the place of a trace event that ICU knows no zone.
+
+      The key names of Windows' time zones start with "Brit" only for this one. The string at
+      [rbp - 0x30] holds Etc/Unknown and goes to Android next. */
+    symbol  get_dynamic_time_zone, 0x316200
+    symbol  make_string, 0x1eab0        /* rcx: the std::string, rdx: the text, r8: its length */
+    symbol  send_zone, 0x4c1ce
+
+    patch   0x4c1b3
+    lea     rcx, [rbp + 0x20]           /* DYNAMIC_TIME_ZONE_INFORMATION, free on this path */
+    call    qword ptr [rip + get_dynamic_time_zone]
+    jmp     is_it_bc
+assign_zone:                            /* calls stay in here, where the unwind data is right */
+    call    make_string                 /* Etc/Unknown was short, so nothing to free */
+    .org    0x4c1ce, 0x90
+    end_patch
+
+/* 4. The window procedure of WSA's windows, right after IsWindow(): was je to the throw at line 503.
+      Now to its own way out for a message it does not handle, DefWindowProcW with the same four
+      arguments, which are in their registers from here on (r13, r12d, rdi, rsi). */
+    symbol  default_message, 0xf992a
+
+    patch   0xf80ca
+    je      default_message
+    end_patch
+
 /* 2. Touchpad scrolling. WsaClient plays the wheel to Android as a finger that moves. The field at
       [rdi + 0xf4] (what is left to scroll) holds wheel units now, 120 to a notch, not pixels.
 
@@ -58,6 +86,16 @@ not_running:
 running:                                /* its end looks at what is left */
     add     dword ptr [rdi + 0xf4], ebp
     jmp     pan_done
+is_it_bc:                               /* 3. The rest of the time zone code, from 0x4c1b3 */
+    movabs  rcx, 0x0074006900720042     /* "Brit" in UTF-16 */
+    cmp     rcx, qword ptr [rbp + 0x20 + 0xac] /* TimeZoneKeyName */
+    jne     send_zone
+    lea     rcx, [rbp - 0x30]
+    lea     rdx, [rip + vancouver]
+    mov     r8d, 17                     /* its length */
+    jmp     assign_zone
+vancouver:
+    .ascii  "America/Vancouver"
     .org    0x1742c6, 0xcc
     end_patch
 

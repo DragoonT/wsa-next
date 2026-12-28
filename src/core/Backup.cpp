@@ -202,6 +202,7 @@ Result<> Restore(const fs::path& folder, const ProgressSink& progress, std::stop
     for (std::size_t i = 0; i < sources.size(); ++i) {
         if (auto r = rename(incoming[i], data / sources[i].filename()); !r) return r;
     }
+    Install::RemakeAppRecords();  // Windows knows the apps of the Android that went, not of this one
     return {};
 }
 

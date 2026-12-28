@@ -9,6 +9,18 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.3 (2026-12-28)
+
+With Android `15.0.20261228.2`.
+
+- **Every file of WSA that WSA-Next changes is signed again** - issue #307 by @charset404. Microsoft Defender put `WsaClient.exe` in quarantine on some PCs. WSA-Next patches four of Microsoft's Windows files, and since 0.5.9 this one was patched after it had been signed, so its signature no longer matched. The other three carried none. All four are now signed after the last change, for x64 and ARM64, and a release that has a file with a broken signature is not packed.
+- **The Play button is there for every app that opens** - issue #312 by @OlafKroll. The Apps panel showed it only for an app with a shortcut in the Start menu. Now Android itself is asked which apps open, so the button, a double click and Enter work without a shortcut too.
+- **Start menu shortcuts come back after a restored backup** - issue #308 by @muhammadyunus16052. WSA makes the shortcuts of all apps once and remembers that it did. A backup brought that note along, so on a new PC the restored apps never got theirs. WSA-Next now has them made again after a restore, and once also where an app that opens is missing from Windows.
+- **Android's storage without a drive letter** - pull request #305 by @quxtin, asked for in discussion #286. **Android › Files and drives › Android storage without a drive letter**, or `WSA-Next.exe android-drive unc`, opens it at `\\127.0.0.1\Android` and leaves the letters alone.
+- **The Android drive always comes back** - after it was cut off while a program had a file open there, or while WSA-Next itself was closed hard, Windows held on to the old connection. It then refused the new one because it came from another port, or said for a while that there is no such server, and WSA-Next gave up after a second and a half. It keeps its port now and tries for up to a minute.
+- **This PC shows the Android drive as soon as it is there** - pull request #306 by @quxtin. An open **This PC** window is told when the drive comes and goes.
+- **Smaller memory needs while Android is unpacked** - the disks are now packed with a window of 128 MB instead of 2 GB, which helps PCs that are short on memory. The download is a little larger for it.
+
 ### 0.6.2 (2026-12-28)
 
 With Android `15.0.20261228`.
@@ -327,6 +339,12 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261228.2 (2026-12-28)
+
+- **WSA survives an input method that closes its own window** - issues #310 by @SMFDrummer and #311 by @change-48. When the start window closed while an input method such as DoubaoIME was active, `WsaClient.exe` was told about a window that no longer existed and ended itself, with Android already running. It now lets Windows handle that message.
+- **Time zones of 2026** - Android had the rules of early 2024. It has `2026f` now, with the new clocks of British Columbia, Alberta, Manitoba, the west of the Northwest Territories, Cuba, Morocco and Paraguay.
+- **The right clock in British Columbia** - pull request #301 by @petero-dk for ARM64, and the same for x64. Windows has a new time zone for the province which its own library cannot translate yet, so Android fell back to UTC.
 
 ### 15.0.20261228 (2026-12-28)
 

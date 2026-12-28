@@ -275,7 +275,23 @@ void ForgetPopulatedApps() {
     if (!data.empty()) fs::remove(data / L"LocalState" / L"language_list_for_populated_apps", ec);
 }
 
+constexpr wchar_t kRemakingSetting[] = L"RemakingAppRecords";
+
 }  // namespace
+
+void RemakeAppRecords() {
+    (void)KeepAppRecords();
+    DropKeptConsent();
+    Settings::WriteDword(kRemakingSetting, 1);
+    ForgetPopulatedApps();
+}
+
+bool RemakingAppRecords() { return Settings::ReadDword(kRemakingSetting, 0) != 0; }
+
+void AppRecordsRemade() {
+    DropAppRecords();
+    Settings::WriteDword(kRemakingSetting, 0);
+}
 
 Result<> Unregister(const PackageInfo& package, bool keepData) {
     PackageManager manager;

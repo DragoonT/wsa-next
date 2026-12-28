@@ -46,7 +46,10 @@ constexpr char kSidLabel[] = "WSA-Next Android drive SID 1";            // the s
 constexpr std::size_t kSidSize = 12;                                     // its three sub-authorities
 constexpr wchar_t kDriveSetting[] = L"AndroidDriveLetter";  // active letter or UNC path
 constexpr wchar_t kLastDriveSetting[] = L"AndroidDriveLast";  // the letter mapped last: taken again when free
+constexpr wchar_t kPortSetting[] = L"AndroidDrivePort";       // the port used last: taken again when free
 constexpr unsigned kConnectLimitMs = 10000;
+constexpr unsigned kMapLimitMs = 60000;  // how long the drive is tried again
+constexpr int kMapPauseMs = 500;
 constexpr std::size_t kMaxRelays = 64;
 constexpr DWORD kAlternativePortBuild = 26100;
 
@@ -136,11 +139,13 @@ Uses SessionUses() {
     if (NetUseEnum(nullptr, 2, reinterpret_cast<LPBYTE*>(&list), MAX_PREFERRED_LENGTH, &read, &total, nullptr) == NERR_Success) {
         for (DWORD i = 0; i < read; ++i) {
             const auto& use = list[i];
+            // One that lost its server (a host that was killed left it) comes with the Windows user's
+            // name in place of the account it was made with.
             const bool ours = use.ui2_remote && _wcsicmp(use.ui2_remote, kRemote) == 0 &&
-                              use.ui2_username && _wcsicmp(use.ui2_username, kAccount) == 0;
+                              (use.ui2_status != USE_OK || (use.ui2_username && _wcsicmp(use.ui2_username, kAccount) == 0));
             const wchar_t* local = use.ui2_local;
             if (!local || !local[0]) {
-                if (ours && use.ui2_usecount) uses.unc = true;
+                if (ours) uses.unc = true;
                 continue;
             }
             if (local[1] != L':') continue;
@@ -192,7 +197,7 @@ DWORD Map(const std::wstring& letter, const std::wstring& password, std::uint16_
 
 void Unmap(const std::wstring& letter) {
     std::wstring name = letter.empty() ? kRemote : letter;
-    NetUseDel(nullptr, name.data(), letter.empty() ? USE_FORCE : USE_LOTS_OF_FORCE);
+    NetUseDel(nullptr, name.data(), USE_LOTS_OF_FORCE);  // files still open there have lost their server
 }
 
 // The drive letter or UNC path for the log.
@@ -269,11 +274,42 @@ void Relay(SOCKET client, std::stop_token stop) {
     closesocket(client);
 }
 
+// A listener on 127.0.0.1, on the port used last when it is free, else on one Windows picks. Windows
+// takes one port per server: while it still holds something of the last connection (a file a program
+// kept open), it refuses another port (0xC05D000B) or does not find the server (error 53).
+SOCKET Listen(std::uint16_t& port) {
+    for (const auto wanted : {static_cast<std::uint16_t>(Settings::ReadDword(kPortSetting, 0)), std::uint16_t{0}}) {
+        const SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (listener == INVALID_SOCKET) return listener;
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_port = htons(wanted);
+        inet_pton(AF_INET, kServer, &address.sin_addr);
+        int size = sizeof address;
+        if (bind(listener, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0 && listen(listener, SOMAXCONN) == 0 &&
+            getsockname(listener, reinterpret_cast<sockaddr*>(&address), &size) == 0) {
+            port = ntohs(address.sin_port);
+            Settings::WriteDword(kPortSetting, port);
+            return listener;
+        }
+        const int error = WSAGetLastError();
+        closesocket(listener);
+        WSASetLastError(error);
+    }
+    return INVALID_SOCKET;
+}
+
 // Blocks until the control connection ends (Android or WSA ended, or a stop shut it down).
 void WaitForEnd(SOCKET control) {
     char rest;
     while (recv(control, &rest, 1, 0) > 0) {
     }
+}
+
+// Whether the control connection ends within `ms`.
+bool Ended(SOCKET control, int ms) {
+    WSAPOLLFD poll{control, POLLRDNORM, 0};
+    return WSAPoll(&poll, 1, ms) != 0;
 }
 
 // Takes the SMB client's connections until the listener is closed (`closed` set first), each one
@@ -325,27 +361,17 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
         return;
     }
 
-    const SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    inet_pton(AF_INET, kServer, &address.sin_addr);
-    int size = sizeof address;
-    if (listener == INVALID_SOCKET || bind(listener, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0 ||
-        listen(listener, SOMAXCONN) != 0 || getsockname(listener, reinterpret_cast<sockaddr*>(&address), &size) != 0) {
+    std::uint16_t port = 0;
+    const SOCKET listener = Listen(port);
+    if (listener == INVALID_SOCKET) {
         Bt::Log("android drive: cannot listen on {} (error {})", kServer, WSAGetLastError());
-        if (listener != INVALID_SOCKET) closesocket(listener);
         WaitForEnd(control);
         return;
     }
-    const std::uint16_t port = ntohs(address.sin_port);
     std::atomic<bool> closed{false};
     // Windows' SMB client connects while NetUseAdd runs: connections are taken from the start.
     std::jthread acceptor([listener, &closed] { Accept(listener, closed); });
-    const KernelHandle stopped(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-    const std::stop_callback onStop(stop, [control, event = stopped.get()] {
-        SetEvent(event);
-        shutdown(control, SD_BOTH);
-    });
+    const std::stop_callback onStop(stop, [control] { shutdown(control, SD_BOTH); });
 
     // Connect in both the desktop and elevated logon sessions. Drive mode needs
     // a letter free in both. With UAC off or for a standard user the two are one.
@@ -375,11 +401,14 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
     if (!path.empty()) {
         const AsShellUser asUser(shellToken.get());
         // Android answers a moment before its SMB server takes connections (5 of 373 starts): the
-        // connection then ends at once, and only another try brings the drive.
-        for (int attempt = 0; attempt < 3; ++attempt) {
+        // connection then ends at once, and only another try brings the drive. Windows also says for
+        // a while that there is no such server (error 53) after it lost one without a goodbye, and
+        // tells nobody when that is over.
+        const ULONGLONG begun = GetTickCount64();
+        for (;;) {
             status = mapHere(letter);
             const bool early = status == ERROR_BAD_NETPATH || status == ERROR_NETNAME_DELETED;
-            if (!early || WaitForSingleObject(stopped.get(), 500) != WAIT_TIMEOUT) break;
+            if (!early || GetTickCount64() - begun > kMapLimitMs || Ended(control, kMapPauseMs)) break;
         }
     }
     const bool mapped = status == NERR_Success;

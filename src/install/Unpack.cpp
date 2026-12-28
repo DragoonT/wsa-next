@@ -54,7 +54,7 @@ Result<> Decompress(const fs::path& zst, const ProgressFn& progress, std::stop_t
     const std::unique_ptr<ZSTD_DStream, DStreamFree> ds(ZSTD_createDStream());
     if (!ds) return Fail(Text::Get(IDS_ZSTD_MEMORY));
     ZSTD_initDStream(ds.get());
-    // Releases are compressed with --long=31 (2 GB window).
+    // Releases up to 0.6.2 have a 2 GB window (--long=31), later ones 128 MB.
     ZSTD_DCtx_setParameter(ds.get(), ZSTD_d_windowLogMax, 31);
 
     std::vector<char> input(ZSTD_DStreamInSize() * 8), output(ZSTD_DStreamOutSize() * 8);

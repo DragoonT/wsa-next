@@ -5,7 +5,8 @@
 #
 # Usage: package-release.sh --images <dir> --wsa <dir> --initrd <file> --out <dir> --version <v>
 #                           [--kernel <file>] [--android <text>] [--variant <text>] [--base-url <url>] [--wsapatch <file>]
-#                           [--overlay <dir>] [--arch x64|arm64] [--vendor-audio <file>] [--kernelsu "<tag> <version>"]
+#                           [--overlay <dir>] [--signed <dir>] [--arch x64|arm64] [--vendor-audio <file>]
+#                           [--kernelsu "<tag> <version>"] [--nogapps-webview <apk>]
 #   --images    tools/build.sh output with system.vhdx, system_ext.vhdx, product.vhdx and
 #               vendor/lib64/libsoft_attestation_cert.so
 #   --wsa       unpacked WSA 2407 package (AppxManifest.xml, WsaClient\, vendor.vhdx, Tools\kernel ...)
@@ -16,6 +17,10 @@
 #   --overlay   folder of files that replace files of the same name in the Windows package, such as
 #               the host graphics libraries built from source (ANGLE, Vulkan loader); each must
 #               replace an existing file, and its SHA256SUMS.txt must match
+#   --signed    folder with the publisher's signed copies of the four Windows files patched below
+#               (WsaClient.exe, WSACodecs.dll, gfxstream_backend.dll, wsldevicehost.dll); each must be
+#               the file patched here plus a signature (tools/use-signed.py). Without it a signature
+#               the patches have broken is taken off
 #   --arch      processor family of the images (default x64); written to the manifest as "arch" for
 #               arm64, so that WSA-Next for one family refuses a release built for the other
 #   --vendor-audio  arm64: AOSP's android.hardware.audio.service built 64-bit, put into Microsoft's
@@ -38,7 +43,7 @@
 # digest of the newer kernel input).
 set -euo pipefail
 
-IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO= KERNELSU= NOGAPPS_WEBVIEW=
+IMAGES= WSA= INITRD= KERNEL= OUT= VERSION= ANDROID="Android 15" VARIANT="Google Play" BASE_URL= WSAPATCH= OVERLAY= ARCH=x64 VENDOR_AUDIO= KERNELSU= NOGAPPS_WEBVIEW= SIGNED=
 while [[ $# -gt 0 ]]; do
     case $1 in
         --images) IMAGES=$2; shift 2 ;;
@@ -52,6 +57,7 @@ while [[ $# -gt 0 ]]; do
         --base-url) BASE_URL=$2; shift 2 ;;
         --wsapatch) WSAPATCH=$2; shift 2 ;;
         --overlay) OVERLAY=$2; shift 2 ;;
+        --signed) SIGNED=$2; shift 2 ;;
         --arch) ARCH=$2; shift 2 ;;
         --vendor-audio) VENDOR_AUDIO=$2; shift 2 ;;
         --kernelsu) KERNELSU=$2; shift 2 ;;
@@ -91,10 +97,11 @@ pack() {
         return
     fi
     log "$id: compressing $(numfmt --to=iec "$(stat -c %s "$src")")"
-    # A 2 GB window (--long=31, which the installer's decoder allows) for the best ratio. Every
-    # worker holds its own job buffers, so four workers keep the memory of a multi-gigabyte image
-    # well inside a 16 GB WSL; the ratio hardly depends on their number.
-    zstd -q -19 --long=31 -T4 -f "$src" -o "$zst.new"
+    # A 128 MB window: unpacking needs no more memory than that, where the 2 GB window of the releases
+    # up to 0.6.2 left PCs short on memory swapping, and all cores can work at packing. Measured on
+    # product.vhdx (2 GB): 10% larger, packed in 4.5 minutes instead of 12. A lower level saves
+    # little time and costs much more (level 17: 17% larger, 12: 23%).
+    zstd -q -19 --long=27 -T0 -f "$src" -o "$zst.new"
     mv -f "$zst.new" "$zst"
 }
 
@@ -166,6 +173,19 @@ log "windows: $patched"
 # WsaClient ended a second after its start when Windows refused a setting for WSA's crash report
 # helper, which Android does not need (#46). See the script.
 patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/patch-wsaclient.py" "$STAGE/WsaClient/WsaClient.exe")
+log "windows: $patched"
+# The patches changed these four files after whoever signed them. With --signed the publisher's signed
+# copies take their place, and only when they are the very files patched here. Without it a signature
+# that no longer matches goes. No file with a broken signature may be packed (#307).
+for name in WsaClient/WsaClient.exe WSACodecs.dll gfxstream_backend.dll wsldevicehost.dll; do
+    if [[ -n $SIGNED ]]; then
+        patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/use-signed.py" "$STAGE/$name" "$SIGNED/$(basename "$name")")
+    else
+        patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/use-signed.py" --strip "$STAGE/$name")
+    fi
+    [[ -z $patched ]] || log "windows: $patched"
+done
+patched=$(python3 "$(dirname "${BASH_SOURCE[0]}")/use-signed.py" --check "$STAGE")
 log "windows: $patched"
 tar --format=pax --sort=name --owner=0 --group=0 --numeric-owner --mtime='2024-07-01 00:00Z' \
     --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime -C "$STAGE" -cf "$WORK/windows.tar" .

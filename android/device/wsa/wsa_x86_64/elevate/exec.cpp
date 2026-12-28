@@ -61,6 +61,7 @@
 #include <initializer_list>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -363,6 +364,47 @@ int AnswerList() {
     bare += line + "\n";
     list += label.empty() ? line + "\n" : line + " " + label + "\n";
   }
+  Answer(kInstallDone, list.size() <= 0xFFFF ? list : bare);
+  return 0;
+}
+
+// The text lines of `output`, without their line ends.
+template <typename Function>
+void ForEachLine(const std::string& output, Function&& function) {
+  for (size_t at = 0; at < output.size();) {
+    const size_t end = std::min(output.find('\n', at), output.size());
+    function(output.substr(at, end - at));
+    at = end + 1;
+  }
+}
+
+// The apps with a launcher activity and their names.
+int AnswerLaunchable() {
+  std::string activities, names;
+  const int code = Run({"/system/bin/cmd", "package", "query-activities", "--brief", "--components", "--user", "0", "-a",
+                        "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"},
+                       activities, 1 << 20);
+  std::set<std::string> open;
+  ForEachLine(activities, [&](const std::string& line) {  // "<package>/<activity>"
+    const std::string package = Trimmed(line.substr(0, line.find('/')));
+    if (line.find('/') != std::string::npos && ValidPackage(package)) open.insert(package);
+  });
+  // Android's Settings can always be opened: without it the answer is not the whole one.
+  if (code != 0 || open.count("com.android.settings") == 0) {
+    Answer(kInstallFailed, "Could not read which Android apps can be opened");
+    return 1;
+  }
+  std::string list, bare;
+  for (const std::string& package : open) bare += package + "\n";
+  // "package:<name> label:<label>" (--show-label: patch frameworks/base 0009).
+  (void)Run({"/system/bin/cmd", "package", "list", "packages", "--show-label", "--user", "0"}, names, 1 << 20);
+  ForEachLine(names, [&](const std::string& line) {
+    const size_t named = line.find(" label:");
+    if (line.rfind("package:", 0) != 0 || named == std::string::npos) return;
+    const std::string package = line.substr(8, named - 8);
+    if (open.erase(package)) list += package + " " + Trimmed(line.substr(named + 7)) + "\n";
+  });
+  for (const std::string& package : open) list += package + "\n";  // no name for it
   Answer(kInstallDone, list.size() <= 0xFFFF ? list : bare);
   return 0;
 }
@@ -812,6 +854,17 @@ int InstallFromHost() {
     }
     Answer(kInstallDone, packages);
     return 0;
+  }
+  if (header.magic == kLaunchableMagic) {
+    if (header.version != kInstallVersion || header.packageLength != 0 || header.count != 0) {
+      Answer(kInstallInvalid, "Unsupported request");
+      return 1;
+    }
+    if (!android::base::WaitForProperty("sys.boot_completed", "1", std::chrono::seconds(2)) || !UserUnlocked()) {
+      Answer(kNotReady, "");
+      return 0;
+    }
+    return AnswerLaunchable();
   }
   if (developer) {
     if (header.version != kInstallVersion || header.packageLength != 0 || header.count > 1) {

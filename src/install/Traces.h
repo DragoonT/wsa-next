@@ -13,6 +13,7 @@
 #include "support/Common.h"
 #include <cstdint>
 #include <filesystem>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -109,8 +110,12 @@ unsigned HideAndroidAppEntries(bool hide);
 // KeepAppRecords says whether WsaClient had made "Installed apps" entries, a sign it had made the
 // other records too.
 bool KeepAppRecords();
-void RestoreAppRecords();
+// `installed`: only the records of these packages (nullptr: of all). `drop` false: the copies stay.
+void RestoreAppRecords(const std::set<std::wstring>* installed = nullptr, bool drop = true);
 void DropAppRecords();
+// The privacy consent among the copies goes, the rest stays: for copies made while the package keeps
+// its consent, which the user may change before they are put back.
+void DropKeptConsent();
 // Total size of the files below `folder` (0 when it does not exist).
 std::uint64_t FolderSize(const std::filesystem::path& folder);
 
