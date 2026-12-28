@@ -836,3 +836,5 @@
 18070=Vérification de {}
 18071=Windows refuse de démarrer WSA (0x800701C4) : il a perdu la liste de ce que WSA peut utiliser. Arrêtez WSA, redémarrez Windows, puis appuyez sur Réparer. Vos données Android sont conservées.
 18072=Windows a refusé. Activez-la vous-même : appuyez sur Win+R, tapez optionalfeatures, appuyez sur Entrée, cochez Plateforme de machine virtuelle et cliquez sur OK. Redémarrez ensuite le PC et relancez l’installation. Si Windows refuse là aussi, la raison se trouve dans C:\\Windows\\Logs\\DISM\\dism.log.
+18073=Le WSA-Next qui s’exécute en arrière-plan est plus ancien et ne peut pas partager le stockage d’Android sans lettre de lecteur. Installez cette version de WSA-Next, puis réactivez l’option.
+18074=Un programme a un fichier ou un dossier ouvert sur le stockage d’Android : il reste donc connecté et rien n’est perdu. Fermez-le, puis réessayez.

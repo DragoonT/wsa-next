@@ -597,6 +597,8 @@ BEGIN
     IDS_COMPACT_CHECKING             "Checking {}"
     IDS_CAPS_FAILED                  "Windows refuses to start WSA (0x800701C4): it has lost its record of what WSA may use. Stop WSA, restart Windows, then press Repair. Your Android data stays."
     IDS_VMP_BY_HAND                  "Windows refused. Turn it on yourself: press Win+R, type optionalfeatures, press Enter, tick Virtual Machine Platform and press OK. Then restart the PC and install again. If Windows refuses there too, C:\\Windows\\Logs\\DISM\\dism.log says why."
+    IDS_ERR_DRIVE_HOST               "The WSA-Next that runs in the background is older and cannot share Android's storage without a drive letter. Install this version of WSA-Next, then turn it on again."
+    IDS_ERR_DRIVE_IN_USE             "A program has a file or folder open on Android's storage, so it stays connected and nothing is lost. Close it, then try again."
 
     // Android (prompts of the bridges)
     IDS_HELLO_PROMPT                 "Android in WSA-Next asks you to verify your identity."

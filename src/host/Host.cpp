@@ -88,6 +88,10 @@ constexpr wchar_t kMuteKeySetting[] = L"MuteKey";
 constexpr wchar_t kNativeMouseSetting[] = L"NativeMouse";
 constexpr wchar_t kScreenshotFolderSetting[] = L"ScreenshotFolder";
 constexpr wchar_t kAndroidDriveSetting[] = L"AndroidDrive";
+constexpr wchar_t kAndroidDriveUnc[] = L"unc";  // its value for the path without a letter
+constexpr ULONGLONG kDriveReleaseMs = 20000;  // how long a drive that is turned off may wait for the last file to close
+constexpr ULONGLONG kDriveAnswerMs = kDriveReleaseMs + 3000;
+constexpr wchar_t kUncHost[] = L"Local\\WSA-Next.Host.AndroidDrive.UNC";  // there while a host runs that knows it
 constexpr wchar_t kAndroidProxySetting[] = L"AndroidProxy";
 constexpr wchar_t kWindowsDrivesSetting[] = L"WindowsDrives";
 constexpr wchar_t kWindowsFoldersSetting[] = L"WindowsFolders";
@@ -95,6 +99,13 @@ constexpr wchar_t kAppsInWindowsSetting[] = L"AppsInWindows";
 constexpr wchar_t kAppsHidden[] = L"|hidden";  // the host's place of hidden apps (never a path: '|')
 constexpr wchar_t kHelloRememberSetting[] = L"HelloRemember";
 constexpr wchar_t kOldAutostartTask[] = L"WSA-Next Bluetooth";  // before the host process (2026-11-20)
+
+// The path without a letter is text: a WSA-Next from before that mode takes every number but 0 for a
+// drive letter, and reads text as off. 0.6.3 wrote it as the number 2.
+void SaveAndroidDriveMode(AndroidDriveMode mode) {
+    if (mode == AndroidDriveMode::Unc) Settings::Write(kAndroidDriveSetting, kAndroidDriveUnc);
+    else Settings::WriteDword(kAndroidDriveSetting, static_cast<DWORD>(mode));
+}
 
 void Signal(const wchar_t* name) {
     const KernelHandle event(OpenEventW(EVENT_MODIFY_STATE, FALSE, name));
@@ -352,6 +363,9 @@ int RunBackground() {
     // (host/Registration.h); a click on Android's own notification does not come back to Android.
     // The window and the command line ask for it through kHostRegisterEvent.
     const KernelHandle registerEvent(CreateEventW(nullptr, FALSE, FALSE, kHostRegisterEvent));
+    const KernelHandle uncHost(CreateEventW(nullptr, TRUE, FALSE, kUncHost));
+    if (Settings::ReadDword(kAndroidDriveSetting, 0) == static_cast<DWORD>(AndroidDriveMode::Unc))
+        SaveAndroidDriveMode(AndroidDriveMode::Unc);  // what 0.6.3 wrote as a number (GetAndroidDriveMode)
     Settings::WriteDword(kGooglePlayIdKnownSetting, 0);  // until Android hands the ID to this host
     std::jthread registration = StartBridge([](std::stop_token stop) { RunRegistration(stop); });
     // This installation's own serial number for Android (host/Identity.h): DPAPI keeps its seed.
@@ -376,6 +390,7 @@ int RunBackground() {
     std::jthread bluetooth, nfc, elevation, adb, lastWindow, memoryReturn, keymapper, appsPlacing, androidDrive, windowsFolders, proxy;
     bool keymapperMapping = false;  // what the running keymapper was started with
     AndroidDriveMode driveMode = AndroidDriveMode::Off;
+    ULONGLONG driveAsked = 0;  // since when a drive that is turned off waits for the last file to close
     std::wstring nfcReader;
     std::unique_ptr<Tray> tray;
     NotifyHostChanged();
@@ -430,10 +445,23 @@ int RunBackground() {
         follow(keymapper, keymapperMapping || !ScreenshotKey().empty() || !MuteKey().empty() || NativeMouseEnabled(),
                [mapping = keymapperMapping](std::stop_token stop) { Keymap::RunKeymapper(stop, mapping); });
         if (keymapper.joinable()) Keymap::NotifyKeysChanged(GetThreadId(keymapper.native_handle()));
-        // Switching between drive letter and UNC must finish the old mapping first.
-        if (const auto wanted = GetAndroidDriveMode(); wanted != driveMode) {
-            follow(androidDrive, false, [](std::stop_token) {});
-            driveMode = wanted;
+        // Switching between drive letter and UNC must finish the old mapping first. While a program has
+        // a file open there the drive stays, and the setting with it.
+        const auto wantedDrive = GetAndroidDriveMode();
+        if (wantedDrive == driveMode) driveAsked = 0;
+        else {
+            const DriveRelease released = ReleaseAndroidDrive();
+            if (!driveAsked) driveAsked = GetTickCount64();
+            if (released == DriveRelease::Gone) {
+                follow(androidDrive, false, [](std::stop_token) {});
+                driveMode = wantedDrive;
+                driveAsked = 0;
+            } else if (released == DriveRelease::Busy || GetTickCount64() - driveAsked >= kDriveReleaseMs) {
+                driveAsked = 0;
+                Bt::Log("android drive: a program uses it, it stays on");
+                SaveAndroidDriveMode(driveMode);
+                HostNotice(Text::Get(driveMode == AndroidDriveMode::Unc ? IDS_MI_ANDROID_UNC : IDS_MI_ANDROID_DRIVE), Text::Get(IDS_ERR_DRIVE_IN_USE));
+            }
         }
         follow(androidDrive, driveMode != AndroidDriveMode::Off && AndroidDriveSupported(),
                [driveMode](std::stop_token stop) { RunAndroidDrive(stop, driveMode == AndroidDriveMode::Unc); });
@@ -482,16 +510,28 @@ int RunBackground() {
         if (TrayEnabled() && !tray) tray = std::make_unique<Tray>(stopEvent.get());
         else if (!TrayEnabled()) tray.reset();
         NotifyHostChanged();
-        const HANDLE events[] = {stopEvent.get(), reloadEvent.get(), registerEvent.get()};
-        const DWORD count = registerEvent ? 3 : 2;
-        DWORD wait = WaitForMultipleObjects(count, events, FALSE, INFINITE);
-        while (wait == WAIT_OBJECT_0 + 2) {
+        HANDLE events[4] = {stopEvent.get(), reloadEvent.get()};
+        DWORD count = 2;
+        if (registerEvent) events[count++] = registerEvent.get();
+        const DWORD traffic = count;
+        if (driveAsked) events[count++] = AndroidDriveTraffic();
+        auto next = [&] {
+            for (;;) {
+                const ULONGLONG spent = driveAsked ? GetTickCount64() - driveAsked : 0;
+                const DWORD left = !driveAsked ? INFINITE : spent < kDriveReleaseMs ? static_cast<DWORD>(kDriveReleaseMs - spent) : 0;
+                const DWORD wait = WaitForMultipleObjects(count, events, FALSE, left);
+                if (!driveAsked || wait != WAIT_OBJECT_0 + traffic || ReleaseAndroidDrive() != DriveRelease::Later) return wait;
+            }
+        };
+        DWORD wait = next();
+        while (registerEvent && wait == WAIT_OBJECT_0 + 2) {
             // The browser is opened through Explorer's COM objects: this thread needs COM.
             const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
             RequestRegistration();
             if (SUCCEEDED(com)) CoUninitialize();
-            wait = WaitForMultipleObjects(count, events, FALSE, INFINITE);
+            wait = next();
         }
+        if (driveAsked && (wait == WAIT_TIMEOUT || wait == WAIT_OBJECT_0 + traffic)) continue;  // the drive again, above
         if (wait != WAIT_OBJECT_0 + 1) break;
         const auto oldLanguage = Text::Current();
         Text::UseSaved();
@@ -775,17 +815,40 @@ Result<> SetAndroidProxy(bool enabled) {
 }
 
 AndroidDriveMode GetAndroidDriveMode() {
-    const auto mode = static_cast<AndroidDriveMode>(Settings::ReadDword(kAndroidDriveSetting, 0));
-    return mode == AndroidDriveMode::Letter || mode == AndroidDriveMode::Unc ? mode : AndroidDriveMode::Off;
+    const DWORD value = Settings::ReadDword(kAndroidDriveSetting, 0);
+    if (value == static_cast<DWORD>(AndroidDriveMode::Letter)) return AndroidDriveMode::Letter;
+    return value == static_cast<DWORD>(AndroidDriveMode::Unc) || Settings::Read(kAndroidDriveSetting) == kAndroidDriveUnc ? AndroidDriveMode::Unc
+                                                                                                                        : AndroidDriveMode::Off;
 }
 
 Result<> SetAndroidDrive(AndroidDriveMode mode) {
-    Settings::WriteDword(kAndroidDriveSetting, static_cast<DWORD>(mode));
+    // An older host (this WSA-Next started beside an installed one) would read it as off.
+    if (mode == AndroidDriveMode::Unc && Running() && !KernelHandle(OpenEventW(SYNCHRONIZE, FALSE, kUncHost)))
+        return Fail(Text::Get(IDS_ERR_DRIVE_HOST));
+    SaveAndroidDriveMode(mode);
     if (Running()) {
         Signal(kReloadEvent);
         return {};
     }
     return mode != AndroidDriveMode::Off ? Start() : Result<>{};
+}
+
+bool AndroidDriveTaken(AndroidDriveMode mode, const std::wstring& before) {
+    HKEY key = nullptr;
+    const KernelHandle changed(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+    if (before.empty() || RegOpenKeyExW(HKEY_CURRENT_USER, Config::kRegKey, 0, KEY_NOTIFY, &key) != ERROR_SUCCESS) return true;
+    bool taken = true;
+    const ULONGLONG begun = GetTickCount64();
+    for (;;) {
+        // Asked for before the values are read, so that no change between the two is missed.
+        const LSTATUS armed = RegNotifyChangeKeyValue(key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, changed.get(), TRUE);
+        taken = GetAndroidDriveMode() == mode;
+        const ULONGLONG spent = GetTickCount64() - begun;
+        if (!taken || AndroidDrivePath() != before || armed != ERROR_SUCCESS || spent >= kDriveAnswerMs) break;
+        WaitForSingleObject(changed.get(), static_cast<DWORD>(kDriveAnswerMs - spent));
+    }
+    RegCloseKey(key);
+    return taken;
 }
 
 Result<> ToggleAndroidDrive(AndroidDriveMode mode) {

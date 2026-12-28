@@ -836,3 +836,5 @@
 18070=Kontrola {}
 18071=Windows odmítá spustit WSA (0x800701C4): ztratil záznam o tom, co smí WSA používat. Zastavte WSA, restartujte Windows a potom stiskněte Opravit. Data Androidu zůstanou.
 18072=Systém Windows to odmítl. Zapněte ji sami: stiskněte Win+R, napište optionalfeatures, stiskněte Enter, zaškrtněte Platforma virtuálního počítače a klikněte na OK. Potom restartujte počítač a spusťte instalaci znovu. Pokud to Windows odmítne i tam, důvod je v souboru C:\\Windows\\Logs\\DISM\\dism.log.
+18073=WSA-Next, který běží na pozadí, je starší a neumí sdílet úložiště Androidu bez písmene jednotky. Nainstalujte tuto verzi WSA-Next a pak volbu znovu zapněte.
+18074=Některý program má na úložišti Androidu otevřený soubor nebo složku, proto zůstává připojené a nic se neztratí. Zavřete je a zkuste to znovu.

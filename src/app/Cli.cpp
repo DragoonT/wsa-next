@@ -1755,8 +1755,13 @@ int Run(int argc, wchar_t** argv) {
             con.Status(Level::Error, L"Sharing Android's storage needs Windows 11 24H2 or later (SMB on a port of its own)");
             return kFailed;
         }
+        const std::wstring before = mode == Host::GetAndroidDriveMode() ? std::wstring() : Host::AndroidDrivePath();
         if (auto r = Host::SetAndroidDrive(mode); !r) {
             con.Status(Level::Error, r.error());
+            return kFailed;
+        }
+        if (!Host::AndroidDriveTaken(mode, before)) {
+            con.Status(Level::Error, Text::Get(IDS_ERR_DRIVE_IN_USE));
             return kFailed;
         }
         con.Status(Level::Success, mode == Mode::Unc ? L"Android's storage is at \\\\127.0.0.1\\Android while WSA runs"

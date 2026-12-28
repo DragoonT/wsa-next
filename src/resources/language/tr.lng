@@ -836,3 +836,5 @@
 18070={} denetleniyor
 18071=Windows, WSA'yı başlatmayı reddediyor (0x800701C4): WSA'nın neleri kullanabileceğine dair kaydı kaybetti. WSA'yı durdurun, Windows'u yeniden başlatın, ardından Onar'a basın. Android verileriniz kalır.
 18072=Windows bunu reddetti. Kendiniz açın: Win+R tuşlarına basın, optionalfeatures yazın, Enter tuşuna basın, Sanal Makine Platformu kutusunu işaretleyin ve Tamam’a basın. Ardından bilgisayarı yeniden başlatın ve yeniden yükleyin. Windows orada da reddederse nedeni C:\\Windows\\Logs\\DISM\\dism.log dosyasındadır.
+18073=Arka planda çalışan WSA-Next daha eski ve Android depolama alanını sürücü harfi olmadan paylaşamıyor. WSA-Next'in bu sürümünü yükleyin, ardından seçeneği yeniden açın.
+18074=Bir programın Android depolama alanında açık bir dosyası veya klasörü var, bu yüzden bağlantı sürüyor ve hiçbir şey kaybolmuyor. Kapatın, ardından yeniden deneyin.

@@ -836,3 +836,5 @@
 18070=Verificando {}
 18071=O Windows se recusa a iniciar o WSA (0x800701C4): perdeu o registro do que o WSA pode usar. Pare o WSA, reinicie o Windows e depois pressione Reparar. Seus dados do Android ficam.
 18072=O Windows recusou. Ative você mesmo: pressione Win+R, digite optionalfeatures, pressione Enter, marque Plataforma de Máquina Virtual e clique em OK. Depois reinicie o PC e instale novamente. Se o Windows recusar ali também, o motivo está em C:\\Windows\\Logs\\DISM\\dism.log.
+18073=O WSA-Next em execução em segundo plano é mais antigo e não consegue compartilhar o armazenamento do Android sem uma letra de unidade. Instale esta versão do WSA-Next e ative a opção novamente.
+18074=Um programa está com um arquivo ou uma pasta abertos no armazenamento do Android, por isso ele continua conectado e nada se perde. Feche-os e tente novamente.

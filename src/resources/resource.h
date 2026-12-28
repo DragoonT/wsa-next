@@ -603,6 +603,8 @@
 #define IDS_COMPACT_CHECKING             18070
 #define IDS_CAPS_FAILED                  18071
 #define IDS_VMP_BY_HAND                  18072
+#define IDS_ERR_DRIVE_HOST               18073
+#define IDS_ERR_DRIVE_IN_USE             18074
 
 #define IDS_HELLO_PROMPT                 19000
 #define IDS_ELEVATE_PROMPT               19001

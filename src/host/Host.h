@@ -154,6 +154,9 @@ Result<> SetScreenshotFolder(const std::wstring& folder);
 enum class AndroidDriveMode : std::uint32_t { Off = 0, Letter = 1, Unc = 2 };
 [[nodiscard]] AndroidDriveMode GetAndroidDriveMode();
 Result<> SetAndroidDrive(AndroidDriveMode mode);
+// For the command line, after SetAndroidDrive: waits until the running host has let go of the drive that
+// was at `before`. False: a program has a file open there, and the host put the setting back.
+[[nodiscard]] bool AndroidDriveTaken(AndroidDriveMode mode, const std::wstring& before);
 Result<> ToggleAndroidDrive(AndroidDriveMode mode);
 
 // Android follows the proxy Windows uses (setting "AndroidProxy", off by default; proxy/ProxyBridge.h,

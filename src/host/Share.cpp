@@ -15,12 +15,16 @@
 #include "support/Handle.h"
 #include "support/HostEvents.h"
 #include "support/Settings.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstring>
 #include <cwctype>
+#include <format>
+#include <functional>
 #include <list>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <thread>
 #include <vector>
@@ -47,9 +51,16 @@ constexpr std::size_t kSidSize = 12;                                     // its 
 constexpr wchar_t kDriveSetting[] = L"AndroidDriveLetter";  // active letter or UNC path
 constexpr wchar_t kLastDriveSetting[] = L"AndroidDriveLast";  // the letter mapped last: taken again when free
 constexpr wchar_t kPortSetting[] = L"AndroidDrivePort";       // the port used last: taken again when free
+constexpr wchar_t kMadeKey[] = L"Software\\KVC\\WSA-Next\\AndroidDriveMade";
 constexpr unsigned kConnectLimitMs = 10000;
 constexpr unsigned kMapLimitMs = 60000;  // how long the drive is tried again
 constexpr int kMapPauseMs = 500;
+constexpr unsigned kRemapLimitMs = 2000;
+// Windows starts writing out a file's cached data about 3 s after the write: nothing sent for kQuietMs
+// means that all of it is out. kWriteOutMs leaves this host's end within the ten seconds Stop() and
+// WSA-Next Setup give it.
+constexpr ULONGLONG kQuietMs = 4000;
+constexpr ULONGLONG kWriteOutMs = 8000;
 constexpr std::size_t kMaxRelays = 64;
 constexpr DWORD kAlternativePortBuild = 26100;
 
@@ -97,18 +108,21 @@ KernelHandle ShellToken() {
     return impersonation;
 }
 
-// Whether `token` is in this process's logon session (a standard user's host, which runs unelevated).
-bool OwnLogonSession(HANDLE token) {
-    TOKEN_STATISTICS theirs{}, ours{};
+// One logon session: mappings belong to it. `token` is the shell's to impersonate, or null for
+// this process's own session. Windows gives an id once between two starts of the PC.
+struct Logon {
+    HANDLE token = nullptr;
+    std::uint64_t id = 0;
+};
+
+Logon LogonOf(HANDLE token) {
+    KernelHandle own;
+    if (!token && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, own.put())) return {};
+    TOKEN_STATISTICS statistics{};
     DWORD size = 0;
-    HANDLE own = nullptr;
-    if (!GetTokenInformation(token, TokenStatistics, &theirs, sizeof theirs, &size) ||
-        !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &own))
-        return false;
-    const KernelHandle ownToken(own);
-    return GetTokenInformation(own, TokenStatistics, &ours, sizeof ours, &size) &&
-           theirs.AuthenticationId.LowPart == ours.AuthenticationId.LowPart &&
-           theirs.AuthenticationId.HighPart == ours.AuthenticationId.HighPart;
+    if (!GetTokenInformation(token ? token : own.get(), TokenStatistics, &statistics, sizeof statistics, &size)) return {token, 0};
+    const LUID& id = statistics.AuthenticationId;
+    return {token, (static_cast<std::uint64_t>(static_cast<DWORD>(id.HighPart)) << 32) | id.LowPart};
 }
 
 // Runs this thread as the shell's user while it lives (nothing to do for an empty token).
@@ -125,26 +139,58 @@ private:
     bool m_on;
 };
 
+// The mappings this host made: one value "<logon session> <letter or path>" each, written before the
+// mapping and deleted after it. A host that was killed leaves its values, and the next one knows by
+// them which mappings are its own. The key is volatile: Windows drops it when the PC restarts, as it
+// drops the mappings, and a session's id never comes back before that.
+std::wstring MadeName(const Logon& logon, const std::wstring& path) { return std::format(L"{:X} {}", logon.id, path); }
+
+void RememberMade(const Logon& logon, const std::wstring& path) {
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kMadeKey, 0, nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS)
+        return;
+    const DWORD one = 1;
+    RegSetValueExW(key, MadeName(logon, path).c_str(), 0, REG_DWORD, reinterpret_cast<const BYTE*>(&one), sizeof one);
+    RegCloseKey(key);
+}
+
+void ForgetMade(const Logon& logon, const std::wstring& path) {
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kMadeKey, MadeName(logon, path).c_str());
+}
+
+bool Made(const Logon& logon, const std::wstring& path) {
+    return RegGetValueW(HKEY_CURRENT_USER, kMadeKey, MadeName(logon, path).c_str(), RRF_RT_REG_DWORD, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+}
+
 // The session's mapped drives: their letters, and the mappings of this share.
 struct Uses {
     DWORD letters = 0;
     std::vector<std::wstring> ours;
     bool unc = false;
+    DWORD open = 0;  // what is open there in any session, a file only read for up to 13 s more
 };
 
-Uses SessionUses() {
+Uses SessionUses(const Logon& logon) {
+    const AsShellUser asUser(logon.token);
     Uses uses;
     USE_INFO_2* list = nullptr;
     DWORD read = 0, total = 0;
     if (NetUseEnum(nullptr, 2, reinterpret_cast<LPBYTE*>(&list), MAX_PREFERRED_LENGTH, &read, &total, nullptr) == NERR_Success) {
         for (DWORD i = 0; i < read; ++i) {
             const auto& use = list[i];
-            // One that lost its server (a host that was killed left it) comes with the Windows user's
-            // name in place of the account it was made with.
-            const bool ours = use.ui2_remote && _wcsicmp(use.ui2_remote, kRemote) == 0 &&
-                              (use.ui2_status != USE_OK || (use.ui2_username && _wcsicmp(use.ui2_username, kAccount) == 0));
+            // Ours: made with this host's account, which nobody else has. One that lost its server (a
+            // host that was killed left it) comes with the Windows user's name in its place: ours
+            // then when this host wrote it down. A user's own share of the same name stays alone.
             const wchar_t* local = use.ui2_local;
-            if (!local || !local[0]) {
+            const bool letterless = !local || !local[0];
+            // Without a letter a lost one is nobody's loss, whoever made it: Windows makes it again when
+            // a program goes there, and it would refuse ours. Programs that open the drive by its path
+            // instead of the letter leave such ones.
+            const bool ours = use.ui2_remote && _wcsicmp(use.ui2_remote, kRemote) == 0 &&
+                              ((use.ui2_username && _wcsicmp(use.ui2_username, kAccount) == 0) ||
+                               (use.ui2_status != USE_OK && (letterless || Made(logon, local))));
+            if (ours) uses.open = (std::max)(uses.open, use.ui2_refcount);
+            if (letterless) {
                 if (ours) uses.unc = true;
                 continue;
             }
@@ -157,6 +203,13 @@ Uses SessionUses() {
     }
     if (list) NetApiBufferFree(list);
     return uses;
+}
+
+// The drive letter or UNC path for the log.
+std::string Ascii(const std::wstring& text) {
+    std::string out;
+    for (const wchar_t c : text) out += static_cast<char>(c);
+    return out;
 }
 
 // A letter free in `used`, from Z: down, the one mapped last first.
@@ -195,16 +248,23 @@ DWORD Map(const std::wstring& letter, const std::wstring& password, std::uint16_
     return status;
 }
 
-void Unmap(const std::wstring& letter) {
+// Removes a mapping of this host's own from the session. With USE_NOFORCE Windows refuses while a
+// program has a file open through the letter, but takes a path without one away all the same (letGo in
+// Session looks first). With USE_LOTS_OF_FORCE it drops what it has not written out of open files yet:
+// only for a mapping whose server is gone, or whose time is up. One that stays is still written down
+// for the next try.
+bool Unmap(const Logon& logon, const std::wstring& letter, DWORD force) {
     std::wstring name = letter.empty() ? kRemote : letter;
-    NetUseDel(nullptr, name.data(), USE_LOTS_OF_FORCE);  // files still open there have lost their server
-}
-
-// The drive letter or UNC path for the log.
-std::string Ascii(const std::wstring& text) {
-    std::string out;
-    for (const wchar_t c : text) out += static_cast<char>(c);
-    return out;
+    DWORD status;
+    {
+        const AsShellUser asUser(logon.token);
+        status = NetUseDel(nullptr, name.data(), force);
+    }
+    const bool gone = status == NERR_Success || status == ERROR_NOT_CONNECTED;
+    if (gone) ForgetMade(logon, name);
+    else if (force != USE_NOFORCE || (status != NERR_OpenFiles && status != NERR_DevInUse))
+        Bt::Log("android drive: Windows keeps {} (error {})", Ascii(name), status);
+    return gone;
 }
 
 // The drive came or went. NetUseAdd, unlike `net use` (MPR), tells nobody: Explorer learns of a network
@@ -232,8 +292,9 @@ void TellExplorer(bool added, const std::wstring& letter) {
     }
 }
 
-// Copies `from` to `to` until either side ends, then ends the sending direction.
-void Pump(SOCKET from, SOCKET to) {
+// Copies `from` to `to` until either side ends, then ends the sending direction. Sets `passed`, where
+// there is one, for each piece.
+void Pump(SOCKET from, SOCKET to, HANDLE passed = nullptr) {
     std::vector<char> buffer(256 * 1024);
     for (;;) {
         const int n = recv(from, buffer.data(), static_cast<int>(buffer.size()), 0);
@@ -246,12 +307,13 @@ void Pump(SOCKET from, SOCKET to) {
             }
             done += sent;
         }
+        if (passed) SetEvent(passed);
     }
     shutdown(to, SD_SEND);
 }
 
 // One connection of Windows' SMB client: to the server in Android over vsock, then both ways.
-void Relay(SOCKET client, std::stop_token stop) {
+void Relay(SOCKET client, HANDLE sent, std::stop_token stop) {
     const auto vm = static_cast<SOCKET>(Guest::ConnectWhenReady(kSharePort, stop, kConnectLimitMs, [] {}));
     if (vm == INVALID_SOCKET) {
         closesocket(client);
@@ -268,7 +330,7 @@ void Relay(SOCKET client, std::stop_token stop) {
             }
         });
         std::jthread back([client, vm] { Pump(vm, client); });
-        Pump(client, vm);
+        Pump(client, vm, sent);
     }
     closesocket(vm);
     closesocket(client);
@@ -313,8 +375,9 @@ bool Ended(SOCKET control, int ms) {
 }
 
 // Takes the SMB client's connections until the listener is closed (`closed` set first), each one
-// relayed to Android on a thread of its own. Returning stops and joins the relays.
-void Accept(SOCKET listener, const std::atomic<bool>& closed) {
+// relayed to Android on a thread of its own, which sets `sent` for what Windows sends. Returning stops
+// and joins the relays.
+void Accept(SOCKET listener, HANDLE sent, const std::atomic<bool>& closed) {
     struct Running {
         std::jthread thread;
         std::shared_ptr<std::atomic<bool>> done;
@@ -336,13 +399,17 @@ void Accept(SOCKET listener, const std::atomic<bool>& closed) {
             continue;
         }
         auto done = std::make_shared<std::atomic<bool>>(false);
-        relays.push_back({std::jthread([client, done](std::stop_token s) {
-                              Relay(client, s);
+        relays.push_back({std::jthread([client, sent, done](std::stop_token s) {
+                              Relay(client, sent, s);
                               *done = true;
                           }),
                           done});
     }
 }
+
+// How the drive lets go of its mappings without force, while it has them (ReleaseAndroidDrive).
+std::mutex g_letGoLock;
+std::function<DriveRelease()> g_letGo;
 
 // One control connection to wsa-smbd: the drive while it lasts.
 void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& hash, const std::array<BYTE, kSidSize>& sid,
@@ -370,57 +437,83 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
     }
     std::atomic<bool> closed{false};
     // Windows' SMB client connects while NetUseAdd runs: connections are taken from the start.
-    std::jthread acceptor([listener, &closed] { Accept(listener, closed); });
+    std::jthread acceptor([listener, &closed] { Accept(listener, AndroidDriveTraffic(), closed); });
     const std::stop_callback onStop(stop, [control] { shutdown(control, SD_BOTH); });
 
     // Connect in both the desktop and elevated logon sessions. Drive mode needs
     // a letter free in both. With UAC off or for a standard user the two are one.
     // Remove stale connections from an earlier host before connecting again.
     const KernelHandle shellToken = ShellToken();
-    auto clearHere = [] {  // the letters this session uses, after removing our old mappings
-        Uses uses = SessionUses();
-        if (uses.unc) Unmap({});
-        for (const std::wstring& old : uses.ours) {
-            Unmap(old);
-            uses.letters &= ~(1u << (std::towupper(old[0]) - L'A'));
-        }
+    const Logon desktop = LogonOf(shellToken.get()), elevated = LogonOf(nullptr);
+    const bool separate = desktop.id != elevated.id;
+    // The letters the session uses, after removing our mappings there: their server is gone, or their
+    // time is up.
+    auto clearIn = [](const Logon& logon) {
+        Uses uses = SessionUses(logon);
+        if (uses.unc) (void)Unmap(logon, {}, USE_LOTS_OF_FORCE);
+        for (const std::wstring& old : uses.ours)
+            if (Unmap(logon, old, USE_LOTS_OF_FORCE)) uses.letters &= ~(1u << (std::towupper(old[0]) - L'A'));
+        const AsShellUser asUser(logon.token);
         return uses.letters | GetLogicalDrives();
     };
-    auto mapHere = [&](const std::wstring& letter) {
-        const DWORD status = Map(letter, password, port, UseTransportType_Wsk);
-        return status == ERROR_INVALID_PARAMETER ? Map(letter, password, port, UseTransportType_None) : status;
-    };
-    DWORD used = clearHere();
-    {
-        const AsShellUser asUser(shellToken.get());
-        used |= clearHere();
-    }
+    DWORD used = clearIn(elevated);
+    if (separate) used |= clearIn(desktop);
     const std::wstring letter = unc ? std::wstring{} : FreeLetter(used);
     const std::wstring path = unc ? kRemote : letter;
-    DWORD status = ERROR_NO_MORE_DEVICES;
-    if (!path.empty()) {
-        const AsShellUser asUser(shellToken.get());
+    auto mapOnce = [&](const Logon& logon, const std::wstring& to) {
+        const AsShellUser asUser(logon.token);
+        const DWORD status = Map(to, password, port, UseTransportType_Wsk);
+        return status == ERROR_INVALID_PARAMETER ? Map(to, password, port, UseTransportType_None) : status;
+    };
+    auto mapIn = [&](const Logon& logon, unsigned limitMs) {
         // Android answers a moment before its SMB server takes connections (5 of 373 starts): the
         // connection then ends at once, and only another try brings the drive. Windows also says for
-        // a while that there is no such server (error 53) after it lost one without a goodbye, and
-        // tells nobody when that is over.
+        // a while that there is no such server (error 53) after it lost one without a goodbye, or that
+        // the account differs (1219) until the last mapping is gone altogether, and tells nobody when
+        // that is over.
+        RememberMade(logon, path);
         const ULONGLONG begun = GetTickCount64();
-        for (;;) {
-            status = mapHere(letter);
-            const bool early = status == ERROR_BAD_NETPATH || status == ERROR_NETNAME_DELETED;
-            if (!early || GetTickCount64() - begun > kMapLimitMs || Ended(control, kMapPauseMs)) break;
+        for (DWORD last = NERR_Success;;) {
+            DWORD status = mapOnce(logon, letter);
+            const bool early = status == ERROR_BAD_NETPATH || status == ERROR_NETNAME_DELETED || status == ERROR_SESSION_CREDENTIAL_CONFLICT;
+            if (early && status != last) Bt::Log("android drive: {} not yet (error {})", Ascii(path), status);
+            last = status;
+            if (early && GetTickCount64() - begun <= limitMs && !Ended(control, kMapPauseMs)) continue;
+            // With Windows' EnableLinkedConnections the desktop's mapping is in the elevated session
+            // already, and the letter, free a moment ago, is taken.
+            if (status == ERROR_ALREADY_ASSIGNED && !unc && !logon.token && separate) status = NERR_Success;
+            if (status != NERR_Success) ForgetMade(logon, path);
+            return status;
         }
-    }
+    };
+    bool mappedElevated = false;  // guarded by g_letGoLock while g_letGo is set
+    // Takes the mappings away without losing anything, or leaves the drive as it was.
+    auto letGo = [&] {
+        std::vector<const Logon*> sessions{&desktop};
+        if (mappedElevated) sessions.push_back(&elevated);
+        // A program that goes there by the path has a mapping without a letter, in the drive mode too.
+        std::vector<const Logon*> paths;
+        for (const Logon* logon : sessions) {
+            const Uses uses = SessionUses(*logon);
+            if (uses.unc && uses.open) return DriveRelease::Later;
+            if (uses.unc) paths.push_back(logon);
+        }
+        if (!unc && !std::ranges::all_of(sessions, [&](const Logon* logon) { return Unmap(*logon, letter, USE_NOFORCE); })) {
+            for (const Logon* logon : sessions) {
+                if (std::ranges::contains(SessionUses(*logon).ours, letter)) continue;
+                if (const DWORD again = mapIn(*logon, kRemapLimitMs); again != NERR_Success)
+                    Bt::Log("android drive: {} did not come back (error {})", Ascii(path), again);
+            }
+            return DriveRelease::Busy;
+        }
+        for (const Logon* logon : paths) (void)Unmap(*logon, {}, USE_NOFORCE);
+        return DriveRelease::Gone;
+    };
+    const DWORD status = path.empty() ? static_cast<DWORD>(ERROR_NO_MORE_DEVICES) : mapIn(desktop, kMapLimitMs);
     const bool mapped = status == NERR_Success;
-    bool mappedElevated = false;
-    if (mapped && shellToken && !OwnLogonSession(shellToken.get())) {
-        // With Windows' EnableLinkedConnections the mapping above is in both already, and the letter,
-        // free a moment ago, is taken.
-        const DWORD own = mapHere(letter);
-        mappedElevated = own == NERR_Success || (!unc && own == ERROR_ALREADY_ASSIGNED);
-        if (!mappedElevated) Bt::Log("android drive: {} for programs run as administrator failed (error {})", Ascii(path), own);
-    }
     if (mapped) {
+        const std::scoped_lock guard(g_letGoLock);
+        g_letGo = letGo;
         Settings::Write(kDriveSetting, path);
         if (!unc) {
             Settings::Write(kLastDriveSetting, letter);
@@ -433,14 +526,37 @@ void Session(SOCKET control, std::stop_token stop, const std::array<BYTE, 16>& h
     } else {
         Bt::Log("android drive: mapping {} failed (error {})", Ascii(path), status);
     }
+    if (mapped && separate) {
+        const DWORD own = mapIn(elevated, kMapLimitMs);
+        const std::scoped_lock guard(g_letGoLock);
+        mappedElevated = own == NERR_Success;
+        if (!mappedElevated) Bt::Log("android drive: {} for programs run as administrator failed (error {})", Ascii(path), own);
+    }
 
     WaitForEnd(control);  // Android or WSA ended, or the drive was turned off (a stop)
     if (mapped) {
         {
-            const AsShellUser asUser(shellToken.get());
-            Unmap(letter);
+            const std::scoped_lock guard(g_letGoLock);
+            g_letGo = nullptr;
         }
-        if (mappedElevated) Unmap(letter);
+        // Turned off, the mappings are gone already (ReleaseAndroidDrive). This host may also end itself
+        // (an update, Exit) while a program has a file open there: Windows then gets the time to write
+        // out what it holds of it, until nothing more goes to Android.
+        bool gone = false;
+        if (stop.stop_requested()) {
+            const ULONGLONG begun = GetTickCount64();
+            for (;;) {
+                gone = letGo() == DriveRelease::Gone;
+                const ULONGLONG spent = GetTickCount64() - begun;
+                if (gone || spent >= kWriteOutMs) break;
+                const auto wait = static_cast<DWORD>((std::min)(kQuietMs, kWriteOutMs - spent));
+                if (WaitForSingleObject(AndroidDriveTraffic(), wait) != WAIT_OBJECT_0) break;
+            }
+        }
+        if (!gone) {
+            (void)clearIn(desktop);
+            if (mappedElevated) (void)clearIn(elevated);
+        }
         Settings::Write(kDriveSetting, L"");
         if (!unc) TellExplorer(false, letter);
         NotifyHostChanged();
@@ -461,6 +577,16 @@ bool AndroidDriveSupported() {
 }
 
 std::wstring AndroidDrivePath() { return Settings::Read(kDriveSetting); }
+
+DriveRelease ReleaseAndroidDrive() {
+    const std::scoped_lock guard(g_letGoLock);
+    return g_letGo ? g_letGo() : DriveRelease::Gone;
+}
+
+HANDLE AndroidDriveTraffic() {
+    static const KernelHandle event(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+    return event.get();
+}
 
 void RunAndroidDrive(std::stop_token stop, bool unc) {
     std::wstring password = Password();

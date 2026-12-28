@@ -836,3 +836,5 @@
 18070={} wird geprüft
 18071=Windows startet WSA nicht (0x800701C4): Die Angaben dazu, was WSA verwenden darf, sind verloren gegangen. Beenden Sie WSA, starten Sie Windows neu und drücken Sie dann Reparieren. Ihre Android-Daten bleiben.
 18072=Windows hat das abgelehnt. Aktivieren Sie sie selbst: Drücken Sie Win+R, geben Sie optionalfeatures ein, drücken Sie die Eingabetaste, setzen Sie das Häkchen bei Plattform für virtuelle Computer und klicken Sie auf OK. Starten Sie dann den PC neu und installieren Sie noch einmal. Lehnt Windows es auch dort ab, steht der Grund in C:\\Windows\\Logs\\DISM\\dism.log.
+18073=Das im Hintergrund laufende WSA-Next ist älter und kann den Android-Speicher nicht ohne Laufwerksbuchstaben freigeben. Installieren Sie diese Version von WSA-Next und schalten Sie die Option dann erneut ein.
+18074=Ein Programm hat eine Datei oder einen Ordner auf dem Android-Speicher geöffnet, deshalb bleibt er verbunden und nichts geht verloren. Schließen Sie das Element und versuchen Sie es erneut.

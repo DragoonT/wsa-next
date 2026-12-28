@@ -836,3 +836,5 @@
 18070=Memeriksa {}
 18071=Windows menolak menjalankan WSA (0x800701C4): catatan tentang apa yang boleh digunakan WSA hilang. Hentikan WSA, mulai ulang Windows, lalu tekan Perbaiki. Data Android Anda tetap ada.
 18072=Windows menolaknya. Aktifkan sendiri: tekan Win+R, ketik optionalfeatures, tekan Enter, centang Platform Komputer Virtual, lalu tekan OK. Setelah itu mulai ulang PC dan instal lagi. Jika Windows juga menolak di sana, alasannya ada di C:\\Windows\\Logs\\DISM\\dism.log.
+18073=WSA-Next yang berjalan di latar belakang lebih lama dan tidak dapat membagikan penyimpanan Android tanpa huruf drive. Instal versi WSA-Next ini, lalu aktifkan lagi.
+18074=Sebuah program sedang membuka file atau folder di penyimpanan Android, jadi penyimpanan tetap terhubung dan tidak ada yang hilang. Tutup dulu, lalu coba lagi.

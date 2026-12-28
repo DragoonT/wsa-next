@@ -836,3 +836,5 @@
 18070=Đang kiểm tra {}
 18071=Windows từ chối khởi động WSA (0x800701C4): đã mất bản ghi về những gì WSA được phép dùng. Hãy dừng WSA, khởi động lại Windows rồi nhấn Sửa chữa. Dữ liệu Android của bạn được giữ lại.
 18072=Windows đã từ chối. Hãy tự bật: nhấn Win+R, gõ optionalfeatures, nhấn Enter, đánh dấu Nền tảng máy ảo rồi nhấn OK. Sau đó khởi động lại PC và cài đặt lại. Nếu Windows vẫn từ chối ở đó, lý do nằm trong C:\\Windows\\Logs\\DISM\\dism.log.
+18073=WSA-Next đang chạy trong nền là bản cũ hơn và không thể chia sẻ bộ nhớ của Android khi không có ký tự ổ đĩa. Hãy cài đặt phiên bản WSA-Next này rồi bật lại tùy chọn.
+18074=Một chương trình đang mở tệp hoặc thư mục trên bộ nhớ của Android nên bộ nhớ vẫn được kết nối và không mất dữ liệu nào. Hãy đóng lại rồi thử lại.

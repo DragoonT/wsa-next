@@ -836,3 +836,5 @@
 18070=Sprawdzanie {}
 18071=Windows nie pozwala uruchomić WSA (0x800701C4): zgubił zapis o tym, z czego WSA może korzystać. Zatrzymaj WSA, uruchom ponownie Windows, a potem naciśnij Napraw. Dane Androida zostają.
 18072=Windows odmówił. Włącz ją ręcznie: naciśnij Win+R, wpisz optionalfeatures, naciśnij Enter, zaznacz Platformę maszyny wirtualnej i naciśnij OK. Potem uruchom komputer ponownie i zainstaluj jeszcze raz. Jeśli Windows odmówi i tam, powód jest w pliku C:\\Windows\\Logs\\DISM\\dism.log.
+18073=WSA-Next działający w tle jest starszy i nie potrafi udostępnić pamięci Androida bez litery dysku. Zainstaluj tę wersję WSA-Next, a potem włącz tę opcję jeszcze raz.
+18074=Jakiś program ma otwarty plik lub folder w pamięci Androida, więc zostaje ona podłączona i nic nie zginie. Zamknij go i spróbuj jeszcze raz.
