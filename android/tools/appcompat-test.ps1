@@ -11,7 +11,8 @@
       * the app's primary ABI and how its native code runs (native x86, Google
         ndk_translation, Houdini).
     The result is printed as a Markdown table and saved next to the script's logs.
-    Needs adb with root (userdebug build) to read /proc/<pid>/maps.
+    Needs adb with root to read /proc/<pid>/maps: turn on WSA-Next's debug mode first
+    (WSA-Next.exe debug-mode on, then restart Android). Without it ARM apps show "?" as native code.
 
 .EXAMPLE
     .\appcompat-test.ps1 -WaitSec 20
