@@ -89,6 +89,7 @@ void MainWindow::BuildMenus() {
     item(m_foldersMenu, CmdWindowsFolderAdd, IDS_MI_WINDOWS_FOLDER_ADD);  // the folders go above it as it opens
     m.AddSeparator(files);
     item(files, CmdAndroidDrive, IDS_MI_ANDROID_DRIVE);
+    item(files, CmdAndroidUnc, IDS_MI_ANDROID_UNC);
 
     HMENU integration = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_WINDOWS));
     item(integration, CmdAppsInWindows, IDS_MI_APPS_IN_WINDOWS);
@@ -315,7 +316,8 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdNativeMouse: checked = Host::NativeMouseEnabled(); break;
             case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;
             case CmdAppsFolder: checked = !Host::AppsFolder().empty(); break;
-            case CmdAndroidDrive: checked = Host::AndroidDriveEnabled(); break;
+            case CmdAndroidDrive: checked = Host::GetAndroidDriveMode() == Host::AndroidDriveMode::Letter; break;
+            case CmdAndroidUnc: checked = Host::GetAndroidDriveMode() == Host::AndroidDriveMode::Unc; break;
             case CmdAndroidProxy: checked = Host::AndroidProxyEnabled(); break;
             case CmdWindowsDrives: checked = Host::WindowsDrivesEnabled(); break;
             case CmdHelloRememberOff: checked = remember == 0; break;

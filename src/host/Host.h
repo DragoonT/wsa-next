@@ -149,10 +149,12 @@ Result<> SetMuteKey(const std::wstring& key);
 [[nodiscard]] std::wstring ScreenshotFolder();
 Result<> SetScreenshotFolder(const std::wstring& folder);
 
-// Android's storage as a drive in Windows (setting "AndroidDrive", off by default; host/Share.h):
+// Android storage in Windows (setting "AndroidDrive", off by default, see host/Share.h),
 // applied to the running host like Bluetooth. Needs Windows 11 24H2 (Host::AndroidDriveSupported).
-[[nodiscard]] bool AndroidDriveEnabled();
-Result<> SetAndroidDrive(bool enabled);
+enum class AndroidDriveMode : std::uint32_t { Off = 0, Letter = 1, Unc = 2 };
+[[nodiscard]] AndroidDriveMode GetAndroidDriveMode();
+Result<> SetAndroidDrive(AndroidDriveMode mode);
+Result<> ToggleAndroidDrive(AndroidDriveMode mode);
 
 // Android follows the proxy Windows uses (setting "AndroidProxy", off by default; proxy/ProxyBridge.h,
 // D#112): applied to the running host like Bluetooth.

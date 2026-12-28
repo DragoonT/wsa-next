@@ -39,7 +39,7 @@ constexpr UINT kRefresh = WM_APP + 2;      // from the host: the state changed
 constexpr UINT kNotice = WM_APP + 3;       // from a bridge: a notification to show
 constexpr UINT kRegistration = WM_APP + 4; // from the registration helper: offer Google Play registration
 
-enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdAndroidFiles, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdKeepRunning, CmdRunReady, CmdRunNeeded, CmdLastWindow, CmdAndroidDrive, CmdWindowsDrives, CmdAndroidProxy, CmdLog, CmdHide, CmdExit };
+enum : UINT { CmdOpen = 1, CmdUpdate, CmdAndroidSettings, CmdAndroidFiles, CmdRegister, CmdBluetooth, CmdRoot, CmdSu, CmdStopWsa, CmdKeepRunning, CmdRunReady, CmdRunNeeded, CmdLastWindow, CmdAndroidDrive, CmdAndroidUnc, CmdWindowsDrives, CmdAndroidProxy, CmdLog, CmdHide, CmdExit };
 
 struct Notice {
     std::wstring title, text, open;
@@ -371,7 +371,11 @@ void Tray::ShowMenu() {
         AppendMenuW(background, MF_STRING | (StopWithLastWindowEnabled() ? MF_CHECKED : 0), CmdLastWindow, Text::Get(IDS_MI_STOP_WITH_LAST_WINDOW).c_str());
         AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(background), Text::Get(IDS_MI_GROUP_BACKGROUND).c_str());
     }
-    if (AndroidDriveSupported()) item(CmdAndroidDrive, IDS_MI_ANDROID_DRIVE, AndroidDriveEnabled());
+    if (AndroidDriveSupported()) {
+        const auto drive = GetAndroidDriveMode();
+        item(CmdAndroidDrive, IDS_MI_ANDROID_DRIVE, drive == AndroidDriveMode::Letter);
+        item(CmdAndroidUnc, IDS_MI_ANDROID_UNC, drive == AndroidDriveMode::Unc);
+    }
     item(CmdWindowsDrives, IDS_MI_WINDOWS_DRIVES, WindowsDrivesEnabled());
     item(CmdAndroidProxy, IDS_MI_ANDROID_PROXY, AndroidProxyEnabled());
     item(CmdLog, IDS_MI_BT_LOG);
@@ -421,7 +425,8 @@ void Tray::Command(UINT id) {
     case CmdRunReady: (void)SetRunningMode(Install::SubsystemResources::PartiallyRunning); break;
     case CmdRunNeeded: (void)SetRunningMode(Install::SubsystemResources::AsNeeded); break;
     case CmdLastWindow: (void)SetStopWithLastWindow(!StopWithLastWindowEnabled()); break;
-    case CmdAndroidDrive: (void)SetAndroidDrive(!AndroidDriveEnabled()); break;
+    case CmdAndroidDrive: (void)ToggleAndroidDrive(AndroidDriveMode::Letter); break;
+    case CmdAndroidUnc: (void)ToggleAndroidDrive(AndroidDriveMode::Unc); break;
     case CmdWindowsDrives: (void)SetWindowsDrives(!WindowsDrivesEnabled()); break;
     case CmdAndroidProxy: (void)SetAndroidProxy(!AndroidProxyEnabled()); break;
     case CmdLog: ShellExecuteW(nullptr, L"open", (Bt::LogFolder() / L"bluetooth.log").c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;

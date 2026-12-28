@@ -291,7 +291,7 @@ Microsoft's Android 13 vendor partition, SELinux **enforcing** and no manual twe
 | Clipboard between Windows and Android | works both ways: text and pictures, and files copied in Windows |
 | Battery: Android shows the charge Windows shows, and knows whether the PC is plugged in | works from Android 15.0.20261220; a PC without a battery counts as plugged in and full |
 | Windows user folder in Android (`/sdcard/Windows`, virtiofs) | works with WSA's "Share user folders" on (**Android › Files and drives › Share Windows folders**; off by default) |
-| Android's storage as a drive in Windows (`Z:`) | works on Windows 11 24H2 and later: **Android › Files and drives › Android's storage as a drive in Windows** (`android-drive on`, off by default), see [Files and drives](#files-and-drives-in-both-directions) |
+| Android's storage in Windows | Windows 11 24H2 and later, as a drive (`android-drive on`) or a network path without a drive letter (`android-drive unc`), off by default. See [Files and drives](#files-and-drives-in-both-directions) |
 | Windows drives and folders in Android (`/sdcard/PC`) | works on Windows 10 and 11: **Windows drives in Android** and **Windows folders in Android** in the same submenu (`windows-folders`), with the user's rights, not an administrator's |
 | Network (Ethernet with the host's Wi-Fi, metered and roaming state) | works. A network adapter with an IPv4 address and a /0 prefix (some VPN and loopback drivers) leaves Windows no addresses for WSA's network, and WSA closes while it starts (#36): WSA-Next names the adapter before a start and in `status`; turn it off until Android has started |
 | Wi-Fi as Windows sees it | works, read-only: apps see the Wi-Fi network Windows is connected to (`VirtWifi` on a cable) and the access points of Windows' scans (see [Network](#network-the-windows-wi-fi-state-and-the-windows-proxy)) |
@@ -417,7 +417,7 @@ WSA-Next.exe elevation magisk on|off root through the official Magisk instead (s
 WSA-Next.exe elevation kernelsu on|off
                                      root through KernelSU-Next instead (su, modules; x64, ARM64 preview)
 WSA-Next.exe share-folders [on|off]  WSA's Share user folders: your Windows user folder in Android
-WSA-Next.exe android-drive [on|off]  Android's storage as a drive in Windows (Windows 11 24H2 or later)
+WSA-Next.exe android-drive [on|unc|off]  Android storage as a drive or a UNC path (Windows 11 24H2 or later)
 WSA-Next.exe windows-folders [drives on|off | add <folder> | remove <folder>]
                                      Windows drives and folders in Android, at /sdcard/PC
 WSA-Next.exe share [--package <package>] <file>...
@@ -782,6 +782,16 @@ the handler), so no restart is needed.
 
 ### Files and drives in both directions
 
+On Windows 11 24H2 or later, open **Android › Files and drives** and pick a drive or
+**Android storage without a drive letter**. The latter connects to Android's shared storage
+while WSA runs. Enter `\\127.0.0.1\Android` in Explorer's address bar to open it.
+You can pin that path to Quick access. Selecting the other mode replaces the current connection.
+Select the checked entry again to turn sharing off. Sharing is off by default.
+
+The command line equivalents are `android-drive on` for a drive, `android-drive unc` for the
+network path alone and `android-drive off` to disconnect. Run `android-drive` without an
+argument to see the setting and the connected path.
+
 Three ways, all in **Android › Files and drives**. They go over vsock or virtiofs whatever WSA's
 network mode, and nothing outside the PC reaches them.
 
@@ -792,7 +802,7 @@ flowchart LR
     classDef droid fill:#052e1a,stroke:#3ddc84,stroke-width:2px,color:#ecfdf5
 
     subgraph WINSIDE["Windows"]
-        Z(["drive Z:<br/>share Android on 127.0.0.1"]):::win
+        Z(["optional drive Z:<br/>share Android on 127.0.0.1"]):::win
         P9(["Windows' Plan9 file server<br/>user's rights, not admin"]):::win
         UF(["your user folder"]):::win
     end
@@ -808,7 +818,7 @@ flowchart LR
 
 | Direction | How it works |
 |---|---|
-| Android's storage as `Z:` in Windows (**Android's storage as a drive in Windows**, `android-drive on`, off by default) | `wsa-smbd` hands `/sdcard` to the kernel's SMB server (`ksmbd`), which listens on Android's loopback only. The background host turns it on over vsock `WSSM` with the NT hash of a password derived from the seed DPAPI keeps for this Windows user (nobody types it, it is stored nowhere), listens on `127.0.0.1` on a port Windows picks, relays each connection to Android over vsock, and maps `\\127.0.0.1\Android` to a free drive letter in the user's own logon session. Files copied from Windows reach `MediaStore` at once (`frameworks/base` 0013). SMB on a port other than 445 needs Windows 11 24H2 (build 26100). |
+| Android's storage in Windows (`android-drive on` or `android-drive unc`, off by default) | `wsa-smbd` hands `/sdcard` to the kernel's SMB server (`ksmbd`), which listens on Android's loopback only. The background host turns it on over vsock `WSSM` with the NT hash of a password derived from the seed DPAPI keeps for this Windows user (nobody types it, it is stored nowhere), listens on `127.0.0.1` on a port Windows picks, relays each connection to Android over vsock, and maps `\\127.0.0.1\Android` in the user's own logon session, optionally assigning a free drive letter. Files copied from Windows reach `MediaStore` at once (`frameworks/base` 0013). SMB on a port other than 445 needs Windows 11 24H2 (build 26100). |
 | Windows drives and folders in Android (**Windows drives in Android**, **Windows folders in Android › Add a folder…**, `windows-folders`) | The host starts Windows' own file server for virtual machines, the Plan9 server WSL's drvfs uses (`vp9fs.dll`), for WSA's VM on vsock `WSP9`, in a process of its own with the user's rights but not an administrator's: Android reaches files as the user would in Explorer, whatever runs as root in Android. `wsa-folders` learns over vsock `WSFD` what to mount with 9P2000.L: drives at `/sdcard/PC/C`, `/sdcard/PC/D`..., folders at `/sdcard/PC/<name>`. The media scan stays out of `/sdcard/PC` (`MediaProvider` 0001). The mounts, WSA's own `/sdcard/Windows` too, take their SELinux context from `/sdcard/Documents`; `wsa-folders --label` first gives that folder MediaProvider's MLS categories, which data from an older WSA lacks, or no app could make a file there. Works on Windows 10 and 11. |
 | Your Windows user folder as `/sdcard/Windows` (**Share Windows folders**, `share-folders on`) | WSA's own "Share user folders" over virtiofs, off by default and hidden among WSA's experimental features. Android restarts to take it; **Open the shared folder** opens it in Explorer. |
 

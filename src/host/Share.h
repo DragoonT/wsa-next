@@ -1,5 +1,5 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
-// Android's storage as a drive in Windows (github.com/wesmar/wsa-next/discussions/90): setting
+// Android storage in Windows, with or without a drive letter (discussions #90 and #286). Setting
 // "AndroidDrive", off by default, applied to the running host like Bluetooth.
 //
 // In Android, wsa-smbd hands /sdcard (/data/media/0) to the kernel's SMB server, which listens on
@@ -12,7 +12,7 @@
 //   address: 127.0.0.2 fails with 1231 before it connects), and relays each connection to Android
 //   over vsock. The drive does not depend on WSA's network mode or Android's
 //   address, and nothing outside this PC reaches it;
-// - maps \\127.0.0.1\Android to a free drive letter in the user's own logon session (this host runs
+// - connects \\127.0.0.1\Android with or without a drive letter in the user's logon session (this host runs
 //   elevated, Explorer does not) with that port, and removes the mapping when WSA or the setting
 //   ends. SMB on a port other than 445 needs Windows 11 24H2 (build 26100).
 #pragma once
@@ -27,10 +27,10 @@ inline constexpr std::uint32_t kSharePort = 0x5753534D;  // "WSSM"
 // Windows maps SMB shares on a port other than 445 (Windows 11 24H2, build 26100, and later).
 [[nodiscard]] bool AndroidDriveSupported();
 
-// The drive letter while the drive is mapped ("Z:"); empty otherwise. Any process (the settings).
-[[nodiscard]] std::wstring AndroidDriveLetter();
+// The drive letter or UNC path while connected. Empty otherwise.
+[[nodiscard]] std::wstring AndroidDrivePath();
 
 // Keeps the drive while WSA runs, until `stop`.
-void RunAndroidDrive(std::stop_token stop);
+void RunAndroidDrive(std::stop_token stop, bool unc);
 
 }  // namespace WN::Host

@@ -213,6 +213,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdNativeMouse:  // and gives Android its mouse
     case CmdAppsInWindows:  // and keeps Android apps out of Windows
     case CmdAppsFolder: return !m_removing && Signature::OfficialFeatures();  // or in their Start menu folder
+    case CmdAndroidUnc:
     case CmdAndroidDrive: return !m_removing && Signature::OfficialFeatures() && Host::AndroidDriveSupported();  // SMB on its own port
     case CmdWindowsDrives:
     case CmdWindowsFolderAdd:  // the background host serves them

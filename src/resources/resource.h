@@ -142,6 +142,7 @@
 #define IDS_MI_VARIANT_NOGAPPS           11113
 #define IDS_MI_WEB_LINKS                 11114
 #define IDS_MI_UPDATE_INSTALL            11115
+#define IDS_MI_ANDROID_UNC               11116
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
