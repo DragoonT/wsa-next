@@ -196,6 +196,8 @@ std::string Ascii(const std::wstring& text) {
 // drive from the WM_DEVICECHANGE broadcast MPR sends (the system copies the structure to every
 // window; sent without waiting on a window that hangs), and the shell's change notification.
 void TellExplorer(bool added, const std::wstring& letter) {
+    const KernelHandle shellToken = ShellToken();
+    const AsShellUser asUser(shellToken.get());
     DEV_BROADCAST_VOLUME volume{};
     volume.dbcv_size = sizeof volume;
     volume.dbcv_devicetype = DBT_DEVTYP_VOLUME;
@@ -206,6 +208,13 @@ void TellExplorer(bool added, const std::wstring& letter) {
                             added ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE, reinterpret_cast<LPARAM>(&volume));
     const std::wstring root = letter + L"\\";
     SHChangeNotify(added ? SHCNE_DRIVEADD : SHCNE_DRIVEREMOVED, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, root.c_str(), nullptr);
+    // An already open This PC can still show the old list even when a new file
+    // picker sees the mapping. Refresh that virtual folder in Explorer's session.
+    PIDLIST_ABSOLUTE computer = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderIDList(FOLDERID_ComputerFolder, KF_FLAG_DEFAULT, nullptr, &computer))) {
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_IDLIST | SHCNF_FLUSHNOWAIT, computer, nullptr);
+        CoTaskMemFree(computer);
+    }
 }
 
 // Copies `from` to `to` until either side ends, then ends the sending direction.
