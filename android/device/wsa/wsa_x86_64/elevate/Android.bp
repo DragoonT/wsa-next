@@ -7,8 +7,12 @@
 //   0                  what apps run - root is uid 0 ("0", "0 -c 'command'", "0 program args")
 //   wsa-elevated       the daemon that asks Windows (init service, socket /dev/socket/wsa_elevate)
 //   wsa-elevate-exec   started by the daemon only; its executable enters the elevated domain
+//   wsa-helper         started by the daemon for WSA-Next on Windows, no root for apps: installing them,
+//                      the screen lock, memory, the room for /data, Google's ID
 //
-// Installed on userdebug builds (PRODUCT_PACKAGES_DEBUG): the elevated domain exists only there.
+// The images are a user build, and the elevated domain exists only in their debug mode, which WSA-Next
+// turns on together with root for apps (protocol.h, kDebugMagic). Without it nothing here gives root and
+// apps can neither run 0 nor reach the daemon.
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
@@ -49,6 +53,13 @@ cc_binary {
     name: "wsa-elevate-exec",
     defaults: ["wsa_elevate_defaults"],
     srcs: ["exec.cpp"],
+}
+
+cc_binary {
+    name: "wsa-helper",
+    defaults: ["wsa_elevate_defaults"],
+    srcs: ["helper.cpp"],
+    header_libs: ["libcutils_headers"],  // the IDs of Android's own users and groups
     shared_libs: [
         "libbase",    // WaitForProperty: an installation waits for the end of the boot
         "libbinder",  // the lock: waits for Microsoft's SystemApp after the user's unlock

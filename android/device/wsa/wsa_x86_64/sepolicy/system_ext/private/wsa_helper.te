@@ -1,0 +1,54 @@
+# WSA-Next © 2026 Marek Wesołowski - wesmar
+#
+# wsa_helper - what WSA-Next on Windows asks Android for (device/wsa/wsa_x86_64/elevate, wsa-helper):
+# apps installed and managed, text shared with them, Android unlocked, memory handed back, the room for
+# /data, Google's ID and answers. Root, but enforced, in every build: none of it is root for apps, and
+# none of it needs the debug mode. wsa_elevated starts it with the connection of the Windows host.
+type wsa_helper, domain, coredomain, mlstrustedsubject, wsa_app_data_client;
+type wsa_helper_exec, system_file_type, exec_type, file_type;
+domain_auto_trans(wsa_elevated, wsa_helper_exec, wsa_helper)
+
+# The connection of the Windows host, or a pipe to the daemon for a short answer.
+allow wsa_helper wsa_elevated:fd use;
+allow wsa_helper wsa_elevated:vsock_socket { read write getattr getopt shutdown };
+allow wsa_helper wsa_elevated:fifo_file { read write getattr };
+
+# The package, activity and settings managers and the lock settings through cmd and dumpsys, which run
+# in this domain; their output comes back through its pipes.
+allow wsa_helper system_file:file rx_file_perms;
+binder_use(wsa_helper)
+binder_call(wsa_helper, system_server)
+binder_call(system_server, wsa_helper)
+allow system_server wsa_helper:fifo_file rw_file_perms;
+allow wsa_helper { activity_service lock_settings_service package_service settings_service }:service_manager find;
+# cmd opens an APK for the package manager and first asks whether system_server may read it.
+selinux_check_access(wsa_helper)
+
+# The files of an installation, until the package manager has them (/data/misc/wsa-next).
+type wsa_staging_data_file, file_type, data_file_type, core_data_file_type;
+allow wsa_helper system_data_file:dir r_dir_perms;
+allow wsa_helper wsa_staging_data_file:dir create_dir_perms;
+allow wsa_helper wsa_staging_data_file:file create_file_perms;
+allow system_server wsa_staging_data_file:file r_file_perms;
+
+# Expansion files (OBB) go to the shared storage and belong to their app.
+allow wsa_helper media_userdir_file:dir search;
+allow wsa_helper media_rw_data_file:dir create_dir_perms;
+allow wsa_helper media_rw_data_file:file create_file_perms;
+allow wsa_helper self:global_capability_class_set { chown fowner fsetid setgid };
+
+# Google's ID and the time of the last check-in from Play services' preferences, Google's answer from
+# their settings, and the cached refusals of Google's apps removed: as the owner of the data (setuid),
+# not past its permissions.
+allow wsa_helper self:global_capability_class_set setuid;
+allow wsa_helper { app_data_file privapp_data_file }:dir { r_dir_perms write remove_name };
+allow wsa_helper { app_data_file privapp_data_file }:file { r_file_perms unlink };
+
+# Memory back to Windows. The second type is the vendor policy's as well (WSA 2407).
+type proc_compact_memory, fs_type, proc_type;
+allow wsa_helper proc_meminfo:file r_file_perms;
+allow wsa_helper { proc_compact_memory proc_drop_caches }:file w_file_perms;
+
+# What ext4 keeps back on the disk of /data (genfs_contexts).
+type sysfs_wsa_data_room, fs_type, sysfs_type;
+allow wsa_helper sysfs_wsa_data_room:file rw_file_perms;

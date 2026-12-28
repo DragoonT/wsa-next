@@ -10,6 +10,7 @@
 #include "keymap/Session.h"
 #include "keymap/Shortcuts.h"
 #include "host/DataSpace.h"
+#include "host/DebugMode.h"
 #include "host/Guest.h"
 #include "host/AndroidLock.h"
 #include "host/Identity.h"
@@ -73,6 +74,7 @@ constexpr wchar_t kNfcSetting[] = L"Nfc";
 constexpr wchar_t kNfcReaderSetting[] = L"NfcReader";
 constexpr wchar_t kElevationSetting[] = L"Elevation";
 constexpr wchar_t kElevationSuSetting[] = L"ElevationSu";
+constexpr wchar_t kDebugModeSetting[] = L"DebugMode";
 constexpr wchar_t kMagiskSetting[] = L"ElevationMagisk";
 constexpr wchar_t kMagiskOffPendingSetting[] = L"MagiskOffPending";
 constexpr wchar_t kMagiskInAndroidSetting[] = L"MagiskInAndroid";  // as Android last confirmed
@@ -510,6 +512,7 @@ int RunBackground() {
                 elevation = {};
             }
         }
+        DebugModeFollow();
         follow(elevation, ElevationEnabled() || mode.cleanupOnly, [mode](std::stop_token stop) { Bio::Elevation::RunBridge(stop, mode); });
         if (TrayEnabled() && !tray) tray = std::make_unique<Tray>(stopEvent.get());
         else if (!TrayEnabled()) tray.reset();
@@ -728,6 +731,17 @@ Result<> SetElevationEnabled(bool enabled) {
     FollowRoot(kMagiskMode, enabled);
     FollowRoot(kKernelSuMode, enabled);
     Settings::WriteDword(kElevationSetting, enabled ? 1 : 0);
+    if (Running()) {
+        Signal(kReloadEvent);
+        return {};
+    }
+    return Start();
+}
+
+bool DebugModeEnabled() { return Settings::ReadDword(kDebugModeSetting, 0) != 0; }
+
+Result<> SetDebugModeEnabled(bool enabled) {
+    Settings::WriteDword(kDebugModeSetting, enabled ? 1 : 0);
     if (Running()) {
         Signal(kReloadEvent);
         return {};

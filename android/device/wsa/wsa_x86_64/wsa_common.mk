@@ -107,35 +107,46 @@ PRODUCT_SYSTEM_PROPERTIES += ro.com.android.mobiledata=false
 # "Wi-Fi hotspot: Error". Denied, the error is gone; the page itself stays in Settings.
 PRODUCT_SYSTEM_PROPERTIES += ro.tether.denied=true
 
-# adbd sends every new computer's key to the framework (AOSP sets this on user builds only).
-# The framework's confirmation component is Microsoft's AdbPromptRedirector, which allows every
-# key on a debuggable build, so adb is open to whoever reaches it: WSA-Next's developer mode
-# switch keeps it on 127.0.0.1, WSA Settings' switch lets WsaClient forward port 58526 on all
-# addresses.
+# adbd sends every new computer's key to the framework (AOSP sets this on user builds, this keeps it
+# in the debug mode). The framework's confirmation component is Microsoft's AdbPromptRedirector: it asks
+# on Windows, but allows every key while ro.debuggable is 1. In the debug mode adb is therefore open to
+# whoever reaches it: WSA-Next's developer mode switch keeps it on 127.0.0.1, WSA Settings' switch lets
+# WsaClient forward port 58526 on all addresses.
 PRODUCT_SYSTEM_PROPERTIES += ro.adb.secure=1
 
 # Device-wide init actions of WSA-Next (the serial console shell of debuggable builds is stopped).
 PRODUCT_COPY_FILES += \
     device/wsa/wsa_x86_64/init/init.wsa-next.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.wsa-next.rc
 
-# Root for apps instead of Magisk: "0" asks, Windows Hello on the PC confirms every request,
-# the images stay unchanged (device/wsa/wsa_x86_64/elevate). Off until the user turns it on in
-# WSA-Next on Windows. Debug builds only: the elevated domain exists only there.
-PRODUCT_PACKAGES_DEBUG += \
+# The debug mode: the images are a user build, as Microsoft's own, and carry the SELinux policy of a
+# userdebug build as well (the one AOSP makes for a GSI, and ours for system_ext: patches to
+# system/sepolicy 0003 and system/core 0006). init takes it, with ro.debuggable=1, at the starts for
+# which WSA-Next on Windows wants the debug mode: root for apps, or work on Android itself.
+PRODUCT_INSTALL_DEBUG_POLICY_TO_SYSTEM_EXT := true
+PRODUCT_PACKAGES += \
+    system_ext_userdebug_plat_sepolicy.cil \
+    userdebug_system_ext_sepolicy.cil
+
+# What WSA-Next on Windows asks of Android (apps, the screen lock, memory, the room for /data) and root
+# for apps instead of Magisk: "0" asks, Windows Hello on the PC confirms every request, the images stay
+# unchanged (device/wsa/wsa_x86_64/elevate). Root is off until the user turns it on in WSA-Next, and
+# there is none without the debug mode.
+PRODUCT_PACKAGES += \
     wsa-elevated \
+    wsa-helper \
     wsa-zero \
     wsa-elevate-exec
 
 # Magisk mode, the other choice for root for apps in WSA-Next: the official Magisk (su with its
 # grant dialog, Zygisk, modules such as LSPosed) from /data/adb, started before zygote while
 # WSA-Next on Windows has it on (device/wsa/wsa_x86_64/magisk). The images stay as signed.
-PRODUCT_PACKAGES_DEBUG += \
+PRODUCT_PACKAGES += \
     wsa-magisk
 
 # KernelSU-Next mode, the third choice: KernelSU-Next's kernelsu.ko, built with the release's kernel,
 # and the official manager's ksud, started before zygote while WSA-Next on Windows has it on
 # (device/wsa/wsa_x86_64/kernelsu). One of Magisk and KernelSU-Next at a time.
-PRODUCT_PACKAGES_DEBUG += \
+PRODUCT_PACKAGES += \
     wsa-kernelsu \
     wsa-kernelsu-module
 
@@ -236,8 +247,8 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += bluetooth.gd.start_timeout=12000
 #  - FUSE passthrough for emulated storage performance.
 # WSA 2407 also disabled shell transitions; Android 15 ignores that switch outside
 # automotive, so the WSA shell runs with transitions enabled.
-# This debuggable build is what users run (root for apps needs it), so the developer-only
-# StrictMode logging of debuggable builds stays off: at every start system_server and the system
+# Users run the debug mode as well (root for apps needs it), so the developer-only StrictMode
+# logging of debuggable builds stays off there: at every start system_server and the system
 # apps wrote dozens of dropbox entries about AOSP's own disk access (lock settings, reboot
 # escrow, keyboard layouts). Set persist.sys.strictmode.disable=false to see them again.
 # Microsoft's UserApp and SystemApp killed every background app process before each launch from
@@ -266,9 +277,8 @@ PRODUCT_PRODUCT_PROPERTIES += \
 PRODUCT_EXTRA_VNDK_VERSIONS := 33
 
 # Builds are signed with the project's keys from vendor/wsa-keys when that folder exists
-# (it is not part of this repository; userdebug included, as releases are userdebug for
-# now). Without it they keep the AOSP test keys. Changing the platform key requires a
-# clean install.
+# (it is not part of this repository). Without it they keep the AOSP test keys. Changing the
+# platform key requires a clean install.
 ifneq ($(wildcard vendor/wsa-keys/releasekey.x509.pem),)
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/wsa-keys/releasekey
 # The Bluetooth APEX's app names its own certificate (an AOSP test key), which the line above

@@ -1,0 +1,129 @@
+sepolicy: the system_ext policy for a debug mode, and a client of Google's app data.
+
+The images are a user build with a debug mode that WSA-Next switches from Windows (system/core, patch
+0006). For its SELinux policy AOSP already builds the platform's userdebug policy for system_ext (a GSI
+takes it); this adds the system_ext one compiled the same way, so what root needs stays where it was, in
+the userdebug_or_eng blocks of the same .te files, checked against the neverallow rules in the build.
+
+wsa_app_data_client: in a user build the jobs WSA-Next sends from Windows run in an enforced domain of
+their own instead of su. Two of them, the Google Services Framework ID and "Refresh Google Play", read
+and delete files Google's apps keep in their data, which AOSP allows to apps and installd only.
+
+diff --git a/Android.bp b/Android.bp
+--- a/Android.bp
++++ b/Android.bp
+@@ -332,6 +332,29 @@
+     remove_line_marker: true,
+ }
+ 
++// The system_ext policy as a userdebug build has it: with system_ext_userdebug_plat_sepolicy.cil the pair
++// for WSA-Next's debug mode (system/core/init, patch 0006). Filtered against that one, so that the
++// attribute names checkpolicy generates belong together.
++se_policy_conf {
++    name: "userdebug_system_ext_sepolicy.conf",
++    defaults: ["se_policy_conf_flags_defaults"],
++    srcs: plat_public_policy +
++        plat_private_policy +
++        system_ext_public_policy +
++        system_ext_private_policy,
++    build_variant: "userdebug",
++    system_ext_specific: true,
++    installable: false,
++}
++
++se_policy_cil {
++    name: "userdebug_system_ext_sepolicy.cil",
++    src: ":userdebug_system_ext_sepolicy.conf",
++    system_ext_specific: true,
++    filter_out: [":userdebug_plat_sepolicy.cil"],
++    remove_line_marker: true,
++}
++
+ // product_policy.conf - A combination of the private and public product policy
+ // which will ship with the device. Product policy is not attributized
+ se_policy_conf {
+diff --git a/private/attributes b/private/attributes
+--- a/private/attributes
++++ b/private/attributes
+@@ -23,6 +23,11 @@
+ # Common to adbd and adbd_tradeinmode.
+ attribute adbd_common;
+ 
++# WSA-Next: may read and delete files in the data of Google's apps, for "Refresh Google Play" and the
++# Google Services Framework ID (device/wsa/wsa_x86_64/sepolicy, wsa_helper.te).
++attribute wsa_app_data_client;
++expandattribute wsa_app_data_client false;
++
+ # Provides access to platform update services.
+ # WARNING: USING THE update_provider ATTRIBUTE WILL CAUSE CTS TO FAIL!
+ attribute update_provider;
+diff --git a/private/domain.te b/private/domain.te
+--- a/private/domain.te
++++ b/private/domain.te
+@@ -1629,6 +1629,7 @@
+   -appdomain
+   -artd # compile secondary dex files
+   -installd # creation of sandbox
++  -wsa_app_data_client
+ } {
+   privapp_data_file
+   app_data_file
+@@ -1657,6 +1658,7 @@
+   -rs # spawned by appdomain, so carryover the exception above
+   -runas
+   -system_server
++  -wsa_app_data_client
+   -zygote
+ } {
+   privapp_data_file
+@@ -1699,6 +1701,7 @@
+   -artd # compile secondary dex files
+   -installd
+   -rs # spawned by appdomain, so carryover the exception above
++  -wsa_app_data_client
+ } {
+   privapp_data_file
+   app_data_file
+@@ -1723,6 +1726,7 @@
+   -artd # compile secondary dex files
+   -installd
+   -rs # spawned by appdomain, so carryover the exception above
++  -wsa_app_data_client
+ } {
+   privapp_data_file
+   app_data_file
+@@ -1734,6 +1738,7 @@
+   -appdomain
+   -artd # compile secondary dex files
+   -installd # creation of sandbox
++  -wsa_app_data_client
+ } {
+   privapp_data_file
+   app_data_file
+diff --git a/private/mlstrustedsubject.te b/private/mlstrustedsubject.te
+--- a/private/mlstrustedsubject.te
++++ b/private/mlstrustedsubject.te
+@@ -8,6 +8,7 @@
+   mlstrustedsubject
+   -artd # compile secondary dex files
+   -installd
++  -wsa_app_data_client
+ } {
+   app_data_file
+   privapp_data_file
+@@ -18,6 +19,7 @@
+   mlstrustedsubject
+   -artd # compile secondary dex files
+   -installd
++  -wsa_app_data_client
+ } {
+   app_data_file
+   privapp_data_file
+@@ -41,6 +43,7 @@
+   -system_server
+   -adbd
+   -runas
++  -wsa_app_data_client
+   -zygote
+ } {
+   app_data_file

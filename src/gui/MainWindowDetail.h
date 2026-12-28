@@ -64,6 +64,7 @@ enum Command : UINT {
     CmdOpenSharedFolder, // Android > Open the shared folder (while Windows folders are shared)
     CmdDeveloperMode,    // Android > Developer mode (adb): WSA's own option
     CmdCopyAdb,          // Android > Copy the adb address (while developer mode is on)
+    CmdDebugMode,        // Android > Developer tools > Debug mode (host/DebugMode.h)
     CmdMemoryDefault, CmdMemory4, CmdMemory6, CmdMemory8, CmdMemory12, CmdMemory16,  // Android > Memory for Android
     CmdBackup,           // File > Android data > Back up (core/Backup.h)
     CmdRestore,          // ... > Restore

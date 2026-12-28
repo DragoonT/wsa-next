@@ -2,16 +2,20 @@
 #
 # Root for apps, confirmed on Windows with Windows Hello (device/wsa/wsa_x86_64/elevate).
 #
-# wsa_elevated - the daemon: root, but a narrow domain. It talks to the Windows host over vsock,
-# hears apps on /dev/socket/wsa_elevate, reads packages.list to name them, and starts
-# wsa-elevate-exec, whose executable enters su - the domain AOSP keeps for root on debug
-# builds, which every other domain already lets pass descriptors, binder calls and pipes to
-# (pm, am, cmd work from a root shell). The daemon never receives an app's descriptors: the
-# elevated process takes them from the app itself (pidfd_getfd).
+# wsa_elevated - the daemon: root, but a narrow domain. It talks to the Windows host over vsock and
+# hands what the host asks for to wsa-helper (wsa_helper.te), in every build. Root for apps is there in
+# the debug mode only (the blocks for userdebug builds below): the daemon hears apps on
+# /dev/socket/wsa_elevate, reads packages.list to name them, and starts wsa-elevate-exec, whose
+# executable enters su - the domain AOSP keeps for root on debug builds, which every other domain
+# already lets pass descriptors, binder calls and pipes to (pm, am, cmd work from a root shell). The
+# daemon never receives an app's descriptors: the elevated process takes them from the app itself
+# (pidfd_getfd).
 type wsa_elevated, domain, coredomain, mlstrustedsubject;
 type wsa_elevated_exec, system_file_type, exec_type, file_type;
 type wsa_elevate_exec, system_file_type, exec_type, file_type;
+type wsa_zero_exec, system_file_type, exec_type, file_type;
 type wsa_elevate_socket, file_type, coredomain_socket, mlstrustedobject;
+type wsa_elevate_dir, file_type, mlstrustedobject;
 
 init_daemon_domain(wsa_elevated)
 
@@ -28,24 +32,29 @@ allow wsa_elevated self:unix_stream_socket { accept listen read write getattr ge
 allow wsa_elevated packages_list_file:file r_file_perms;
 allow wsa_elevated system_data_file:dir search;
 
-# Apps and the adb shell may ask; Windows Hello decides.
-unix_socket_connect({ untrusted_app_all platform_app priv_app system_app shell }, wsa_elevate, wsa_elevated)
+# WSA-Next's registration app, signed as a part of the platform: the Google Services Framework ID and
+# the refresh of Google Play. No other app reaches the daemon while the debug mode is off.
+unix_socket_connect(platform_app, wsa_elevate, wsa_elevated)
 
-# /dev/wsa/bin, last on the PATH: the su link for root apps while WSA-Next on Windows wants it.
-type wsa_elevate_dir, file_type, mlstrustedobject;
-allow wsa_elevated wsa_elevate_dir:dir { search getattr write add_name remove_name };
-allow wsa_elevated wsa_elevate_dir:lnk_file { create unlink getattr };
-allow { appdomain shell -isolated_app_all -sdk_sandbox_all } wsa_elevate_dir:dir { search getattr };
-allow { appdomain shell -isolated_app_all -sdk_sandbox_all } wsa_elevate_dir:lnk_file { read getattr };
-dontaudit domain wsa_elevate_dir:dir search;  # a command looked up on the PATH by anyone else
+# The debug mode's switch, read by init before it takes the SELinux policy (system/core, patch 0006).
+type wsa_metadata_file, file_type;
+allow wsa_elevated wsa_metadata_file:dir rw_dir_perms;
+allow wsa_elevated wsa_metadata_file:file create_file_perms;
 
 userdebug_or_eng(`
   # The elevated process: the executable of the launcher enters su (no apostrophes in m4 quotes).
   domain_auto_trans(wsa_elevated, wsa_elevate_exec, su)
   # Signals of the client, and a hangup when it goes away, reach the process group of the command.
   allow wsa_elevated su:process { signal sigkill sigstop };
-  # Apps installed from Windows: wsa-elevate-exec --install reads the vsock connection of the
-  # Windows host (port "WSAP"), accepted by the daemon, as its descriptors 0 and 1.
-  allow su wsa_elevated:fd use;
-  allow su wsa_elevated:vsock_socket { read write getattr getopt shutdown };
+
+  # Apps and the adb shell may ask with the command 0; Windows Hello decides.
+  unix_socket_connect({ untrusted_app_all priv_app system_app shell }, wsa_elevate, wsa_elevated)
+  allow { appdomain shell -isolated_app_all -sdk_sandbox_all } wsa_zero_exec:file rx_file_perms;
+
+  # /dev/wsa/bin, last on the PATH: the su link for root apps while WSA-Next on Windows wants it.
+  allow wsa_elevated wsa_elevate_dir:dir { search getattr write add_name remove_name };
+  allow wsa_elevated wsa_elevate_dir:lnk_file { create unlink getattr };
+  allow { appdomain shell -isolated_app_all -sdk_sandbox_all } wsa_elevate_dir:dir { search getattr };
+  allow { appdomain shell -isolated_app_all -sdk_sandbox_all } wsa_elevate_dir:lnk_file { read getattr };
+  dontaudit domain wsa_elevate_dir:dir search;  # a command looked up on the PATH by anyone else
 ')

@@ -1,11 +1,22 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Root for apps, confirmed on Windows with Windows Hello (device/wsa/wsa_x86_64/elevate).
+# Root for apps, confirmed on Windows with Windows Hello, and what WSA-Next on Windows asks of Android
+# (device/wsa/wsa_x86_64/elevate).
+
+# The debug mode's switch (protocol.h, kDebugMagic). The folder is made at every start: an image from
+# before the switch has left /metadata without it, and init reads that as debuggable (patch 0006).
+on post-fs
+    mkdir /metadata/wsa 0700 root root
+
+# The files of an installation from Windows, until the package manager has them.
+on post-fs-data
+    mkdir /data/misc/wsa-next 0700 root root
 
 # /dev/wsa/bin: last on everyone's PATH and empty. While "su for root apps" is on in WSA-Next on
 # Windows, the daemon puts the link su -> /system_ext/bin/0 there; /dev is one tmpfs for every
 # process, so apps see it at once and nothing else of the system changes. The PATH is the
-# default one plus that folder (set before zygote and adbd start, which pass it on).
-on init
+# default one plus that folder (set before zygote and adbd start, which pass it on). In the debug mode
+# only: without it there is no root and nothing of it for an app to see.
+on init && property:ro.debuggable=1
     mkdir /dev/wsa 0755 root root
     mkdir /dev/wsa/bin 0755 root root
     export PATH /product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/dev/wsa/bin

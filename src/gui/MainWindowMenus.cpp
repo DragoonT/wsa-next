@@ -3,6 +3,7 @@
 #include "gui/MainWindow.h"
 #include "gui/MainWindowDetail.h"
 #include "core/Update.h"
+#include "host/DebugMode.h"
 #include "host/Folders.h"
 #include "host/Host.h"
 #include "install/Package.h"
@@ -156,6 +157,8 @@ void MainWindow::BuildMenus() {
     HMENU developer = m.AddSubmenu(android, Text::Get(IDS_MI_GROUP_DEVELOPER));
     item(developer, CmdDeveloperMode, IDS_MI_DEV_MODE);
     item(developer, CmdCopyAdb, IDS_MI_COPY_ADB);
+    m.AddSeparator(developer);
+    item(developer, CmdDebugMode, IDS_MI_DEBUG_MODE);
 
     HMENU view = m.AddMenu(Text::Get(IDS_MENU_VIEW));
     item(view, CmdApps, IDS_MI_APPS, L"Ctrl+P");
@@ -296,6 +299,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdElevationKernelSu: checked = Host::KernelSuEnabled(); break;
             case CmdShareFolders: checked = Install::UserFolderSharing(); break;
             case CmdDeveloperMode: checked = Install::DeveloperMode(); break;
+            case CmdDebugMode: checked = Host::DebugModeWanted(); break;  // root for apps has it on, too
             case CmdGles31: checked = Install::Gles31(); break;
             case CmdWebLinks: checked = m_system && m_system->package && Install::WebLinks(m_system->package->location); break;
             case CmdVulkanApps: checked = Install::VulkanForApps(); break;

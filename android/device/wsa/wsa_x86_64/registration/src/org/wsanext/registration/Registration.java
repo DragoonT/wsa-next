@@ -90,7 +90,7 @@ final class Registration {
             in.readFully(id);
             final String text = new String(id, StandardCharsets.US_ASCII);
             return Long.parseLong(text) == 0 ? null : text;
-        } catch (IOException | RuntimeException e) {  // no wsa-elevated (not a debuggable build)
+        } catch (IOException | RuntimeException e) {  // no wsa-elevated
             Log.w(TAG, "No device ID from wsa-elevated: " + e);
             return null;
         }
@@ -113,7 +113,7 @@ final class Registration {
             out.write(new String(request).getBytes(StandardCharsets.US_ASCII));
             out.flush();
             return new DataInputStream(socket.getInputStream()).readUnsignedByte();
-        } catch (IOException | RuntimeException e) {  // no wsa-elevated (not a debuggable build)
+        } catch (IOException | RuntimeException e) {  // no wsa-elevated
             Log.w(TAG, new String(request) + ": no answer from wsa-elevated: " + e);
             return -1;
         }

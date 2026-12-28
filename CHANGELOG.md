@@ -11,6 +11,7 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ### 0.6.4 (not released yet)
 
+- **Android's debug mode is a switch now** - the new Android image is an ordinary user build, as Microsoft's own WSA was, and has the debug mode built in. Root for apps, with `0`, Magisk or KernelSU-Next, turns it on by itself and Android restarts once for it. For developers there is **Android › Developer tools › Debug mode (adb root)**, or `WSA-Next.exe debug-mode on`. With root and the debug mode off, Android has no root at all, and no app can run or reach the files that serve it. Some apps, banks above all, refuse a debuggable Android, and this is the honest way to run them. If you had root on, it stays on through the update.
 - **Turning the Android drive off never loses a file** - Windows writes files out a few seconds late. When the drive was turned off or switched to the other mode with a file still open in a program, the last part of that file was gone. This was in every version since 0.2.9. Now the drive stays while something is open there, WSA-Next tells you, and you try again after closing it. The path without a letter goes by itself when the last file there closes within 20 seconds. When WSA-Next itself has to end, for an update, it first gives Windows the time to write everything out.
 - **Switching between the drive letter and the path always works** - after a program had opened the drive by its path, Windows kept a dead connection, and the mode without a letter could not start until you signed out.
 - **Programs run as administrator always see the drive** - after a quick off and on Windows refused it to them for a moment, and WSA-Next did not try again.
@@ -350,6 +351,8 @@ With Android `15.0.20261207`.
 
 ### Next image (not released yet)
 
+- **A user build with a debug mode** - up to now every image was a debuggable one, because root for apps needs that. The new one is a user build, asked for in discussion #282 by @REXHAluck: `ro.debuggable=0`, no `adb root`, no root domain in the SELinux policy, and apps can neither run `0` nor reach the daemon behind it. The same image carries the policy of a debuggable build as well, and Android's init takes it at the starts for which WSA-Next has switched the debug mode on.
+- **What WSA-Next does in Android no longer runs as root for apps** - installing apps from Windows, the unlock window, memory given back and the Google Play registration ran in the same root domain as `0`. They have a small program of their own now, `wsa-helper`, with only the rights they need, so they work the same with root on or off.
 - **/data is never bigger than its drive on Windows** - WSA-Next sends Android the room left on the Windows drive, and Android keeps the rest of its disk reserved in ext4. Free space in Settings, Play Store and every app is then the real one, and a write that would not fit fails cleanly before anything is lost.
 
 ### 15.0.20261228.2 (2026-12-28)

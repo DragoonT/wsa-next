@@ -1,20 +1,24 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Magisk mode (wsa-magisk.sh): Magisk starts where a patched boot image would start it - before
 # zygote. The script does nothing unless WSA-Next on Windows put Magisk and the flag "enabled"
-# into /data/adb/wsa-magisk.
+# into /data/adb/wsa-magisk, and it runs in the debug mode only (elevate/protocol.h, kDebugMagic):
+# without it there is no SELinux domain for root. The folder is there in any case, so that one restart
+# is enough for both.
 
 on post-fs-data
     mkdir /data/adb/wsa-magisk 0700 root root
+
+on post-fs-data && property:ro.debuggable=1
     exec - root root -- /system_ext/bin/wsa-magisk post-fs-data
 
-on nonencrypted
+on nonencrypted && property:ro.debuggable=1
     exec - root root -- /system_ext/bin/wsa-magisk service
 
-on property:sys.boot_completed=1
+on property:sys.boot_completed=1 && property:ro.debuggable=1
     exec_background - root root -- /system_ext/bin/wsa-magisk boot-complete
 
-on property:init.svc.zygote=restarting
+on property:init.svc.zygote=restarting && property:ro.debuggable=1
     exec_background - root root -- /system_ext/bin/wsa-magisk zygote-restart
 
-on property:init.svc.zygote=stopped
+on property:init.svc.zygote=stopped && property:ro.debuggable=1
     exec_background - root root -- /system_ext/bin/wsa-magisk zygote-restart

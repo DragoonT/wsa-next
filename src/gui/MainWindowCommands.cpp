@@ -7,6 +7,7 @@
 #include "gui/Dialogs.h"
 #include "gui/UsbDialog.h"
 #include "bluetooth/Log.h"
+#include "host/DebugMode.h"
 #include "host/Folders.h"
 #include "host/Host.h"
 #include "host/LastWindow.h"
@@ -93,6 +94,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     case CmdCompactData: CompactData(); break;
     case CmdOpenSharedFolder: ShellExecuteW(m_hwnd, L"open", Install::SharedUserFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDeveloperMode: ToggleDeveloperMode(); break;
+    case CmdDebugMode: ToggleDebugMode(); break;
     case CmdMemoryDefault: SetVmMemory(0); break;
     case CmdWebLinks: ToggleWebLinks(); break;
     case CmdGles31: ToggleGraphics(false); break;
@@ -576,16 +578,19 @@ void MainWindow::BluetoothAutostart() {
 // Root for Android apps: turning it on asks first (what it means is said once, plainly).
 void MainWindow::ToggleElevation() {
     const bool enable = !Host::ElevationEnabled();
-    if (enable && !Confirm(m_hwnd, Text::Get(IDS_ELEVATION_HEADING), Text::Get(IDS_ELEVATION_TEXT), Text::Get(IDS_ELEVATION_OK), true)) return;
+    if (enable && !Confirm(m_hwnd, Text::Get(IDS_ELEVATION_HEADING), Text::Get(IDS_ELEVATION_TEXT) + L"\n\n" + Text::Get(IDS_ELEVATION_DEBUG_TEXT),
+                           Text::Get(IDS_ELEVATION_OK), true))
+        return;
     if (auto r = Host::SetElevationEnabled(enable); !r) {
         Log(Level::Error, r.error());
         SetStatus(Level::Error, r.error());
         return;
     }
     Log(Level::Success, Text::Get(enable ? IDS_LOG_ELEVATION_ON : IDS_LOG_ELEVATION_OFF));
-    // Magisk and KernelSU-Next mode follow root: Android restarts with or without them.
-    if (Host::KernelSuEnabled()) m_rootModeRestart = RootModeRestart::KernelSu;
-    else if (Host::MagiskEnabled()) m_rootModeRestart = RootModeRestart::Magisk;
+    // Magisk and KernelSU-Next mode follow root, and so does the debug mode: Android restarts with or
+    // without them.
+    m_rootModeRestart = Host::KernelSuEnabled() ? RootModeRestart::KernelSu : Host::MagiskEnabled() ? RootModeRestart::Magisk : RootModeRestart::Debug;
+    UpdateBluetoothRunning();  // Android may have confirmed already
     InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
@@ -771,6 +776,24 @@ void MainWindow::ToggleDeveloperMode() {
     const std::wstring text = enable ? Text::Format(IDS_LOG_DEV_MODE_ON, Install::kAdbAddress) : Text::Get(IDS_LOG_DEV_MODE_OFF);
     Log(Level::Success, text);
     SetStatus(Level::Success, text);
+}
+
+// Android's debug mode for developers: "adb root" and debuggable apps, without another image. Android
+// takes it at its next start and restarts on its own once it has confirmed, as with Magisk. Root for
+// apps turns it on by itself.
+void MainWindow::ToggleDebugMode() {
+    const bool enable = !Host::DebugModeEnabled();
+    if (enable && !Confirm(m_hwnd, Text::Get(IDS_DEBUG_MODE_HEADING), Text::Get(IDS_DEBUG_MODE_TEXT), Text::Get(IDS_ELEVATION_OK), true)) return;
+    if (auto r = Host::SetDebugModeEnabled(enable); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = Text::Get(enable ? IDS_LOG_DEBUG_MODE_ON : IDS_LOG_DEBUG_MODE_OFF);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    m_rootModeRestart = RootModeRestart::Debug;
+    UpdateBluetoothRunning();  // Android may have confirmed already
 }
 
 // The memory of WSA's VM (WSA's own setting, as in WSA Settings > System), from Android's next start:

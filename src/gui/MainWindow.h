@@ -128,6 +128,7 @@ private:
     void OnRootModeDone(bool kernelSu, bool ok, bool canceled, const std::wstring& error, const std::wstring& version);
     void ToggleShareFolders();      // WSA's "Share user folders" (install/Package.h)
     void ToggleDeveloperMode();     // WSA's "Developer mode" (adb)
+    void ToggleDebugMode();         // Android's debug mode (host/DebugMode.h)
     void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
     void SetRunningMode(Install::SubsystemResources mode, UINT said);  // WSA's "Subsystem resources"
     void ShareClipboard();  // the clipboard's text to an Android app (gui/ShareMenu.h)
@@ -258,8 +259,10 @@ private:
     bool m_googleWaiting = false;     // asked to register while Android had not handed over the ID yet
     bool m_deviceBlocked[2]{};        // microphone, camera: said in the log as blocked by Windows
     std::wstring m_appUpdate;         // a newer WSA-Next the source offers, "" = none
-    // Magisk or KernelSU-Next mode changed: restart Android once Android confirms it (which one: the log line).
-    enum class RootModeRestart { None, Magisk, KernelSu } m_rootModeRestart = RootModeRestart::None;
+    // Root for apps, Magisk or KernelSU-Next mode or the debug mode changed: restart Android once Android
+    // confirms it (which one: the log line). Debug: only if this start of Android is not that yet.
+    enum class RootModeRestart { None, Debug, Magisk, KernelSu } m_rootModeRestart = RootModeRestart::None;
+    bool m_debugModeSaid = false;     // the log said that the debug mode waits for Android's next start
     bool m_relaunchAfterStop = false; // a setting Android reads at its start changed: open it again after the stop
     bool m_launchAfterStop = false;   // Android did not answer a Launch: Launch again after the stop
     HWINEVENTHOOK m_launchWatch = nullptr;  // EVENT_OBJECT_SHOW while a Launch is watched

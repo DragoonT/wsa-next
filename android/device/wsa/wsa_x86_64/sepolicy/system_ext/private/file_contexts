@@ -3,6 +3,10 @@
 /system_ext/bin/hw/android\.hardware\.biometrics\.fingerprint-service\.wsa    u:object_r:hal_fingerprint_wsa_exec:s0
 /system_ext/bin/wsa-elevated    u:object_r:wsa_elevated_exec:s0
 /system_ext/bin/wsa-elevate-exec    u:object_r:wsa_elevate_exec:s0
+/system_ext/bin/wsa-helper    u:object_r:wsa_helper_exec:s0
+/system_ext/bin/0    u:object_r:wsa_zero_exec:s0
+/metadata/wsa(/.*)?    u:object_r:wsa_metadata_file:s0
+/data/misc/wsa-next(/.*)?    u:object_r:wsa_staging_data_file:s0
 /dev/socket/wsa_elevate    u:object_r:wsa_elevate_socket:s0
 /dev/wsa(/.*)?    u:object_r:wsa_elevate_dir:s0
 /system_ext/bin/hw/libcuttlefish-rild    u:object_r:wsa_rild_exec:s0

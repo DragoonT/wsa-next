@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
-// Magisk mode: root for apps through Magisk, started before zygote (wsa-magisk.sh). Debuggable
-// builds only (PRODUCT_PACKAGES_DEBUG): it runs in su, the root domain AOSP keeps for them.
+// Magisk mode: root for apps through Magisk, started before zygote (wsa-magisk.sh). In the
+// debug mode only (elevate/protocol.h, kDebugMagic): it runs in su, the root domain AOSP keeps for
+// debuggable builds.
 
 sh_binary {
     name: "wsa-magisk",

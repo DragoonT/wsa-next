@@ -143,6 +143,7 @@
 #define IDS_MI_WEB_LINKS                 11114
 #define IDS_MI_UPDATE_INSTALL            11115
 #define IDS_MI_ANDROID_UNC               11116
+#define IDS_MI_DEBUG_MODE                11117
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -374,6 +375,9 @@
 #define IDS_VARIANT_TO_NOGAPPS           15093
 #define IDS_VARIANT_TO_GAPPS             15094
 #define IDS_VARIANT_SWITCH_OK            15095
+#define IDS_DEBUG_MODE_HEADING           15096
+#define IDS_DEBUG_MODE_TEXT              15097
+#define IDS_ELEVATION_DEBUG_TEXT         15098
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -538,6 +542,10 @@
 #define IDS_LOG_PROXY_LOST               17121
 #define IDS_LOG_UPDATE_INSTALL_ON        17122
 #define IDS_LOG_UPDATE_INSTALL_OFF       17123
+#define IDS_LOG_DEBUG_MODE_ON            17124
+#define IDS_LOG_DEBUG_MODE_OFF           17125
+#define IDS_LOG_DEBUG_MODE_RESTART       17126
+#define IDS_LOG_DEBUG_MODE_NEXT          17127
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001

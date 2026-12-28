@@ -1,7 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 // KernelSU-Next mode: root for apps through KernelSU-Next, started before zygote (wsa-kernelsu.sh).
-// Debuggable builds only (PRODUCT_PACKAGES_DEBUG): it runs in su, the root domain AOSP keeps for
-// them. kernelsu.ko is not kept in git: tools/build.sh copies it here from $KERNELSU_KO, the module
+// In the debug mode only (elevate/protocol.h, kDebugMagic): it runs in su, the root domain AOSP keeps for
+// debuggable builds. kernelsu.ko is not kept in git: tools/build.sh copies it here from $KERNELSU_KO, the module
 // built with the release's kernel (tools/kernel/build-kernel.sh).
 
 sh_binary {
@@ -13,7 +13,7 @@ sh_binary {
 }
 
 // /system_ext/etc/kernelsu/kernelsu.ko, loaded only by wsa-kernelsu. prebuilt_etc (not
-// prebuilt_kernel_modules) exports a Make target for PRODUCT_PACKAGES_DEBUG and copies the
+// prebuilt_kernel_modules) exports a Make target for PRODUCT_PACKAGES and copies the
 // module as built, without running depmod or strip.
 prebuilt_etc {
     name: "wsa-kernelsu-module",

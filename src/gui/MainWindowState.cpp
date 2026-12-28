@@ -15,6 +15,7 @@
 #include "core/Update.h"
 #include "support/Signature.h"
 #include "bluetooth/Scanner.h"
+#include "host/DebugMode.h"
 #include "host/Host.h"
 #include "host/Share.h"
 #include "core/Uninstall.h"
@@ -245,6 +246,8 @@ bool MainWindow::Can(UINT command) const {
     }
     case CmdOpenSharedFolder: return m_system && m_system->package && Install::UserFolderSharing();
     case CmdDeveloperMode: return !m_busy && m_system && m_system->package;
+    // Root for apps needs it: on while that is on, and switched off with it.
+    case CmdDebugMode: return !m_removing && Signature::OfficialFeatures() && !Host::ElevationEnabled();
     case CmdCopyAdb: return m_system && m_system->package && Install::DeveloperMode();
     case CmdMemoryDefault: return !m_busy && m_system && m_system->package;
     case CmdWebLinks: return !m_busy && !StandardUser() && m_system && m_system->package && m_system->package->developmentMode;
@@ -362,16 +365,34 @@ void MainWindow::UpdateBluetoothRunning() {
     // Magisk or KernelSU-Next mode changed here: Android takes it at its next start, so once Android
     // confirms it has the new state of both (the elevation bridge, Host::ConfirmMagisk and
     // ConfirmKernelSu), it restarts and opens again. A release without KernelSU-Next never has it on.
+    // The same for root as a whole and the debug mode it needs (host/DebugMode.h), when this start of
+    // Android is not what was chosen; a release from before the debug mode's switch says nothing.
     const bool root = Host::ElevationEnabled();
     const auto settled = [](std::optional<bool> inAndroid, bool wanted) { return inAndroid && *inAndroid == wanted; };
     const bool kernelSuSettled = !(m_system && m_system->kernelsu) ? Host::KernelSuInAndroid() != true
                                                                    : settled(Host::KernelSuInAndroid(), root && Host::KernelSuEnabled());
-    if (m_rootModeRestart != RootModeRestart::None && !m_busy && settled(Host::MagiskInAndroid(), root && Host::MagiskEnabled()) && kernelSuSettled) {
-        m_relaunchAfterStop = true;
-        Log(Level::Info, Text::Get(m_rootModeRestart == RootModeRestart::KernelSu ? IDS_LOG_KERNELSU_RESTART : IDS_LOG_MAGISK_RESTART));
-        m_rootModeRestart = RootModeRestart::None;
-        StopWsa();
+    const auto debug = Host::DebugModeInAndroid();
+    const bool debugSettled = !debug || debug->next == Host::DebugModeWanted();
+    const bool otherStart = debug && debugSettled && debug->now != debug->next;
+    if (m_rootModeRestart != RootModeRestart::None && !m_busy && settled(Host::MagiskInAndroid(), root && Host::MagiskEnabled()) && kernelSuSettled &&
+        debugSettled) {
+        const RootModeRestart changed = m_rootModeRestart;
+        if (changed != RootModeRestart::Debug || otherStart) {
+            m_relaunchAfterStop = true;
+            Log(Level::Info, Text::Get(changed == RootModeRestart::KernelSu ? IDS_LOG_KERNELSU_RESTART
+                                       : changed == RootModeRestart::Magisk ? IDS_LOG_MAGISK_RESTART
+                                                                            : IDS_LOG_DEBUG_MODE_RESTART));
+            m_rootModeRestart = RootModeRestart::None;
+            StopWsa();
+        } else if (debug) {
+            m_rootModeRestart = RootModeRestart::None;  // this start of Android has it already
+        }
+    } else if (m_rootModeRestart == RootModeRestart::None && otherStart && debug->next && !m_debugModeSaid) {
+        // Switched elsewhere (the command line, before Android started): the user restarts it.
+        Log(Level::Info, Text::Get(IDS_LOG_DEBUG_MODE_NEXT));
+        m_debugModeSaid = true;
     }
+    if (!otherStart) m_debugModeSaid = false;
     if (running == m_btRunning && connected == m_btConnected && release == m_release && google == m_google &&
         waiting == m_googleWaiting)
         return;

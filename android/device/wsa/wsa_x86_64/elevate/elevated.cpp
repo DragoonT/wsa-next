@@ -17,7 +17,9 @@
 // wsa-elevated: decides nothing itself. It asks the elevation bridge of WSA-Next.exe on Windows
 // (vsock port "WSEV"), which shows Windows Hello with the app and the command, and starts the
 // command as root only on a verified answer. Without the bridge (root for Android apps turned
-// off on Windows) every request is refused. All waits are on file descriptors, without timeouts.
+// off on Windows) every request is refused, and outside the debug mode (protocol.h, kDebugMagic)
+// there is no root to give at all. What WSA-Next on Windows asks of Android itself goes to wsa-helper,
+// in either mode. All waits are on file descriptors, without timeouts.
 #define LOG_TAG "wsa-elevated"
 
 #include <cutils/properties.h>
@@ -37,6 +39,7 @@
 #include <linux/vm_sockets.h>
 
 #include <algorithm>
+#include <atomic>
 #include <fstream>
 #include <mutex>
 #include <optional>
@@ -77,8 +80,41 @@ constexpr size_t kMaxShown = 1024;   // of the command sent to Windows
 constexpr char kSuLink[] = "/dev/wsa/bin/su";  // on everyone's PATH (wsa-elevated.rc)
 constexpr char kZero[] = "/system_ext/bin/0";
 
+// The debug mode (protocol.h, kDebugMagic): what this start of Android is, and what the next will be.
+constexpr char kDebugFolder[] = "/metadata/wsa";  // wsa-elevated.rc
+constexpr char kDebugFlag[] = "/metadata/wsa/debug";
+std::atomic<bool> g_hostSetsDebug{false};  // the host has the switch and has said what it wants
+
+bool Debuggable() {
+  static const bool debuggable = property_get_bool("ro.debuggable", false);
+  return debuggable;
+}
+
+bool Exists(const char* path) { return access(path, F_OK) == 0; }
+
+// On the disk before this returns: the host may restart Android at once.
+void SetDebugMode(bool on) {
+  static std::mutex lock;  // the bridge and the identity connection have threads of their own
+  std::lock_guard<std::mutex> guard(lock);
+  if (Exists(kDebugFlag) == on) return;
+  if (on) {
+    const int fd = open(kDebugFlag, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0 || fsync(fd) != 0) ALOGE("Cannot create %s: %s", kDebugFlag, strerror(errno));
+    if (fd >= 0) ::close(fd);
+  } else if (unlink(kDebugFlag) != 0) {
+    ALOGE("Cannot remove %s: %s", kDebugFlag, strerror(errno));
+  }
+  const int folder = open(kDebugFolder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (folder >= 0) {
+    (void)fsync(folder);
+    ::close(folder);
+  }
+  ALOGI("debug mode: %s from the next start of Android", Exists(kDebugFlag) ? "on" : "off");
+}
+
 // "su for root apps": the link exists exactly while a bridge that wants it is connected.
 void SetSuLink(bool present) {
+  if (!Debuggable()) return;  // no /dev/wsa/bin either
   if (present) {
     if (symlink(kZero, kSuLink) == 0) ALOGI("su for root apps: on");
     else if (errno != EEXIST) ALOGE("Cannot create %s: %s", kSuLink, strerror(errno));
@@ -89,7 +125,8 @@ void SetSuLink(bool present) {
 
 // Magisk mode and KernelSU-Next mode: the flag wsa-magisk or wsa-kernelsu checks before zygote at
 // the next start (magisk/wsa-magisk.sh, kernelsu/wsa-kernelsu.sh), set only with the APK it needs.
-// It stays when the bridge goes away - WSA-Next turns it off explicitly.
+// It stays when the bridge goes away - WSA-Next turns it off explicitly. Both need the debug mode at that
+// start, whichever of the two connections of the host is heard first.
 void SetMode(const char* name, const char* flag, const char* apk, bool on) {
   if (on) {
     if (access(apk, F_OK) != 0) {
@@ -100,6 +137,7 @@ void SetMode(const char* name, const char* flag, const char* apk, bool on) {
     if (fd >= 0) {
       ::close(fd);
       ALOGI("%s mode: on from the next start of Android", name);
+      SetDebugMode(true);
     } else {
       ALOGE("Cannot create %s: %s", flag, strerror(errno));
     }
@@ -107,8 +145,6 @@ void SetMode(const char* name, const char* flag, const char* apk, bool on) {
     ALOGI("%s mode: off from the next start of Android", name);
   }
 }
-
-bool Exists(const char* path) { return access(path, F_OK) == 0; }
 
 struct HostFrame {
   uint32_t magic = kHostMagic;
@@ -274,6 +310,8 @@ class HostLink {
         AnswerLocked(frame.status);
       } else if (frame.op == kOpConfig) {
         SetSuLink((frame.status & kConfigSu) != 0);
+        // A host from before the debug mode's switch: its bridge is there while root for apps is on.
+        if (!g_hostSetsDebug.load()) SetDebugMode(true);
         // The host learns the state the flags are in now: it keeps telling until a mode is off.
         uint8_t state = 0;
         if (frame.status & kConfigKnowsMagisk) {
@@ -403,7 +441,7 @@ RegistrationLink& RegistrationHost() {
 }
 
 // Apps installed from Windows (vsock port "WSAP", protocol.h): one installation at a time, each
-// in wsa-elevate-exec --install, whose descriptors 0 and 1 are the connection. Only the Windows
+// in wsa-helper --install, whose descriptors 0 and 1 are the connection. Only the Windows
 // host may connect (an Android process would have the local CID).
 void ServeInstalls() {
   const int listener = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -430,11 +468,11 @@ void ServeInstalls() {
     if (child == 0) {
       if (dup2(fd, 0) < 0 || dup2(fd, 1) < 0) _exit(126);  // dup2 clears close-on-exec
       syscall(__NR_close_range, 3, ~0U, 0);
-      char launcher[] = "wsa-elevate-exec", option[sizeof kInstallOption];
+      char helper[] = "wsa-helper", option[sizeof kInstallOption];
       memcpy(option, kInstallOption, sizeof option);
-      char* argv[] = {launcher, option, nullptr};
+      char* argv[] = {helper, option, nullptr};
       char* envp[] = {nullptr};
-      execve(kLauncher, argv, envp);
+      execve(kHelper, argv, envp);
       _exit(127);
     }
     close(fd);
@@ -445,7 +483,7 @@ void ServeInstalls() {
 }
 
 // Android's start with a screen lock (vsock port "WSLK", protocol.h): WSA-Next's host keeps one
-// connection per start of WSA, served by wsa-elevate-exec --lock until either side ends it. A new
+// connection per start of WSA, served by wsa-helper --lock until either side ends it. A new
 // connection (the host started again) waits until the old one ended. Only the Windows host may
 // connect.
 void ServeLock() {
@@ -472,11 +510,11 @@ void ServeLock() {
     if (child == 0) {
       if (dup2(fd, 0) < 0 || dup2(fd, 1) < 0) _exit(126);  // dup2 clears close-on-exec
       syscall(__NR_close_range, 3, ~0U, 0);
-      char launcher[] = "wsa-elevate-exec", option[sizeof kLockOption];
+      char helper[] = "wsa-helper", option[sizeof kLockOption];
       memcpy(option, kLockOption, sizeof option);
-      char* argv[] = {launcher, option, nullptr};
+      char* argv[] = {helper, option, nullptr};
       char* envp[] = {nullptr};
-      execve(kLauncher, argv, envp);
+      execve(kHelper, argv, envp);
       _exit(127);
     }
     close(fd);
@@ -486,7 +524,7 @@ void ServeLock() {
 }
 
 // Memory back to Windows (vsock port "WSMR", protocol.h): one connection per start of WSA, served
-// by wsa-elevate-exec --memory until either side ends it, as the lock's. Only the Windows host may
+// by wsa-helper --memory until either side ends it, as the lock's. Only the Windows host may
 // connect.
 void ServeMemory() {
   const int listener = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -512,11 +550,11 @@ void ServeMemory() {
     if (child == 0) {
       if (dup2(fd, 0) < 0 || dup2(fd, 1) < 0) _exit(126);  // dup2 clears close-on-exec
       syscall(__NR_close_range, 3, ~0U, 0);
-      char launcher[] = "wsa-elevate-exec", option[sizeof kMemoryOption];
+      char helper[] = "wsa-helper", option[sizeof kMemoryOption];
       memcpy(option, kMemoryOption, sizeof option);
-      char* argv[] = {launcher, option, nullptr};
+      char* argv[] = {helper, option, nullptr};
       char* envp[] = {nullptr};
-      execve(kLauncher, argv, envp);
+      execve(kHelper, argv, envp);
       _exit(127);
     }
     close(fd);
@@ -559,13 +597,26 @@ void KeepIdentity(int fd) {
     ALOGW("Serial number from Windows refused: malformed");
   }
   if (!SendAll(fd, &reply, 1)) return;
-  // The room for /data on Windows, whenever it changed there (protocol.h, kRoomMagic).
-  uint64_t room = 0;
-  while (RecvAll(fd, &magic, sizeof magic) && magic == kRoomMagic && RecvAll(fd, &room, sizeof room)) {
-    const std::string option = kRoomOption + std::to_string(room);
-    std::string output;
-    if (Launch(option.c_str(), output)) ALOGI("Room for /data on Windows: %s", output.c_str());
-    else ALOGE("Cannot limit /data to its room on Windows: %s", output.c_str());
+  // What the host has to say while Android runs: the room for /data on Windows whenever it changed there
+  // (protocol.h, kRoomMagic) and the debug mode it wants (kDebugMagic).
+  while (RecvAll(fd, &magic, sizeof magic)) {
+    if (magic == kRoomMagic) {
+      uint64_t room = 0;
+      if (!RecvAll(fd, &room, sizeof room)) return;
+      const std::string option = kRoomOption + std::to_string(room);
+      std::string output;
+      if (Launch(option.c_str(), output)) ALOGI("Room for /data on Windows: %s", output.c_str());
+      else ALOGE("Cannot limit /data to its room on Windows: %s", output.c_str());
+    } else if (magic == kDebugMagic) {
+      uint8_t wanted = 0;
+      if (!RecvAll(fd, &wanted, 1)) return;
+      g_hostSetsDebug = true;
+      SetDebugMode(wanted == 1);
+      const uint8_t state = kDebugState | (Debuggable() ? kDebugNow : 0) | (Exists(kDebugFlag) ? kDebugNext : 0);
+      if (!SendAll(fd, &state, 1)) return;
+    } else {
+      break;  // of a later host
+    }
   }
   char rest;  // the host closes the connection when it or WSA ends
   while (TEMP_FAILURE_RETRY(read(fd, &rest, 1)) > 0) {
@@ -690,8 +741,7 @@ std::optional<ClientRequest> ReadRequest(int fd, uint32_t magic) {
 
 void SendReply(int fd, uint8_t code) { (void)SendAll(fd, &code, 1); }
 
-// wsa-elevate-exec with one of its own options, in the elevated domain: whether it succeeded, and
-// the first bytes of what it printed.
+// wsa-helper with one of its options: whether it succeeded, and the first bytes of what it printed.
 bool Launch(const char* what, std::string& output) {
   int out[2];
   if (pipe2(out, O_CLOEXEC) != 0) return false;
@@ -700,10 +750,10 @@ bool Launch(const char* what, std::string& output) {
   if (child == 0) {
     if (dup2(out[1], 1) < 0) _exit(126);  // dup2 clears close-on-exec
     syscall(__NR_close_range, 3, ~0U, 0);
-    char launcher[] = "wsa-elevate-exec";
-    char* argv[] = {launcher, option.data(), nullptr};
+    char helper[] = "wsa-helper";
+    char* argv[] = {helper, option.data(), nullptr};
     char* envp[] = {nullptr};
-    execve(kLauncher, argv, envp);
+    execve(kHelper, argv, envp);
     _exit(127);
   }
   close(out[1]);
@@ -718,7 +768,7 @@ bool Launch(const char* what, std::string& output) {
 
 // The Google Services Framework ID (decimal), or empty before Play services have checked in.
 // It lives in Play services' own data (shared_prefs/Checkin.xml), which this narrow domain
-// cannot read: the launcher reads it in the elevated domain and prints nothing but the number.
+// cannot read: the helper reads it in its own and prints nothing but the number.
 std::string ReadGsfId() {
   std::string id;
   if (!Launch(kGsfIdOption, id) || id.empty() || id.size() > 20 || id.find_first_not_of("0123456789") != std::string::npos) return {};
@@ -777,6 +827,12 @@ void Serve(int client) {
   }
   if (magic == kRefreshAfterUpdateMagic) {
     ServeRefreshAfterUpdate(client, peer.uid);
+    return;
+  }
+  // Outside the debug mode there is no domain a command could be root in. SELinux keeps apps off this
+  // socket then; this is for the few it does not (the registration app, root itself).
+  if (!Debuggable()) {
+    SendReply(client, kUnavailable);
     return;
   }
   // A reference to exactly this client process (its pid cannot be reused while held).
@@ -895,7 +951,7 @@ int main() {
   std::thread(ServeIdentity).detach();
   std::thread(ServeLock).detach();
   std::thread(ServeMemory).detach();
-  ALOGI("ready");
+  ALOGI("ready%s", Debuggable() ? " (debug mode)" : "");
   for (;;) {
     const int client = TEMP_FAILURE_RETRY(accept4(listener, nullptr, nullptr, SOCK_CLOEXEC));
     if (client < 0) continue;

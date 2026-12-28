@@ -24,6 +24,10 @@
 //   signals - no descriptor of the app ever passes through the daemon.
 //
 // The daemon learns who asks from the kernel (SO_PEERCRED), never from the request.
+//
+// What WSA-Next on Windows asks of Android itself (below: apps, the lock, memory, the room for /data,
+// Google's ID) goes over vsock ports of its own to the same daemon, which starts wsa-helper for it, root in
+// a narrow SELinux domain. Root for apps needs the debug mode (kDebugMagic); all of that does not.
 #pragma once
 
 #include <stdint.h>
@@ -33,6 +37,7 @@ namespace wsa::elevate {
 constexpr char kSocketName[] = "wsa_elevate";  // /dev/socket/wsa_elevate, created by init
 constexpr char kSocketPath[] = "/dev/socket/wsa_elevate";
 constexpr char kLauncher[] = "/system_ext/bin/wsa-elevate-exec";
+constexpr char kHelper[] = "/system_ext/bin/wsa-helper";
 
 constexpr uint32_t kRequestMagic = 0x4c455357;  // 'W','S','E','L'
 constexpr uint32_t kVersion = 1;
@@ -86,7 +91,7 @@ constexpr uint32_t kRegistrationPort = 0x57535247;        // "WSRG"
 constexpr uint8_t kRegistrationShown = 'S';
 constexpr uint8_t kRegistrationDone = 'O';  // not 'D': kDenied
 constexpr uint8_t kRegistrationNotShown = 'N';
-constexpr char kGsfIdOption[] = "--gsf-id";  // wsa-elevate-exec --gsf-id prints it
+constexpr char kGsfIdOption[] = "--gsf-id";  // wsa-helper --gsf-id prints it
 
 // After an update of the image the same app asks once, when there is an Internet connection, for what
 // "Refresh Google Play" on Windows does (#284): Play services notice the new build first, ask
@@ -94,13 +99,13 @@ constexpr char kGsfIdOption[] = "--gsf-id";  // wsa-elevate-exec --gsf-id prints
 // Client -> daemon "RGGP"; daemon -> client kGranted once it is done, kFailed or kDenied. No
 // Windows Hello: it only drops cached answers, and only for that one app.
 constexpr uint32_t kRefreshAfterUpdateMagic = 0x50474752;  // 'R','G','G','P'
-constexpr char kRefreshGooglePlayOption[] = "--refresh-google-play";  // of wsa-elevate-exec
+constexpr char kRefreshGooglePlayOption[] = "--refresh-google-play";  // of wsa-helper
 
 // Installing Android apps from Windows (WSA-Next.exe install-apk, a double click on an .apk, .apks
 // or .xapk file): WSA-Next on Windows connects to vsock port "WSAP" and sends an InstallHeader,
 // the package name (for its OBB folder), then for each file an InstallFile, its name and its bytes.
 // The daemon takes connections from the Windows host only (peer CID 2) and hands the connection to
-// wsa-elevate-exec --install, which stores the files, installs the APKs with the package manager
+// wsa-helper --install, which stores the files, installs the APKs with the package manager
 // (as `adb install-multiple` does) and moves the OBB files to Android/obb/<package>. It answers
 // kInstallReceived alone once every byte arrived, then the result: one status byte, a uint16
 // length and the package manager's message.
@@ -192,7 +197,7 @@ constexpr char kShareNoActivity[] = "no-activity";
 // Microsoft's SystemApp among them, without which WSA shows no Android window at all. So the
 // credential is asked for on Windows: WSA-Next's host connects to vsock port "WSLK" at every start
 // of WSA (the daemon takes the Windows host only, peer CID 2, and hands the connection to
-// wsa-elevate-exec --lock as its descriptors 0 and 1). At the end of the boot the exec tells
+// wsa-helper --lock as its descriptors 0 and 1). At the end of the boot the exec tells
 // kLockBootComplete and, once SystemApp is initialized, kLockUnlocked, or kLockLocked and the kind
 // of credential (one more byte). While locked, the host
 // sends kLockVerify, a uint16 length and the credential as typed (UTF-8; a pattern as the numbers
@@ -236,7 +241,7 @@ constexpr uint8_t kIdentityRefused = 'E';
 // file on a Windows drive: it takes space there as Android writes, and once that drive is full Windows
 // loses the writes and /data is damaged. So on the identity connection, after the answer, the host
 // sends kRoomMagic and a uint64, the bytes Android may still store, at once and again when other
-// Windows programs changed the free space of the drive. wsa-elevate-exec --data-room=<bytes> makes
+// Windows programs changed the free space of the drive. wsa-helper --data-room=<bytes> makes
 // ext4 keep the rest of the disk back (/sys/fs/ext4/<disk>/reserved_clusters, which statfs leaves out
 // of the free space): Android and its apps see the real free space, and a write past it fails with
 // ENOSPC before any of it is lost. Android's own writes take as much from the free space here as on
@@ -245,12 +250,28 @@ constexpr uint8_t kIdentityRefused = 'E';
 constexpr uint32_t kRoomMagic = 0x4D4F4F52;  // 'R','O','O','M'
 constexpr char kRoomOption[] = "--data-room=";
 
+// The debug mode. The images are a user build, as Microsoft's were: ro.debuggable=0, no "adb root", and
+// SELinux has no domain for root. "0", Magisk mode and KernelSU-Next mode need one, and so does work on
+// Android itself; AOSP has it in debuggable builds. So the image carries the SELinux policy of both, and
+// init takes the debuggable one and sets ro.debuggable=1 when /metadata/wsa/debug is there at Android's
+// start (android/patches/system/core/0006). The host sends, on the identity connection after the
+// answer, kDebugMagic and one byte, 1 while root for apps or the debug mode itself is on in WSA-Next and
+// 0 otherwise, at once and at every change. The daemon stores or removes the file and answers with one
+// byte: kDebugState, kDebugNow when this start of Android has the debug mode and kDebugNext when the
+// next will. It takes effect at the next start only; when the two differ, WSA-Next restarts Android or
+// says so. Images from before this are all debuggable and answer nothing. A host from before this has
+// root for apps on while its bridge ("WSEV") is connected, which stores the file too.
+constexpr uint32_t kDebugMagic = 0x47554244;  // 'D','B','U','G'
+constexpr uint8_t kDebugState = 0x40;
+constexpr uint8_t kDebugNow = 0x01;
+constexpr uint8_t kDebugNext = 0x02;
+
 // Memory back to Windows. WSA's VM hands Windows the memory Android leaves free (WSA turns on
 // Hyper-V's cold discard hint; the kernel's balloon driver reports free pages), but only free
 // blocks of page_reporting_order pages and more, and Android keeps what it read in its file cache:
 // soon after a start almost nothing is free, and what the cache gives back on its own is scattered
 // in single pages. WSA-Next's host keeps one connection to vsock port "WSMR" per start of WSA (the
-// daemon takes the Windows host only, peer CID 2, and hands the connection to wsa-elevate-exec
+// daemon takes the Windows host only, peer CID 2, and hands the connection to wsa-helper
 // --memory as its descriptors 0 and 1). For each kMemoryReturn the host sends (when no Android
 // window is left on the screen) the exec drops the clean file cache that no process maps (the code
 // of running apps stays) and compacts memory, then answers as Answer does: kMemoryReturned, a

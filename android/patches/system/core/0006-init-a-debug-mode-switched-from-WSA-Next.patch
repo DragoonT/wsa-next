@@ -1,0 +1,139 @@
+init: a debug mode switched from WSA-Next.
+
+The images are a user build, as Microsoft's own were: ro.debuggable=0, no "adb root", no SELinux domain
+for root. Root for apps, Magisk, KernelSU-Next and work on Android itself need a debuggable one, and
+AOSP has that inside a user build already, for its GSI: the userdebug SELinux policy on system_ext and
+ro.debuggable=1, taken when the boot ramdisk holds /force_debuggable and the bootloader is unlocked. WSA
+has neither, so init takes a file on the metadata partition instead, which wsa-elevated makes and
+removes for WSA-Next on Windows (device/wsa/wsa_x86_64/elevate/protocol.h). It is read once, in the first
+stage. The first start with data of an older image, all of them debuggable, stays debuggable, so root is
+not lost with the update. A debug policy that does not compile starts Android without the debug mode.
+
+diff --git a/init/debug_ramdisk.h b/init/debug_ramdisk.h
+--- a/init/debug_ramdisk.h
++++ b/init/debug_ramdisk.h
+@@ -22,5 +22,9 @@
+ constexpr const char kDebugRamdiskProp[] = "/debug_ramdisk/adb_debug.prop";
+ constexpr const char kDebugRamdiskSEPolicy[] = "/debug_ramdisk/userdebug_plat_sepolicy.cil";
+ 
++// WSA-Next's debug mode: set by the first stage, so that the SELinux setup takes the userdebug policy
++// and the property service sets ro.debuggable.
++constexpr const char kWsaDebugEnv[] = "INIT_WSA_DEBUG";
++
+ }  // namespace init
+ }  // namespace android
+diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
+--- a/init/first_stage_init.cpp
++++ b/init/first_stage_init.cpp
+@@ -320,6 +320,16 @@
+     }
+ }
+ 
++// WSA-Next's debug mode, kept on /metadata, which the first stage has just mounted. The user build has
++// no root and no "adb root"; wsa-elevated makes the file when the user turns root for apps or the debug
++// mode on in Windows (device/wsa/wsa_x86_64/elevate/protocol.h), for the next start of Android.
++// /metadata without the folder but with vold's is of an image from before the switch, all of them
++// debuggable: its first start here stays so, and what comes next is up to WSA-Next.
++static bool WsaDebugMode() {
++    if (access("/metadata/wsa", F_OK) != 0) return access("/metadata/vold", F_OK) == 0;
++    return access("/metadata/wsa/debug", F_OK) == 0;
++}
++
+ static std::unique_ptr<FirstStageMount> CreateFirstStageMount(const std::string& cmdline) {
+     auto ret = FirstStageMount::Create(cmdline);
+     if (ret.ok()) {
+@@ -539,6 +549,11 @@
+         if (!fsm->DoFirstStageMount()) {
+             LOG(FATAL) << "Failed to mount required partitions early ...";
+         }
++
++        if (WsaDebugMode()) {
++            LOG(INFO) << "WSA-Next: debug mode";
++            setenv(kWsaDebugEnv, "1", 1);
++        }
+     }
+ 
+     struct stat new_root_info {};
+diff --git a/init/init.cpp b/init/init.cpp
+--- a/init/init.cpp
++++ b/init/init.cpp
+@@ -68,6 +68,7 @@
+ #include "action_manager.h"
+ #include "action_parser.h"
+ #include "apex_init_util.h"
++#include "debug_ramdisk.h"
+ #include "epoll.h"
+ #include "first_stage_init.h"
+ #include "first_stage_mount.h"
+@@ -1028,6 +1029,7 @@
+     }
+ 
+     PropertyInit();
++    unsetenv(kWsaDebugEnv);  // no service has to see it
+ 
+     // Umount second stage resources after property service has read the .prop files.
+     UmountSecondStageRes();
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1233,6 +1233,9 @@
+         }
+     }
+ 
++    // WSA-Next's debug mode. ro.build.type stays what the build is; ro.adb.secure stays 1.
++    if (getenv(kWsaDebugEnv)) properties["ro.debuggable"] = "1";
++
+     for (const auto& [name, value] : properties) {
+         std::string error;
+         if (PropertySetNoSocket(name, value, &error) != PROP_SUCCESS) {
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -197,7 +197,21 @@
+     return access(plat_policy_cil_file, R_OK) != -1;
+ }
+ 
++// WSA-Next's debug mode: the platform and system_ext policies compiled as for a userdebug build, a pair
++// (their generated attribute names belong together).
++constexpr const char kWsaDebugPlatPolicy[] =
++        "/system_ext/etc/selinux/userdebug_plat_sepolicy.cil";
++constexpr const char kWsaDebugSystemExtPolicy[] =
++        "/system_ext/etc/selinux/userdebug_system_ext_sepolicy.cil";
++
++bool UseWsaDebugPolicy() {
++    return getenv(kWsaDebugEnv) != nullptr && access(kWsaDebugPlatPolicy, R_OK) == 0 &&
++           access(kWsaDebugSystemExtPolicy, R_OK) == 0;
++}
++
+ std::optional<const char*> GetUserdebugPlatformPolicyFile() {
++    if (UseWsaDebugPolicy()) return kWsaDebugPlatPolicy;
++
+     // See if we need to load userdebug_plat_sepolicy.cil instead of plat_sepolicy.cil.
+     const char* force_debuggable_env = getenv("INIT_FORCE_DEBUGGABLE");
+     if (force_debuggable_env && "true"s == force_debuggable_env && AvbHandle::IsDeviceUnlocked()) {
+@@ -280,6 +294,7 @@
+     }
+ 
+     std::string system_ext_policy_cil_file("/system_ext/etc/selinux/system_ext_sepolicy.cil");
++    if (UseWsaDebugPolicy()) system_ext_policy_cil_file = kWsaDebugSystemExtPolicy;
+     if (access(system_ext_policy_cil_file.c_str(), F_OK) == -1) {
+         system_ext_policy_cil_file.clear();
+     }
+@@ -409,8 +424,17 @@
+ void ReadPolicy(std::string* policy) {
+     PolicyFile policy_file;
+ 
++    // An image without the debug policies has no debug mode: ro.debuggable then stays as built.
++    if (getenv(kWsaDebugEnv) && !UseWsaDebugPolicy()) unsetenv(kWsaDebugEnv);
++
+     bool ok = IsSplitPolicyDevice() ? OpenSplitPolicy(&policy_file)
+                                     : OpenMonolithicPolicy(&policy_file);
++    if (!ok && UseWsaDebugPolicy()) {
++        // Android starts in any case, then as the user build it is.
++        LOG(ERROR) << "WSA-Next: no SELinux policy for the debug mode, starting without it";
++        unsetenv(kWsaDebugEnv);
++        ok = OpenSplitPolicy(&policy_file);
++    }
+     if (!ok) {
+         LOG(FATAL) << "Unable to open SELinux policy";
+     }

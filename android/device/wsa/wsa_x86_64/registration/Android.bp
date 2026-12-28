@@ -13,6 +13,8 @@ android_app {
     srcs: ["src/**/*.java"],
     resource_dirs: ["res"],
     sdk_version: "current",
+    // A part of the platform: SELinux lets it reach wsa-elevated for the ID, and no ordinary app.
+    certificate: "platform",
     system_ext_specific: true,
     required: ["wsa-next-registration-permissions"],
 }

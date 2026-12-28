@@ -5,7 +5,7 @@
 # Usage: build.sh <aosp_dir> [vendor_wsa_dir] [variant] [targets...]
 #   aosp_dir        AOSP checkout (android-15.0.0_r36)
 #   vendor_wsa_dir  optional private WSA integration layer, copied to vendor/wsa
-#   variant         userdebug (default) or user
+#   variant         user (default) or userdebug
 #   targets         make targets (default: three system images and the vendor attestation library)
 # Environment:
 #   WSA_PRODUCT     lunch product (default wsa_x86_64; wsa_x86_64_gapps needs vendor/gapps)
@@ -23,7 +23,7 @@ export BUILD_NUMBER=${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
 
 AOSP=${1:?aosp dir}
 VENDOR_WSA=${2:-}
-VARIANT=${3:-userdebug}
+VARIANT=${3:-user}
 shift $(( $# < 3 ? $# : 3 ))
 TARGETS=("$@")
 

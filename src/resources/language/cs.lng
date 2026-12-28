@@ -576,6 +576,7 @@
 11074=Složka v nabídce Start pro aplikace pro Android…
 11075=Úložiště Androidu jako disk ve Windows
 11116=Úložiště Androidu bez písmene jednotky (\\\\127.0.0.1\\Android)
+11117=Režim ladění (adb root)
 11076=Aplikace pro Android
 15049=Klávesnice a myš ve hrách
 15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nDoladění u vybraného prvku nastaví jeho jemnější hodnoty. Pro kameru je tam i Omezení otáčení kamery: ve výchozím stavu vypnuté, pro hry, které se při rychlém pohybu myši otočí méně (v Evil Lands asi 2.6).\n\nKombinace: podržte Ctrl nebo Shift a stiskněte klávesu. Ctrl+Q tak může klepat na jedno tlačítko a Q na jiné.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nHry MOBA: + MOBA nechá pravé tlačítko myši vést vašeho hrdinu ke kurzoru (podržené jde za kurzorem, kliknutí ho tam pošle) a ukáže postavu, kterou přetáhnete na svého hrdinu. + Schopnost patří na tlačítko schopnosti: její klávesa míří od hrdiny ke kurzoru a sešle ji po puštění. Joystick přidaný tlačítkem + MOBA nemá klávesy, takže písmena zůstanou volná pro předměty a kouzla; vyberte ho a stiskněte čtyři klávesy, abyste přidali nahoru, doleva, dolů a doprava. Zelený ovál kolem hrdiny je dosah schopnosti: pokud nesedí s kruhem, který hra kreslí, když schopnost držíte, přetáhněte zelenou tečku oválu na bok kruhu a bílou na jeho horní okraj. Pak schopnost dopadne pod kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).\n\nDvě další klávesy fungují nad každým oknem Androidu, s mapováním kláves i bez něj: Ctrl+Shift+S uloží snímek obrazovky aplikace ve vlastním rozlišení Androidu (do Obrázky\\Snímky obrazovky) a Ctrl+Shift+M ve Windows vypne a zapne zvuk WSA. V této nabídce změníte obě klávesy i složku.\n\nMyš pro hry, které zachytávají kurzor (tato nabídka, ve výchozím stavu vypnuto): Android dostane vlastní myš. Když hra požádá o kurzor, jako to dělají střílečky s ovládáním myší a vzdálené plochy, Windows drží kurzor v okně hry a myš jde do hry jako myš, ne jako dotyk. Podržením levého Altu kurzor na chvíli získáte zpět; Alt+Tab a klávesa Windows fungují jako vždy. Dokud je kamera mapy kláves zapnutá, myš otáčí kamerou; stiskněte klávesu kamery a hra dostane myš zpět.
@@ -819,6 +820,9 @@
 15093=Android si ponechá svá data. Aplikace Google zmizí ze systému, ale ty, které aktualizoval Obchod Play, zůstanou v datech jako běžné aplikace a bez služeb Google Play nemusí fungovat. Pokud chcete Android bez čehokoli od Googlu, nejprve odinstalujte WSA-Next bez zachování dat Androidu.
 15094=Android si ponechá svá data a aplikace Google se na nich spustí poprvé. Pokud pak Google Play nebude fungovat správně, odinstalujte WSA-Next bez zachování dat Androidu a nainstalujte ho znovu.
 15095=Přepnout
+15096=Režim ladění Androidu
+15097=Android běží jako běžné uživatelské sestavení: bez roota a bez adb root. V režimu ladění lze tentýž Android ladit, bez jiného obrazu: adb root funguje, bez Windows Hello, a ladicí programy se mohou připojit ke každé aplikaci.\n\nJe určen pro vývojáře. Některé aplikace, hlavně bankovní, na takovém Androidu nefungují. Root pro aplikace režim ladění také potřebuje a sám ho zapne. Android se kvůli tomu jednou restartuje.
+15098=Android pak běží v režimu ladění, který root potřebuje, a jednou se kvůli tomu restartuje. Některé aplikace, hlavně bankovní, na takovém Androidu nefungují. Vypnutím roota režim ladění končí, opět s restartem.
 17111=Zvětšování datového disku Androidu: WSA se na chvíli zastaví.
 17112=Datový disk Androidu má nyní {}; Android nové místo využije při spuštění.
 17113=Ovladač Vulkan ve WSA je nastaven na {} (VulkanDriver) z Nastavení WSA nebo jiného sestavení WSA, ne z WSA-Next. S grafikou Intel Arc se s ním WSA zavře dřív, než Android nastartuje.
@@ -832,6 +836,10 @@
 17121=Windows ztratil svou kopii WsaProxy.dll a WSA bez ní hned po spuštění skončí. WSA se znovu zaregistruje, data Androidu zůstanou.
 17122=Aktualizace se odteď instalují samy, když je Android vypnutý a okno WSA-Next zavřené. Aplikace a data Androidu zůstávají.
 17123=Aktualizace opět čekají na kliknutí.
+17124=Režim ladění Androidu je zapnutý. Android ho převezme při příštím spuštění; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17125=Režim ladění Androidu je vypnutý. Android ho opustí při příštím spuštění; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17126=Android má nové nastavení roota a režimu ladění: Android se restartuje.
+17127=Restartujte Android jednou: režim ladění, který root pro aplikace potřebuje, začne při příštím spuštění Androidu.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.

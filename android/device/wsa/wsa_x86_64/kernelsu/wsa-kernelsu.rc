@@ -1,19 +1,22 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # KernelSU-Next mode (wsa-kernelsu.sh): kernelsu.ko and ksud start where KernelSU-Next's own init
 # script starts them - before zygote. The script does nothing unless WSA-Next on Windows put the
-# KernelSU-Next manager and the flag "enabled" into /data/adb/wsa-kernelsu.
+# KernelSU-Next manager and the flag "enabled" into /data/adb/wsa-kernelsu, and it runs in the debug
+# mode only, as Magisk's (magisk/wsa-magisk.rc).
 
 on post-fs-data
     mkdir /data/adb/wsa-kernelsu 0700 root root
+
+on post-fs-data && property:ro.debuggable=1
     exec - root root -- /system_ext/bin/wsa-kernelsu post-fs-data
 
-on nonencrypted
+on nonencrypted && property:ro.debuggable=1
     exec - root root -- /system_ext/bin/wsa-kernelsu services
 
-on property:vold.decrypt=trigger_restart_framework
+on property:vold.decrypt=trigger_restart_framework && property:ro.debuggable=1
     exec - root root -- /system_ext/bin/wsa-kernelsu services
 
-on property:sys.boot_completed=1
+on property:sys.boot_completed=1 && property:ro.debuggable=1
     exec_background - root root -- /system_ext/bin/wsa-kernelsu boot-completed
 
 # A start that Android shuts down on purpose has not failed. WSA's stop, which WSA-Next uses for

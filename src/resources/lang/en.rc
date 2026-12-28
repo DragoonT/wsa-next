@@ -100,6 +100,7 @@ BEGIN
     IDS_MI_APPS_FOLDER               "Start menu folder for Android apps…"
     IDS_MI_ANDROID_DRIVE             "Android's storage as a drive in Windows"
     IDS_MI_ANDROID_UNC               "Android storage without a drive letter (\\\\127.0.0.1\\Android)"
+    IDS_MI_DEBUG_MODE                "Debug mode (adb root)"
     IDS_SENDTO_ANDROID_APP           "Android app"
     IDS_MI_WINDOWS_DRIVES            "Windows drives in Android"
     IDS_MI_WINDOWS_FOLDERS           "Windows folders in Android"
@@ -370,6 +371,9 @@ BEGIN
     IDS_VARIANT_TO_NOGAPPS           "Android keeps its data. Google's apps leave the system, but the ones the Play Store updated stay in the data as ordinary apps and may not work without Google Play services. For an Android with nothing from Google, uninstall WSA-Next without keeping Android data first."
     IDS_VARIANT_TO_GAPPS             "Android keeps its data and Google's apps start on it for the first time. If Google Play acts up afterwards, uninstall WSA-Next without keeping Android data and install it again."
     IDS_VARIANT_SWITCH_OK            "Switch"
+    IDS_DEBUG_MODE_HEADING           "Android's debug mode"
+    IDS_DEBUG_MODE_TEXT              "Android runs as an ordinary user build: no root, no adb root. In the debug mode the same Android is debuggable, without another image: adb root works, without Windows Hello, and debuggers can attach to every app.\n\nIt is meant for developers. Some apps, banks above all, do not run on such an Android. Root for apps needs the debug mode too and turns it on by itself. Android restarts once to take it."
+    IDS_ELEVATION_DEBUG_TEXT         "Android then runs in its debug mode, which root needs, and restarts once for it. Some apps, banks above all, do not run on such an Android. Turning root off ends the debug mode, with a restart again."
     // Installation
     IDS_PHASE_CHECKING               "Checking Windows"
     IDS_PHASE_DOWNLOAD               "Downloading {}"
@@ -532,6 +536,10 @@ BEGIN
     IDS_LOG_PROXY_LOST               "Windows has lost its copy of WsaProxy.dll, and WSA ends right after its start without it. WSA is registered again, your Android data stays."
     IDS_LOG_UPDATE_INSTALL_ON        "From now on updates install themselves while Android and WSA-Next's window are closed. Android's apps and data stay."
     IDS_LOG_UPDATE_INSTALL_OFF       "Updates wait for a click again."
+    IDS_LOG_DEBUG_MODE_ON            "Android's debug mode is on. Android takes it at its next start; while this window is open, a running Android restarts by itself."
+    IDS_LOG_DEBUG_MODE_OFF           "Android's debug mode is off. Android leaves it at its next start; while this window is open, a running Android restarts by itself."
+    IDS_LOG_DEBUG_MODE_RESTART       "Android has the new setting for root and the debug mode: restarting Android."
+    IDS_LOG_DEBUG_MODE_NEXT          "Restart Android once: its debug mode, which root for apps needs, starts with Android's next start."
     // Errors
     IDS_HTTPS_ONLY                   "Only https:// addresses are supported (http:// only for localhost)."
     IDS_HTTP_STATUS                  "The server answered HTTP {}."

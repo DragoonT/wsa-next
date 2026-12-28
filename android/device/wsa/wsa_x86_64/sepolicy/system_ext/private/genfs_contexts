@@ -3,3 +3,21 @@ genfscon sysfs /devices/platform/vhci_hcd.0/attach u:object_r:sysfs_wsa_usb_atta
 genfscon sysfs /devices/platform/vhci_hcd.0/status u:object_r:sysfs_wsa_usb_status:s0
 # Hyper-V's virtual battery, the PC's own (wsa_battery.te).
 genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/PNP0C0A:00/power_supply u:object_r:sysfs_wsa_battery:s0
+# How much of the disk of /data ext4 keeps back, set from the room the disk has on Windows (wsa_helper.te).
+# One line per name the disk may get; nothing else of ext4 is opened.
+genfscon sysfs /fs/ext4/sda/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdb/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdc/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdd/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sde/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdf/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdg/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdh/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdi/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdj/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdk/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdl/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdm/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdn/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdo/reserved_clusters u:object_r:sysfs_wsa_data_room:s0
+genfscon sysfs /fs/ext4/sdp/reserved_clusters u:object_r:sysfs_wsa_data_room:s0

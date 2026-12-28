@@ -129,8 +129,8 @@ The same registration fixes the Play Store screen "Updating Google Play for you 
 will switch to the new language you chose - Couldn't finish the update": until Google knows the
 device, the Play Store cannot download its language pack (any language other than English).
 Without WSA-Next's window the ID can also be read with `adb` (turn on **Advanced settings ›
-Developer mode** in the WSA settings; `adb` is in Google's SDK Platform-Tools):
-`adb root`, then
+Developer mode** in the WSA settings; `adb` is in Google's SDK Platform-Tools). From 0.6.4 this
+needs Android's [debug mode](#debug-mode) as well: `adb root`, then
 `adb shell "grep -o 'android_id\">[0-9]*' /data/data/com.google.android.gms/shared_prefs/Checkin.xml"`.
 
 **Rather have Android without Google?** From 0.5.5 every release also comes as **NoGApps**: the same
@@ -234,6 +234,9 @@ Then, in Termux (or `adb shell`):
 0 pm list packages -3      # the apps you installed, listed by root
 0 cat /proc/meminfo        # any program with its arguments
 ```
+
+From 0.6.4 Android restarts once when you turn this on or off: root needs Android's
+[debug mode](#debug-mode), and without root Android runs as an ordinary user build.
 
 Every time, Windows shows a Windows Hello dialog with the app and the command. Touch the
 fingerprint reader (or type the PIN) and the command runs; cancel and it does not. Apps that
@@ -452,6 +455,7 @@ WSA-Next.exe gles31 [on|off]         OpenGL ES 3.1 for Android apps (experimenta
 WSA-Next.exe vulkan-apps [on|off]    Vulkan for Android apps (experimental), from Android's next start
 WSA-Next.exe developer-mode [on|off|settings]
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
+WSA-Next.exe debug-mode [on|off]     Android's debug mode ("adb root", debuggable apps), from Android's next start
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
 WSA-Next.exe data-folder [<folder>|default]
@@ -544,7 +548,8 @@ from WSA Settings), and the background host relays adb from this PC only, at `12
 idle Android after about 10 minutes, with adb connected too; `adb connect` again brings it back, or
 choose **Keep Android running in the background** for longer work. WSA Settings' switch works side by side on the same setting, and the menu's check mark shows it.
 `developer-mode on|off` does the same from a terminal, `developer-mode settings` opens WSA
-Settings' developer page. **Android › Files and drives › Open the shared folder**
+Settings' developer page. **Android › Developer tools › Debug mode (adb root)** is for work on
+Android itself, see [Debug mode](#debug-mode). **Android › Files and drives › Open the shared folder**
 opens the Windows folder Android sees as `/sdcard/Windows` while folders are shared.
 **Android › Performance and graphics › Memory for Android** (or `memory 8`) sets the memory of WSA's VM: WSA's default or
 4 to 16 GB, always leaving Windows 4 GB (WSA's own `VMMemoryAllocation`, in bytes, the value WSA
@@ -1228,7 +1233,7 @@ sequenceDiagram
 | ask | the app | `/system_ext/bin/0` connects to `/dev/socket/wsa_elevate` |
 | who | `wsa-elevated` | the kernel names the caller (`SO_PEERCRED`: uid, pid); `packages.list` names the app |
 | decide | Windows | the elevation bridge of the background host (vsock port `WSEV`) shows Windows Hello with its own text: the app, its uid and the command, control and direction-changing characters removed |
-| run | `wsa-elevate-exec` | started by the daemon only after a verified answer; its executable enters AOSP's root domain (`su`, debug builds), takes the caller's terminal or stdio from the caller itself (`pidfd_getfd`) and runs the command |
+| run | `wsa-elevate-exec` | started by the daemon only after a verified answer; its executable enters AOSP's root domain (`su`, which exists only in the [debug mode](#debug-mode)), takes the caller's terminal or stdio from the caller itself (`pidfd_getfd`) and runs the command |
 | relay | `0` | on a terminal the command gets a pty of its own (line editing, job control, Ctrl+C); the exit status comes back |
 | again | `wsa-elevated` | a caller that is root in the elevated domain already (its context from `SO_PEERSEC`) is not asked again: it gains nothing |
 
@@ -1257,6 +1262,8 @@ WSA-Next does not play that game; it does not need to:
 * **The decision is not inside Android.** The switch that allows root and the confirmation of
   every request are on Windows, behind Windows Hello. There is no root manager app to detect.
 * **Nothing is modified.** The images are the signed, official ones; SELinux stays enforcing.
+* **With root off there is no root.** Android then runs as a user build. It has no root domain to
+  enter, and apps can neither run `0` nor reach the daemon behind it.
 
 So the clean state needs no hiding at all, and scripts written for `su -c "..."` work with
 `0 -c "..."`. Only if you want apps that insist on the name `su` (below) does the name appear -
@@ -1264,8 +1271,8 @@ and then because you chose it, visibly, with one switch you can turn off again.
 
 Apps that ask for root themselves (file managers, AdAway, anything built on libsu) look for `su`
 and cannot be taught a new name. For them there is **Android › Root and Windows Hello › 'SU' for root apps** (`elevation su
-on`), off by default: the init script puts an empty `/dev/wsa/bin` last on every process's
-`PATH`, and while the switch is on and the bridge is connected, the daemon places the link
+on`), off by default: in the debug mode the init script puts an empty `/dev/wsa/bin` last on every
+process's `PATH`, and while the switch is on and the bridge is connected, the daemon places the link
 `su -> /system_ext/bin/0` there. `0` called as `su` speaks su's syntax (`-c`, `-`, `--login`,
 `--mount-master`, `-v`, `su 0 command`), so those apps work unchanged, and Windows Hello still
 confirms every request. `/dev` is one tmpfs for every process: the link appears and disappears
@@ -1277,6 +1284,45 @@ file descriptors. Every request and answer is written to the bridge log
 (`%LOCALAPPDATA%\WSA-Next\bluetooth.log`) and to logcat (`wsa-elevated`), and every grant shows
 as a Windows notification. A request is a decision about the app: confirm only apps you trust.
 The dynamic linker drops `LD_PRELOAD` and similar variables on the way into the root domain.
+
+#### Debug mode
+
+From 0.6.4 and the Android image that comes with it, Android is a **user** build, as Microsoft's
+own WSA was: `ro.debuggable=0`, no `adb root`, no root domain in the SELinux policy. Earlier images
+were debuggable all the time, because root for apps needs that.
+
+The same image also has a debug mode, so nobody has to download or build another one:
+
+| | user, the default | debug mode |
+|---|---|---|
+| `ro.debuggable` | 0 | 1 |
+| `ro.build.type`, `ro.adb.secure` | `user`, 1 | the same |
+| `adb root` | refused | works, without Windows Hello |
+| a new computer at `adb` | Android asks on Windows | let in at once |
+| debuggers | only apps built for it | every app |
+| `0`, Magisk, KernelSU-Next | closed: their files stay in the image, but no app can run or reach them | work while root for apps is on |
+| installing apps, drives, Bluetooth, Windows Hello and the rest of WSA-Next | work | work |
+
+* **Root for apps turns it on by itself**, with `0`, Magisk or KernelSU-Next, and turning root off
+  ends it.
+* **Android › Developer tools › Debug mode (adb root)**, or `debug-mode on`, turns it on alone, for
+  work on Android or on an app.
+* Only a start of Android can change it. While WSA-Next's window is open, a running Android restarts
+  by itself. `status` shows what is set and what Android runs with.
+* Some apps, banks above all, refuse a debuggable Android. That is their decision, and WSA-Next does
+  not hide the mode from them. Turn it off for such an app.
+* An Android that was installed with an earlier image keeps its root through the update: its first
+  start with the new image is still debuggable, and then it follows the switch.
+
+How it works: the switch arrives over the connection the background host has with `wsa-elevated`,
+which keeps it as the file `/metadata/wsa/debug`. `/metadata` is there before `/data` and before the
+SELinux policy, so first-stage init sees the file. It then loads the second set of policy files in
+`/system_ext/etc/selinux`, compiled from the same sources as a userdebug build and checked by the
+same neverallow rules, and sets `ro.debuggable=1`. AOSP does the same with its debug ramdisk for an
+unlocked bootloader. Nothing in an app's reach can write that file. The changes are
+[`system/core` 0006](android/patches/system/core/0006-init-a-debug-mode-switched-from-WSA-Next.patch)
+and
+[`system/sepolicy` 0003](android/patches/system/sepolicy/0003-the-system_ext-policy-for-a-debug-mode-and-a-client-of-Googles-app-data.patch).
 
 ### Magisk mode
 
@@ -1296,7 +1342,7 @@ Google's ARM translator after itself.
 |---|---|---|
 | download | Windows | WSA-Next asks GitHub's API for the latest release of `topjohnwu/Magisk`, downloads `Magisk-v*.apk` from it and checks the file against the SHA-256 GitHub lists for it. The APK is kept in `%ProgramFiles%\WSA-Next\Magisk`, where only administrators write |
 | hand over | Windows → Android | the elevated background host checks the SHA-256 again and sends the APK over the elevation bridge (vsock `WSEV`, op `MagiskApk`), then the switch (`Config` bit 1). The daemon stores both in `/data/adb/wsa-magisk`, which only it may write, and reports the state back |
-| boot | Android | `wsa-magisk` (system_ext, debug builds only) runs from init at `post-fs-data`, before zygote, in AOSP's root domain: it unpacks Magisk's binaries from the APK, mounts Magisk's tmpfs at `/debug_ramdisk`, patches the running policy with `magiskpolicy --live --magisk` and starts `magisk --post-fs-data`; later `--service` and `--boot-complete`, the way Magisk's own emulator setup does it, and installs the Magisk app when it is missing |
+| boot | Android | `wsa-magisk` (system_ext, in the [debug mode](#debug-mode) only) runs from init at `post-fs-data`, before zygote, in AOSP's root domain: it unpacks Magisk's binaries from the APK, mounts Magisk's tmpfs at `/debug_ramdisk`, patches the running policy with `magiskpolicy --live --magisk` and starts `magisk --post-fs-data`; later `--service` and `--boot-complete`, the way Magisk's own emulator setup does it, and installs the Magisk app when it is missing |
 | restart | Windows | Android takes the switch at its next start, so once Android has confirmed it, the WSA-Next window restarts Android |
 
 Turning Magisk mode off (or root for apps as a whole) clears the switch in Android: the host
@@ -1347,7 +1393,7 @@ flowchart LR
 |---|---|---|
 | download | Windows | WSA-Next asks GitHub's API for the release the installed images name, downloads `KernelSU_Next_<tag>_<version>-release.apk` from it (that file only) and checks it against the SHA-256 GitHub lists. The APK is kept in `%ProgramFiles%\WSA-Next\KernelSU-Next`, where only administrators write |
 | hand over | Windows → Android | the elevated background host checks the SHA-256 again and sends the APK over the elevation bridge (op `KernelSuApk`), then the switch (`Config` bit 2, with bit 6). The daemon stores both in `/data/adb/wsa-kernelsu` and reports the state back; an image without the module says so |
-| boot | Android | `wsa-kernelsu` (system_ext, debug builds only) runs from init at `post-fs-data`, before zygote: it unpacks `ksud` from the manager APK, loads `/system_ext/etc/kernelsu/kernelsu.ko` and runs `ksud post-fs-data`; later `services` and `boot-completed`, and installs the manager when it is missing |
+| boot | Android | `wsa-kernelsu` (system_ext, in the [debug mode](#debug-mode) only) runs from init at `post-fs-data`, before zygote: it unpacks `ksud` from the manager APK, loads `/system_ext/etc/kernelsu/kernelsu.ko` and runs `ksud post-fs-data`; later `services` and `boot-completed`, and installs the manager when it is missing |
 | restart | Windows | once Android has confirmed the switch, the WSA-Next window restarts Android |
 
 Turning it off works like Magisk mode: Android drops the module at its next start, and the
@@ -1381,7 +1427,7 @@ module too. This set was checked on an x64 release (December 2026):
   Remove modules in the manager first if that is not what you want.
 * If a module keeps Android from starting, turn KernelSU-Next mode off and restart Android: it
   starts without KernelSU-Next and its modules. Delete that module's folder in `/data/adb/modules`
-  as root (`0`, or `adb root`) before you turn KernelSU-Next on again.
+  as root (`0`, or `adb root` in the debug mode) before you turn KernelSU-Next on again.
 * When even that cannot reach Android, because the module or a KernelSU module stops the start
   before WSA-Next can talk to Android, `wsa-kernelsu` holds KernelSU-Next off by itself: after two
   starts in a row that loaded the module and did not reach boot-completed, the next one goes on
@@ -1614,7 +1660,8 @@ android/                      everything that builds the Android images
     nfc/                      NFC HAL on vsock (NCI 2.0; the PC's PC/SC reader through WSA-Next.exe)
     usb/                      wsa-usb: hands the host's USB/IP stream to the kernel's VHCI driver
     usbip-modules/            usbip-core.ko and vhci-hcd.ko of the release's kernel build
-    elevate/                  root for apps: 0, wsa-elevated, wsa-elevate-exec
+    elevate/                  root for apps: 0, wsa-elevated, wsa-elevate-exec; wsa-helper does what
+                              WSA-Next asks for on Windows (installing apps, the lock, memory)
     magisk/                   Magisk mode: wsa-magisk starts the official Magisk before zygote
     kernelsu/                 KernelSU-Next mode: wsa-kernelsu loads kernelsu.ko and starts ksud
     telephony/                the RIL's init script and features, the wsa-mms daemon (MMS)
@@ -2015,16 +2062,17 @@ where possible.
 * Consent defaults (set once at first boot, later user choices are kept): Play Protect
   scanning on and consented, backup on; sending unknown apps to Google and background
   Wi-Fi / Bluetooth scanning off. Location follows the Windows setting.
-* adb lets in any computer that reaches it, with root (`adb root`): `ro.adb.secure=1` sends
-  each new key to the framework's confirmation component, and Microsoft's `AdbPromptRedirector`
-  there allows every key on a debuggable build. Android stops adbd while developer mode is off.
+* `ro.adb.secure=1` sends each new adb key to the framework's confirmation component, Microsoft's
+  `AdbPromptRedirector`, which asks on Windows. In the [debug mode](#debug-mode) it allows every key,
+  so adb then lets in any computer that reaches it, with root. Android stops adbd while developer
+  mode is off.
   WSA-Next's switch serves adb on `127.0.0.1:58526` through its background host, and WsaClient
   then opens no listener of its own, so only this PC reaches adb. Turned on in WSA Settings
   instead, developer mode lets WsaClient forward port 58526 on all addresses, and Microsoft's
   package opens that port to the private network.
-* Debuggable builds start a shell on the serial console, and Android then posts "Serial
+* A debuggable Android starts a shell on the serial console and then posts "Serial
   console enabled - performance is impacted", which WSA shows as a Windows notification after
-  every start. `init/init.wsa-next.rc` stops that shell; adb and `0` are the ways in.
+  every start. `init/init.wsa-next.rc` stops that shell in the debug mode; adb and `0` are the ways in.
 * Google Play variant: `registration/` (`WsaNextRegistration`) waits for Play services to
   check in with Google (`CHECKIN_COMPLETE`) and offers the registration. A click on an Android
   notification does not come back to Android on WSA for an app without a launcher activity
@@ -2042,7 +2090,7 @@ where possible.
   their provider gives it only to Google-signed apps (`GoogleSignatureVerifier`, logged as "is
   not approved to access the device ID"). The app then asks `wsa-elevated`, which answers this
   one package only (the uid comes from the kernel) with the number read from Play services'
-  `Checkin.xml` by `wsa-elevate-exec --gsf-id` - no shell, no Windows Hello, nothing else read.
+  `Checkin.xml` by `wsa-helper --gsf-id` - no shell, no Windows Hello, nothing else read.
   Play services announce the check-in before their preferences reach the disk, so the reader
   waits for `Checkin.xml` to be written (inotify, at most 20 seconds) when the ID is not there
   yet.
@@ -2050,9 +2098,9 @@ where possible.
   (`PRODUCT_EXTRA_VNDK_VERSIONS := 33`), like Android's GSI.
 * Runtime properties match WSA 2407: no RescueParty, no predictive back, FUSE
   passthrough for emulated storage.
-* The released build is debuggable (root for apps needs it), but its developer-only StrictMode
-  logging is off (`persist.sys.strictmode.disable=true`): it wrote dozens of dropbox entries
-  about AOSP's own disk access at every start. Set it to `false` to see them again.
+* Developer-only StrictMode logging is off (`persist.sys.strictmode.disable=true`), in the debug
+  mode and in userdebug builds of your own too: it wrote dozens of dropbox entries about AOSP's own
+  disk access at every start. Set it to `false` to see them again.
 * Microsoft's UserApp and SystemApp killed all background app processes before every launch from
   Windows; Android 15 refuses that without `KILL_ALL_BACKGROUND_PROCESSES`, so each try only
   logged a denial. Their own switch, `persist.sys.disable_cache_cleanup=true`, turns it off:
@@ -2336,7 +2384,7 @@ for the output, 16 GB RAM for WSL plus swap (Soong analysis peaks around 16 GB).
 ```
 repo init -u https://android.googlesource.com/platform/manifest -b android-15.0.0_r36 --depth=1
 repo sync -c -j8
-android/tools/build.sh /path/to/aosp [vendor_wsa_dir] [userdebug|user]
+android/tools/build.sh /path/to/aosp [vendor_wsa_dir] [user|userdebug]
 ```
 
 The default build also produces `vendor/lib64/libsoft_attestation_cert.so`.
@@ -2351,7 +2399,7 @@ Google Play variant:
 
 ```
 android/tools/fetch_gms.sh /path/to/aosp
-WSA_PRODUCT=wsa_x86_64_gapps android/tools/build.sh /path/to/aosp [vendor_wsa_dir] userdebug
+WSA_PRODUCT=wsa_x86_64_gapps android/tools/build.sh /path/to/aosp [vendor_wsa_dir]
 ```
 
 For Windows on ARM (`wsa_arm64_gapps`), `fetch_gms.sh /path/to/aosp ~/gapps arm64` prepares
@@ -2599,7 +2647,8 @@ android\tools\deploy-test.ps1 -ImagesDir <dir with the three .vhdx> [-FreshData]
 The script stops WSA, moves the current disks into `C:\backup\wsa-deploy\<time>`
 (nothing is deleted), copies the new images in, optionally starts with empty userdata,
 waits for `sys.boot_completed` over adb (`127.0.0.1:58526`, developer mode on) and prints
-a health summary of every WSA integration point.
+a health summary of every WSA integration point. Some of its checks, and `appcompat-test.ps1`,
+use `adb root`: turn on Android's [debug mode](#debug-mode) first.
 
 Debugging notes:
 

@@ -11,6 +11,7 @@
 #include "bluetooth/Bridge.h"
 #include "host/AutoUpdate.h"
 #include "host/Folders.h"
+#include "host/DebugMode.h"
 #include "host/Host.h"
 #include "proxy/ProxyBridge.h"
 #include "support/Signature.h"
@@ -275,6 +276,14 @@ std::wstring RunningModeText() {
     return L"unknown";
 }
 
+// Android's debug mode (host/DebugMode.h): the setting, and what the running Android says.
+std::wstring DebugModeText() {
+    std::wstring text = !Host::DebugModeWanted() ? L"off" : Host::DebugModeEnabled() ? L"on" : L"on (root for Android apps needs it)";
+    if (const auto android = Host::DebugModeInAndroid(); android && android->now != Host::DebugModeWanted())
+        text += android->now ? L", still on in Android until its next start" : L", in Android from its next start (\"stop\" restarts it now)";
+    return text;
+}
+
 int Status(Console& con, const Args& args) {
     const Core::SystemInfo s = Core::Inspect();
     const Signature::Origin origin = Signature::Check();
@@ -352,6 +361,7 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Windows Hello             {}", Bio::StatusText(Bio::CheckAvailability())));
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
+    con.Line(std::format(L"Android's debug mode      {}", DebugModeText()));
     if (const DWORD seconds = Settings::ReadDword(kStartSeconds, 0)) con.Line(std::format(L"Android's last start      {} s", seconds));
     if (s.package) con.Line(std::format(L"Without a window          {}", RunningModeText()));
     if (s.package) con.Line(std::format(L"Web links in Windows      {}", Install::WebLinks(s.package->location) ? L"open in the Android apps that take them" : L"stay in Windows (your browser)"));
@@ -974,10 +984,43 @@ int ModemCheck(Console& con) {
     return kOk;
 }
 
+// After a switch: the running Android gets it at its next start.
+void SayDebugModeNextStart(Console& con) {
+    if (const auto android = Host::DebugModeInAndroid(); android && android->now != Host::DebugModeWanted())
+        con.Status(Level::Info, std::format(L"Android {} its debug mode at its next start (\"stop\" restarts it now)", android->now ? L"leaves" : L"takes"));
+}
+
+int DebugMode(Console& con, const Args& args) {
+    if (args.positional.empty()) {
+        con.Line(std::format(L"Android's debug mode  {}", DebugModeText()));
+        return kOk;
+    }
+    const std::wstring value = Lower(args.positional[0]);
+    if (value != L"on" && value != L"off") {
+        con.Err(L"debug-mode: on or off\n");
+        return kUsage;
+    }
+    const bool enable = value == L"on";
+    if (enable && !Signature::OfficialFeatures()) {
+        con.Status(Level::Error, L"Android's debug mode is only in the official (signed) WSA-Next");
+        return kUnavailable;
+    }
+    if (auto r = Host::SetDebugModeEnabled(enable); !r) {
+        con.Status(Level::Error, r.error());
+        return kFailed;
+    }
+    con.Status(Level::Success, enable ? L"Android's debug mode is on: \"adb root\" works, and debuggers can attach to every app"
+                                      : L"Android's debug mode is off");
+    if (!enable && Host::ElevationEnabled()) con.Status(Level::Warning, L"root for Android apps is on and needs it: it stays until that is off");
+    SayDebugModeNextStart(con);
+    return kOk;
+}
+
 // Root for Android apps (every request confirmed with Windows Hello): show or switch the setting.
 int Elevation(Console& con, const Args& args) {
     if (args.positional.empty()) {
         con.Line(std::format(L"Root for Android apps  {}", Host::ElevationEnabled() ? L"on (every request is confirmed with Windows Hello)" : L"off"));
+        con.Line(std::format(L"Android's debug mode   {}", DebugModeText()));
         con.Line(std::format(L"su for root apps       {}", Host::ElevationSuEnabled() ? L"on (apps see su, a link to 0)" : L"off"));
         const auto stored = Core::Magisk::Verified();
         con.Line(std::format(L"Magisk mode            {}{}", Host::MagiskEnabled() ? L"on" : L"off",
@@ -1123,6 +1166,7 @@ int Elevation(Console& con, const Args& args) {
     }
     con.Status(Level::Success, enable ? L"root for Android apps is on: apps ask with the command 0, Windows Hello decides"
                                       : L"root for Android apps is off");
+    SayDebugModeNextStart(con);
     return kOk;
 }
 
@@ -1195,6 +1239,10 @@ std::vector<HelpRow> HelpRows() {
         command(L"developer-mode [on|off|settings]",
                 L"WSA's developer mode (adb at 127.0.0.1:58526): on/off from Android's next start; settings opens WSA "
                 L"Settings' page, which switches it at once"),
+        command(L"debug-mode [on|off]",
+                L"Android's debug mode (off by default; from Android's next start): the same Android as a debuggable one, so "
+                L"\"adb root\" works and debuggers attach to every app. For developers: some apps, banks above all, do not "
+                L"run on it. Root for Android apps has it on by itself"),
         command(L"proxy [on|off]",
                 L"Android follows the proxy Windows uses (off by default): while Windows uses an HTTP proxy (set by hand, "
                 L"by a script or detected), Android's connections go through it; the status shows the proxy found now"),
@@ -1294,7 +1342,7 @@ std::vector<HelpRow> HelpRows() {
         heading(L"Root"),
         command(L"elevation [on|off]",
                 L"root for Android apps: an app runs \"0 [command]\" (root is uid 0) and Windows Hello confirms every "
-                L"request on this PC (off by default)"),
+                L"request on this PC (off by default). Android restarts for it: it needs the debug mode"),
         command(L"elevation su on|off", L"also offer root apps the name they look for, su (a link to 0)"),
         command(L"elevation magisk on|off",
                 L"root through the official Magisk instead (downloaded from topjohnwu's GitHub releases and checked): su "
@@ -1532,6 +1580,7 @@ int Run(int argc, wchar_t** argv) {
 #endif
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
+    if (args.command == L"debug-mode") return DebugMode(con, args);
     if (args.command == L"native-mouse") {
         // keymap/Session.cpp
         if (args.positional.empty()) {
