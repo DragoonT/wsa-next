@@ -11,7 +11,7 @@ EGL_D3D11_TEXTURE_ANGLE images. It creates no window surfaces. The D3D11 backend
   ANGLE_DEFAULT_PLATFORM=vulkan) a D3D11-device display gets DisplayVkWin32 on the same GPU
   (vendor/device IDs of the device's DXGI adapter). D3D11 stays the default.
 * D3D11TextureImageSiblingVkWin32: imports the texture's memory (VK_KHR_external_memory_win32,
-  D3D11_TEXTURE_KMT, dedicated allocation) as a foreign image: each submission that used it
+  D3D11_TEXTURE_KMT or D3D11_TEXTURE, dedicated allocation) as a foreign image: each submission that used it
   releases it to the queue family outside Vulkan, and its next use acquires it again (ANGLE's
   foreign image tracking, as for Android hardware buffers). Windows drivers have no
   VK_EXT_queue_family_foreign, so vk_helpers.cpp maps that family to VK_QUEUE_FAMILY_EXTERNAL
@@ -26,21 +26,35 @@ EGL_D3D11_TEXTURE_ANGLE images. It creates no window surfaces. The D3D11 backend
   runs on gfxstream's thread, outside the EGL lock, so it waits for the atomic last submitted
   serials (Renderer::wsaWaitForSubmittedWork): CommandQueue::waitIdle read the newest in-flight
   batch while another thread retired it and crashed WsaClient when a game closed and reopened.
+  The last imported texture waits for such a wait before it goes, because the display goes next.
 * ES 3.1: gfxstream's translator already finds 3.1 (EglOsEglDisplay: 3.1 probe, mGlesVersion 2),
   but Microsoft's own function at RVA 0x175900 of gfxstream_backend.dll (WSA 2407.40000.4.0)
   probes 3.0 and returns 0/1 (ES 2/3.0) as FrameBuffer's maximum. When the Vulkan display offers
   3.1, that function (in memory only, after an exact byte check) answers setGlesVersion(3, 1)
   and 2 (GLES_DISPATCH_MAX_VERSION_3_1): Android gets ANDROID_EMU_gles_max_version_3_1.
-* Fallback: the Vulkan device enables VK_KHR_external_memory_win32 only when the driver imports a
-  D3D11_TEXTURE_KMT RGBA8 texture (Intel UHD 630 drivers take NT handles only). Without that, or
-  when the Vulkan display fails to initialize, the display falls back to D3D11 (ES 3.0).
+* NT handles (WsaShareTexturesWithVulkan, vk_renderer.cpp): Intel's Vulkan driver refuses KMT
+  handles. The Arc one takes them only while a module named graphics-hook64.dll, OBS Studio's, is
+  in the process when the instance is created, so ES 3.1 came and went with OBS. NT handles it
+  always takes. On Intel, and on any driver that takes only those, gfxstream's textures get
+  MISC_SHARED_NTHANDLE. Neither gfxstream nor WsaClient is changed for it: both run in this process,
+  so CreateTexture2D and OpenSharedResource of ID3D11Device (vtable slots 5 and 28) and
+  IDXGIResource::GetSharedHandle (slot 8) are answered here, for the textures of gfxstream's device
+  alone. A texture carries its one NT handle as private data, closed with it. GetSharedHandle gives
+  a number of our own for it, used once: Windows gives a closed handle's value to the next one, and
+  WsaClient would open a newer texture after a window was resized. The keyed mutex and its keys
+  stay as they were. NVIDIA keeps KMT handles, and other drivers do when they take them.
+* Fallback: the Vulkan device enables VK_KHR_external_memory_win32 only when the driver imports an
+  RGBA8 texture by one of the two handle types. With NT handles one texture is then made, opened
+  and imported before the display counts as ready. Without that, or when the Vulkan display fails
+  to initialize, the display falls back to D3D11 (ES 3.0).
 * vulkan_icd.cpp: with WSA's "D3D12" Vulkan driver (HKCU\Software\Microsoft\WSA VulkanDriver=2)
   gfxstream pins the whole process's Vulkan loader to Dozen (VK_ICD_FILENAMES=...\vk_dzn_icd.json)
   for the guest's Vulkan. ANGLE leaves that pin out while it creates its instance and device, so
   OpenGL ES runs on the GPU's own driver and Android gets ES 3.1 and Vulkan together.
 * wsa_egl_trace.h: WSA_TRACE, compiled to nothing unless angle_enable_trace=true.
 
-Verified on Intel Arc 140V (driver 101.8991) and NVIDIA GTX 1650: Android boots, SurfaceFlinger
+Verified on Intel Arc 140V (driver 101.8991, with and without OBS Studio), Intel UHD 630 (driver
+101.2130) and NVIDIA GTX 1650: Android boots, SurfaceFlinger
 reports OpenGL ES 3.1, Chrome scrolling and YouTube render cleanly. With VulkanDriver=2 (tested on
 the Intel Arc 140V) the guest also has Vulkan 1.2 (Dozen) while ES 3.1 stays on the native driver. Android reports the version
 to apps through frameworks/native 0003 and frameworks/base 0007 (WSA-Next repository).
@@ -73,7 +87,7 @@ index 9606208..f3e905e 100644
  #    if !defined(ANGLE_PLATFORM_MACOS)
      if (mEnableDebugLayers || icd != vk::ICD::Default)
 diff --git a/src/libANGLE/Display.cpp b/src/libANGLE/Display.cpp
-index f4b27db..c9a9021 100644
+index f4b27db..8ccc0d5 100644
 --- a/src/libANGLE/Display.cpp
 +++ b/src/libANGLE/Display.cpp
 @@ -97,6 +97,13 @@
@@ -90,7 +104,7 @@ index f4b27db..c9a9021 100644
  namespace egl
  {
  
-@@ -854,6 +861,127 @@ void UpdateAttribsFromEnvironment(AttributeMap &attribMap)
+@@ -854,6 +861,158 @@ void UpdateAttribsFromEnvironment(AttributeMap &attribMap)
  
  static constexpr uint32_t kScratchBufferLifetime = 64u;
  
@@ -143,6 +157,18 @@ index f4b27db..c9a9021 100644
 +    dxgi->Release();
 +}
 +
++// Readies gfxstream's D3D11 device for the kind of texture handles the Vulkan driver takes, before
++// gfxstream makes its first texture.
++bool ShareTexturesOfD3D11Device(Display *display, Device *device)
++{
++    EGLAttrib native = 0;
++    if (device->getAttribute(EGL_D3D11_DEVICE_ANGLE, &native).isError() || native == 0)
++    {
++        return false;
++    }
++    return rx::WsaShareTexturesWithVulkan(display, reinterpret_cast<ID3D11Device *>(native));
++}
++
 +// The Vulkan display made for WSA's gfxstream (only one per process).
 +Display *gWsaVulkanDisplay = nullptr;
 +
@@ -152,6 +178,7 @@ index f4b27db..c9a9021 100644
 +// finds ES 3.1 on this Vulkan display, so that one function answers 3.1 instead: setGlesVersion(3,
 +// 1) and 2 (GLES_DISPATCH_MAX_VERSION_3_1). Only in this process's memory, and only when its bytes
 +// are exactly those of the known gfxstream (WSA 2407.40000.4.0); otherwise Android stays at 3.0.
++#    if defined(_M_AMD64)
 +constexpr uint32_t kGfxstreamGlesVersionRva   = 0x175900;
 +constexpr uint8_t kGfxstreamGlesVersionHead[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x48, 0xE8, 0x65,
 +                                                 0x00, 0x00, 0x00, 0x0F, 0xB6, 0xF0, 0x8D, 0x7E,
@@ -159,6 +186,15 @@ index f4b27db..c9a9021 100644
 +constexpr uint32_t kGfxstreamGlesVersionTailOffset = 0x54;
 +constexpr uint8_t kGfxstreamGlesVersionTail[]      = {0x89, 0xF9, 0x31, 0xD2, 0xE8, 0xE3,
 +                                                      0x3F, 0xF0, 0xFF, 0x89, 0xF0};
++#    elif defined(_M_ARM64)
++constexpr uint32_t kGfxstreamGlesVersionRva   = 0x15AF78;
++constexpr uint8_t kGfxstreamGlesVersionHead[] = {0xF3, 0x53, 0xBE, 0xA9, 0xFE, 0x0B, 0x00,
++                                                 0xF9, 0x19, 0x00, 0x00, 0x94, 0x48, 0x00,
++                                                 0x80, 0x52, 0x13, 0x00, 0x00, 0x72};
++constexpr uint32_t kGfxstreamGlesVersionTailOffset = 0x50;
++constexpr uint8_t kGfxstreamGlesVersionTail[]      = {0xE0, 0x03, 0x14, 0x2A, 0xE1, 0x03, 0x1F, 0x2A,
++                                                      0xA4, 0x69, 0xFC, 0x97, 0xE0, 0x03, 0x13, 0x2A};
++#    endif
 +
 +using SetGlesVersionFn                  = void (*)(int, int);
 +SetGlesVersionFn gGfxstreamSetGlesVersion = nullptr;
@@ -173,6 +209,7 @@ index f4b27db..c9a9021 100644
 +#    pragma clang diagnostic ignored "-Wunsafe-buffer-usage"  // raw code bytes, checked above
 +void WsaRaiseGfxstreamGlesVersion()
 +{
++#    if defined(_M_AMD64) || defined(_M_ARM64)
 +    HMODULE gfxstream = GetModuleHandleW(L"gfxstream_backend.dll");
 +    if (gfxstream == nullptr)
 +    {
@@ -181,7 +218,8 @@ index f4b27db..c9a9021 100644
 +    const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(gfxstream);
 +    const auto *nt  = reinterpret_cast<const IMAGE_NT_HEADERS *>(
 +        reinterpret_cast<const uint8_t *>(gfxstream) + dos->e_lfanew);
-+    if (nt->OptionalHeader.SizeOfImage < kGfxstreamGlesVersionRva + 0x66)
++    if (nt->OptionalHeader.SizeOfImage <
++        kGfxstreamGlesVersionRva + kGfxstreamGlesVersionTailOffset + sizeof(kGfxstreamGlesVersionTail))
 +    {
 +        return;
 +    }
@@ -199,10 +237,16 @@ index f4b27db..c9a9021 100644
 +    {
 +        return;
 +    }
++    const uint64_t target = reinterpret_cast<uint64_t>(&WsaGfxstreamGlesVersion);
++#        if defined(_M_AMD64)
 +    // mov rax, WsaGfxstreamGlesVersion; jmp rax
 +    uint8_t jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};
-+    const uint64_t target = reinterpret_cast<uint64_t>(&WsaGfxstreamGlesVersion);
 +    memcpy(jump + 2, &target, sizeof(target));
++#        elif defined(_M_ARM64)
++    // ldr x16, #8; br x16; .quad WsaGfxstreamGlesVersion
++    uint8_t jump[16] = {0x50, 0x00, 0x00, 0x58, 0x00, 0x02, 0x1F, 0xD6, 0, 0, 0, 0, 0, 0, 0, 0};
++    memcpy(jump + 8, &target, sizeof(target));
++#        endif
 +    DWORD old = 0;
 +    if (VirtualProtect(function, sizeof(jump), PAGE_EXECUTE_READWRITE, &old))
 +    {
@@ -211,6 +255,7 @@ index f4b27db..c9a9021 100644
 +        FlushInstructionCache(GetCurrentProcess(), function, sizeof(jump));
 +        WSA_TRACE("gfxstream's GLES version function answers ES 3.1");
 +    }
++#    endif
 +}
 +#    pragma clang diagnostic pop
 +#endif  // defined(ANGLE_WSA_VULKAN_FOR_D3D11_DEVICE)
@@ -218,7 +263,7 @@ index f4b27db..c9a9021 100644
  }  // anonymous namespace
  
  // DisplayState
-@@ -1014,8 +1142,23 @@ Display *Display::GetDisplayFromDevice(Device *device, const AttributeMap &attri
+@@ -1014,8 +1173,23 @@ Display *Display::GetDisplayFromDevice(Device *device, const AttributeMap &attri
      // Apply new attributes if the display is not initialized yet.
      if (!display->isInitialized())
      {
@@ -244,18 +289,19 @@ index f4b27db..c9a9021 100644
          display->setupDisplayPlatform(impl);
      }
  
-@@ -1181,6 +1324,24 @@ Error Display::initialize()
+@@ -1181,6 +1355,25 @@ Error Display::initialize()
      }
  
      Error error = mImplementation->initialize(this);
 +#if defined(ANGLE_WSA_VULKAN_FOR_D3D11_DEVICE)
 +    if (this == gWsaVulkanDisplay &&
-+        (error.isError() || !mImplementation->getExtensions().imageD3D11Texture))
++        (error.isError() || !mImplementation->getExtensions().imageD3D11Texture ||
++         !ShareTexturesOfD3D11Device(this, mDevice)))
 +    {
 +        // WSA-Next: Vulkan did not start on this PC, or its driver cannot take gfxstream's D3D11
 +        // textures: WSA keeps its D3D11 display (ES 3.0) instead of having no graphics at all.
 +        WSA_TRACE(error.isError() ? "Vulkan display failed (" + error.getMessage() + "): back to D3D11"
-+                                  : std::string("Vulkan cannot import D3D11 KMT textures: back to D3D11"));
++                                  : std::string("Vulkan cannot import D3D11 textures: back to D3D11"));
 +        if (!error.isError())
 +        {
 +            mImplementation->terminate();
@@ -269,7 +315,7 @@ index f4b27db..c9a9021 100644
      if (error.isError())
      {
          // Log extended error message here
-@@ -1264,6 +1425,13 @@ Error Display::initialize()
+@@ -1264,6 +1457,13 @@ Error Display::initialize()
  
      mInitialized = true;
  
@@ -348,6 +394,33 @@ index e9d4443..fae2023 100644
      outExtensions->surfacelessContext = true;
      outExtensions->glColorspace       = true;
      outExtensions->imageGlColorspace =
+diff --git a/src/libANGLE/renderer/vulkan/DisplayVk_api.h b/src/libANGLE/renderer/vulkan/DisplayVk_api.h
+index 56a818c..b638a43 100644
+--- a/src/libANGLE/renderer/vulkan/DisplayVk_api.h
++++ b/src/libANGLE/renderer/vulkan/DisplayVk_api.h
+@@ -12,6 +12,10 @@
+ 
+ #include "libANGLE/renderer/DisplayImpl.h"
+ 
++#if defined(ANGLE_PLATFORM_WINDOWS)
++struct ID3D11Device;
++#endif  // defined(ANGLE_PLATFORM_WINDOWS)
++
+ namespace rx
+ {
+ 
+@@ -21,6 +25,11 @@ DisplayImpl *CreateVulkanNullDisplay(const egl::DisplayState &state);
+ #if defined(ANGLE_PLATFORM_WINDOWS)
+ bool IsVulkanWin32DisplayAvailable();
+ DisplayImpl *CreateVulkanWin32Display(const egl::DisplayState &state);
++
++// Called once the Vulkan display of WSA's gfxstream runs, before gfxstream creates its textures on
++// |device|: where the driver takes NT handles only, those textures get NT handles from then on.
++// False: the textures cannot be shared with Vulkan, the display has to stay on D3D11.
++bool WsaShareTexturesWithVulkan(egl::Display *display, ID3D11Device *device);
+ #endif  // defined(ANGLE_PLATFORM_WINDOWS)
+ 
+ #if defined(ANGLE_PLATFORM_LINUX)
 diff --git a/src/libANGLE/renderer/vulkan/vk_helpers.cpp b/src/libANGLE/renderer/vulkan/vk_helpers.cpp
 index b5142fa..495e3c2 100644
 --- a/src/libANGLE/renderer/vulkan/vk_helpers.cpp
@@ -393,42 +466,60 @@ index b5142fa..495e3c2 100644
  
      // Transition the whole resource.
 diff --git a/src/libANGLE/renderer/vulkan/vk_renderer.cpp b/src/libANGLE/renderer/vulkan/vk_renderer.cpp
-index 0dd3692..645e0b3 100644
+index 0dd3692..329213c 100644
 --- a/src/libANGLE/renderer/vulkan/vk_renderer.cpp
 +++ b/src/libANGLE/renderer/vulkan/vk_renderer.cpp
-@@ -3944,6 +3944,39 @@ void Renderer::enableDeviceExtensionsNotPromoted(const vk::ExtensionNameList &de
+@@ -3944,6 +3944,57 @@ void Renderer::enableDeviceExtensionsNotPromoted(const vk::ExtensionNameList &de
          mEnabledDeviceExtensions.push_back(VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME);
      }
  
 +#if defined(ANGLE_PLATFORM_WINDOWS)
-+    // WSA-Next: the D3D11 textures WSA's gfxstream shares (RGBA8, KMT handles) are imported as EGL
-+    // images - only where the driver can import that kind of texture (older Intel drivers, for one,
-+    // import NT handles only; WSA then keeps its D3D11 display).
++    // WSA-Next: the D3D11 textures WSA's gfxstream shares (RGBA8) are imported as EGL images, by the
++    // kind of handle the driver takes. gfxstream makes KMT handles. Intel's drivers refuse those: the
++    // Arc one takes them only while OBS Studio's graphics-hook64.dll is in the process when the
++    // instance is created. NT handles they always take, so there the textures get those instead
++    // (WsaShareTexturesWithNtHandles). With neither, WSA keeps its D3D11 display.
 +    if (ExtensionFound(VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, deviceExtensionNames))
 +    {
-+        VkPhysicalDeviceExternalImageFormatInfo externalInfo = {};
-+        externalInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO;
-+        externalInfo.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT;
-+        VkPhysicalDeviceImageFormatInfo2 formatInfo = {};
-+        formatInfo.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2;
-+        formatInfo.pNext  = &externalInfo;
-+        formatInfo.format = VK_FORMAT_R8G8B8A8_UNORM;
-+        formatInfo.type   = VK_IMAGE_TYPE_2D;
-+        formatInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-+        formatInfo.usage  = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-+                           VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-+        VkExternalImageFormatProperties externalProperties = {};
-+        externalProperties.sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
-+        VkImageFormatProperties2 formatProperties = {};
-+        formatProperties.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
-+        formatProperties.pNext = &externalProperties;
-+        if (vkGetPhysicalDeviceImageFormatProperties2(mPhysicalDevice, &formatInfo,
-+                                                      &formatProperties) == VK_SUCCESS &&
-+            (externalProperties.externalMemoryProperties.externalMemoryFeatures &
-+             VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) != 0)
++        auto canImport = [this](VkExternalMemoryHandleTypeFlagBits handleType) {
++            VkPhysicalDeviceExternalImageFormatInfo externalInfo = {};
++            externalInfo.sType      = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO;
++            externalInfo.handleType = handleType;
++            VkPhysicalDeviceImageFormatInfo2 formatInfo = {};
++            formatInfo.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2;
++            formatInfo.pNext  = &externalInfo;
++            formatInfo.format = VK_FORMAT_R8G8B8A8_UNORM;
++            formatInfo.type   = VK_IMAGE_TYPE_2D;
++            formatInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
++            formatInfo.usage  = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
++                               VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++            VkExternalImageFormatProperties externalProperties = {};
++            externalProperties.sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
++            VkImageFormatProperties2 formatProperties = {};
++            formatProperties.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
++            formatProperties.pNext = &externalProperties;
++            return vkGetPhysicalDeviceImageFormatProperties2(mPhysicalDevice, &formatInfo,
++                                                             &formatProperties) == VK_SUCCESS &&
++                   (externalProperties.externalMemoryProperties.externalMemoryFeatures &
++                    VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) != 0;
++        };
++        const bool nt = canImport(VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT);
++        if (nt && IsIntel(mPhysicalDeviceProperties.vendorID))
++        {
++            // The same way on every Intel GPU, with or without OBS Studio on the PC.
++            mWsaD3D11HandleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT;
++        }
++        else if (canImport(VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT))
++        {
++            mWsaD3D11HandleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT;
++        }
++        else if (nt)
++        {
++            mWsaD3D11HandleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT;
++        }
++        if (mWsaD3D11HandleType != 0)
 +        {
 +            mEnabledDeviceExtensions.push_back(VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME);
-+            mWsaExternalMemoryWin32 = true;
 +        }
 +    }
 +#endif
@@ -436,7 +527,7 @@ index 0dd3692..645e0b3 100644
      if (mFeatures.supportsExternalMemoryFuchsia.enabled)
      {
          mEnabledDeviceExtensions.push_back(VK_FUCHSIA_EXTERNAL_MEMORY_EXTENSION_NAME);
-@@ -7882,6 +7915,26 @@ void Renderer::handleDeviceLost()
+@@ -7882,6 +7933,26 @@ void Renderer::handleDeviceLost()
      mCommandQueue.handleDeviceLost(this);
  }
  
@@ -464,10 +555,10 @@ index 0dd3692..645e0b3 100644
  {
      return mCommandQueue.finishResourceUse(context, use, getMaxFenceWaitTimeNs());
 diff --git a/src/libANGLE/renderer/vulkan/vk_renderer.h b/src/libANGLE/renderer/vulkan/vk_renderer.h
-index 0430571..02961fb 100644
+index 0430571..b8893f7 100644
 --- a/src/libANGLE/renderer/vulkan/vk_renderer.h
 +++ b/src/libANGLE/renderer/vulkan/vk_renderer.h
-@@ -453,6 +453,16 @@ class Renderer : angle::NonCopyable
+@@ -453,6 +453,22 @@ class Renderer : angle::NonCopyable
                                                  QueueSubmitReason reason);
  
      void handleDeviceLost();
@@ -476,7 +567,13 @@ index 0430571..02961fb 100644
 +    // (EGL_D3D11_TEXTURE_ANGLE images, imported through VK_KHR_external_memory_win32). Once such an
 +    // image exists, glFlush submits at once, and the texture's keyed mutex waits for the submitted
 +    // work before the compositor gets it (D3D11TextureImageSiblingVkWin32).
-+    bool wsaSupportsExternalMemoryWin32() const { return mWsaExternalMemoryWin32; }
++    bool wsaSupportsExternalMemoryWin32() const { return mWsaD3D11HandleType != 0; }
++    // The kind of handle those textures come with: D3D11_TEXTURE_KMT, or D3D11_TEXTURE (NT handles)
++    // where the driver takes nothing else (WsaShareTexturesWithNtHandles).
++    VkExternalMemoryHandleTypeFlagBits wsaD3D11HandleType() const
++    {
++        return static_cast<VkExternalMemoryHandleTypeFlagBits>(mWsaD3D11HandleType);
++    }
 +    void wsaSetSubmitOnFlush() { mWsaSubmitOnFlush = true; }
 +    bool wsaSubmitOnFlush() const { return mWsaSubmitOnFlush; }
 +    angle::Result wsaWaitForSubmittedWork(vk::ErrorContext *context);
@@ -484,11 +581,11 @@ index 0430571..02961fb 100644
      angle::Result finishResourceUse(vk::ErrorContext *context, const vk::ResourceUse &use);
      angle::Result finishQueueSerial(vk::ErrorContext *context, const QueueSerial &queueSerial);
      angle::Result waitForResourceUseToFinishWithUserTimeout(vk::ErrorContext *context,
-@@ -1102,6 +1112,8 @@ class Renderer : angle::NonCopyable
+@@ -1102,6 +1118,8 @@ class Renderer : angle::NonCopyable
      VulkanLayerVector mEnabledInstanceLayerNames;
      vk::ExtensionNameList mEnabledInstanceExtensions;
      vk::ExtensionNameList mEnabledDeviceExtensions;
-+    bool mWsaExternalMemoryWin32 = false;
++    VkExternalMemoryHandleTypeFlags mWsaD3D11HandleType = 0;
 +    std::atomic<bool> mWsaSubmitOnFlush{false};
  
      // Memory tracker for allocations and deallocations.
@@ -508,10 +605,10 @@ index f29c808..5200091 100644
      "win32/WindowSurfaceVkWin32.cpp",
 diff --git a/src/libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.cpp b/src/libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.cpp
 new file mode 100644
-index 0000000..d29e77f
+index 0000000..ad2d35a
 --- /dev/null
 +++ b/src/libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.cpp
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,677 @@
 +//
 +// WSA-Next © 2026 Marek Wesołowski - wesmar. Use of this source code is governed by a BSD-style
 +// license that can be found in the LICENSE file.
@@ -520,14 +617,18 @@ index 0000000..d29e77f
 +
 +#include "libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.h"
 +
-+#include <d3d11.h>
-+#include <dxgi.h>
++#include <d3d11_1.h>
++#include <dxgi1_2.h>
 +
++#include <atomic>
++#include <condition_variable>
++#include <map>
 +#include <mutex>
 +#include <set>
 +
 +#include "libANGLE/Display.h"
 +#include "libANGLE/renderer/vulkan/DisplayVk.h"
++#include "libANGLE/renderer/vulkan/DisplayVk_api.h"
 +#include "libANGLE/renderer/vulkan/vk_renderer.h"
 +
 +namespace rx
@@ -547,8 +648,10 @@ index 0000000..d29e77f
 +{
 +    std::mutex lock;
 +    std::set<IDXGIKeyedMutex *> mutexes;
-+    DisplayVk *display         = nullptr;
-+    ReleaseSyncFn releaseSync  = nullptr;
++    DisplayVk *display = nullptr;
++    size_t waiting     = 0;  // threads that use |display| in ReleaseSync right now
++    std::condition_variable idle;
++    std::atomic<ReleaseSyncFn> releaseSync{nullptr};
 +};
 +
 +KeyedMutexState &GetKeyedMutexState()
@@ -568,34 +671,314 @@ index 0000000..d29e77f
 +        if (state.mutexes.count(mutex) != 0)
 +        {
 +            display = state.display;
++            ++state.waiting;
 +        }
 +    }
 +    if (display != nullptr)
 +    {
 +        (void)display->getRenderer()->wsaWaitForSubmittedWork(display);
++        std::lock_guard<std::mutex> guard(state.lock);
++        if (--state.waiting == 0)
++        {
++            state.idle.notify_all();
++        }
 +    }
 +    return original(mutex, key);
 +}
 +
 +#pragma clang diagnostic push
 +#pragma clang diagnostic ignored "-Wunsafe-buffer-usage"  // vtable slots are indexed on purpose
-+// IUnknown has 3 methods, IDXGIObject 4, IDXGIDeviceSubObject 1: ReleaseSync is slot 9.
-+void PatchReleaseSync(KeyedMutexState &state, IDXGIKeyedMutex *mutex)
++// Puts |replacement| into a slot of the object's vtable, which every object of its class shares.
++// |original| is set before the replacement can be called. False: the slot cannot be written, or the
++// object is of another class than the one patched before, whose method |original| is not.
++template <typename Fn>
++bool PatchSlot(IUnknown *object, size_t slot, Fn replacement, std::atomic<Fn> *original)
 +{
-+    if (state.releaseSync != nullptr)
++    static std::mutex *patching = new std::mutex();  // lives as long as the process
++    std::lock_guard<std::mutex> guard(*patching);
++    void **vtable = *reinterpret_cast<void ***>(object);
++    const Fn now  = reinterpret_cast<Fn>(vtable[slot]);
++    if (now == replacement)
 +    {
-+        return;
++        return true;
 +    }
-+    void **vtable = *reinterpret_cast<void ***>(mutex);
-+    DWORD old     = 0;
-+    if (VirtualProtect(&vtable[9], sizeof(void *), PAGE_READWRITE, &old))
++    if (original->load() != nullptr && original->load() != now)
 +    {
-+        state.releaseSync = reinterpret_cast<ReleaseSyncFn>(vtable[9]);
-+        vtable[9]         = reinterpret_cast<void *>(&ReleaseSyncAfterVulkanWork);
-+        VirtualProtect(&vtable[9], sizeof(void *), old, &old);
++        return false;
 +    }
++    DWORD old = 0;
++    if (!VirtualProtect(&vtable[slot], sizeof(void *), PAGE_READWRITE, &old))
++    {
++        return false;
++    }
++    original->store(now);
++    InterlockedExchangePointer(&vtable[slot], reinterpret_cast<void *>(replacement));
++    VirtualProtect(&vtable[slot], sizeof(void *), old, &old);
++    return true;
 +}
 +#pragma clang diagnostic pop
++
++// gfxstream shares its textures by KMT handles: CreateTexture2D with MISC_SHARED_KEYEDMUTEX,
++// IDXGIResource::GetSharedHandle for every frame it hands over, and WsaClient's compositor opens the
++// texture with ID3D11Device::OpenSharedResource. A driver that imports NT handles only needs textures
++// made with MISC_SHARED_NTHANDLE, and D3D11 has other methods for those. gfxstream and WsaClient run
++// in this process, so the three methods are answered here, for gfxstream's textures alone:
++// CreateTexture2D adds the flag, GetSharedHandle gives a number that stands for the texture's NT
++// handle and OpenSharedResource opens that handle with OpenSharedResource1. Everything else goes to
++// D3D11 as it came.
++//
++// Why a number and not the NT handle itself: gfxstream's message to WsaClient carries the bare value,
++// and the texture may be gone by the time WsaClient opens it (every resize of a window). Windows gives
++// a closed handle's value to the next one, so WsaClient would open a newer texture and wait for its
++// keyed mutex. These numbers are used once. They end in binary 01, which no NT handle (a multiple of
++// 4) and no KMT handle of D3D's does, so they cannot be taken for either.
++using CreateTexture2DFn = HRESULT(STDMETHODCALLTYPE *)(ID3D11Device *,
++                                                       const D3D11_TEXTURE2D_DESC *,
++                                                       const D3D11_SUBRESOURCE_DATA *,
++                                                       ID3D11Texture2D **);
++using OpenSharedResourceFn = HRESULT(STDMETHODCALLTYPE *)(ID3D11Device *, HANDLE, REFIID, void **);
++using GetSharedHandleFn    = HRESULT(STDMETHODCALLTYPE *)(IDXGIResource *, HANDLE *);
++
++struct NtHandleState
++{
++    std::mutex lock;
++    std::map<HANDLE, HANDLE> handles;  // the number given out, the texture's NT handle
++    uint32_t lastNumber = 0;
++    std::atomic<ID3D11Device *> device{nullptr};  // gfxstream's, once all slots are patched
++    std::atomic<CreateTexture2DFn> createTexture2D{nullptr};
++    std::atomic<OpenSharedResourceFn> openSharedResource{nullptr};
++    std::atomic<GetSharedHandleFn> getSharedHandle{nullptr};
++};
++
++NtHandleState &GetNtHandleState()
++{
++    static NtHandleState *state = new NtHandleState();  // lives as long as the process
++    return *state;
++}
++
++// {6F1B0C52-93E4-4B0B-8E0D-5F6C1D2A7E31}: the texture's private data that holds its NT handle.
++constexpr GUID kNtHandleOfTexture = {
++    0x6f1b0c52, 0x93e4, 0x4b0b, {0x8e, 0x0d, 0x5f, 0x6c, 0x1d, 0x2a, 0x7e, 0x31}};
++
++// D3D11 makes one NT handle per texture (CreateSharedHandle may be called once), so the texture
++// carries it as private data, and D3D11 lets go of it together with the texture.
++class NtHandle final : public IUnknown
++{
++  public:
++    explicit NtHandle(HANDLE handle) : mHandle(handle)
++    {
++        NtHandleState &state = GetNtHandleState();
++        std::lock_guard<std::mutex> guard(state.lock);
++        mNumber = reinterpret_cast<HANDLE>(static_cast<uintptr_t>((++state.lastNumber << 2) | 1));
++        state.handles[mNumber] = mHandle;
++    }
++
++    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **object) override
++    {
++        if (iid != __uuidof(IUnknown))
++        {
++            *object = nullptr;
++            return E_NOINTERFACE;
++        }
++        *object = this;
++        AddRef();
++        return S_OK;
++    }
++    ULONG STDMETHODCALLTYPE AddRef() override { return ++mReferences; }
++    ULONG STDMETHODCALLTYPE Release() override
++    {
++        const ULONG left = --mReferences;
++        if (left == 0)
++        {
++            delete this;
++        }
++        return left;
++    }
++
++    HANDLE get() const { return mHandle; }
++    HANDLE number() const { return mNumber; }
++
++  private:
++    ~NtHandle()
++    {
++        NtHandleState &state = GetNtHandleState();
++        std::lock_guard<std::mutex> guard(state.lock);
++        state.handles.erase(mNumber);
++        CloseHandle(mHandle);
++    }
++
++    std::atomic<ULONG> mReferences{1};
++    const HANDLE mHandle;
++    HANDLE mNumber = nullptr;
++};
++
++// The texture's NT handle and the number it goes by. False: it has none. Valid while the texture lives.
++bool NtHandleOfTexture(ID3D11Texture2D *texture, HANDLE *handle, HANDLE *number)
++{
++    IUnknown *data = nullptr;
++    UINT size      = sizeof(data);
++    if (FAILED(texture->GetPrivateData(kNtHandleOfTexture, &size, &data)) || data == nullptr)
++    {
++        return false;
++    }
++    *handle = static_cast<NtHandle *>(data)->get();
++    *number = static_cast<NtHandle *>(data)->number();
++    data->Release();
++    return true;
++}
++
++HRESULT STDMETHODCALLTYPE GetSharedHandleOfTexture(IDXGIResource *resource, HANDLE *handle)
++{
++    ID3D11Texture2D *texture = nullptr;
++    if (handle != nullptr && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D),
++                                                                reinterpret_cast<void **>(&texture))))
++    {
++        HANDLE nt        = nullptr;
++        HANDLE number    = nullptr;
++        const bool found = NtHandleOfTexture(texture, &nt, &number);
++        texture->Release();
++        if (found)
++        {
++            *handle = number;
++            return S_OK;
++        }
++    }
++    return GetNtHandleState().getSharedHandle.load()(resource, handle);
++}
++
++HRESULT STDMETHODCALLTYPE OpenSharedResourceByNtHandle(ID3D11Device *device,
++                                                       HANDLE handle,
++                                                       REFIID iid,
++                                                       void **resource)
++{
++    NtHandleState &state = GetNtHandleState();
++    HANDLE own           = nullptr;  // stays open here even if the texture goes away meanwhile
++    {
++        std::lock_guard<std::mutex> guard(state.lock);
++        const auto found = state.handles.find(handle);
++        if (found != state.handles.end() &&
++            !DuplicateHandle(GetCurrentProcess(), found->second, GetCurrentProcess(), &own, 0, FALSE,
++                             DUPLICATE_SAME_ACCESS))
++        {
++            return HRESULT_FROM_WIN32(GetLastError());
++        }
++    }
++    if (own == nullptr)
++    {
++        return state.openSharedResource.load()(device, handle, iid, resource);
++    }
++    ID3D11Device1 *device1 = nullptr;
++    HRESULT hr =
++        device->QueryInterface(__uuidof(ID3D11Device1), reinterpret_cast<void **>(&device1));
++    if (SUCCEEDED(hr))
++    {
++        hr = device1->OpenSharedResource1(own, iid, resource);
++        device1->Release();
++    }
++    CloseHandle(own);
++    return hr;
++}
++
++// Gives the texture an NT handle and answers GetSharedHandle with it from now on.
++bool AttachNtHandle(ID3D11Texture2D *texture)
++{
++    bool attached             = false;
++    IDXGIResource *resource   = nullptr;
++    IDXGIResource1 *resource1 = nullptr;
++    HANDLE handle             = nullptr;
++    if (SUCCEEDED(texture->QueryInterface(__uuidof(IDXGIResource),
++                                          reinterpret_cast<void **>(&resource))) &&
++        SUCCEEDED(texture->QueryInterface(__uuidof(IDXGIResource1),
++                                          reinterpret_cast<void **>(&resource1))) &&
++        // IUnknown has 3 methods, IDXGIObject 4, IDXGIDeviceSubObject 1: GetSharedHandle is slot 8.
++        PatchSlot(resource, 8, &GetSharedHandleOfTexture, &GetNtHandleState().getSharedHandle) &&
++        SUCCEEDED(resource1->CreateSharedHandle(
++            nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &handle)))
++    {
++        NtHandle *data = new NtHandle(handle);
++        attached       = SUCCEEDED(texture->SetPrivateDataInterface(kNtHandleOfTexture, data));
++        data->Release();
++    }
++    if (resource1 != nullptr)
++    {
++        resource1->Release();
++    }
++    if (resource != nullptr)
++    {
++        resource->Release();
++    }
++    return attached;
++}
++
++HRESULT STDMETHODCALLTYPE CreateTexture2DWithNtHandle(ID3D11Device *device,
++                                                      const D3D11_TEXTURE2D_DESC *desc,
++                                                      const D3D11_SUBRESOURCE_DATA *data,
++                                                      ID3D11Texture2D **texture)
++{
++    NtHandleState &state             = GetNtHandleState();
++    const CreateTexture2DFn original = state.createTexture2D.load();
++    if (device == state.device.load() && desc != nullptr && texture != nullptr &&
++        desc->MiscFlags == D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX)
++    {
++        D3D11_TEXTURE2D_DESC shared = *desc;
++        shared.MiscFlags |= D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
++        ID3D11Texture2D *created = nullptr;
++        const HRESULT hr         = original(device, &shared, data, &created);
++        if (SUCCEEDED(hr))
++        {
++            if (AttachNtHandle(created))
++            {
++                *texture = created;
++                return hr;
++            }
++            created->Release();
++        }
++    }
++    // Also gfxstream's textures that cannot have an NT handle: Vulkan refuses those (initImpl).
++    return original(device, desc, data, texture);
++}
++
++// One texture all the way: made like gfxstream's, opened by its number like WsaClient does, and
++// imported into Vulkan like every EGL image of gfxstream's.
++bool TryNtHandle(egl::Display *display, ID3D11Device *device)
++{
++    D3D11_TEXTURE2D_DESC desc = {};
++    desc.Width                = 64;
++    desc.Height               = 64;
++    desc.MipLevels            = 1;
++    desc.ArraySize            = 1;
++    desc.Format               = DXGI_FORMAT_R8G8B8A8_UNORM;
++    desc.SampleDesc.Count     = 1;
++    desc.BindFlags            = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
++    desc.MiscFlags            = D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
++    ID3D11Texture2D *texture  = nullptr;
++    if (FAILED(device->CreateTexture2D(&desc, nullptr, &texture)))
++    {
++        return false;
++    }
++    bool works              = false;
++    HANDLE handle           = nullptr;
++    IDXGIResource *resource = nullptr;
++    ID3D11Texture2D *opened = nullptr;
++    if (SUCCEEDED(texture->QueryInterface(__uuidof(IDXGIResource),
++                                          reinterpret_cast<void **>(&resource))) &&
++        SUCCEEDED(resource->GetSharedHandle(&handle)) &&
++        SUCCEEDED(device->OpenSharedResource(handle, __uuidof(ID3D11Texture2D),
++                                             reinterpret_cast<void **>(&opened))))
++    {
++        opened->Release();
++        D3D11TextureImageSiblingVkWin32 image(static_cast<EGLClientBuffer>(texture),
++                                              egl::AttributeMap());
++        works = !image.initialize(display).isError();
++        image.release(vk::GetImpl(display)->getRenderer());
++    }
++    if (resource != nullptr)
++    {
++        resource->Release();
++    }
++    texture->Release();
++    return works;
++}
 +
 +angle::FormatID FormatFromDXGI(DXGI_FORMAT format)
 +{
@@ -626,6 +1009,30 @@ index 0000000..d29e77f
 +
 +}  // namespace
 +
++bool WsaShareTexturesWithVulkan(egl::Display *display, ID3D11Device *device)
++{
++    const vk::Renderer *renderer = vk::GetImpl(display)->getRenderer();
++    if (renderer->wsaD3D11HandleType() != VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT)
++    {
++        return true;  // KMT handles, what gfxstream makes anyway
++    }
++    // IUnknown has 3 methods: CreateTexture2D is slot 5, OpenSharedResource slot 28. All D3D11 devices
++    // in the process share the vtable, so WsaClient's own device is covered too.
++    NtHandleState &state = GetNtHandleState();
++    if (!PatchSlot(device, 28, &OpenSharedResourceByNtHandle, &state.openSharedResource) ||
++        !PatchSlot(device, 5, &CreateTexture2DWithNtHandle, &state.createTexture2D))
++    {
++        return false;
++    }
++    state.device.store(device);
++    if (!TryNtHandle(display, device))
++    {
++        state.device.store(nullptr);  // the D3D11 display gets gfxstream's textures as they are
++        return false;
++    }
++    return true;
++}
++
 +D3D11TextureImageSiblingVkWin32::D3D11TextureImageSiblingVkWin32(EGLClientBuffer buffer,
 +                                                                 const egl::AttributeMap &attribs)
 +{
@@ -642,10 +1049,16 @@ index 0000000..d29e77f
 +    if (mKeyedMutex != nullptr)
 +    {
 +        KeyedMutexState &state = GetKeyedMutexState();
-+        std::lock_guard<std::mutex> guard(state.lock);
++        std::unique_lock<std::mutex> guard(state.lock);
 +        state.mutexes.erase(mKeyedMutex);
 +        mKeyedMutex->Release();
 +        mKeyedMutex = nullptr;
++        if (state.mutexes.empty())
++        {
++            // The last texture goes before its display does, so no ReleaseSync may still use that.
++            state.idle.wait(guard, [&state] { return state.waiting == 0; });
++            state.display = nullptr;
++        }
 +    }
 +    if (mTexture != nullptr)
 +    {
@@ -712,10 +1125,18 @@ index 0000000..d29e77f
 +    const angle::FormatID formatID = FormatFromDXGI(desc.Format);
 +    ANGLE_VK_CHECK(displayVk, formatID != angle::FormatID::NONE, VK_ERROR_FORMAT_NOT_SUPPORTED);
 +
-+    // The texture's handle in the old (KMT) form, the one D3D11 shares with.
++    // The texture's KMT handle, or its NT handle where the driver takes those. The two are never mixed:
++    // a texture without an NT handle is refused there. An import by NT handle leaves the handle ours.
++    const VkExternalMemoryHandleTypeFlagBits handleType = renderer->wsaD3D11HandleType();
 +    HANDLE handle            = nullptr;
++    HANDLE number            = nullptr;
 +    IDXGIResource *resource  = nullptr;
-+    if (SUCCEEDED(mTexture->QueryInterface(__uuidof(IDXGIResource), reinterpret_cast<void **>(&resource))))
++    if (handleType == VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT)
++    {
++        NtHandleOfTexture(mTexture, &handle, &number);
++    }
++    else if (SUCCEEDED(mTexture->QueryInterface(__uuidof(IDXGIResource),
++                                                reinterpret_cast<void **>(&resource))))
 +    {
 +        resource->GetSharedHandle(&handle);
 +        resource->Release();
@@ -748,7 +1169,7 @@ index 0000000..d29e77f
 +
 +    VkExternalMemoryImageCreateInfo externalInfo = {};
 +    externalInfo.sType       = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
-+    externalInfo.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT;
++    externalInfo.handleTypes = handleType;
 +
 +    mImage = new vk::ImageHelper();
 +    ANGLE_TRY(mImage->initExternal(displayVk, gl::TextureType::_2D, {mWidth, mHeight, 1},
@@ -766,9 +1187,8 @@ index 0000000..d29e77f
 +    {
 +        VkMemoryWin32HandlePropertiesKHR properties = {};
 +        properties.sType = VK_STRUCTURE_TYPE_MEMORY_WIN32_HANDLE_PROPERTIES_KHR;
-+        if (getHandleProperties(renderer->getDevice(),
-+                                VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT, handle,
-+                                &properties) == VK_SUCCESS &&
++        if (getHandleProperties(renderer->getDevice(), handleType, handle, &properties) ==
++                VK_SUCCESS &&
 +            (requirements.memoryTypeBits & properties.memoryTypeBits) != 0)
 +        {
 +            requirements.memoryTypeBits &= properties.memoryTypeBits;
@@ -781,7 +1201,7 @@ index 0000000..d29e77f
 +    VkImportMemoryWin32HandleInfoKHR import = {};
 +    import.sType      = VK_STRUCTURE_TYPE_IMPORT_MEMORY_WIN32_HANDLE_INFO_KHR;
 +    import.pNext      = &dedicated;
-+    import.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT;
++    import.handleType = handleType;
 +    import.handle     = handle;
 +    const void *importInfo = &import;
 +    // The texture belongs to D3D11 outside the work recorded here: ANGLE acquires it from the
@@ -800,7 +1220,10 @@ index 0000000..d29e77f
 +    {
 +        KeyedMutexState &state = GetKeyedMutexState();
 +        std::lock_guard<std::mutex> guard(state.lock);
-+        PatchReleaseSync(state, mKeyedMutex);
++        // IUnknown has 3 methods, IDXGIObject 4, IDXGIDeviceSubObject 1: ReleaseSync is slot 9.
++        ANGLE_VK_CHECK(displayVk,
++                       PatchSlot(mKeyedMutex, 9, &ReleaseSyncAfterVulkanWork, &state.releaseSync),
++                       VK_ERROR_INITIALIZATION_FAILED);
 +        state.display = displayVk;
 +        state.mutexes.insert(mKeyedMutex);
 +    }
@@ -865,7 +1288,7 @@ index 0000000..d29e77f
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.h b/src/libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.h
 new file mode 100644
-index 0000000..3ab6ffd
+index 0000000..87e7955
 --- /dev/null
 +++ b/src/libANGLE/renderer/vulkan/win32/D3D11TextureImageSiblingVkWin32.h
 @@ -0,0 +1,62 @@
@@ -876,7 +1299,7 @@ index 0000000..3ab6ffd
 +// D3D11TextureImageSiblingVkWin32.h: EGL images made from D3D11 textures (EGL_D3D11_TEXTURE_ANGLE)
 +// on the Vulkan backend. WSA's gfxstream renders Android's windows into D3D11 textures it shares
 +// with WsaClient's compositor; with these images the Vulkan backend renders into them directly
-+// (VK_KHR_external_memory_win32, D3D11 KMT handles), which brings OpenGL ES 3.1 to WSA.
++// (VK_KHR_external_memory_win32, D3D11 KMT or NT handles), which brings OpenGL ES 3.1 to WSA.
 +
 +#ifndef LIBANGLE_RENDERER_VULKAN_WIN32_D3D11TEXTUREIMAGESIBLINGVKWIN32_H_
 +#define LIBANGLE_RENDERER_VULKAN_WIN32_D3D11TEXTUREIMAGESIBLINGVKWIN32_H_
