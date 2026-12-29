@@ -8,6 +8,17 @@ namespace WN::Keymap {
 
 using namespace OverlayDetail;
 
+namespace {
+
+// A button, a swipe, a skill or a joystick acts on this key.
+bool UsesKey(const Control& c, unsigned key) noexcept {
+    return (Keyed(c) && KeyMatches(c.key, key)) ||
+           (c.kind == ControlKind::Joystick && (KeyMatches(c.walk, key) || KeyMatches(c.up, key) || KeyMatches(c.left, key) ||
+                                                KeyMatches(c.down, key) || KeyMatches(c.right, key)));
+}
+
+}  // namespace
+
 Overlay::Impl::Hit Overlay::Impl::HitControl(D2D1_POINT_2F p) {
     Canvas canvas(*target.Get(), fonts);  // measures only
     const auto within = [&p](D2D1_POINT_2F at, float reach) {
@@ -56,6 +67,41 @@ Point Overlay::Impl::FreeSpot(Point from) const {
     return from;
 }
 
+// The joystick + Joystick adds. The first is W, A, S, D on the left, where games keep theirs. Each
+// one after it is another player's (#229): in a corner that has none yet, with the first set of keys
+// nothing in the key map uses. With no set left it comes without keys, and the player presses four.
+Control Overlay::Impl::NextJoystick() const {
+    constexpr Point kCorners[] = {{0.16, 0.7}, {0.84, 0.7}, {0.16, 0.3}, {0.84, 0.3}};
+    constexpr unsigned kSets[][4] = {{'W', 'A', 'S', 'D'},
+                                     {VK_UP, VK_LEFT, VK_DOWN, VK_RIGHT},
+                                     {'I', 'J', 'K', 'L'},
+                                     {VK_NUMPAD8, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6}};
+    Control c;
+    c.kind = ControlKind::Joystick;
+    c.at = kCorners[0];
+    if (edit->Joysticks() == 0) return c;
+    const auto occupied = [this](const Point& corner) {
+        return std::ranges::any_of(edit->controls, [&](const Control& x) {
+            return x.kind == ControlKind::Joystick && std::abs(x.at.x - corner.x) < 0.2 && std::abs(x.at.y - corner.y) < 0.2;
+        });
+    };
+    const auto corner = std::ranges::find_if_not(kCorners, occupied);
+    c.at = FreeSpot(corner == std::end(kCorners) ? Point{0.5, 0.5} : *corner);
+    const auto taken = [this](unsigned key) {
+        return KeyMatches(edit->toggle, key) || KeyMatches(edit->freeCursor, key) ||
+               std::ranges::any_of(edit->controls, [key](const Control& x) {
+                   return UsesKey(x, key) || (x.kind == ControlKind::Look && KeyMatches(x.key, key));
+               });
+    };
+    const auto set = std::ranges::find_if(kSets, [&](const auto& keys) { return std::ranges::none_of(keys, taken); });
+    const bool found = set != std::end(kSets);
+    c.up = found ? (*set)[0] : 0;
+    c.left = found ? (*set)[1] : 0;
+    c.down = found ? (*set)[2] : 0;
+    c.right = found ? (*set)[3] : 0;
+    return c;
+}
+
 void Overlay::Impl::Do(Action action) {
     Profile& p = *edit;
     Control c;
@@ -70,8 +116,8 @@ void Overlay::Impl::Do(Action action) {
         c.durationMs = kDefaultSwipeMs;
         break;
     case Action::AddJoystick:
-        c.kind = ControlKind::Joystick;
-        c.at = {0.16, 0.7};
+        if (p.Joysticks() >= kMaxJoysticks) return;  // also here: the toolbar shows what it was when last drawn
+        c = NextJoystick();
         break;
     case Action::AddLook:
         c.kind = ControlKind::Look;
@@ -79,6 +125,7 @@ void Overlay::Impl::Do(Action action) {
         c.at = FreeSpot({0.65, 0.45});
         break;
     case Action::AddMoba: {
+        if (p.Walks()) return;
         // The right mouse button walks the hero to the cursor. A new joystick for it has no
         // keys (#155): MOBA games use letters for items and spells, and the player adds keys
         // only when the game walks with them too. A joystick there already keeps its keys and
@@ -160,18 +207,13 @@ void Overlay::Impl::Bind(unsigned key, unsigned mods) {
         ctl.mods = MouseKey(key) || ModifierKey(key) ? 0 : mods & (kCtrl | kShift);
     } else if (ctl.kind == ControlKind::Joystick && MouseKey(key)) {
         // A mouse button walks the hero to the cursor (MOBA); the same button again stops that.
-        // Not the left one: it is the cursor's.
-        if (key != VK_LBUTTON) ctl.walk = ctl.walk == key ? 0 : key;
+        // Not the left one: it is the cursor's. And only one joystick walks, as there is one hero.
+        if (key != VK_LBUTTON && (ctl.walk || !edit->Walks())) ctl.walk = ctl.walk == key ? 0 : key;
     } else if (ctl.kind == ControlKind::Look) {
         // Left and right are the game's (fire, aim); the free-cursor key frees the cursor.
         if (key == VK_LBUTTON || key == VK_RBUTTON || KeyMatches(edit->freeCursor, key)) return;
         // Nor a key a control has: the camera's key would take it from that control.
-        const auto has = [key](const Control& c) {
-            return (Keyed(c) && KeyMatches(c.key, key)) ||
-                   (c.kind == ControlKind::Joystick && (KeyMatches(c.walk, key) || KeyMatches(c.up, key) || KeyMatches(c.left, key) ||
-                                                        KeyMatches(c.down, key) || KeyMatches(c.right, key)));
-        };
-        if (std::ranges::any_of(edit->controls, has)) return;
+        if (std::ranges::any_of(edit->controls, [key](const Control& c) { return UsesKey(c, key); })) return;
         ctl.key = key;
     } else if (ctl.kind == ControlKind::Joystick && !MouseKey(key)) {
         const int slot = assign < 0 ? 0 : assign;

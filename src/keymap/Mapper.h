@@ -2,7 +2,10 @@
 // The keymapper's engine: keys and mouse in, fingers out. It does no input or output of its own:
 // the session (keymap/Session.h) feeds it from the input hooks and sends its frames to Android.
 //
-// Fingers have fixed slots: 0 the joystick, 1 the mouse look, 2..9 the taps (eight at once). A
+// Fingers have fixed slots: 0 the joystick, 1 the mouse look, 2..9 the taps (eight at once). More
+// joysticks, for games two to four people play on one keyboard (#229), take theirs from the end of
+// the taps: 9, 8, 7. Each keeps its own finger, so no button pressed by one player can take the
+// stick of another away; a key map with one joystick has all eight taps, as before. A
 // finger that comes down first touches at its anchor (the joystick's centre, the look's start)
 // and only in the next frame goes where it should be: a game sees a touch begin at the centre and
 // then move, like a thumb does, which floating joysticks need. The look's finger is lifted and put
@@ -94,15 +97,23 @@ private:
         std::uint64_t durationMs = 0;
         int owner = -1;        // tap slots: the control holding it, or kPointer
     };
+    // A joystick's keys that are down, and its finger.
+    struct Stick {
+        int control = -1;  // its control's index
+        std::size_t slot = 0;
+        bool up = false, left = false, down = false, right = false;
+        bool Keys() const noexcept { return (up != down) || (left != right); }
+    };
     static constexpr std::size_t kJoystick = 0, kLook = 1, kFirstTap = 2;
+    static_assert(kFirstTap + kMaxJoysticks <= Touch::kSlots);  // a tap is left with every joystick there
     static constexpr int kPointer = -2;  // the owner of the cursor's finger
     static constexpr int kPadLeft = -3, kPadRight = -4;
 
     Finger* TapFinger(int control);
     Finger* FreeTapFinger();
     const Control* LookControl() const noexcept;
-    void UpdateJoystick();
-    bool JoystickKeys() const noexcept { return (m_up != m_down) || (m_left != m_right); }
+    Stick* StickOf(int control) noexcept;
+    void UpdateJoystick(const Stick& stick, const Control& control);
     // A point's offset from the hero on the ground, in pixels, the depth stretched back by the
     // profile's perspective; `length` is its distance.
     struct Ground {
@@ -115,13 +126,14 @@ private:
     Profile m_profile;
     PadState m_pad;
     std::array<Finger, Touch::kSlots> m_fingers{};
+    std::vector<Stick> m_sticks;            // one per joystick, at most kMaxJoysticks
+    std::size_t m_tapEnd = Touch::kSlots;   // the taps' slots end here: the joysticks after the first have the rest
     std::vector<bool> m_controlHeld;  // per control: its key went down for it and is not up yet (auto-repeat is no new press)
     bool m_enabled = true;
     bool m_toggleHeld = false;
     bool m_free = false;        // the cursor is freed (freeCursor held)
     bool m_camera = false;      // the look control's key turned the camera on
     bool m_cameraHeld = false;  // that key is down (its auto-repeat does not toggle again)
-    bool m_up = false, m_left = false, m_down = false, m_right = false;
     bool m_sprintHeld = false;
     double m_lookX = 0, m_lookY = 0;      // mouse motion the look finger has not made yet, physical pixels
     double m_lookAtX = 0, m_lookAtY = 0;  // the look finger's offset from its start, physical pixels

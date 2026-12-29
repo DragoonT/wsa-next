@@ -26,6 +26,8 @@
 // Positions are fractions of the game's part of the window (0 to 1 across and down), so they
 // follow it when the window is moved or resized; a joystick's or a skill's radius and a skill's
 // range are fractions of its height, the walking speed is in game heights a second.
+// Up to four joysticks (kMaxJoysticks) play side by side, each with its own keys and finger, for
+// games several people play on one keyboard (#229). Only one of them can walk with the mouse.
 // Optional sprintRadius extends the joystick's key-driven drag while Left Shift is held (#194).
 // Absent or 0 leaves sprint off. It never shortens the normal radius or changes mouse walking.
 //
@@ -64,6 +66,7 @@ constexpr int kMinTapDurationMs = 10;
 constexpr int kMinSwipeDurationMs = 20;
 constexpr int kMaxDurationMs = 2000;
 constexpr double kDefaultJoystickRadius = 0.09;
+constexpr std::size_t kMaxJoysticks = 4;  // four players at one keyboard; six fingers are left for the rest
 constexpr double kMaxDragRadius = 0.5;
 constexpr unsigned kSprintKey = 0xA0;  // VK_LSHIFT
 constexpr double kDefaultLookSensitivity = 1.0;  // the finger moves as far as the mouse would move the cursor
@@ -110,6 +113,8 @@ struct Profile {
 
     bool Looks() const noexcept;  // has a Look control
     bool Moba() const noexcept;   // walks to the cursor or has a skill: the hero counts
+    std::size_t Joysticks() const noexcept;
+    bool Walks() const noexcept;  // a joystick walks the hero to the cursor
 };
 
 // A tap's, a swipe's or a skill's key: these take combinations with Ctrl and Shift.

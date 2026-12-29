@@ -48,8 +48,15 @@ std::uint16_t Scale(double pixel, LONG size) {
 }  // namespace
 
 Mapper::Mapper(Profile profile) : m_profile(std::move(profile)), m_controlHeld(m_profile.controls.size(), false) {
-    for (const Control& c : m_profile.controls) {
-        if (c.kind == ControlKind::Joystick) m_fingers[kJoystick].anchor = m_fingers[kJoystick].target = c.at;
+    for (int i = 0; i < static_cast<int>(m_profile.controls.size()); ++i) {
+        const Control& c = m_profile.controls[static_cast<std::size_t>(i)];
+        if (c.kind == ControlKind::Joystick && m_sticks.size() < kMaxJoysticks) {
+            Stick stick;
+            stick.control = i;
+            stick.slot = m_sticks.empty() ? kJoystick : --m_tapEnd;
+            m_fingers[stick.slot].anchor = m_fingers[stick.slot].target = c.at;
+            m_sticks.push_back(stick);
+        }
         if (c.kind == ControlKind::Look) m_fingers[kLook].anchor = m_fingers[kLook].target = c.at;
     }
 }
@@ -74,22 +81,27 @@ const Control* Mapper::LookControl() const noexcept {
 }
 
 Mapper::Finger* Mapper::TapFinger(int control) {
-    for (std::size_t s = kFirstTap; s < m_fingers.size(); ++s) {
+    for (std::size_t s = kFirstTap; s < m_tapEnd; ++s) {
         if (m_fingers[s].owner == control) return &m_fingers[s];
     }
     return nullptr;
 }
 
 Mapper::Finger* Mapper::FreeTapFinger() {
-    for (std::size_t s = kFirstTap; s < m_fingers.size(); ++s) {
+    for (std::size_t s = kFirstTap; s < m_tapEnd; ++s) {
         if (m_fingers[s].owner == -1 && !m_fingers[s].down) return &m_fingers[s];
     }
-    return nullptr;  // eight fingers down already
+    return nullptr;  // every tap's finger is down already
 }
 
-void Mapper::UpdateJoystick() {
-    Finger& f = m_fingers[kJoystick];
-    f.want = JoystickKeys() || m_walkHeld || m_walkReleased || m_walkUntil != 0;
+Mapper::Stick* Mapper::StickOf(int control) noexcept {
+    const auto stick = std::ranges::find(m_sticks, control, &Stick::control);
+    return stick == m_sticks.end() ? nullptr : &*stick;
+}
+
+void Mapper::UpdateJoystick(const Stick& stick, const Control& control) {
+    Finger& f = m_fingers[stick.slot];
+    f.want = stick.Keys() || (control.walk && (m_walkHeld || m_walkReleased || m_walkUntil != 0));
     if (f.want) f.latched = true;
 }
 
@@ -178,6 +190,8 @@ bool Mapper::Button(unsigned key, bool down, unsigned mods) {
         if (Keyed(c) && !down && KeyMatches(c.key, key)) taken = true;  // its press was the key map's (or reached nobody)
         if (c.kind == ControlKind::Joystick) {
             if (down && chord > 0) continue;  // a combination took the key (or the button)
+            Stick* const stick = StickOf(i);
+            if (!stick) continue;
             if (c.walk && KeyMatches(c.walk, key)) {
                 if (down) {
                     m_walkHeld = true;
@@ -188,22 +202,22 @@ bool Mapper::Button(unsigned key, bool down, unsigned mods) {
                     m_walkReleased = true;
                     m_walkTo = m_cursor;
                 }
-                UpdateJoystick();
+                UpdateJoystick(*stick, c);
                 taken = true;
                 continue;
             }
             bool* state = nullptr;
-            if (KeyMatches(c.up, key)) state = &m_up;
-            else if (KeyMatches(c.left, key)) state = &m_left;
-            else if (KeyMatches(c.down, key)) state = &m_down;
-            else if (KeyMatches(c.right, key)) state = &m_right;
+            if (KeyMatches(c.up, key)) state = &stick->up;
+            else if (KeyMatches(c.left, key)) state = &stick->left;
+            else if (KeyMatches(c.down, key)) state = &stick->down;
+            else if (KeyMatches(c.right, key)) state = &stick->right;
             if (!state) continue;
             *state = down;
-            if (down) {  // the keys take over from a click's walk
+            if (down && c.walk) {  // the keys take over from a click's walk
                 m_walkReleased = false;
                 m_walkUntil = 0;
             }
-            UpdateJoystick();
+            UpdateJoystick(*stick, c);
             taken = true;
         } else if (c.kind == ControlKind::Tap && mine(c, idx)) {
             taken = true;
@@ -329,15 +343,20 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
     if (width <= 0 || height <= 0) return frame;
 
     const std::uint64_t now = GetTickCount64();
-    // Where the joystick, the look finger and the skills' fingers should be now.
-    for (const Control& c : m_profile.controls) {
+    // Where the joysticks, the look finger and the skills' fingers should be now.
+    for (int i = 0; i < static_cast<int>(m_profile.controls.size()); ++i) {
+        const Control& c = m_profile.controls[static_cast<std::size_t>(i)];
         if (c.kind == ControlKind::Joystick) {
-            double x = (m_right ? 1.0 : 0.0) - (m_left ? 1.0 : 0.0), y = (m_down ? 1.0 : 0.0) - (m_up ? 1.0 : 0.0);
+            const Stick* const stick = StickOf(i);
+            if (!stick) continue;
+            double x = (stick->right ? 1.0 : 0.0) - (stick->left ? 1.0 : 0.0), y = (stick->down ? 1.0 : 0.0) - (stick->up ? 1.0 : 0.0);
             if (x != 0 && y != 0) x *= std::sqrt(0.5), y *= std::sqrt(0.5);
             double radius = c.radius;
-            if (JoystickKeys()) {
-                m_walkReleased = false;  // the keys walk; a walk button let go meanwhile is forgotten
-                m_walkUntil = 0;
+            if (stick->Keys()) {
+                if (c.walk) {  // the keys walk; a walk button let go meanwhile is forgotten
+                    m_walkReleased = false;
+                    m_walkUntil = 0;
+                }
                 if (m_sprintHeld) radius = std::max(radius, c.sprintRadius);
             } else if (c.walk) {
                 if (m_walkReleased) {
@@ -360,8 +379,9 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
                     x = m_walkX, y = m_walkY;
                 }
             }
-            m_fingers[kJoystick].want = JoystickKeys() || m_walkHeld || m_walkUntil != 0;
-            m_fingers[kJoystick].target = {c.at.x + x * radius * height / width, c.at.y + y * radius};
+            Finger& f = m_fingers[stick->slot];
+            f.want = stick->Keys() || (c.walk && (m_walkHeld || m_walkUntil != 0));
+            f.target = {c.at.x + x * radius * height / width, c.at.y + y * radius};
         } else if (AnalogStick(c.kind)) {
             const bool left = c.kind == ControlKind::PadLeft;
             const int owner = left ? kPadLeft : kPadRight;
@@ -517,7 +537,7 @@ void Mapper::Reset() {
     for (Finger& f : m_fingers) f.want = f.latched = f.timed = f.swipe = f.arrived = false;
     for (Finger& f : m_fingers) f.aimed = true;  // a skill that aims lifts in the next frame too
     std::ranges::fill(m_controlHeld, false);
-    m_up = m_left = m_down = m_right = false;
+    for (Stick& stick : m_sticks) stick.up = stick.left = stick.down = stick.right = false;
     m_sprintHeld = false;
     m_pad = {};
     m_walkHeld = m_walkReleased = false;

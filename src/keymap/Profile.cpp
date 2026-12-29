@@ -96,10 +96,14 @@ bool Keyed(const Control& control) noexcept {
 
 bool HasKeys(const Control& joystick) noexcept { return joystick.up || joystick.left || joystick.down || joystick.right; }
 
-bool Profile::Moba() const noexcept {
-    return std::ranges::any_of(controls, [](const Control& c) {
-        return c.kind == ControlKind::Skill || (c.kind == ControlKind::Joystick && c.walk != 0);
-    });
+bool Profile::Moba() const noexcept { return Walks() || std::ranges::contains(controls, ControlKind::Skill, &Control::kind); }
+
+std::size_t Profile::Joysticks() const noexcept {
+    return static_cast<std::size_t>(std::ranges::count(controls, ControlKind::Joystick, &Control::kind));
+}
+
+bool Profile::Walks() const noexcept {
+    return std::ranges::any_of(controls, [](const Control& c) { return c.kind == ControlKind::Joystick && c.walk != 0; });
 }
 
 std::filesystem::path ProfileFolder() { return Bt::LogFolder() / L"keymaps"; }
@@ -333,8 +337,9 @@ Result<Profile> ParseProfile(std::string_view utf8) {
     }
     if (std::ranges::count_if(profile.controls, [](const Control& c) { return c.kind == ControlKind::Look; }) > 1)
         return Fail(L"one look control at most");
-    if (std::ranges::count_if(profile.controls, [](const Control& c) { return c.kind == ControlKind::Joystick; }) > 1)
-        return Fail(L"one joystick at most");
+    if (profile.Joysticks() > kMaxJoysticks) return Fail(std::format(L"{} joysticks at most", kMaxJoysticks));
+    if (std::ranges::count_if(profile.controls, [](const Control& c) { return c.kind == ControlKind::Joystick && c.walk != 0; }) > 1)
+        return Fail(L"one joystick at most walks to the cursor");
     return profile;
 }
 

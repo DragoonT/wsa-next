@@ -231,6 +231,7 @@ struct Overlay::Impl {
     // OverlayEdit.cpp
     Hit HitControl(D2D1_POINT_2F p);
     Point FreeSpot(Point from) const;
+    Control NextJoystick() const;
     void Do(Action action);
     void Bind(unsigned key, unsigned mods = 0);
     void Finish(bool save);

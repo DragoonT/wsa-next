@@ -259,10 +259,9 @@ void Overlay::Impl::LayoutToolbar(Canvas& c) {
     const auto has = [&](ControlKind kind) { return std::ranges::any_of(p.controls, [kind](const Control& x) { return x.kind == kind; }); };
     toolbar.push_back({{}, Action::AddTap, L"+  " + Text::Get(IDS_KM_TAP)});
     toolbar.push_back({{}, Action::AddSwipe, L"+  " + Text::Get(IDS_KM_SWIPE)});
-    toolbar.push_back({{}, Action::AddJoystick, L"+  " + Text::Get(IDS_KM_JOYSTICK), !has(ControlKind::Joystick)});
+    toolbar.push_back({{}, Action::AddJoystick, L"+  " + Text::Get(IDS_KM_JOYSTICK), p.Joysticks() < kMaxJoysticks});
     toolbar.push_back({{}, Action::AddLook, L"+  " + Text::Get(IDS_KM_LOOK), !has(ControlKind::Look)});
-    const bool walks = std::ranges::any_of(p.controls, [](const Control& x) { return x.kind == ControlKind::Joystick && x.walk != 0; });
-    toolbar.push_back({{}, Action::AddMoba, L"+  " + Text::Get(IDS_KM_MOBA), !walks});
+    toolbar.push_back({{}, Action::AddMoba, L"+  " + Text::Get(IDS_KM_MOBA), !p.Walks()});
     toolbar.push_back({{}, Action::AddSkill, L"+  " + Text::Get(IDS_KM_SKILL)});
     toolbar.push_back({{}, Action::AddPad, L"+  " + Text::Get(IDS_KM_PAD), !has(ControlKind::PadLeft) || !has(ControlKind::PadRight)});
     toolbar.push_back({{}, Action::Tune, Text::Get(IDS_KM_TUNE), heroChosen || selected >= 0, tuning.has_value()});

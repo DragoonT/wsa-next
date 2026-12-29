@@ -11,6 +11,7 @@
 #include "keymap/TouchLink.h"
 #include "support/Handle.h"
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <bitset>
 #include <deque>
@@ -69,6 +70,7 @@ struct Session {
     HWND frontWindow = nullptr;
     bool pointerDown = false;     // the free cursor's finger is down: its release is ours, wherever it happens
     std::bitset<256> passedDown;  // keys and buttons whose press the game saw: their release is its too
+    std::array<unsigned, 13> keypad{};  // the numeric keypad's keys that are down, as what they went down (KeypadKey)
     std::bitset<8> mouseTaken;    // mouse buttons the key map took over the game: their release is its, wherever it happens
     std::wstring front;           // the package in front, empty when none
     std::mutex padLock;            // controller reader to the watch thread, never the input hooks
@@ -609,14 +611,29 @@ constexpr bool TestInput(ULONG_PTR extra) noexcept { return extra == 0x57534154;
 constexpr bool TestInput(ULONG_PTR) noexcept { return false; }
 #endif
 
+// A key of the numeric keypad stays until its release what it was when it went down. With Num Lock
+// on, Windows reports the keypad's 8 as Up while Shift is held: pressed before Shift and let go
+// during it, the key went down as Numpad8 and came up as Up. A joystick on the keypad stayed
+// pushed, and one on the arrows let go of a key its player still held (#229). The arrow keys have
+// the keypad's scan codes too, but with LLKHF_EXTENDED.
+unsigned KeypadKey(Session& s, const KBDLLHOOKSTRUCT& k, bool down) noexcept {
+    constexpr DWORD kFirst = 0x47;  // Numpad7; the last of them is the decimal point, 0x53
+    if ((k.flags & LLKHF_EXTENDED) || k.scanCode < kFirst || k.scanCode - kFirst >= s.keypad.size()) return k.vkCode;
+    unsigned& pressed = s.keypad[k.scanCode - kFirst];
+    const unsigned key = pressed ? pressed : k.vkCode;
+    pressed = down ? key : 0;
+    return key;
+}
+
 LRESULT CALLBACK OnKeyboard(int code, WPARAM message, LPARAM data) {
     const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
     // Injected keys are the user's all the same: the host sends none, but a remote session does
     // (Sunshine and Moonlight, D#216), and so does the on-screen keyboard. VK_PACKET is a character, no key.
     if (code == HC_ACTION && g_session && k->vkCode != VK_PACKET) {
         const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+        const unsigned key = KeypadKey(*g_session, *k, down);  // also over another window, or a release there would be missed
         if (g_session->frontWindow && g_session->frontWindow == GetForegroundWindow() &&
-            Through(*g_session, k->vkCode, down, (k->flags & LLKHF_ALTDOWN) != 0)) return 1;
+            Through(*g_session, key, down, (k->flags & LLKHF_ALTDOWN) != 0)) return 1;
     }
     return CallNextHookEx(nullptr, code, message, data);
 }
@@ -746,6 +763,7 @@ void Hook(Session& s) {
         s.keyboard = nullptr;
         s.passedDown.reset();
         s.held.reset();
+        s.keypad = {};
         s.modAlone = s.altAlone = s.editorChord = s.captureFreed = false;
         s.shortcutHeld = 0;
     }
