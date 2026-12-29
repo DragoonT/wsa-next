@@ -681,21 +681,39 @@ KernelHandle StartShutdown(const fs::path& folder) {
     return KernelHandle(pi.hProcess);
 }
 
-// Ends this user's WsaClient processes: the one that shows Android's windows and owns the VM, and
-// one that still waits for a shutdown.
-void EndWsaClients() {
+// This user's WsaClient processes: the one that shows Android's windows and owns the VM, and one
+// that still waits for a shutdown.
+std::vector<KernelHandle> WsaClients() {
+    std::vector<KernelHandle> clients;
     const FileHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));  // INVALID_HANDLE_VALUE on failure
-    if (!snapshot) return;
-    std::vector<KernelHandle> ended;
+    if (!snapshot) return clients;
     PROCESSENTRY32W entry{sizeof entry};
     for (BOOL more = Process32FirstW(snapshot.get(), &entry); more; more = Process32NextW(snapshot.get(), &entry)) {
         if (_wcsicmp(entry.szExeFile, L"WsaClient.exe") != 0) continue;
         KernelHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE, FALSE, entry.th32ProcessID));
         KernelHandle token;
         if (!process || !OpenProcessToken(process.get(), TOKEN_QUERY, token.put()) || !SameUser(token.get())) continue;
-        if (TerminateProcess(process.get(), ERROR_PROCESS_ABORTED)) ended.push_back(std::move(process));
+        clients.push_back(std::move(process));
     }
-    for (const KernelHandle& process : ended) WaitForSingleObject(process.get(), 5000);
+    return clients;
+}
+
+void EndWsaClients() {
+    std::vector<KernelHandle> clients = WsaClients();
+    std::erase_if(clients, [](const KernelHandle& process) { return !TerminateProcess(process.get(), ERROR_PROCESS_ABORTED); });
+    for (const KernelHandle& process : clients) WaitForSingleObject(process.get(), 5000);
+}
+
+// Without a VM a WsaClient only closes, in about ten seconds. True when one is still there after
+// `graceMs`: it hangs, Windows hands it every later start of WSA, and nothing opens any more.
+bool WsaClientStays(DWORD graceMs) {
+    const std::vector<KernelHandle> clients = WsaClients();
+    const ULONGLONG until = GetTickCount64() + graceMs;
+    for (const KernelHandle& process : clients) {
+        const ULONGLONG now = GetTickCount64();
+        if (WaitForSingleObject(process.get(), now < until ? static_cast<DWORD>(until - now) : 0) == WAIT_TIMEOUT) return true;
+    }
+    return false;
 }
 
 }  // namespace
@@ -832,12 +850,19 @@ Guest::VmStop Stop() {
     const auto package = FindWsa();
     if (!package) return Guest::VmStop::NotRunning;
     KernelHandle client;
-    return Guest::StopVm(
-        [&] {
-            Adb::ForgetInAdbServer();  // its reconnection would start Android again at once
-            client = StartShutdown(package->location);
-        },
-        30000, EndWsaClients);
+    auto stopVm = [&] {
+        return Guest::StopVm(
+            [&] {
+                Adb::ForgetInAdbServer();  // its reconnection would start Android again at once
+                client = StartShutdown(package->location);
+            },
+            30000, EndWsaClients);
+    };
+    const Guest::VmStop result = stopVm();
+    if (result != Guest::VmStop::NotRunning || !WsaClientStays(30000)) return result;
+    if (Guest::FindWsaVm()) return stopVm();  // it was starting, not closing
+    EndWsaClients();
+    return Guest::VmStop::Terminated;
 }
 
 void DefaultWsaSettings() {

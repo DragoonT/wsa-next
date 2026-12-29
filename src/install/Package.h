@@ -131,7 +131,8 @@ void CancelPendingDeletions(const std::filesystem::path& folder);
 
 // Stops WSA without removing anything, to free what its VM holds (memory, CPU): Android shuts
 // down the way WSA's own settings do it, the VM's end is awaited as a notification; a VM still
-// running after 30 s is terminated. WSA starts again with the next Android app. Administrator.
+// running after 30 s is terminated, and so is a WsaClient that hangs with no VM left. WSA starts
+// again with the next Android app. Administrator.
 Guest::VmStop Stop();
 
 // Starts Android and shows its first app: the app chosen for the Launch button while WSA still
