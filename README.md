@@ -1298,7 +1298,7 @@ The same image also has a debug mode, so nobody has to download or build another
 | `ro.debuggable` | 0 | 1 |
 | `ro.build.type`, `ro.adb.secure` | `user`, 1 | the same |
 | `adb root` | refused | works, without Windows Hello |
-| a new computer at `adb` | Android asks on Windows | let in at once |
+| a new computer at `adb` | Android asks on Windows | the same |
 | debuggers | only apps built for it | every app |
 | `0`, Magisk, KernelSU-Next | closed: their files stay in the image, but no app can run or reach them | work while root for apps is on |
 | installing apps, drives, Bluetooth, Windows Hello and the rest of WSA-Next | work | work |
@@ -1393,7 +1393,7 @@ flowchart LR
 |---|---|---|
 | download | Windows | WSA-Next asks GitHub's API for the release the installed images name, downloads `KernelSU_Next_<tag>_<version>-release.apk` from it (that file only) and checks it against the SHA-256 GitHub lists. The APK is kept in `%ProgramFiles%\WSA-Next\KernelSU-Next`, where only administrators write |
 | hand over | Windows → Android | the elevated background host checks the SHA-256 again and sends the APK over the elevation bridge (op `KernelSuApk`), then the switch (`Config` bit 2, with bit 6). The daemon stores both in `/data/adb/wsa-kernelsu` and reports the state back; an image without the module says so |
-| boot | Android | `wsa-kernelsu` (system_ext, in the [debug mode](#debug-mode) only) runs from init at `post-fs-data`, before zygote: it unpacks `ksud` from the manager APK, loads `/system_ext/etc/kernelsu/kernelsu.ko` and runs `ksud post-fs-data`; later `services` and `boot-completed`, and installs the manager when it is missing |
+| boot | Android | `wsa-kernelsu` (system_ext, in the [debug mode](#debug-mode) only) runs from init at `post-fs-data`, before zygote: it unpacks `ksud` from the manager APK, loads `/system_ext/etc/wsa-next/kernelsu.ko` and runs `ksud post-fs-data`; later `services` and `boot-completed`, and installs the manager when it is missing |
 | restart | Windows | once Android has confirmed the switch, the WSA-Next window restarts Android |
 
 Turning it off works like Magisk mode: Android drops the module at its next start, and the
@@ -1979,6 +1979,7 @@ where possible.
 | `system/core` 0003 tombstoned: named temporary file on any `O_TMPFILE` failure | WSA's virtiofs shares answer `O_TMPFILE` with `EIO`, not `EOPNOTSUPP`, so 0002 did not take effect and tombstoned still aborted on every native crash. |
 | `system/core` 0004 fs_mgr: grow /data to its disk, online | WSA-Next can make the data disk bigger from Windows (#129). Right after /data is mounted, fs_mgr grows ext4 to the disk with `EXT4_IOC_RESIZE_FS`; the kernel switches WSA's file system to `meta_bg` on the first growth, as it has no reserved GDT blocks. Not while a checkpoint is pending. /data is mounted with `noinit_itable`, so the new groups' inode tables are not zeroed into the VHDX on Windows. |
 | `system/core` 0005 init: no RDRAND for BoringSSL where it repeats itself | On some AMD processors `RDRAND` gives the same number every time once the PC has slept. The vendor image's `boringssl_self_test64` then ends with "CRNGT failed.", and its `reboot_on_failure` switches Android off about 7 seconds into every start (#225). The kernel stops using such an `RDRAND` on its own, but programs still see it in CPUID. init tests it the way the kernel does, takes AMD up to Zen 2 as unreliable without a test because the PC may sleep while Android runs, and sets `OPENSSL_ia32cap` for all of Android, so BoringSSL reads the kernel's random numbers. |
+| `system/core` 0007 fs_mgr: the last of /data for Android itself | Phones keep 128 MB of /data back for the system in their fstab, WSA's vendor fstab does not. Once apps had filled /data, the system server could not write its own files and Android started over and over. fs_mgr now sets the same reserve for `AID_RESERVED_DISK` with `tune2fs`, instead of the 1 % that only root could use. |
 | `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
 | `external/icu` 0001 32-bit ARM: abort without `std::__libcpp_verbose_abort` | Used only for the 32-bit ARM ICU that replaces Houdini's (#164): a failed libc++ check in `libicuuc` called `std::__libcpp_verbose_abort`, which Houdini's Android 13 libc++ does not export, so the guest linker could not load `libicuuc`. On 32-bit ARM those checks now abort without a message; no other architecture changes. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
@@ -2063,9 +2064,9 @@ where possible.
   scanning on and consented, backup on; sending unknown apps to Google and background
   Wi-Fi / Bluetooth scanning off. Location follows the Windows setting.
 * `ro.adb.secure=1` sends each new adb key to the framework's confirmation component, Microsoft's
-  `AdbPromptRedirector`, which asks on Windows. In the [debug mode](#debug-mode) it allows every key,
-  so adb then lets in any computer that reaches it, with root. Android stops adbd while developer
-  mode is off.
+  `AdbPromptRedirector`, which asks on Windows, in the [debug mode](#debug-mode) too. Our older images
+  were userdebug builds, and there it let every key in without asking. Android stops adbd while
+  developer mode is off.
   WSA-Next's switch serves adb on `127.0.0.1:58526` through its background host, and WsaClient
   then opens no listener of its own, so only this PC reaches adb. Turned on in WSA Settings
   instead, developer mode lets WsaClient forward port 58526 on all addresses, and Microsoft's

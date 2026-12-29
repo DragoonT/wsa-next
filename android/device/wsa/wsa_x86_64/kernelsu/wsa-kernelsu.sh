@@ -5,7 +5,7 @@
 # App Profiles, modules such as Zygisk Next and LSPosed), chosen in WSA-Next on Windows instead of
 # Magisk mode, next to "0" confirmed with Windows Hello.
 #
-# Its kernel part, kernelsu.ko, is in this image (/system_ext/etc/kernelsu), built together with the
+# Its kernel part, kernelsu.ko, is in this image (/system_ext/etc/wsa-next), built together with the
 # kernel it runs on (android/tools/kernel/build-kernel.sh). WSA-Next downloads the official
 # KernelSU-Next manager APK of the same release, checks it on Windows and hands it to wsa-elevated,
 # which keeps it with the flag "enabled" in /data/adb/wsa-kernelsu. Without that flag this script
@@ -23,7 +23,7 @@
 STORE=/data/adb/wsa-kernelsu  # manager.apk from WSA-Next, and the flag "enabled"
 STARTS=$STORE/starts          # starts with kernelsu.ko that neither completed nor shut down
 HELD=$STORE/held              # two such starts in a row: KernelSU-Next is held off
-MODULE=/system_ext/etc/kernelsu/kernelsu.ko
+MODULE=/system_ext/etc/wsa-next/kernelsu.ko
 KSUD=/data/adb/ksud           # where KernelSU-Next and its manager expect ksud
 APP=com.rifsxd.ksunext
 

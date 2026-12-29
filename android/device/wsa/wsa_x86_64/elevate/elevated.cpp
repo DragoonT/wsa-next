@@ -73,7 +73,7 @@ constexpr char kMagiskApk[] = "/data/adb/wsa-magisk/magisk.apk";  // folder made
 constexpr char kMagiskFlag[] = "/data/adb/wsa-magisk/enabled";
 constexpr char kKernelSuApk[] = "/data/adb/wsa-kernelsu/manager.apk";  // kernelsu/wsa-kernelsu.rc
 constexpr char kKernelSuFlag[] = "/data/adb/wsa-kernelsu/enabled";
-constexpr char kKernelSuModule[] = "/system_ext/etc/kernelsu/kernelsu.ko";
+constexpr char kKernelSuModule[] = "/system_ext/etc/wsa-next/kernelsu.ko";
 constexpr uint8_t kGrantedStatus = 1, kDeniedStatus = 2, kNoHelloStatus = 3, kBusyStatus = 4;
 constexpr uint8_t kNoBridge = 0xFF;  // local: no bridge connected, or it went away
 constexpr size_t kMaxShown = 1024;   // of the command sent to Windows

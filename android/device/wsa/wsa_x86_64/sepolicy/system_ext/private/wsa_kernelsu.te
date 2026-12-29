@@ -6,9 +6,14 @@
 
 type wsa_kernelsu_exec, system_file_type, exec_type, file_type;
 type wsa_kernelsu_data_file, file_type, data_file_type, core_data_file_type;
+# /system_ext/etc/wsa-next, where kernelsu.ko is: apps can read system_file, and would find it there.
+type wsa_kernelsu_module_file, system_file_type, file_type;
 
 allow wsa_elevated wsa_kernelsu_data_file:dir create_dir_perms;
 allow wsa_elevated wsa_kernelsu_data_file:file create_file_perms;
+# Only whether this image has the module.
+allow wsa_elevated wsa_kernelsu_module_file:dir search;
+allow wsa_elevated wsa_kernelsu_module_file:file getattr;
 
 userdebug_or_eng(`
   domain_auto_trans(init, wsa_kernelsu_exec, su)

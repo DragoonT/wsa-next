@@ -109,8 +109,8 @@ PRODUCT_SYSTEM_PROPERTIES += ro.tether.denied=true
 
 # adbd sends every new computer's key to the framework (AOSP sets this on user builds, this keeps it
 # in the debug mode). The framework's confirmation component is Microsoft's AdbPromptRedirector: it asks
-# on Windows, but allows every key while ro.debuggable is 1. In the debug mode adb is therefore open to
-# whoever reaches it: WSA-Next's developer mode switch keeps it on 127.0.0.1, WSA Settings' switch lets
+# on Windows, in the debug mode too, since it goes by the build type (it let every key in only on a
+# userdebug build). WSA-Next's developer mode switch keeps adb on 127.0.0.1, WSA Settings' switch lets
 # WsaClient forward port 58526 on all addresses.
 PRODUCT_SYSTEM_PROPERTIES += ro.adb.secure=1
 

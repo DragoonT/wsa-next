@@ -12,13 +12,14 @@ sh_binary {
     init_rc: ["wsa-kernelsu.rc"],
 }
 
-// /system_ext/etc/kernelsu/kernelsu.ko, loaded only by wsa-kernelsu. prebuilt_etc (not
+// /system_ext/etc/wsa-next/kernelsu.ko, loaded only by wsa-kernelsu; no app can look into that
+// folder (sepolicy, wsa_kernelsu_module_file). prebuilt_etc (not
 // prebuilt_kernel_modules) exports a Make target for PRODUCT_PACKAGES and copies the
 // module as built, without running depmod or strip.
 prebuilt_etc {
     name: "wsa-kernelsu-module",
     src: "kernelsu.ko",
     filename: "kernelsu.ko",
-    sub_dir: "kernelsu",
+    sub_dir: "wsa-next",
     system_ext_specific: true,
 }

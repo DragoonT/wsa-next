@@ -100,7 +100,7 @@ make LLVM=1 O=out olddefconfig && make LLVM=1 O=out -j"$(nproc)" bzImage
 ```
 
 The released kernels are exactly these builds. The `sha256` of the `kernel` component in the
-manifest matches the image itself, `kernelsu.ko` is at `/system_ext/etc/kernelsu/kernelsu.ko`,
+manifest matches the image itself, `kernelsu.ko` is at `/system_ext/etc/wsa-next/kernelsu.ko`,
 and `usbip-core.ko` / `vhci-hcd.ko` are at `/system_ext/etc/usbip/`:
 
 | Release | Kernel | SHA-256 |

@@ -27,7 +27,7 @@ KernelSU-Next, into the kernel of these sources. It is GPL-2.0 like the kernel.
 * **Build:** `../build-kernel.sh` builds the kernel and the module together (see `../README.md`).
   The module is built as `CONFIG_KSU=m`; on x64 with `CONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER=y`.
 
-The module ships in the signed `system_ext` image (`/system_ext/etc/kernelsu/kernelsu.ko`, from
+The module ships in the signed `system_ext` image (`/system_ext/etc/wsa-next/kernelsu.ko`, from
 `android/device/wsa/wsa_x86_64/kernelsu`). It stays unloaded until the user turns KernelSU-Next
 mode on in WSA-Next. WSA-Next then downloads the official KernelSU-Next manager of the same release
 from its GitHub page, checks its SHA-256, and Android loads the module and starts the manager's

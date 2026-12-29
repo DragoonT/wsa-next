@@ -355,6 +355,8 @@ With Android `15.0.20261207`.
 - **A user build with a debug mode** - up to now every image was a debuggable one, because root for apps needs that. The new one is a user build, asked for in discussion #282 by @REXHAluck: `ro.debuggable=0`, no `adb root`, no root domain in the SELinux policy, and apps can neither run `0` nor reach the daemon behind it. The same image carries the policy of a debuggable build as well, and Android's init takes it at the starts for which WSA-Next has switched the debug mode on.
 - **What WSA-Next does in Android no longer runs as root for apps** - installing apps from Windows, the unlock window, memory given back and the Google Play registration ran in the same root domain as `0`. They have a small program of their own now, `wsa-helper`, with only the rights they need, so they work the same with root on or off.
 - **/data is never bigger than its drive on Windows** - WSA-Next sends Android the room left on the Windows drive, and Android keeps the rest of its disk reserved in ext4. Free space in Settings, Play Store and every app is then the real one, and a write that would not fit fails cleanly before anything is lost.
+- **Android starts with a full /data** - the last 128 MB belong to Android itself now, as on a phone. Until now, once apps had filled the disk, the system could not write its own files either and started over and over.
+- **adb asks on Windows about every new computer** - in the debug mode too. The older images let every key in without a question.
 
 ### 15.0.20261228.2 (2026-12-28)
 
