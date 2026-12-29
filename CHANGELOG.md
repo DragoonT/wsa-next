@@ -9,7 +9,9 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
-### 0.6.4 (not released yet)
+### 0.6.4 (2026-12-29)
+
+With Android `15.0.20261229`.
 
 - **Android's debug mode is a switch now** - the new Android image is an ordinary user build, as Microsoft's own WSA was, and has the debug mode built in. Root for apps, with `0`, Magisk or KernelSU-Next, turns it on by itself and Android restarts once for it. For developers there is **Android › Developer tools › Debug mode (adb root)**, or `WSA-Next.exe debug-mode on`. With root and the debug mode off, Android has no root at all, and no app can run or reach the files that serve it. Some apps, banks above all, refuse a debuggable Android, and this is the honest way to run them. If you had root on, it stays on through the update.
 - **Turning the Android drive off never loses a file** - Windows writes files out a few seconds late. When the drive was turned off or switched to the other mode with a file still open in a program, the last part of that file was gone. This was in every version since 0.2.9. Now the drive stays while something is open there, WSA-Next tells you, and you try again after closing it. The path without a letter goes by itself when the last file there closes within 20 seconds. When WSA-Next itself has to end, for an update, it first gives Windows the time to write everything out.
@@ -17,7 +19,7 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 - **Programs run as administrator always see the drive** - after a quick off and on Windows refused it to them for a moment, and WSA-Next did not try again.
 - **The screenshot and mute keys work in a remote session** - discussion #216 by @Mandrake158. Sunshine and Moonlight send keys to Windows as injected ones, and WSA-Next ignored those. The keys of a key map work there now too.
 - **An older WSA-Next is no longer asked for the path without a letter** - pull request #305 by @quxtin. A version from before that mode took the setting for a drive letter. It now reads it as off, and WSA-Next says that the installed version has to be updated first.
-- **Android keeps to the space Windows really has** - Android sees a disk of 128 GB or more, but on Windows that disk is a file that grows as Android writes. When the drive under it runs full, Windows can lose what Android writes, and that damages Android's file system. WSA-Next now tells Android how much room there is, so Android shows the real free space and apps get a normal "not enough space" in time. This part needs the next Android image. With every image WSA-Next also warns you below 10 GB and again below 3 GB, and `status` shows the free space of that drive.
+- **Android keeps to the space Windows really has** - Android sees a disk of 128 GB or more, but on Windows that disk is a file that grows as Android writes. When the drive under it runs full, Windows can lose what Android writes, and that damages Android's file system. WSA-Next now tells Android how much room there is, so Android shows the real free space and apps get a normal "not enough space" in time. This part needs Android `15.0.20261229` or newer. With every image WSA-Next also warns you below 10 GB and again below 3 GB, and `status` shows the free space of that drive.
 
 ### 0.6.3 (2026-12-28)
 
@@ -350,13 +352,14 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
-### Next image (not released yet)
+### 15.0.20261229 (2026-12-29)
 
 - **A user build with a debug mode** - up to now every image was a debuggable one, because root for apps needs that. The new one is a user build, asked for in discussion #282 by @REXHAluck: `ro.debuggable=0`, no `adb root`, no root domain in the SELinux policy, and apps can neither run `0` nor reach the daemon behind it. The same image carries the policy of a debuggable build as well, and Android's init takes it at the starts for which WSA-Next has switched the debug mode on.
 - **What WSA-Next does in Android no longer runs as root for apps** - installing apps from Windows, the unlock window, memory given back and the Google Play registration ran in the same root domain as `0`. They have a small program of their own now, `wsa-helper`, with only the rights they need, so they work the same with root on or off.
 - **/data is never bigger than its drive on Windows** - WSA-Next sends Android the room left on the Windows drive, and Android keeps the rest of its disk reserved in ext4. Free space in Settings, Play Store and every app is then the real one, and a write that would not fit fails cleanly before anything is lost.
 - **Android starts with a full /data** - the last 128 MB belong to Android itself now, as on a phone. Until now, once apps had filled the disk, the system could not write its own files either and started over and over.
 - **adb asks on Windows about every new computer** - in the debug mode too. The older images let every key in without a question.
+- **Vulkan for Android apps leaves other programs' Vulkan layers out** - issue #303 by @DavidSu2006. Overlays, recorders and graphics drivers register libraries that Windows loads into every program using Vulkan. The Vulkan of all Android apps runs in one process, so a library that fails there takes Android with it. On a laptop with an AMD and an NVIDIA GPU, Android was gone as soon as Chrome started, and such a library is the likely cause. I saw the same with one I made to fail. Android's Vulkan no longer loads them, so the switch can stay on for games.
 
 ### 15.0.20261228.2 (2026-12-28)
 

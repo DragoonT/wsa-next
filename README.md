@@ -1775,8 +1775,9 @@ are tested:
   the version it reports at 3.0; that one function is answered in memory (after an exact byte
   check) when the Vulkan display offers 3.1. Android reports the version SurfaceFlinger gets
   (`frameworks/native` 0003, `frameworks/base` 0007), so apps and Google Play see 3.1 only when
-  it is really there. Without a driver that imports such textures (some older Intel drivers), ANGLE
-  stays on Direct3D 11 and Android on 3.0.
+  it is really there. Without a driver that imports such textures, ANGLE stays on Direct3D 11 and
+  Android on 3.0. NVIDIA's driver imports them. Intel's does not in general: a UHD 630 refused them,
+  and an Arc 140V with driver 101.8991 takes them only while OBS Studio's capture library is loaded.
 * **Vulkan 1.2 for Android apps.** WSA's Vulkan driver setting (`HKCU\Software\Microsoft\WSA`
   `VulkanDriver`) is set to Direct3D 12, which runs Android's Vulkan on Dozen. WSA 2407's own
   Dozen crashed in current apps; Mesa 26.3.1's Dozen with
@@ -1855,7 +1856,7 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 | File | Source | Notes |
 |---|---|---|
 | `libEGL.dll`, `libGLESv2.dll` | ANGLE `chromium/8037` (M154), Clang | `angle_force_context_check_every_call=true`, [graphics/patches/angle-chromium-8037-context-switch-rebind.patch](graphics/patches/angle-chromium-8037-context-switch-rebind.patch) and, from 15.0.20261202, [angle-chromium-8037-vulkan-d3d11-interop.patch](graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch) ([angle-chromium-8037-egl-trace.patch](graphics/patches/angle-chromium-8037-egl-trace.patch) is for diagnosis: compiled out unless `angle_enable_trace=true`); signed by WSA-Next's publisher |
-| `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | signed by WSA-Next's publisher |
+| `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | from 15.0.20261229 with [vulkan-loader-1.4.363-wsa.patch](graphics/patches/vulkan-loader-1.4.363-wsa.patch), which keeps the Vulkan layers of other programs out of Android's Vulkan; signed by WSA-Next's publisher |
 | `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch), [mesa-wsa-gfxstream-video-upload.patch](graphics/patches/mesa-wsa-gfxstream-video-upload.patch) and, from 15.0.20261227, [mesa-wsa-failed-command-lists.patch](graphics/patches/mesa-wsa-failed-command-lists.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
 | `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU where it can, ASTC in OpenGL ES) and two answers patched in memory, as described above |

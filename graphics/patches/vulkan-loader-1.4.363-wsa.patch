@@ -1,0 +1,39 @@
+From: Marek Wesolowski (wesmar) - WSA-Next
+Subject: [PATCH] loader: no implicit layers for Android's Vulkan
+
+An implicit layer is a library that another program or a graphics driver registers for every
+Vulkan program on the PC: overlays, screen recorders, the switchable graphics layers of AMD and
+NVIDIA. WsaClient.exe runs the Vulkan of every Android app in one process, so a layer that fails
+there ends all of Android. Issue #303: on a laptop with an AMD and an NVIDIA GPU, Android was gone
+as soon as Chrome started with Vulkan for apps on. Dozen refuses Chrome's instance, so that Chrome
+draws with OpenGL ES, and a layer that does not expect a refusal may crash at that moment. Which
+file failed on that laptop is not known. A test layer that crashes on a refusal took WSA down the
+same way within three seconds, and with this patch Chrome and Android keep running.
+
+Only instances on Dozen are meant: gfxstream names vk_dzn_icd.json in VK_ICD_FILENAMES for them.
+ANGLE's own instance, used with OpenGL ES 3.1, keeps its layers. Intel's driver 101.8991 imports
+gfxstream's D3D11 textures by KMT handle only while OBS's capture library is in the process, so
+without that layer an Intel PC with OBS would fall back from OpenGL ES 3.1 to 3.0.
+
+diff --git a/loader/loader_environment.c b/loader/loader_environment.c
+index bdda1a0..19f120e 100644
+--- a/loader/loader_environment.c
++++ b/loader/loader_environment.c
+@@ -303,6 +303,17 @@ VkResult parse_layers_disable_filter_environment_var(const struct loader_instanc
+                                                      struct loader_envvar_disable_layers_filter *disable_struct) {
+     VkResult result = VK_SUCCESS;
+     memset(disable_struct, 0, sizeof(struct loader_envvar_disable_layers_filter));
++    // WSA-Next: this loader serves one process, WsaClient.exe, which draws every Android window. For Android's
++    // Vulkan, gfxstream names Mesa's Dozen as the only driver in VK_ICD_FILENAMES. Implicit layers are other
++    // programs' libraries (overlays, recorders, the switchable graphics layers of AMD and NVIDIA). One that fails
++    // there takes all of Android with it, and Android's pictures never reach Windows through Vulkan, so a layer
++    // has nothing to do. VK_LOADER_LAYERS_ALLOW still lets one in by name. ANGLE clears the variable for its own
++    // instance on the graphics card's driver, which stays as the Khronos loader makes it.
++    char *wsa_icd = loader_secure_getenv(VK_ICD_FILENAMES_ENV_VAR, inst);
++    if (NULL != wsa_icd) {
++        disable_struct->disable_all_implicit = NULL != strstr(wsa_icd, "vk_dzn_icd.json");
++        loader_free_getenv(wsa_icd, inst);
++    }
+     char *parsing_string = NULL;
+     char *env_var_value = loader_secure_getenv(VK_LAYERS_DISABLE_ENV_VAR, inst);
+     if (NULL == env_var_value) {
