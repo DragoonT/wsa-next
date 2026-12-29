@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstring>
 #include <cwctype>
 #include <format>
@@ -61,6 +63,9 @@ constexpr unsigned kRemapLimitMs = 2000;
 // WSA-Next Setup give it.
 constexpr ULONGLONG kQuietMs = 4000;
 constexpr ULONGLONG kWriteOutMs = 8000;
+// How long this host's end waits for Explorer to take the last notice, that the drive is gone. Without
+// it This PC would go on showing the drive.
+constexpr std::chrono::milliseconds kLastNoticeLimit{1000};
 constexpr std::size_t kMaxRelays = 64;
 constexpr DWORD kAlternativePortBuild = 26100;
 
@@ -275,6 +280,7 @@ struct DriveChange {
     bool added;
 };
 std::mutex g_changesLock;
+std::condition_variable g_changesSent;
 DriveChange g_changes[26]{};
 unsigned g_changeCount = 0;
 bool g_notifying = false;
@@ -320,6 +326,7 @@ void CALLBACK SendDriveChanges(PTP_CALLBACK_INSTANCE, void*) {
             const std::lock_guard guard(g_changesLock);
             if (!g_changeCount) {
                 g_notifying = false;
+                g_changesSent.notify_all();
                 break;
             }
             change = g_changes[0];
@@ -629,6 +636,11 @@ std::wstring AndroidDrivePath() { return Settings::Read(kDriveSetting); }
 DriveRelease ReleaseAndroidDrive() {
     const std::scoped_lock guard(g_letGoLock);
     return g_letGo ? g_letGo() : DriveRelease::Gone;
+}
+
+void FinishDriveNotices() {
+    std::unique_lock lock(g_changesLock);
+    (void)g_changesSent.wait_for(lock, kLastNoticeLimit, [] { return !g_notifying; });
 }
 
 HANDLE AndroidDriveTraffic() {

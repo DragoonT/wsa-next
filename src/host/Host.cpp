@@ -566,6 +566,8 @@ int RunBackground() {
     apps = {};
     registration = {};
     hello = {};
+    androidDrive = {};
+    FinishDriveNotices();
     NotifyHostChanged();
     return 0;
 }

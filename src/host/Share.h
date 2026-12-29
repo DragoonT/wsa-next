@@ -42,6 +42,10 @@ enum class DriveRelease {
 };
 [[nodiscard]] DriveRelease ReleaseAndroidDrive();
 
+// For this host's end, after RunAndroidDrive: lets Explorer take the notices still queued for it. A shell
+// that does not answer holds this up for a second at most.
+void FinishDriveNotices();
+
 // Set (auto-reset) when Windows sends something to the drive, as it does when a file closes.
 [[nodiscard]] HANDLE AndroidDriveTraffic();
 
