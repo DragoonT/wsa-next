@@ -204,6 +204,22 @@
 #
 #   x64 RVA 0x161ce6, ARM64 RVA 0x148ce0: the branch on "the name was not found" becomes a no-op.
 #
+# 10. WSA is closed, but WsaClient.exe stays and WSA does not start again (x64, ARM64)
+#
+# A thread of the host's renderer frees what closed apps leave behind, one process after another, and
+# asks for the FrameBuffer each time. When Android shuts down, all apps close at once and that thread
+# has a queue. ~RendererImpl() told it to end, deleted the window and the FrameBuffer, and only then
+# waited for it. If the queue was not empty by then, the thread waited for a FrameBuffer that never
+# came back, and the destructor waited for the thread: WsaClient.exe hung for good, without a window,
+# and every later start of WSA ended in that process. Found on a laptop with an NVIDIA GPU, where it
+# hung from 10:44 until it was killed at 12:12. With 3 seconds added to each cleanup it hangs in a
+# test too, and with this patch WSA closes.
+#
+# The destructor now waits for the thread first, the FrameBuffer is still there then.
+#
+#   x64 RVA 0x7a0cb, ARM64 RVA 0x75e94: goes to the wait, x64 RVA 0x7a2c3, ARM64 RVA 0x76090, in the
+#   place of code that never runs: it would delete the window again, whose pointer is null by then.
+#
 # Usage: patch-gfxstream.py <gfxstream_backend.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -221,6 +237,8 @@ CODE_X64 = {
     0x22CD5: "498b0e8b4910894810",                                                                 # 4
     0x5641C: "b904000000",                                                                         # 8
     0x56426: "c70000000000",                                                                       # 8
+    0x7A0CB: "488b7e0848c7460800000000",                                                           # 10
+    0x7A2C1: "488b76084885f6741c4889f1e8ced60e004889f14883c4285b5f5e415e415f5de912903a00",         # 10
     0x108760: "4c89e1e8884e0b0041807d59000f95c120c83c010f85f6feffff41807d5a000f85ebfeffffeb89",    # 4
     0x161CE6: "0f848c010000",                                                                      # 9
     0x170D44: "488b0555aa2c008338000f84200100004889ce",                                            # 1
@@ -234,6 +252,8 @@ CODE_X64 = {
 CODE_ARM64 = {
     0x502D0: "80008052",                                                            # 8
     0x502DC: "1f0000b9",                                                            # 8
+    0x75E94: "740640f9",                                                            # 10
+    0x7608C: "730640f9530100b4e00313aa02620394e00313aafdfb43a9f91b40f9",            # 10
     0x148CE0: "20100054",                                                            # 9
     0x161830: "884f43f9490340f9ef0308aa20013fd620bc815201008552",                    # 7
     0x16BC5C: "09014039a9020034",                                                    # 7
@@ -270,14 +290,14 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "27714f31b4771a375fbf98e70e9018c207229c19630a44171e073865ab512778": (
         "x64",
-        "9cd744ae97273e2a45a82d17609d896e1071d1732380223de3b0733a74c82b3a",
+        "be6f8df3a84d5cabf645cab53bf05a4453079a34f46474738b4a006a7943b457",
         lambda: code("gfxstream-x64.S", "x86_64", CODE_X64) + [no_async_qsri(0x451916)]
         + etc2_rgba8_groups([(0x523C6C, 0x525F5C, 254, 121), (0x52BDF4, 0x52E0D4, 251, 118), (0x533F54, 0x536230, 251, 118)]),
     ),
     # ARM64, the same version
     "5fbf290bccaf0c75e541e3a36c57e25ea0aed4bdbdb2c20d713e8e0fd8951ff1": (
         "ARM64",
-        "681038e7b0bb0866f7923834fb0ba720034740da05baebcd6b3265cd2eacfa69",
+        "13695d389078b25533ac9fd8b9b3cadfc134d247a81d0214f62e6ce96a4c65a5",
         lambda: code("gfxstream-arm64.S", "aarch64", CODE_ARM64) + [no_async_qsri(0x4434A8)]
         + etc2_rgba8_groups([(0x515F6C, 0x51825C, 254, 121), (0x51E0F4, 0x5203D4, 251, 118), (0x526254, 0x528530, 251, 118)]),
     ),
@@ -325,8 +345,8 @@ def main() -> int:
         print(f"gfxstream: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU where it can, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps, ASTC in OpenGL ES" if arch == "x64" \
-        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps, ASTC in OpenGL ES"
+    fixes = "decoders freed on close, ETC2 RGBA8 decoded whole, no async QSRI, ASTC decoded on the CPU where it can, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps, ASTC in OpenGL ES, no hang on exit" if arch == "x64" \
+        else "ETC2 RGBA8 decoded whole, no async QSRI, shared programs, multisampled windows, buffers freed on close, killed Vulkan apps, ASTC in OpenGL ES, no hang on exit"
     print(f"gfxstream: {path} patched ({arch}: {fixes})")
     return 0
 

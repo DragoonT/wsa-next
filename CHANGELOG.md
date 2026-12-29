@@ -9,6 +9,12 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.5 (2026-12-29)
+
+With Android `15.0.20261229.2`.
+
+- **Stop WSA also ends a WSA that hangs** - when Android had already shut down but `WsaClient.exe` stayed behind, WSA-Next only said that WSA was not running, and nothing opened any more until you ended that process or restarted Windows. **Stop WSA** and `WSA-Next.exe stop` now give it 30 seconds to close and then end it. The cause of the hang itself is fixed in the Android image below.
+
 ### 0.6.4 (2026-12-29)
 
 With Android `15.0.20261229`.
@@ -351,6 +357,13 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261229.2 (2026-12-29)
+
+Only the Windows part of WSA changed. Android itself is the one of `15.0.20261229`.
+
+- **OpenGL ES 3.1 on Intel graphics** - with **OpenGL ES 3.1 (experimental)** on, Android stayed at 3.0 on Intel, because Intel's Vulkan driver refuses the kind of texture handle that WSA uses. On my own Intel laptop it seemed to work all along. The reason was OBS Studio: with its capture library in the process, the driver takes them. Intel's driver always takes the newer NT handles, so Android's windows are shared that way now, on every Intel GPU and without OBS. NVIDIA works as before. Checked on an Arc 140V, a UHD 630 and a GTX 1650. AMD keeps the old handles where its driver takes them and gets the new ones where it does not, but I have no AMD GPU to try it on.
+- **WSA closes completely and starts again** - when WSA closed right after several apps, `WsaClient.exe` could hang without a window, and every later start of WSA went to that process and opened nothing. A thread of Microsoft's graphics host was still cleaning up after the closed apps when the picture it needed was already gone. It gets to finish first now. x64 and ARM64, checked on x64.
 
 ### 15.0.20261229 (2026-12-29)
 

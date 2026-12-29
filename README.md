@@ -1041,6 +1041,13 @@ Intel PC 24 windows opened and closed took WSA from 307 to 1255 MB before and st
 an NVIDIA one the card went from 317 to 1221 MB and now stays at 190 MB.
 gfxstream destroys both images now.
 
+When WSA closes, one thread of gfxstream frees what the closed apps left behind, and it needs the
+frame buffer for that. Microsoft's code deleted the frame buffer first and waited for the thread
+afterwards. With several apps still in the queue the thread waited for a frame buffer that never came
+back, `WsaClient.exe` hung without a window, and every later start of WSA was handed to it and opened
+nothing. Since Android 15.0.20261229.2 gfxstream waits for that thread first, on x64 and ARM64. For
+older images, **Stop WSA** ends such a process after 30 seconds from WSA-Next 0.6.5 on.
+
 The last one is a freeze of everything Android shows, when an app that draws with Vulkan is closed at
 the wrong moment (x64 and ARM64). Android's Vulkan driver numbers an app's commands across its
 threads, and on the host each thread waits for the number before its own. A thread that Android
@@ -1769,15 +1776,18 @@ are tested:
   ANGLE then runs gfxstream's display on its Vulkan backend on the same GPU instead of Direct3D 11.
   gfxstream renders Android's windows into Direct3D 11 textures it shares with WsaClient's
   compositor; [graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch](graphics/patches/angle-chromium-8037-vulkan-d3d11-interop.patch)
-  imports them into Vulkan (`VK_KHR_external_memory_win32`, KMT handles), hands each one back to
+  imports them into Vulkan (`VK_KHR_external_memory_win32`), hands each one back to
   Direct3D 11 with a queue family release at every submission, and waits for the submitted work
   before gfxstream releases a texture's keyed mutex to the compositor. Microsoft's gfxstream caps
   the version it reports at 3.0; that one function is answered in memory (after an exact byte
   check) when the Vulkan display offers 3.1. Android reports the version SurfaceFlinger gets
   (`frameworks/native` 0003, `frameworks/base` 0007), so apps and Google Play see 3.1 only when
   it is really there. Without a driver that imports such textures, ANGLE stays on Direct3D 11 and
-  Android on 3.0. NVIDIA's driver imports them. Intel's does not in general: a UHD 630 refused them,
-  and an Arc 140V with driver 101.8991 takes them only while OBS Studio's capture library is loaded.
+  Android on 3.0. gfxstream shares them by KMT handles, which NVIDIA's driver imports and Intel's
+  refuses: until 0.6.4 an Intel GPU stayed on 3.0, except an Arc 140V while OBS Studio's capture
+  library was loaded. Intel's driver does take NT handles, so from 0.6.5 the textures get those
+  there. gfxstream and WsaClient know nothing of it: ANGLE answers the three Direct3D methods they
+  use for sharing, for these textures alone. Checked on an Arc 140V, a UHD 630 and a GTX 1650.
 * **Vulkan 1.2 for Android apps.** WSA's Vulkan driver setting (`HKCU\Software\Microsoft\WSA`
   `VulkanDriver`) is set to Direct3D 12, which runs Android's Vulkan on Dozen. WSA 2407's own
   Dozen crashed in current apps; Mesa 26.3.1's Dozen with
@@ -1859,7 +1869,7 @@ The libraries are laid over WSA's Windows package by `android/tools/package-rele
 | `vulkan-1.dll` | Khronos Vulkan-Loader `vulkan-sdk-1.4.363.0`, MSVC, static CRT | from 15.0.20261229 with [vulkan-loader-1.4.363-wsa.patch](graphics/patches/vulkan-loader-1.4.363-wsa.patch), which keeps the Vulkan layers of other programs out of Android's Vulkan; signed by WSA-Next's publisher |
 | `vulkan_dzn.dll` | Mesa 26.3.1 Dozen, MSVC, from 15.0.20261202 | [mesa-26.3.1-dzn-wsa.patch](graphics/patches/mesa-26.3.1-dzn-wsa.patch), [mesa-wsa-gfxstream-video-upload.patch](graphics/patches/mesa-wsa-gfxstream-video-upload.patch) and, from 15.0.20261227, [mesa-wsa-failed-command-lists.patch](graphics/patches/mesa-wsa-failed-command-lists.patch); used only with Vulkan for Android apps on; signed by WSA-Next's publisher |
 | `dxil.dll` | Windows SDK 10.0.28000.0 (1.9.2602.17) | keeps Microsoft's signature, which Direct3D 12 requires to validate shaders |
-| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU where it can, ASTC in OpenGL ES) and two answers patched in memory, as described above |
+| `gfxstream_backend.dll` | WSA 2407 | Microsoft's; patched at packaging by `android/tools/patch-gfxstream.py` (closed video decoders and buffers freed, ETC2 with alpha, no async frame handoff, ASTC on the CPU where it can, ASTC in OpenGL ES, no hang when WSA closes) and two answers patched in memory, as described above |
 
 gfxstream drives one GL context per guest context (each Android app, SurfaceFlinger) from many
 threads on one Direct3D 11 device, while ANGLE's Direct3D 11 backend keeps one state manager per

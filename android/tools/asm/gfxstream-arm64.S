@@ -13,6 +13,28 @@
     str     xzr, [x0]
     end_patch
 
+/* 10. ~RendererImpl() waits for the thread that cleans up after closed apps before it deletes the
+       window, as on x64 and in the same room. The call ends before 0x760a0, where the unwind data
+       has an epilogue: a return address in there would unwind wrongly. x19: this. */
+    symbol  delete_window, 0x75e98
+    symbol  wait_for_cleanup, 0x76090
+    symbol  renderer_epilogue, 0x760b8
+    symbol  thread_wait, 0xbd5d0
+
+    patch   0x75e94                     /* was: ldr x20, [x19, #8] */
+    b       wait_for_cleanup
+    end_patch
+
+    patch   0x7608c
+    b       renderer_epilogue
+    ldr     x0, [x19, #0x50]            /* wait_for_cleanup: the ProcessCleanupThread, which stop() */
+    mov     x1, xzr                     /* has just used. The thread's result is not needed. */
+    add     x0, x0, #0x40
+    bl      thread_wait
+    ldr     x20, [x19, #8]
+    b       delete_window
+    end_patch
+
 /* 9. OpenGL ES offers ASTC textures, as on x64. x20: where the translator's list has the name, -1. */
     patch   0x148ce0
     nop                                 /* was: b.eq past the name */

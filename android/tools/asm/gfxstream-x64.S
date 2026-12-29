@@ -24,6 +24,35 @@
     nop
     end_patch
 
+/* 10. ~RendererImpl() waits for the thread that cleans up after closed apps before it deletes the
+       window, and the FrameBuffer with it. stop() has told that thread to end. rsi: this,
+       [rsi + 8] the window, [rsi + 0x50] the ProcessCleanupThread, its thread at + 0x40. The room
+       is at the end of the destructor, where it would delete the window a second time. */
+    symbol  delete_window, 0x7a0d7
+    symbol  wait_for_cleanup, 0x7a2c3
+    symbol  renderer_epilogue, 0x7a2e6
+    symbol  thread_wait, 0xca980
+
+    patch   0x7a0cb                     /* was: mov rdi, [rsi + 8] / mov qword ptr [rsi + 8], 0 */
+    jmp     wait_for_cleanup
+    .org    0x7a0d7, 0xcc
+    end_patch
+
+    patch   0x7a2c1
+    jmp     renderer_epilogue
+    mov     rcx, qword ptr [rsi + 0x50] /* wait_for_cleanup */
+    test    rcx, rcx
+    je      cleanup_done
+    add     rcx, 0x40
+    xor     edx, edx                    /* the thread's result is not needed */
+    call    thread_wait
+cleanup_done:
+    mov     rdi, qword ptr [rsi + 8]
+    and     qword ptr [rsi + 8], 0
+    jmp     delete_window
+    .org    0x7a2e6, 0xcc
+    end_patch
+
 /* 4. The barrier after an upload, on_vkCmdPipelineBarrier(): an ASTC texture the CPU did not decode
       is decoded by the GPU. r12: the CompressedImageInfo, r13: the DeviceInfo. */
     symbol  is_astc, 0x1bd5f0
