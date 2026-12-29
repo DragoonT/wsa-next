@@ -267,29 +267,77 @@ bool Unmap(const Logon& logon, const std::wstring& letter, DWORD force) {
     return gone;
 }
 
+// A slow shell must not hold up ReleaseAndroidDrive or the end of the session. One
+// callback delivers changes in order, keeping only the latest pending change per
+// letter. It owns the data it needs and never calls the shell under the queue lock.
+struct DriveChange {
+    wchar_t drive;
+    bool added;
+};
+std::mutex g_changesLock;
+DriveChange g_changes[26]{};
+unsigned g_changeCount = 0;
+bool g_notifying = false;
+
+bool Superseded(wchar_t drive) {
+    const std::lock_guard guard(g_changesLock);
+    return std::any_of(g_changes, g_changes + g_changeCount, [drive](DriveChange c) { return c.drive == drive; });
+}
+
 // The drive came or went. NetUseAdd, unlike `net use` (MPR), tells nobody: Explorer learns of a network
 // drive from the WM_DEVICECHANGE broadcast MPR sends (the system copies the structure to every
 // window; sent without waiting on a window that hangs), and the shell's change notification.
-void TellExplorer(bool added, const std::wstring& letter) {
+void NotifyExplorer(DriveChange change) {
     const KernelHandle shellToken = ShellToken();
     const AsShellUser asUser(shellToken.get());
+    if (Superseded(change.drive)) return;
     DEV_BROADCAST_VOLUME volume{};
     volume.dbcv_size = sizeof volume;
     volume.dbcv_devicetype = DBT_DEVTYP_VOLUME;
-    volume.dbcv_unitmask = 1u << (std::towupper(letter[0]) - L'A');
+    volume.dbcv_unitmask = 1u << (change.drive - L'A');
     volume.dbcv_flags = DBTF_NET;
     DWORD recipients = BSM_APPLICATIONS;
     BroadcastSystemMessageW(BSF_FORCEIFHUNG | BSF_NOHANG | BSF_NOTIMEOUTIFNOTHUNG, &recipients, WM_DEVICECHANGE,
-                            added ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE, reinterpret_cast<LPARAM>(&volume));
-    const std::wstring root = letter + L"\\";
-    SHChangeNotify(added ? SHCNE_DRIVEADD : SHCNE_DRIVEREMOVED, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, root.c_str(), nullptr);
+                            change.added ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE, reinterpret_cast<LPARAM>(&volume));
+    if (Superseded(change.drive)) return;
+    const wchar_t root[]{change.drive, L':', L'\\', 0};
+    SHChangeNotify(change.added ? SHCNE_DRIVEADD : SHCNE_DRIVEREMOVED, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, root, nullptr);
     // An already open This PC can still show the old list even when a new file
     // picker sees the mapping. Refresh that virtual folder in Explorer's session.
+    if (Superseded(change.drive)) return;
     PIDLIST_ABSOLUTE computer = nullptr;
     if (SUCCEEDED(SHGetKnownFolderIDList(FOLDERID_ComputerFolder, KF_FLAG_DEFAULT, nullptr, &computer))) {
         SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_IDLIST | SHCNF_FLUSHNOWAIT, computer, nullptr);
         CoTaskMemFree(computer);
     }
+}
+
+void CALLBACK SendDriveChanges(PTP_CALLBACK_INSTANCE, void*) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    for (;;) {
+        DriveChange change;
+        {
+            const std::lock_guard guard(g_changesLock);
+            if (!g_changeCount) {
+                g_notifying = false;
+                break;
+            }
+            change = g_changes[0];
+            std::move(g_changes + 1, g_changes + g_changeCount, g_changes);
+            --g_changeCount;
+        }
+        NotifyExplorer(change);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+}
+
+void TellExplorer(bool added, const std::wstring& letter) {
+    if (letter.size() != 2 || letter[0] < L'A' || letter[0] > L'Z' || letter[1] != L':') return;
+    const std::lock_guard guard(g_changesLock);
+    const auto end = std::remove_if(g_changes, g_changes + g_changeCount, [&](DriveChange c) { return c.drive == letter[0]; });
+    *end = {letter[0], added};
+    g_changeCount = static_cast<unsigned>(end - g_changes) + 1;
+    if (!g_notifying) g_notifying = TrySubmitThreadpoolCallback(SendDriveChanges, nullptr, nullptr) != FALSE;
 }
 
 // Copies `from` to `to` until either side ends, then ends the sending direction. Sets `passed`, where
