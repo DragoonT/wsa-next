@@ -1045,7 +1045,7 @@ When WSA closes, one thread of gfxstream frees what the closed apps left behind,
 frame buffer for that. Microsoft's code deleted the frame buffer first and waited for the thread
 afterwards. With several apps still in the queue the thread waited for a frame buffer that never came
 back, `WsaClient.exe` hung without a window, and every later start of WSA was handed to it and opened
-nothing. Since Android 15.0.20261229.2 gfxstream waits for that thread first, on x64 and ARM64. For
+nothing. Since Android 15.0.20261230 gfxstream waits for that thread first, on x64 and ARM64. For
 older images, **Stop WSA** ends such a process after 30 seconds from WSA-Next 0.6.5 on.
 
 The last one is a freeze of everything Android shows, when an app that draws with Vulkan is closed at

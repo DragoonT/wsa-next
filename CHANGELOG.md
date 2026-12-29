@@ -9,9 +9,9 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
-### 0.6.5 (2026-12-29)
+### 0.6.5 (2026-12-30)
 
-With Android `15.0.20261229.2`.
+With Android `15.0.20261230`.
 
 - **Stop WSA also ends a WSA that hangs** - when Android had already shut down but `WsaClient.exe` stayed behind, WSA-Next only said that WSA was not running, and nothing opened any more until you ended that process or restarted Windows. **Stop WSA** and `WSA-Next.exe stop` now give it 30 seconds to close and then end it. The cause of the hang itself is fixed in the Android image below.
 - **Up to four joysticks in a key map** - issue #229 by @FFunix. For games several people play on one keyboard, **+ Joystick** in the key map editor can be used again for every player. Each joystick has its own keys, size and finger, and they all move at the same time. A new one takes the first free set of `W A S D`, the arrow keys, `I J K L` and the numeric keypad, and you can change any of them. Key maps you already have work as before. WSA-Next 0.6.4 and older can't read a key map with more than one joystick.
@@ -361,7 +361,7 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
-### 15.0.20261229.2 (2026-12-29)
+### 15.0.20261230 (2026-12-30)
 
 Only the Windows part of WSA changed. Android itself is the one of `15.0.20261229`.
 
