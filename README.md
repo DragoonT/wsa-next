@@ -1895,7 +1895,7 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 
 | Layer | Patches | Size |
 |---|---|---|
-| Android 15 (AOSP) | [81 in 25 projects](android/patches) | 4,290 changed lines, and new time zone data |
+| Android 15 (AOSP) | [84 in 25 projects](android/patches) | 4,376 changed lines, and new time zone data |
 | Linux 6.18 kernel | [9, and 4 for KernelSU-Next](android/tools/kernel) | 3,368 changed lines |
 | ANGLE and Mesa's Dozen | [8](graphics/patches) | 4,160 changed lines |
 | Google's ARM64 translator | `libndk_translation.so`: 15 patches in x86_64 assembly | 1211 instructions in 63 places |
