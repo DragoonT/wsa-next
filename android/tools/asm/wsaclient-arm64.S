@@ -74,7 +74,8 @@ copy_zone:
     cbz     w0, default_message
     end_patch
 
-/* 2. Touchpad scrolling. The field at [injector + 0xf4] holds wheel units, 120 to a notch.
+/* 2. Touchpad scrolling. The field at [injector + 0xf4] holds wheel units, 120 to a notch, and the
+      free byte behind the bool at 0x100 is not 0 when they come from a touchpad.
 
    GestureInjector::InjectPan(). x19: the injector, w20: 0 a vertical pan, 1 a horizontal one,
    w22: the wheel's movement, free after start_pan. */
@@ -83,9 +84,17 @@ copy_zone:
     symbol  pan_done, 0x1a1228
     symbol  default_dpi, 0x1a1260       /* 96.0 */
     .set    least_units, 30             /* a quarter of a notch: less waits for more */
+    .set    notch, 120
+    .set    touchpad, 0x101             /* in the injector */
 
     patch   0x1a1020
     ldr     s8, default_dpi             /* start_pan uses it */
+    mov     w8, #notch
+    sdiv    w9, w22, w8
+    msub    w9, w9, w8, w22             /* a wheel moves by whole notches */
+    strb    w9, [x19, #touchpad]
+    ldr     w8, [x19, #0xf4]
+    add     w22, w22, w8
     ldr     x9, [x19, #0xb8]
     ldr     x9, [x9]                    /* the first gesture */
     ldrb    w8, [x9, #0x19]             /* none? */
@@ -96,21 +105,17 @@ copy_zone:
     cmp     w8, #1                      /* the other pan: fingers do not move quite straight */
     b.eq    pan_done
 not_running:
-    ldr     w8, [x19, #0xf4]
-    add     w22, w22, w8
-    str     w22, [x19, #0xf4]
     add     w8, w22, #least_units - 1
     cmp     w8, #2 * (least_units - 1)
-    b.ls    pan_done
+    b.hi    enough
+running:                                /* its steps or its end look at what is left */
+    str     w22, [x19, #0xf4]
+    b       pan_done
+enough:
     mov     x0, x19
     bl      cancel_gestures             /* this clears the units too */
     str     w22, [x19, #0xf4]
     b       start_pan
-running:                                /* its end looks at what is left */
-    ldr     w8, [x19, #0xf4]
-    add     w8, w8, w22
-    str     w8, [x19, #0xf4]
-    b       pan_done
 
 /* The unused tail after the unconditional jump fits the two ASCII literals and the
    comparison against TimeZoneKeyName, including its terminating UTF-16 zero. */
@@ -144,32 +149,160 @@ vancouver:
     end_patch
 
 /* 2. GestureInjector::InjectPanResidualOffset(): how far the finger goes, in 1/30 of a point:
-      max(16 * units, min(25 * units, 3000)). The room comes from a check of the gesture's type,
-      which both callers get right. x20: the injector, w22: free until the result is used. */
+      max(16 * units, min(25 * units, 3000)). A touchpad's finger sets out for a notch at most, and
+      its first step adds the rest. The room comes from a check of the gesture's type, which both
+      callers get right. x20: the injector, w19: the gesture, x23: the frame. */
+    /* The state of a pan, which its timer's steps get in x20. Microsoft's part: */
+    .set    pan_start, 0x08             /* when it began */
+    .set    pan_injector, 0x10
+    .set    pan_point, 0x18             /* POINT: only the other coordinate counts here */
+    .set    pan_gesture, 0x20
+    /* Added, in pixels along the way of the pan: */
+    .set    pan_dpi, 0x24               /* int, the rest are floats */
+    .set    pan_from, 0x30
+    .set    pan_to, 0x34
+    .set    pan_low, 0x38               /* the window's edges */
+    .set    pan_high, 0x3c
+
     patch   0x1a12a4
     ldr     w21, [x20, #0xf4]
-    str     wzr, [x20, #0xf4]
-    cmp     w21, #0
-    cneg    w22, w21, mi                /* the units without their sign */
+    mov     w8, #notch
+    cmp     w21, w8
+    csel    w22, w8, w21, gt
     ldr     x8, [x20]
     nop
     end_patch
 
-    patch   0x1a12d0                    /* w0: dpi; the result goes to w10 */
+    patch   0x1a12d0                    /* w0: dpi */
+    mov     w8, #notch
+    cmn     w22, w8
+    csneg   w22, w22, w8, ge
+    ldrb    w9, [x20, #touchpad]
+    cmp     w9, #0
+    csel    w22, w21, w22, eq           /* a wheel: all units */
+    sub     w21, w21, w22
+    str     w21, [x20, #0xf4]
+    str     w0, [x23, #0x20 + pan_dpi - pan_point]
+    cmp     w22, #0
+    cneg    w21, w22, mi                /* the units without their sign */
     mov     w9, #25
-    mul     w9, w22, w9
+    mul     w9, w21, w9
     mov     w10, #3000
     cmp     w9, w10
     csel    w9, w9, w10, lo
-    lsl     w8, w22, #4
+    lsl     w8, w21, #4
     cmp     w9, w8
     csel    w9, w9, w8, hs
     mul     w9, w9, w0                  /* to pixels: dpi / 96 / 30 */
     mov     w10, #96 * 30
     udiv    w9, w9, w10
-    cmp     w21, #0
-    cneg    w10, w9, mi
+    cmp     w22, #0
+    cneg    w22, w9, mi
+    ldr     x21, [x20, #0xf8]           /* the start, a POINT */
+    end_patch
+
+    patch   0x1a13a4                    /* v16: the window; was: the end moved into the window */
+    str     x21, [x23, #0x20]
+    cbnz    w19, sideways
+    lsr     x21, x21, #32
+    ext     v16.16b, v16.16b, v16.16b, #4
+sideways:
+    scvtf   v16.4s, v16.4s
+    mov     s17, v16.s[2]
+    fmov    s18, #1.0
+    fsub    s17, s17, s18
+    scvtf   s18, w21
+    add     w21, w21, w22
+    scvtf   s19, w21
+    fmax    s19, s19, s16
+    fmin    s19, s19, s17
+    stp     s18, s19, [x23, #0x10]      /* pan_from, pan_to */
+    stp     s16, s17, [x23, #0x18]      /* pan_low, pan_high */
     nop
+    end_patch
+
+    symbol  operator_new, 0x26aca0
+
+    patch   0x1a1420                    /* the state for the timer */
+    ldr     x21, [x23, #0x40]
+    mov     x0, #0x40                   /* was: 0x30 */
+    str     w19, [x23, #0x28]
+    bl      operator_new
+    dup     v17.2d, x21
+    mov     v17.d[1], x20
+    str     x0, [x23, #0x40]
+    ldr     q16, [x23, #0x20]
+    ldr     q18, [x23, #0x10]
+    add     x8, x0, #0x8
+    stp     q17, q16, [x8]
+    str     q18, [x0, #pan_from]
+    end_patch
+
+/* 2. follow, see wsaclient-x64.S. x20: the pan, x0: the injector, x8: the time now, s16: the part of
+      the 150 ms that is over, s18: 1, s22: the finger's place, s20, s21: pan_from, pan_to, s17: the
+      units that came, s24: pan_dpi. Keeps x0, x1 and x2, the arguments for finger_move. It has
+      the place of the check of the gesture's type and the unused end of .text. */
+    patch   0x1a14dc
+follow:
+    scvtf   s24, s24
+    ldr     s23, units_per_dpi
+    fdiv    s24, s24, s23
+    fmadd   s17, s17, s24, s21
+    ldp     s19, s23, [x20, #pan_low]
+    fmax    s19, s17, s19
+    fmin    s19, s19, s23
+    fsub    s17, s17, s19               /* beyond the edge of the window */
+    b       follow_on
+    end_patch
+
+/* 2. A step of a pan, every 10 ms. x20: its state. The finger goes from pan_from to pan_to in
+      150 ms, as before. Was: the same for x and y. */
+    symbol  finger_move, 0x1a5390
+
+    patch   0x1a8ef0
+    ldr     x9, [x20, #pan_start]
+    add     x19, x20, #pan_injector     /* the code at finger_up uses it */
+    ldr     x8, [x29, #0x10]
+    sub     x10, x8, x9
+    scvtf   s16, x10
+    ldr     s17, pan_time
+    fdiv    s16, s16, s17
+    fmov    s18, #1.0
+    fmin    s17, s16, s18
+    ldp     s20, s21, [x20, #pan_from]
+    fsub    s22, s21, s20
+    fmadd   s22, s22, s17, s20
+    fcvtzs  w11, s22
+    ldr     w12, [x20, #pan_gesture]
+    ldr     x2, [x20, #pan_point]
+    str     x2, [x29, #0x10]
+    sub     x12, x29, x12, lsl #2
+    str     w11, [x12, #0x14]
+    ldr     x2, [x29, #0x10]
+    ldr     x0, [x19]
+    ldr     w1, [x0, #0xec]
+    ldrb    w9, [x0, #touchpad]
+    ldr     s17, [x0, #0xf4]
+    scvtf   s17, s17
+    ldr     s24, [x20, #pan_dpi]
+    cbnz    w9, follow
+    mov     w11, #1000                  /* a wheel does not rest */
+nothing_new:                            /* w11: the units that wait */
+    fcmp    s16, s18
+    b.lt    move
+    add     w11, w11, #least_units - 1
+    cmp     w11, #2 * (least_units - 1)
+    b.hi    finger_up
+    ldr     s17, rest_over
+    fcmp    s16, s17
+    b.ge    finger_up
+    fcmp    s20, s21
+    b.eq    leave                       /* the finger rests */
+    str     s21, [x20, #pan_from]
+move:
+    bl      finger_move
+    b       leave
+finger_up:
     end_patch
 
 /* 2. The end of a pan starts the next one only when enough is left, and keeps the rest for the next
@@ -177,10 +310,6 @@ vancouver:
       result 0 where the function reads it back, so its last jump makes room for one more store. */
     symbol  pan_over, 0x1a902c
     symbol  leave, 0x1a9038
-
-    patch   0x1a8f80                    /* a step of the pan done */
-    b       leave
-    end_patch
 
     patch   0x1a8f9c
     add     w9, w8, #least_units - 1
@@ -200,3 +329,37 @@ vancouver:
     str     w20, [x19, #0xf4]
     str     wzr, [x29, #0x10]           /* leave */
     end_patch                           /* ldr w0, [x29, #0x10] */
+
+    patch   0x1a9050                    /* were: 1e9, 1e7 and 1.5e6 */
+pan_time:
+    .float  150000000.0                 /* nanoseconds */
+rest_over:
+    .float  1.4                         /* 60 ms after pan_time */
+units_per_dpi:
+    .float  115.2                       /* 96 * 30 / 25 */
+    end_patch
+
+    patch   0x3545b4
+follow_on:
+    fdiv    s17, s17, s24
+    ldr     s23, most_waiting
+    fmin    s17, s17, s23
+    fneg    s23, s23
+    fmax    s17, s17, s23
+    fcvtns  w11, s17
+    str     w11, [x0, #0xf4]
+    fcmp    s19, s21
+    b.ne    go_on
+    b       nothing_new
+go_on:
+    fsub    s17, s19, s22               /* 30 ms of 150 are left for the way from s22 */
+    fmov    s23, #5.0
+    fmsub   s20, s17, s23, s19
+    stp     s20, s19, [x20, #pan_from]
+    mov     x9, #0x7270000              /* 120 ms */
+    sub     x8, x8, x9
+    str     x8, [x20, #pan_start]
+    b       move
+most_waiting:
+    .float  360.0                       /* 3 * notch */
+    end_patch

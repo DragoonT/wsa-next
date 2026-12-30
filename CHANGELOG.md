@@ -368,6 +368,7 @@ With Android `15.0.20261207`.
 
 ### Next image (unreleased)
 
+- **A touchpad scrolls along with your fingers** - issue #283 by @arasif10. Since 15.0.20261226 a list went as far as the fingers did, but it came late: WSA played every bit of the movement as a swipe of 150 ms and made a pause after each, so a quick movement showed only after a quarter of a second. Now the finger on the Android side stays down and follows the touchpad 30 ms behind it, goes a little further than before, and the list stops where your fingers stopped. A mouse wheel scrolls exactly as before.
 - **Big ARM games no longer end after half an hour** - issue #323 by @rbmagalhaes2, with Honor of Kings. Google's ARM64 translator had about 740 MB of address space for the code it translates and never gives any of it back. When that was used up, it closed the game with `CHECK failed` at `mmap_posix.cc:127`. It has three times the room now. I found it in the log and with a small test program of my own; I have not run the game itself.
 - **Android Auto with the Desktop Head Unit** - issue #322 by @dphans, who found all three crashes, their places and the fixes. Android's window manager divided by zero for the display of one pixel that Android Auto starts on, SystemUI crashed over and over because of a task on a display that belongs to Android Auto alone, and on Windows on ARM the video encoder had no way to take its pictures from a surface. The last one also stopped other apps that record the screen there.
 

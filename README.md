@@ -1065,6 +1065,16 @@ lot of small steps instead, and a tiny move of two fingers threw the list by a w
 the finger goes as far as the touchpad says, and a small step to the side no longer cuts a scroll
 short. A notch of a mouse wheel goes as far as before (`android/tools/patch-wsaclient.py`).
 
+The finger was still slow to answer. Every swipe took 150 ms whatever the fingers did meanwhile, and
+the next one began 50 ms after it, so half of a quick movement showed only after a quarter of a
+second. Now the finger stays on the screen for as long as the touchpad moves and is where it says
+30 ms later. It rests for a moment before it goes up, so Android doesn't take the end for a throw and
+the list stops where your fingers stopped. At the edge of the window it goes up and starts again.
+A wheel moves by whole notches, and that is how the two are told apart: a mouse wheel scrolls as
+before. In a dry run of the real code with a clock of its own, half of a quick movement of 80 ms was
+there after 76 ms instead of 286, and 12,000 random turns of a mouse wheel gave the same touches as
+before, on ARM64 to within a pixel.
+
 ### Keys and mouse in games (keymapper)
 
 **Android › Keys and mouse in games › On** (`keymapper on|off`) maps keys and the mouse to
@@ -1935,9 +1945,9 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
 | WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 144 instructions in 14 places on x64, 106 in 10 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
-| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 70 instructions in 11 places on x64, 95 in 16 on ARM64 |
+| WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 212 instructions in 14 places on x64, 201 in 21 on ARM64 |
 
-The assembly sources come to 1932 instructions in 138 places (counted on 2026-12-30). This is how
+The assembly sources come to 2180 instructions in 146 places (counted on 2026-12-30). This is how
 they get into a release:
 
 ```mermaid
