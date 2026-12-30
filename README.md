@@ -1369,8 +1369,9 @@ and
 
 Some older apps have 32-bit ARM code only (`armeabi-v7a`). A Snapdragon 8cx can still run it. A
 Snapdragon X cannot: its cores have no 32-bit mode at all, and a 32-bit program there ends with
-"Exec format error" before its first instruction. The ARM64 image is the same for both, so it carries
-Android's 32-bit part and leaves it alone until you ask for it:
+"Exec format error" before its first instruction. I didn't want two ARM64 images that drift apart with
+every fix, so there is one for both. It carries Android's 32-bit part, which makes the download about
+68 MB larger for everybody on ARM64, and leaves it alone until you ask for it:
 
 * **Android › Performance and graphics › 32-bit ARM apps**, or `arm32 on`. It is off by default. On a
   processor without 32-bit code the menu item is grey, and `arm32 on` refuses.

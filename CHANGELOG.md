@@ -373,6 +373,10 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
+### Next image (not released yet)
+
+- **One ARM64 image for older and newer Snapdragons** - discussion #24. It now carries Android's 32-bit part for processors that still run 32-bit ARM code, such as the Snapdragon 8cx. I made one shared image on purpose: two separate ones would sooner or later get different fixes. The price is a download about 68 MB larger, also on a Snapdragon X, which has no use for that part. It stays off until you turn it on in WSA-Next, and Android's own services are all 64-bit.
+
 ### 15.0.20261230.2 (2026-12-30)
 
 - **A touchpad scrolls along with your fingers** - issue #283 by @arasif10. Since 15.0.20261226 a list went as far as the fingers did, but it came late: WSA played every bit of the movement as a swipe of 150 ms and made a pause after each, so a quick movement showed only after a quarter of a second. Now the finger on the Android side stays down and follows the touchpad 30 ms behind it, goes a little further than before, and the list stops where your fingers stopped. A mouse wheel scrolls exactly as before.
