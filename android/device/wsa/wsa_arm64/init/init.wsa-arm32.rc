@@ -7,6 +7,9 @@ on property:sys.boot_completed=1 && property:ro.wsa.arm32=on
 
 # A "partially running" WSA stops here, in the vendor partition's post-fs-data (after this one), until an app
 # opens. Windows may well shut down first, and that is no failed start: the count is put aside while it waits.
+# A start that fails right there is not counted either. That is on purpose: from here to load-bpf-programs only
+# sysprep_service starts, and it is 64-bit. What is 32-bit and can end a start runs with the count in place: the
+# BoringSSL tests of system and vendor before this, the one of the APEX and the second Zygote after it.
 on post-fs-data && property:ro.wsa.arm32=on
     copy /metadata/wsa/arm32.starts /metadata/wsa/arm32.waiting
     rm /metadata/wsa/arm32.starts
