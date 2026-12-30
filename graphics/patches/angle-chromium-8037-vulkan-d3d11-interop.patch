@@ -596,9 +596,9 @@ index 0dd3692..b642c47 100644
 +    // kind of handle the driver takes. gfxstream makes KMT handles. Intel's drivers refuse those: the
 +    // Arc one takes them only while OBS Studio's graphics-hook64.dll is in the process when the
 +    // instance is created. NT handles they always take, so there the textures get those instead
-+    // (WsaShareTexturesWithVulkan). Only there: 0.6.5 gave them to every driver that refuses KMT
-+    // handles, and Android on a Snapdragon X was left without working graphics (discussion #24).
-+    // Any other driver without KMT handles keeps WSA's D3D11 display, as it did before 0.6.5.
++    // (WsaShareTexturesWithVulkan). Only there since 0.6.7 (0.6.5 used them on every driver that
++    // refuses KMT handles, noticed by @Merlinox95 on a Snapdragon X, discussion #24). Any other
++    // driver without KMT handles keeps WSA's D3D11 display.
 +    if (ExtensionFound(VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, deviceExtensionNames))
 +    {
 +        if (IsIntel(mPhysicalDeviceProperties.vendorID) &&

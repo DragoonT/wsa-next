@@ -3,10 +3,9 @@ Fingerprint: the lock screen is known without a session.
 A fingerprint request has the reason KEYGUARD only while there is a keyguard
 session. SystemUI can listen without one, and its request then goes to the HAL
 with the reason UNKNOWN. WSA-Next's HAL waits until the lock screen is shown
-only for KEYGUARD, so it asked Windows Hello at once, and SystemUI asked again
-half a second later: more than 600 requests in six minutes on a PC where
-Android started without working graphics (discussion #24). SystemUI's own
-requests now always say KEYGUARD. Requests of apps stay as they are.
+only for KEYGUARD, so it asked Windows Hello before the lock screen was
+there. Noticed by @Merlinox95 in discussion #24. SystemUI's own requests now
+always say KEYGUARD. Requests of apps stay as they are.
 
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java
 index dee4b4f..4a0f889 100644
