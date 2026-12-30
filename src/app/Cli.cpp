@@ -11,6 +11,7 @@
 #include "bluetooth/Bridge.h"
 #include "host/AutoUpdate.h"
 #include "host/Folders.h"
+#include "host/Arm32.h"
 #include "host/DebugMode.h"
 #include "host/Host.h"
 #include "proxy/ProxyBridge.h"
@@ -284,6 +285,18 @@ std::wstring DebugModeText() {
     return text;
 }
 
+#if defined(_M_ARM64)
+// 32-bit ARM apps (host/Arm32.h): the setting, and what the running Android says.
+std::wstring Arm32Text() {
+    if (!Host::Arm32Possible()) return L"not on this processor";
+    const auto android = Host::Arm32InAndroid();
+    const bool enabled = Host::Arm32Enabled();
+    std::wstring text = enabled ? L"on" : L"off";
+    if (android && android->now != enabled) text += L" from Android's next start";
+    return text;
+}
+#endif
+
 int Status(Console& con, const Args& args) {
     const Core::SystemInfo s = Core::Inspect();
     const Signature::Origin origin = Signature::Check();
@@ -362,6 +375,9 @@ int Status(Console& con, const Args& args) {
     con.Line(std::format(L"Remember Windows Hello    {}", HelloRememberText(Host::HelloRememberMinutes())));
     con.Line(std::format(L"Root for Android apps     {}", Host::ElevationEnabled() ? L"on (confirmed with Windows Hello)" : L"off"));
     con.Line(std::format(L"Android's debug mode      {}", DebugModeText()));
+#if defined(_M_ARM64)
+    con.Line(std::format(L"32-bit ARM apps           {}", Arm32Text()));
+#endif
     if (const DWORD seconds = Settings::ReadDword(kStartSeconds, 0)) con.Line(std::format(L"Android's last start      {} s", seconds));
     if (s.package) con.Line(std::format(L"Without a window          {}", RunningModeText()));
     if (s.package) con.Line(std::format(L"Web links in Windows      {}", Install::WebLinks(s.package->location) ? L"open in the Android apps that take them" : L"stay in Windows (your browser)"));
@@ -985,6 +1001,33 @@ int ModemCheck(Console& con) {
     return kOk;
 }
 
+#if defined(_M_ARM64)
+// 32-bit ARM apps (host/Arm32.h), from Android's next start.
+int Arm32(Console& con, const Args& args) {
+    if (args.positional.empty()) {
+        con.Line(std::format(L"32-bit ARM apps  {}", Arm32Text()));
+        return kOk;
+    }
+    const std::wstring value = Lower(args.positional[0]);
+    if (value != L"on" && value != L"off") {
+        con.Err(L"arm32: on or off\n");
+        return kUsage;
+    }
+    const bool enable = value == L"on";
+    if (enable && !Host::Arm32Possible()) {
+        con.Status(Level::Error, L"this processor does not run 32-bit ARM code");
+        return kUnavailable;
+    }
+    if (auto r = Host::SetArm32Enabled(enable); !r) {
+        con.Status(Level::Error, r.error());
+        return kFailed;
+    }
+    con.Status(Level::Success, enable ? L"32-bit ARM apps are on from Android's next start (\"stop\" restarts a running one)"
+                                      : L"32-bit ARM apps are off from Android's next start (\"stop\" restarts a running one)");
+    return kOk;
+}
+#endif
+
 // After a switch: the running Android gets it at its next start.
 void SayDebugModeNextStart(Console& con) {
     if (const auto android = Host::DebugModeInAndroid(); android && android->now != Host::DebugModeWanted())
@@ -1248,6 +1291,12 @@ std::vector<HelpRow> HelpRows() {
                 L"Android's debug mode (off by default; from Android's next start): the same Android as a debuggable one, so "
                 L"\"adb root\" works and debuggers attach to every app. For developers: some apps, banks above all, do not "
                 L"run on it. Root for Android apps has it on by itself"),
+#if defined(_M_ARM64)
+        command(L"arm32 [on|off]",
+                L"32-bit ARM apps (off by default; from Android's next start): older apps without 64-bit code. Only where the "
+                L"processor runs them: a Snapdragon 8cx does, a Snapdragon X does not. Two starts of Android with it that do "
+                L"not finish turn it off again"),
+#endif
         command(L"proxy [on|off]",
                 L"Android follows the proxy Windows uses (off by default): while Windows uses an HTTP proxy (set by hand, "
                 L"by a script or detected), Android's connections go through it; the status shows the proxy found now"),
@@ -1586,6 +1635,9 @@ int Run(int argc, wchar_t** argv) {
     if (args.command == L"hello") return Hello(con, args);
     if (args.command == L"elevation") return Elevation(con, args);
     if (args.command == L"debug-mode") return DebugMode(con, args);
+#if defined(_M_ARM64)
+    if (args.command == L"arm32") return Arm32(con, args);
+#endif
     if (args.command == L"native-mouse") {
         // keymap/Session.cpp
         if (args.positional.empty()) {

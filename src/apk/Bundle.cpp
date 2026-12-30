@@ -1,6 +1,7 @@
 // WSA-Next © 2026 Marek Wesołowski - wesmar
 #include "apk/Bundle.h"
 #include "apk/AppManifest.h"
+#include "host/Arm32.h"
 #include "resources/resource.h"
 #include "support/Json.h"
 #include "support/Text.h"
@@ -14,13 +15,11 @@ constexpr char kManifest[] = "AndroidManifest.xml";
 constexpr char kResources[] = "resources.arsc";
 constexpr std::uint64_t kMaxManifest = 16ULL << 20, kMaxResources = 256ULL << 20;
 
-// The ABIs of WSA's Android, best first. The ARM64 product has a 64-bit-only Android userspace.
-// On x64, Android runs x86-64 and x86 natively and translates ARM code.
+// The ABIs of WSA's Android, best first. On Windows on ARM the 32-bit ones are for the user to turn on
+// (host/Arm32.h). On x64, Android runs x86-64 and x86 natively and translates ARM code.
 #if defined(_M_ARM64)
-constexpr std::array<std::wstring_view, 1> kAbis = {L"arm64_v8a"};
-constexpr std::array<std::wstring_view, 8> kOtherAbis = {
-    L"armeabi_v7a", L"armeabi", L"x86_64", L"x86", L"mips", L"mips64", L"riscv64", L"loongarch64"
-};
+constexpr std::array<std::wstring_view, 3> kAbis = {L"arm64_v8a", L"armeabi_v7a", L"armeabi"};
+constexpr std::array<std::wstring_view, 6> kOtherAbis = {L"x86_64", L"x86", L"mips", L"mips64", L"riscv64", L"loongarch64"};
 #else
 constexpr std::array<std::wstring_view, 5> kAbis = {L"x86_64", L"x86", L"arm64_v8a", L"armeabi_v7a", L"armeabi"};
 constexpr std::array<std::wstring_view, 4> kOtherAbis = {L"mips", L"mips64", L"riscv64", L"loongarch64"};
@@ -57,7 +56,13 @@ std::wstring SplitAbi(const std::wstring& split) {
 }
 
 #if defined(_M_ARM64)
-enum class NativeAbi { None, Other, Arm64 };
+enum class NativeAbi { None, Other, Arm32, Arm64 };
+
+// Whether the Android an app goes to runs 32-bit ARM code: the running one, or the one an installation starts.
+bool RunsArm32() {
+    const auto android = Host::Arm32InAndroid();
+    return android ? android->now : Host::Arm32Enabled() && Host::Arm32Possible();
+}
 
 // Standalone and base APKs can carry native code without an ABI split name.
 NativeAbi FindNativeAbi(const Zip& apk) {
@@ -72,7 +77,8 @@ NativeAbi FindNativeAbi(const Zip& apk) {
         if (!filename.starts_with("lib") || !filename.ends_with(".so") ||
             filename.find('/') != std::string_view::npos) continue;
         if (path.substr(0, slash) == "arm64-v8a") return NativeAbi::Arm64;
-        result = NativeAbi::Other;
+        if (const auto abi = path.substr(0, slash); abi == "armeabi-v7a" || abi == "armeabi") result = NativeAbi::Arm32;
+        else if (result == NativeAbi::None) result = NativeAbi::Other;
     }
     return result;
 }
@@ -206,6 +212,7 @@ Result<Bundle> Bundle::Open(const std::filesystem::path& file) {
 #if defined(_M_ARM64)
     bool hasNative = baseApk.nativeAbi != NativeAbi::None;
     bool hasArm64 = baseApk.nativeAbi == NativeAbi::Arm64;
+    bool hasArm32 = baseApk.nativeAbi == NativeAbi::Arm32;
 #endif
     for (const Candidate& c : apks) {
         if (c.manifest.split.empty()) continue;
@@ -217,13 +224,15 @@ Result<Bundle> Bundle::Open(const std::filesystem::path& file) {
         if (!splitAbi.empty() && splitAbi != abi) continue;
         if (std::ranges::find(splits, c.manifest.split) != splits.end()) continue;
 #if defined(_M_ARM64)
-        hasArm64 |= c.nativeAbi == NativeAbi::Arm64 || (c.nativeAbi == NativeAbi::None && !splitAbi.empty());
+        hasArm64 |= c.nativeAbi == NativeAbi::Arm64 || (c.nativeAbi == NativeAbi::None && splitAbi == kAbis[0]);
+        hasArm32 |= c.nativeAbi == NativeAbi::Arm32 || (c.nativeAbi == NativeAbi::None && !splitAbi.empty() && splitAbi != kAbis[0]);
 #endif
         splits.push_back(c.manifest.split);
         bundle.parts.push_back({false, SafeName(L"split_" + c.manifest.split + L".apk"), c.entry, c.size});
     }
 #if defined(_M_ARM64)
-    if (hasNative && !hasArm64) return Fail(Text::Get(IDS_APK_NO_ARM64));
+    if (hasNative && !hasArm64 && !(hasArm32 && RunsArm32()))
+        return Fail(Text::Get(hasArm32 && Host::Arm32Possible() ? IDS_APK_ARM32_OFF : IDS_APK_NO_ARM64));
 #endif
     std::vector<std::wstring> names;
     for (const Expansion& e : expansions) {

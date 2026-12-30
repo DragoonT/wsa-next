@@ -75,6 +75,10 @@ Result<> SetElevationEnabled(bool enabled);
 // debuggable apps for developers. Root for apps has it on by itself. Applied to the running host.
 Result<> SetDebugModeEnabled(bool enabled);
 
+// 32-bit ARM apps on Windows on ARM (host/Arm32.h; setting "Arm32", off by default), from Android's next
+// start. Applied to the running host.
+Result<> SetArm32Enabled(bool enabled);
+
 // "su for root apps" (setting "ElevationSu", off): while root is on, Android also offers apps the
 // name su (a link to 0) - root apps work, and root checks of other apps see it too.
 [[nodiscard]] bool ElevationSuEnabled();

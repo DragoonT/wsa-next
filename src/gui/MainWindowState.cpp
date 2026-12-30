@@ -15,6 +15,7 @@
 #include "core/Update.h"
 #include "support/Signature.h"
 #include "bluetooth/Scanner.h"
+#include "host/Arm32.h"
 #include "host/DebugMode.h"
 #include "host/Host.h"
 #include "host/Share.h"
@@ -252,6 +253,8 @@ bool MainWindow::Can(UINT command) const {
     case CmdCopyAdb: return m_system && m_system->package && Install::DeveloperMode();
     case CmdMemoryDefault: return !m_busy && m_system && m_system->package;
     case CmdWebLinks: return !m_busy && !StandardUser() && m_system && m_system->package && m_system->package->developmentMode;
+    // Grey on a processor without 32-bit ARM code; one that has it on can always turn it off.
+    case CmdArm32: return !m_removing && (Host::Arm32Enabled() || Host::Arm32Possible());
     case CmdGles31:
     case CmdVulkanApps: return !m_busy && m_system && m_system->package;
     case CmdMemory4: case CmdMemory6: case CmdMemory8: case CmdMemory12: case CmdMemory16: {
@@ -394,6 +397,7 @@ void MainWindow::UpdateBluetoothRunning() {
         m_debugModeSaid = true;
     }
     if (!otherStart) m_debugModeSaid = false;
+    FollowArm32();
     if (running == m_btRunning && connected == m_btConnected && release == m_release && google == m_google &&
         waiting == m_googleWaiting)
         return;

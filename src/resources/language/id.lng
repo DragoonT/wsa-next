@@ -463,6 +463,7 @@
 19142=Teks terlalu panjang: aplikasi Android dapat menerima 64 KB sekaligus.
 19143=Android yang terpasang belum menerima teks dari Windows. Perbarui dengan WSA-Next.
 19144={} tidak menerima teks dari aplikasi lain dan tidak membuka tautan ini.
+19145=Aplikasi ini hanya memiliki kode ARM 32-bit. Aktifkan Android > Performa dan grafis > Aplikasi ARM 32-bit, lalu pasang lagi.
 19200=Aplikasi Android
 19201=Dipasang oleh Anda
 19202=Bawaan Android
@@ -578,6 +579,7 @@
 11116=Penyimpanan Android tanpa huruf drive (\\\\127.0.0.1\\Android)
 11117=Mode debug (adb root)
 11118=Ingat kamera saat kembali ke game
+11119=Aplikasi ARM 32-bit
 11076=Aplikasi Android
 15049=Keyboard dan mouse di game
 15050=Buka game dan tekan Ctrl+Shift+K: editor pemetaan tombol terbuka di atasnya. Tambahkan tombol, usapan, joystick, dan kamera, seret ke kontrol game, lalu tekan satu tombol keyboard untuk masing-masing. Seret ujung panah usapan untuk mengarahkannya. Roda mouse mengubah kontrol yang dipilih: lama ketukan tombol atau tahan selama tombol keyboard ditekan, durasi usapan, ukuran joystick, dan kecepatan kamera. Enter menyimpan, Esc membatalkan.\n\nPenyetelan, dengan kontrol terpilih, mengatur nilai yang lebih halus. Untuk kamera ada juga Batas putaran kamera: mati secara bawaan, untuk game yang berputar lebih sedikit saat mouse bergerak cepat (sekitar 2.6 di Evil Lands).\n\nKombinasi: tahan Ctrl atau Shift sambil menekan tombol keyboard, sehingga Ctrl+Q dapat mengetuk satu tombol dan Q tombol lain.\n\nBeberapa orang di satu keyboard: tambahkan joystick untuk setiap pemain, paling banyak empat. Yang pertama memakai W, A, S, D, berikutnya tombol panah, I, J, K, L, dan keypad angka dengan Num Lock aktif. Pilih salah satu lalu tekan empat tombol untuk mengganti tombolnya.\n\nDi dalam game:\nF12 menyalakan dan mematikan pemetaan tombol.\nTombol kamera (terlihat di sudutnya) menyalakan dan mematikan kamera: lalu mouse memutar pandangan.\nTahan Alt untuk mendapatkan kursor saat kamera menyala.\nTombol kiri mouse menyentuh tempat yang ditunjuk kursor.\n\nGame MOBA: + MOBA membuat tombol kanan mouse menjalankan hero Anda ke kursor (tahan untuk mengikuti kursor, klik untuk berjalan ke sana) dan menampilkan figur yang Anda seret ke hero. + Skill dipasang di tombol skill: tombolnya membidik dari hero ke kursor dan melepaskan skill saat dilepas. Joystick yang ditambahkan + MOBA tidak punya tombol keyboard, jadi huruf tetap bebas untuk item dan spell; pilih joystick itu lalu tekan empat tombol keyboard untuk menambahkan atas, kiri, bawah, dan kanan. Oval hijau di sekitar hero adalah jangkauan skill: jika tidak pas dengan lingkaran yang digambar game saat Anda menahan skill, seret titik hijau oval ke sisi lingkaran dan titik putih ke bagian atasnya. Dengan begitu skill jatuh tepat di bawah kursor.\n\nSetiap game punya pemetaan tombolnya sendiri di folder pemetaan tombol. Pemetaan dari orang lain ditambahkan lewat menu ini (Impor pemetaan tombol).\n\nDua tombol lagi bekerja di atas setiap jendela Android, dengan atau tanpa pemetaan tombol: Ctrl+Shift+S menyimpan tangkapan layar aplikasi dengan resolusi Android sendiri (di Pictures\\Screenshots), dan Ctrl+Shift+M mematikan dan menyalakan suara WSA di Windows. Kedua tombol dan foldernya diubah di menu ini.\n\nMouse untuk game yang menangkap kursor (menu ini, mati secara default): Android mendapat mouse sendiri. Saat game meminta kursor, seperti game tembak-tembakan dengan kontrol mouse dan desktop jarak jauh, Windows menahan kursor di jendela game dan mouse masuk ke game sebagai mouse, bukan sentuhan. Tahan Alt kiri untuk mendapatkan kursor kembali sejenak; Alt+Tab dan tombol Windows berfungsi seperti biasa. Selama kamera peta tombol aktif, mouse memutar kamera; tekan tombol kamera dan game mendapatkan mouse kembali.\n\nIngat kamera saat kembali ke game (menu ini, mati secara default): kamera mati setiap kali jendela lain muncul di depan, supaya kursor bebas untuk menu game, dan satu baris di bagian atas game menyebutkan tombol yang menyalakannya lagi. Dengan opsi ini, kamera seperti saat Anda tinggalkan. Game yang dimulai ulang selalu diawali dengan kamera mati.
@@ -825,6 +827,8 @@
 15096=Mode debug Android
 15097=Android berjalan sebagai build pengguna biasa: tanpa root, tanpa adb root. Dalam mode debug, Android yang sama dapat di-debug, tanpa image lain: adb root berfungsi, tanpa Windows Hello, dan debugger dapat terhubung ke setiap aplikasi.\n\nMode ini untuk pengembang. Beberapa aplikasi, terutama aplikasi bank, tidak berjalan di Android seperti itu. Root untuk aplikasi juga memerlukan mode debug dan mengaktifkannya sendiri. Android dimulai ulang sekali untuk menerapkannya.
 15098=Android kemudian berjalan dalam mode debug, yang diperlukan root, dan dimulai ulang sekali untuk itu. Beberapa aplikasi, terutama aplikasi bank, tidak berjalan di Android seperti itu. Mematikan root mengakhiri mode debug, juga dengan mulai ulang.
+15099=Aplikasi ARM 32-bit
+15100=Beberapa aplikasi lama hanya memiliki kode ARM 32-bit. Jika opsi ini aktif, Android juga memulai bagian 32-bit miliknya, sehingga aplikasi seperti itu bisa dipasang dan dijalankan.\n\nProsesor harus bisa menjalankan kode 32-bit: Snapdragon 8cx bisa, Snapdragon X tidak. Android membutuhkan lebih banyak memori dan dimulai ulang sekali. Jika dua kali mulai berturut-turut tidak selesai, Android kembali ke aplikasi 64-bit saja.
 17111=Memperbesar disk data Android: WSA berhenti sebentar.
 17112=Disk data Android sekarang {}; Android memakai ruang baru saat dimulai.
 17113=Driver Vulkan WSA bernilai {} (VulkanDriver), diatur oleh Pengaturan WSA atau build WSA lain, bukan WSA-Next. Dengan grafis Intel Arc, WSA tertutup karenanya sebelum Android mulai.
@@ -844,6 +848,10 @@
 17127=Mulai ulang Android sekali: mode debug, yang diperlukan root untuk aplikasi, dimulai pada start Android berikutnya.
 17128=Saat Anda kembali ke game, kameranya seperti saat Anda tinggalkan. Game yang dimulai ulang diawali dengan kamera mati.
 17129=Saat Anda kembali ke game, kameranya mati dan kursor bebas.
+17130=Aplikasi ARM 32-bit aktif sejak Android mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang dengan sendirinya.
+17131=Aplikasi ARM 32-bit nonaktif sejak Android mulai berikutnya; selama jendela ini terbuka, Android yang sedang berjalan dimulai ulang dengan sendirinya.
+17132=Prosesor ini tidak menjalankan kode ARM 32-bit, jadi aplikasi ARM 32-bit dinonaktifkan lagi. Aplikasi 64-bit berjalan seperti sebelumnya.
+17133=Android dua kali berturut-turut tidak selesai memulai dengan aplikasi ARM 32-bit, jadi aplikasi itu dinonaktifkan lagi. Aktifkan sekali lagi untuk mencoba kembali.
 18067=Belum ada disk data Android: jalankan Android sekali terlebih dahulu.
 18068=Disk data Android paling besar {}.
 18069=Disk data Android sudah {} dan tidak bisa diperkecil: pilih ukuran yang lebih besar.

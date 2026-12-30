@@ -463,6 +463,7 @@
 19142=Metin çok uzun: bir Android uygulaması bir seferde 64 KB alabilir.
 19143=Yüklü Android henüz Windows'tan metin almıyor. WSA-Next ile güncelleyin.
 19144={} diğer uygulamalardan metin almıyor ve bu bağlantıyı açmıyor.
+19145=Bu uygulamada yalnızca 32 bit ARM kodu var. Android > Performans ve grafik > 32 bit ARM uygulamaları seçeneğini açın, sonra yeniden yükleyin.
 19200=Android uygulamaları
 19201=Sizin yükledikleriniz
 19202=Android ile gelenler
@@ -578,6 +579,7 @@
 11116=Sürücü harfi olmadan Android depolama alanı (\\\\127.0.0.1\\Android)
 11117=Hata ayıklama modu (adb root)
 11118=Oyuna dönünce kamerayı hatırla
+11119=32 bit ARM uygulamaları
 11076=Android uygulaması
 15049=Oyunlarda klavye ve fare
 15050=Bir oyun açın ve Ctrl+Shift+K tuşlarına basın: oyunun üzerinde tuş eşleme düzenleyicisi açılır. Düğmeler, kaydırmalar, bir joystick ve bir kamera ekleyin, bunları oyunun kontrollerinin üzerine sürükleyin ve her biri için bir tuşa basın. Bir kaydırmanın yönünü ayarlamak için okunun ucunu sürükleyin. Fare tekerleği seçili öğeyi değiştirir: bir düğmenin dokunma süresi veya tuş basılı kaldıkça basılı tutma, kaydırmanın süresi, joystick'in boyutu ve kameranın hızı. Enter kaydeder, Esc iptal eder.\n\nİnce ayar, seçili kontrolün daha hassas değerlerini ayarlar. Kamera için orada Kamera dönüş sınırı da var: varsayılan olarak kapalı, fare hızlı hareket ettiğinde daha az dönen oyunlar için (Evil Lands'te yaklaşık 2.6).\n\nKombinasyonlar: bir tuşa basarken Ctrl veya Shift'i basılı tutun; böylece Ctrl+Q bir düğmeye, Q başka birine dokunabilir.\n\nBir klavyede birkaç kişi: her oyuncu için bir joystick ekleyin, en fazla dört. İlkinde W, A, S, D vardır; sonrakilerde ok tuşları, I, J, K, L ve Num Lock açıkken sayısal tuş takımı. Tuşlarını değiştirmek için birini seçip dört tuşa basın.\n\nOyunda:\nF12 tuş eşlemeyi açar ve kapatır.\nKameranın tuşu (köşesinde gösterilir) kamerayı açar ve kapatır: o zaman fare görüşü döndürür.\nKamera açıkken imleç için Alt tuşunu basılı tutun.\nSol fare düğmesi imlecin gösterdiği yere dokunur.\n\nMOBA oyunları: + MOBA, farenin sağ düğmesiyle kahramanınızı imlece yürütür (basılı tutunca imleci izler, tıklayınca oraya gider) ve kahramanınızın üzerine sürükleyeceğiniz bir figür gösterir. + Yetenek bir yeteneğin düğmesine konur: tuşu kahramandan imlece nişan alır ve bırakınca yeteneği kullanır. + MOBA'nın eklediği joystick'in tuşu yoktur, böylece harfler eşyalar ve büyüler için boş kalır; onu seçin ve yukarı, sol, aşağı ve sağ eklemek için dört tuşa basın. Kahramanın çevresindeki yeşil oval bir yeteneğin menzilidir: yeteneği basılı tutarken oyunun çizdiği daireyle örtüşmüyorsa ovalin yeşil noktasını dairenin yanına, beyaz noktasını da üstüne sürükleyin. Böylece yetenek imlecin altına düşer.\n\nHer oyunun tuş eşlemeleri klasöründe kendi tuş eşlemesi vardır. Başkasından gelen bir eşleme bu menüden eklenir (Tuş eşleme içe aktar).\n\nİki tuş daha, tuş eşlemesi olsun ya da olmasın her Android penceresinin üzerinde çalışır: Ctrl+Shift+S uygulamanın ekran görüntüsünü Android'in kendi çözünürlüğünde kaydeder (Resimler\\Ekran Görüntüleri içine), Ctrl+Shift+M ise WSA'nın sesini Windows'ta kapatıp açar. İki tuşu ve klasörü bu menüden değiştirirsiniz.\n\nİmleci yakalayan oyunlar için fare (bu menü, varsayılan olarak kapalı): Android kendi faresini alır. Fare kontrollü nişancı oyunları ve uzak masaüstleri gibi bir oyun imleci istediğinde Windows imleci oyunun penceresinde tutar ve fare oyuna dokunma olarak değil, fare olarak gider. İmleci kısa süreliğine geri almak için sol Alt'ı basılı tutun; Alt+Tab ve Windows tuşu her zamanki gibi çalışır. Bir tuş haritasının kamerası açıkken fare kamerayı döndürür; kamera tuşuna basın, oyun fareyi geri alır.\n\nOyuna dönünce kamerayı hatırla (bu menü, varsayılan olarak kapalı): başka bir pencere öne geldiğinde kamera kapanır, böylece oyunun menüleri için imleç sizde olur; oyunun üstündeki bir satır da kamerayı yeniden açan tuşu gösterir. Bu seçenek açıkken kamera bıraktığınız gibidir. Yeniden başlattığınız oyun her zaman kamera kapalı başlar.
@@ -825,6 +827,8 @@
 15096=Android’in hata ayıklama modu
 15097=Android sıradan bir kullanıcı derlemesi olarak çalışır: root yok, adb root yok. Hata ayıklama modunda aynı Android, başka bir görüntü olmadan hata ayıklamaya açılır: adb root, Windows Hello olmadan çalışır ve hata ayıklayıcılar her uygulamaya bağlanabilir.\n\nGeliştiriciler içindir. Bazı uygulamalar, özellikle banka uygulamaları, böyle bir Android’de çalışmaz. Uygulamalar için root da hata ayıklama moduna ihtiyaç duyar ve onu kendisi açar. Android bunun için bir kez yeniden başlar.
 15098=Android bu durumda root’un ihtiyaç duyduğu hata ayıklama modunda çalışır ve bunun için bir kez yeniden başlar. Bazı uygulamalar, özellikle banka uygulamaları, böyle bir Android’de çalışmaz. Root’u kapatmak, yine bir yeniden başlatmayla, hata ayıklama modunu bitirir.
+15099=32 bit ARM uygulamaları
+15100=Bazı eski uygulamalarda yalnızca 32 bit ARM kodu vardır. Bu açıkken Android kendi 32 bit bölümünü de başlatır; böyle uygulamalar yüklenip çalıştırılabilir.\n\nİşlemcinin 32 bit kod çalıştırması gerekir: Snapdragon 8cx çalıştırır, Snapdragon X çalıştırmaz. Android bunun için daha fazla bellek kullanır ve bir kez yeniden başlar. Art arda iki başlangıç tamamlanmazsa Android yalnızca 64 bit uygulamalara döner.
 17111=Android veri diski büyütülüyor: WSA kısa bir süre durur.
 17112=Android veri diski artık {}; Android yeni alanı başlarken kullanır.
 17113=WSA'nın Vulkan sürücüsü {} (VulkanDriver) olarak WSA Ayarları veya başka bir WSA derlemesi tarafından ayarlanmış, WSA-Next tarafından değil. Intel Arc grafikte WSA bununla Android başlamadan kapanır.
@@ -844,6 +848,10 @@
 17127=Android’i bir kez yeniden başlatın: uygulamalar için root’un ihtiyaç duyduğu hata ayıklama modu, Android’in bir sonraki başlangıcında devreye girer.
 17128=Bir oyuna döndüğünüzde kamera bıraktığınız gibidir. Yeniden başlattığınız oyun kamera kapalı başlar.
 17129=Bir oyuna döndüğünüzde kamera kapalı, imleç serbesttir.
+17130=32 bit ARM uygulamaları Android’in bir sonraki başlangıcından itibaren açık; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
+17131=32 bit ARM uygulamaları Android’in bir sonraki başlangıcından itibaren kapalı; bu pencere açıkken çalışan Android kendiliğinden yeniden başlar.
+17132=Bu işlemci 32 bit ARM kodu çalıştırmıyor, bu yüzden 32 bit ARM uygulamaları yeniden kapatıldı. 64 bit uygulamalar önceki gibi çalışır.
+17133=Android, 32 bit ARM uygulamalarıyla art arda iki başlangıcı tamamlayamadı, bu yüzden yeniden kapatıldılar. Tekrar denemek için bir kez daha açın.
 18067=Henüz Android veri diski yok: önce Android’i bir kez başlatın.
 18068=Android veri diski en fazla {} olabilir.
 18069=Android veri diski zaten {} ve küçültülemez: daha büyük bir boyut seçin.

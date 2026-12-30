@@ -43,7 +43,8 @@ separate, legacy build installs the same Android release:
 [WSA-Next for Windows 10](https://github.com/wesmar/wsa-next/releases/tag/windows10).
 Windows on ARM (Snapdragon X)? Get `WSA-Next-arm64.msi` from the experimental
 [ARM64 preview](https://github.com/wesmar/wsa-next/releases/tag/arm64-preview). Android starts
-and runs 64-bit apps on Snapdragon X. Apps with native code need an `arm64-v8a` build.
+and runs 64-bit apps on Snapdragon X. Apps with native code need an `arm64-v8a` build; older apps
+with 32-bit ARM code only are for processors that still run it, see [32-bit ARM apps](#32-bit-arm-apps-windows-on-arm).
 Share test results in [Discussion #24](https://github.com/wesmar/wsa-next/discussions/24).
 
 **1. Install.** Run `WSA-Next.msi`, then press **Install** in WSA-Next. Windows asks for administrator rights;
@@ -289,6 +290,7 @@ Microsoft's Android 13 vendor partition, SELinux **enforcing** and no manual twe
 | APK install with Windows package verification | works |
 | Installing apps from Windows: a double click on an `.apk`, `.apks`, `.apkm` (split APKs) or `.xapk` file (with its OBB game data), without developer mode or adb | works from Android 15.0.20261130.10 and WSA-Next 0.1.5 (see [Android apps from Windows](#android-apps-from-windows)) |
 | ARM apps: 32-bit through Intel Houdini (WSA's vendor partition); 64-bit through Houdini, or Google's `ndk_translation` in both variants | works |
+| 32-bit ARM apps on Windows on ARM | experimental, off by default, and only on processors that run 32-bit code (Snapdragon 8cx, not Snapdragon X). See [32-bit ARM apps](#32-bit-arm-apps-windows-on-arm) |
 | Current ARM64-only apps built on Chromium (Microsoft Edge 157, with its sandboxed renderers) | works in the Google Play variant |
 | Notifications as Windows toasts | works |
 | Clipboard between Windows and Android | works both ways: text and pictures, and files copied in Windows |
@@ -457,6 +459,7 @@ WSA-Next.exe vulkan-apps [on|off]    Vulkan for Android apps (experimental), fro
 WSA-Next.exe developer-mode [on|off|settings]
                                      WSA's developer mode (adb 127.0.0.1:58526); settings opens WSA's page
 WSA-Next.exe debug-mode [on|off]     Android's debug mode ("adb root", debuggable apps), from Android's next start
+WSA-Next.exe arm32 [on|off]          32-bit ARM apps, from Android's next start (Windows on ARM only)
 WSA-Next.exe backup <folder>         copy Android's data (apps, accounts, files) into a new folder there
 WSA-Next.exe restore <folder> --yes  put such a backup back in place of Android's data
 WSA-Next.exe data-folder [<folder>|default]
@@ -753,7 +756,8 @@ What is installed from which file:
 | `.xapk` (APKPure) | the APKs its `manifest.json` lists, and its expansion files (`Android/obb/<package>/*.obb`) |
 
 Of the native-code splits (`config.x86_64`, `config.arm64_v8a` ...) only those of the best ABI
-there is go in, x86-64 first, then x86, then ARM through the translator; every other split
+there is go in, x86-64 first, then x86, then ARM through the translator (on Windows on ARM: ARM64,
+then 32-bit ARM while [that is on](#32-bit-arm-apps-windows-on-arm)); every other split
 (screen densities, languages, feature modules) goes in as it is. The app's name comes from its
 manifest, or from `resources.arsc` when the manifest names a string resource. ZIP64 and
 deflated entries are read without any library beyond Mark Adler's `puff` (zlib license,
@@ -1361,6 +1365,38 @@ unlocked bootloader. Nothing in an app's reach can write that file. The changes 
 and
 [`system/sepolicy` 0003](android/patches/system/sepolicy/0003-the-system_ext-policy-for-a-debug-mode-and-a-client-of-Googles-app-data.patch).
 
+### 32-bit ARM apps (Windows on ARM)
+
+Some older apps have 32-bit ARM code only (`armeabi-v7a`). A Snapdragon 8cx can still run it. A
+Snapdragon X cannot: its cores have no 32-bit mode at all, and a 32-bit program there ends with
+"Exec format error" before its first instruction. The ARM64 image is the same for both, so it carries
+Android's 32-bit part and leaves it alone until you ask for it:
+
+* **Android › Performance and graphics › 32-bit ARM apps**, or `arm32 on`. It is off by default. On a
+  processor without 32-bit code the menu item is grey, and `arm32 on` refuses.
+* Only a start of Android can change it. While WSA-Next's window is open, a running Android restarts
+  by itself. `status` shows what is set and what Android runs with.
+* With it on, Android runs a second Zygote for 32-bit apps, which takes more memory.
+
+Off means the Android that ARM64 always had: one 64-bit Zygote and `arm64-v8a` as the only ABI. init
+decides that at every start, before any other program runs, and it starts the 32-bit part only if all
+three of these hold:
+
+1. WSA-Next's switch is on. It arrives over the connection the background host has with
+   `wsa-elevated`, which keeps it as the file `/metadata/wsa/arm32`, like the [debug mode](#debug-mode).
+2. The kernel says that every core runs 32-bit programs. init asks with `personality(PER_LINUX32)`,
+   which the ARM64 kernel refuses with `EINVAL` otherwise, and puts its own personality back at once.
+3. The last two starts with it on did not both fail. init notes each one in
+   `/metadata/wsa/arm32.starts` before it goes on, and the note goes away when Android has started.
+   After two that never got that far Android starts 64-bit only, and WSA-Next turns the switch off
+   and says so. Turning it on again gives it two more.
+
+Not one of Android's own services is 32-bit, so none of them needs the switch. `mediaserver` and
+`drmserver`, which AOSP builds 32-bit wherever it can, are 64-bit in the ARM64 image.
+`android/tools/check-arm32.py` goes through the finished disks and the APEX packages in them before a
+release is packed. It stops the release if a 32-bit program is there that is not on its list, if an
+init service starts one, or if anything is missing that keeps the 32-bit part off.
+
 ### Magisk mode
 
 The other choice next to `0`: **Android › Root and Windows Hello › Magisk: su, Zygisk and modules** (`elevation magisk
@@ -1711,7 +1747,8 @@ android/                      everything that builds the Android images
     sepolicy/                 SELinux policy of the HALs and daemons above and of the patched
                               vold property
   device/wsa/wsa_arm64/       ARM64 products (experimental, Windows on ARM): arm64 + arm board,
-                              the same sepolicy and HALs, wsa_arm64.mk and wsa_arm64_gapps.mk
+                              the same sepolicy and HALs, wsa_arm64.mk and wsa_arm64_gapps.mk; 32-bit
+                              ARM as the second architecture, off until it is asked for
   patches/<aosp project>/     source patches, applied by tools/build.sh
   tools/
     build.sh                  sync into AOSP, apply patches, lunch, build, convert to VHDX
@@ -2022,6 +2059,7 @@ where possible.
 | `system/core` 0004 fs_mgr: grow /data to its disk, online | WSA-Next can make the data disk bigger from Windows (#129). Right after /data is mounted, fs_mgr grows ext4 to the disk with `EXT4_IOC_RESIZE_FS`; the kernel switches WSA's file system to `meta_bg` on the first growth, as it has no reserved GDT blocks. Not while a checkpoint is pending. /data is mounted with `noinit_itable`, so the new groups' inode tables are not zeroed into the VHDX on Windows. |
 | `system/core` 0005 init: no RDRAND for BoringSSL where it repeats itself | On some AMD processors `RDRAND` gives the same number every time once the PC has slept. The vendor image's `boringssl_self_test64` then ends with "CRNGT failed.", and its `reboot_on_failure` switches Android off about 7 seconds into every start (#225). The kernel stops using such an `RDRAND` on its own, but programs still see it in CPUID. init tests it the way the kernel does, takes AMD up to Zen 2 as unreliable without a test because the PC may sleep while Android runs, and sets `OPENSSL_ia32cap` for all of Android, so BoringSSL reads the kernel's random numbers. |
 | `system/core` 0007 fs_mgr: the last of /data for Android itself | Phones keep 128 MB of /data back for the system in their fstab, WSA's vendor fstab does not. Once apps had filled /data, the system server could not write its own files and Android started over and over. fs_mgr now sets the same reserve for `AID_RESERVED_DISK` with `tune2fs`, instead of the 1 % that only root could use. |
+| `system/core` 0008 init: 32-bit ARM apps switched from WSA-Next | The ARM64 images carry a 32-bit part that a Snapdragon X cannot run, and WSA's vendor partition asks for it: `ro.zygote=zygote64_32`, a 32-bit ABI list and a `boringssl_self_test32` that ends the VM where it cannot run. init now sets the Zygote and the ABI lists itself: 64-bit only, unless the switch is on, the kernel accepts `PER_LINUX32` and the last two such starts did not both fail. See [32-bit ARM apps](#32-bit-arm-apps-windows-on-arm). |
 | `bionic` 0001 regex: bytes as unsigned characters | bionic builds the NetBSD regex without `NLS`, so the pattern and the subject are read straight from `char`, which is signed on x86_64: every byte from 0x80 up (UTF-8 text such as "ą", "ł", "™") became a negative character and indexed a 32-byte bitmap 512 MB out of bounds. `grep "[ąę]"`, `grep -i -E "marek\|plain"` on Polish text or `getprop \| grep -i -E "a\|b"` (the device name has "™") crashed, and `grep ą` found nothing. On arm64 `char` is unsigned, so x86_64 now behaves exactly as phones do. |
 | `external/icu` 0001 32-bit ARM: abort without `std::__libcpp_verbose_abort` | Used only for the 32-bit ARM ICU that replaces Houdini's (#164): a failed libc++ check in `libicuuc` called `std::__libcpp_verbose_abort`, which Houdini's Android 13 libc++ does not export, so the guest linker could not load `libicuuc`. On 32-bit ARM those checks now abort without a message; no other architecture changes. |
 | `frameworks/native` 0001 SurfaceFlinger: WSA layer metadata | Sends `com.microsoft.wsa.{taskid,windowtype,secure}` generic layer metadata to the WSA composer (HIDL composer 2.4); the task id is inherited down the layer tree, as Microsoft's Android 13 SurfaceFlinger did. |
@@ -2089,6 +2127,7 @@ where possible.
 | `frameworks/av` 0004 SoftwareRenderer: RGBA frames for Vulkan apps on Dozen | The frames 0003 stages were YV12, which Vulkan samples through the driver's YCbCr path, and on Intel Arc a buffer the app has just imported read as zeros there: a green frame each time, and Unity's video player imports buffers all the time, see #205. The renderer now converts the staged video to RGBA with libyuv when the app's consumer takes any format or RGBA itself, as Unity's does, so every GPU gets an ordinary texture. A consumer that asked for YUV keeps YV12. The color matrix follows the stream; Microsoft's decoder reports none, so it is BT.709 from 720p up and BT.601 below. |
 | `frameworks/av` 0005 AudioTrack: deeper buffer for media tracks that ask for the smallest one | TikTok writes its sound from Java with the smallest buffer Android offers, two mixer periods, 50 ms here. While Android starts, its writer waits longer than that for locks held by threads that wait for a core, and the sound breaks off. Java media tracks with less than 200 ms of their own now get room for 500 ms, use 200 ms of it and the rest after the first underrun. Playback still starts at the old threshold, so short sounds play at once, and `getLatency()` still reports the app's own buffer. Tracks that ask for low latency, games and calls are left alone |
 | `frameworks/av` 0006 AudioPolicyManager: no microphone opened while Android starts | Android opens and closes every audio input once while it starts, to see whether it is there. Here that input is the Windows microphone, so Windows asked the user for it, and closing it waited in `WsaClient.exe` for the answer. With nobody there to answer, or the question behind another window, `AudioService` waited too, the watchdog restarted the system server after 65 seconds, and Android never finished its start. Microsoft's audio HAL opens the input whether the PC has a microphone or not, so the test said nothing. Android now takes the input from the configuration, and Windows asks when an app first records. |
+| `frameworks/av` 0007 mediaserver, drmserver: 64-bit on ARM64 | Both have `compile_multilib: "prefer32"`, so an image with a 32-bit part gets them 32-bit, and on a Snapdragon X neither would start. The ARM64 product builds them 64-bit; x64 keeps what it had. |
 | `frameworks/native` 0010 inputflinger: a captured mouse is still a mouse | While an app has pointer capture, `CursorInputMapper` gave the mouse only `SOURCE_MOUSE_RELATIVE`. Counter Flame counts mice with `InputDevice.supportsSource(SOURCE_MOUSE)`, found none, fell back to touch controls after three seconds and released the capture, then took it again, over and over, see #232. The mouse keeps `SOURCE_MOUSE \| SOURCE_MOUSE_RELATIVE` while captured; `PointerChoreographer` already treats both as a mouse. |
 | `libcore` 0001 Runtime: apps see at most 8 processors | Windows gives WSA's VM every thread of the PC, often 16 or more, while apps are written for phones, which have 8 cores, 10 at the most. Hago sizes a thread pool's core by `availableProcessors()` under a fixed maximum of 15, and the pool threw at start on a PC with 16 threads (#146). Apps (uid 10000 and up) now get at most 8, read each time, so a process sees its own uid; the system keeps the full count, and apps still run on every processor. |
 

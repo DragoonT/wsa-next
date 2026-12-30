@@ -463,6 +463,7 @@
 19142=Văn bản quá dài: ứng dụng Android nhận được 64 KB mỗi lần.
 19143=Android đã cài chưa nhận văn bản từ Windows. Hãy cập nhật bằng WSA-Next.
 19144={} không nhận văn bản từ ứng dụng khác và không mở liên kết này.
+19145=Ứng dụng này chỉ có mã ARM 32 bit. Hãy bật Android > Hiệu năng và đồ họa > Ứng dụng ARM 32 bit, rồi cài đặt lại.
 19200=Ứng dụng Android
 19201=Do bạn cài đặt
 19202=Có sẵn trong Android
@@ -578,6 +579,7 @@
 11116=Bộ nhớ Android không cần ký tự ổ đĩa (\\\\127.0.0.1\\Android)
 11117=Chế độ gỡ lỗi (adb root)
 11118=Nhớ camera khi quay lại trò chơi
+11119=Ứng dụng ARM 32 bit
 11076=Ứng dụng Android
 15049=Bàn phím và chuột trong trò chơi
 15050=Mở một trò chơi và nhấn Ctrl+Shift+K: trình chỉnh sửa ánh xạ phím mở ra phía trên trò chơi. Thêm nút, thao tác vuốt, cần điều khiển và camera, kéo chúng lên các nút điều khiển của trò chơi rồi nhấn một phím cho mỗi nút. Kéo đầu mũi tên của thao tác vuốt để chỉnh hướng. Con lăn chuột thay đổi mục đang chọn: thời gian chạm của nút hoặc giữ trong lúc nhấn phím, thời gian vuốt, kích thước cần điều khiển và tốc độ camera. Enter để lưu, Esc để hủy.\n\nTinh chỉnh, khi đã chọn một điều khiển, đặt các giá trị chi tiết hơn của nó. Với camera còn có Giới hạn xoay camera: mặc định tắt, dành cho các game xoay ít hơn khi chuột di chuyển nhanh (khoảng 2.6 trong Evil Lands).\n\nTổ hợp phím: giữ Ctrl hoặc Shift khi nhấn một phím, nhờ vậy Ctrl+Q có thể chạm một nút còn Q chạm nút khác.\n\nNhiều người dùng chung một bàn phím: thêm một cần điều khiển cho mỗi người chơi, tối đa bốn. Cần đầu tiên có W, A, S, D, các cần tiếp theo có phím mũi tên, I, J, K, L và bàn phím số khi bật Num Lock. Chọn một cần rồi nhấn bốn phím để đổi phím của nó.\n\nTrong trò chơi:\nF12 bật và tắt ánh xạ phím.\nPhím của camera (hiện ở góc của nó) bật và tắt camera: khi đó chuột xoay góc nhìn.\nGiữ Alt để có con trỏ khi camera đang bật.\nNút chuột trái chạm vào nơi con trỏ chỉ tới.\n\nGame MOBA: + MOBA cho nút chuột phải đưa tướng của bạn tới con trỏ (giữ để đi theo con trỏ, nhấp để đi tới đó) và hiện một hình người để kéo lên tướng. + Kỹ năng đặt lên nút của một kỹ năng: phím của nó ngắm từ tướng về con trỏ và tung ra khi thả. Cần điều khiển do + MOBA thêm vào không có phím, nên các chữ cái vẫn trống cho trang bị và phép; chọn nó rồi nhấn bốn phím để thêm lên, trái, xuống và phải. Hình bầu dục xanh quanh tướng là tầm của kỹ năng: nếu nó không khớp với vòng tròn trò chơi vẽ khi bạn giữ kỹ năng, hãy kéo chấm xanh của hình bầu dục tới cạnh vòng tròn và chấm trắng tới đỉnh của nó. Khi đó kỹ năng sẽ rơi đúng dưới con trỏ.\n\nMỗi trò chơi có ánh xạ phím riêng trong thư mục ánh xạ phím. Ánh xạ của người khác được thêm qua menu này (Nhập ánh xạ phím).\n\nHai phím nữa hoạt động trên mọi cửa sổ Android, có hoặc không có ánh xạ phím: Ctrl+Shift+S lưu ảnh chụp màn hình của ứng dụng ở độ phân giải riêng của Android (trong Pictures\\Screenshots), và Ctrl+Shift+M tắt và bật âm thanh của WSA trong Windows. Menu này đổi cả hai phím và thư mục.\n\nChuột cho trò chơi chiếm con trỏ (menu này, mặc định tắt): Android có chuột riêng. Khi một trò chơi yêu cầu con trỏ, như game bắn súng điều khiển bằng chuột và máy tính từ xa, Windows giữ con trỏ trong cửa sổ trò chơi và chuột đi vào trò chơi dưới dạng chuột, không phải chạm. Giữ Alt trái để lấy lại con trỏ trong chốc lát; Alt+Tab và phím Windows hoạt động như thường lệ. Khi camera của sơ đồ phím đang bật, chuột xoay camera; nhấn phím camera để trả chuột lại cho trò chơi.\n\nNhớ camera khi quay lại trò chơi (menu này, mặc định tắt): camera tắt mỗi khi một cửa sổ khác hiện lên trước, để bạn có con trỏ cho các menu của trò chơi, và một dòng ở đầu trò chơi cho biết phím bật lại camera. Khi bật tùy chọn này, camera vẫn như lúc bạn rời đi. Trò chơi khởi động lại luôn bắt đầu với camera tắt.
@@ -825,6 +827,8 @@
 15096=Chế độ gỡ lỗi của Android
 15097=Android chạy như một bản dựng người dùng thông thường: không có root, không có adb root. Trong chế độ gỡ lỗi, chính Android đó có thể được gỡ lỗi mà không cần ảnh khác: adb root hoạt động, không cần Windows Hello, và trình gỡ lỗi có thể gắn vào mọi ứng dụng.\n\nChế độ này dành cho nhà phát triển. Một số ứng dụng, nhất là của ngân hàng, không chạy trên Android như vậy. Root cho ứng dụng cũng cần chế độ gỡ lỗi và tự bật nó. Android khởi động lại một lần để áp dụng.
 15098=Khi đó Android chạy trong chế độ gỡ lỗi mà root cần, và khởi động lại một lần để áp dụng. Một số ứng dụng, nhất là của ngân hàng, không chạy trên Android như vậy. Tắt root sẽ kết thúc chế độ gỡ lỗi, cũng với một lần khởi động lại.
+15099=Ứng dụng ARM 32 bit
+15100=Một số ứng dụng cũ chỉ có mã ARM 32 bit. Khi bật tùy chọn này, Android khởi động cả phần 32 bit của mình, nên có thể cài đặt và chạy những ứng dụng đó.\n\nBộ xử lý phải chạy được mã 32 bit: Snapdragon 8cx chạy được, Snapdragon X thì không. Android cần thêm bộ nhớ và sẽ khởi động lại một lần. Nếu hai lần khởi động liên tiếp không hoàn tất, Android quay về chỉ dùng ứng dụng 64 bit.
 17111=Đang mở rộng ổ dữ liệu Android: WSA dừng một lát.
 17112=Ổ dữ liệu Android giờ là {}; Android dùng dung lượng mới khi khởi động.
 17113=Trình điều khiển Vulkan của WSA đang là {} (VulkanDriver), do Cài đặt WSA hoặc một bản dựng WSA khác đặt, không phải WSA-Next. Với đồ họa Intel Arc, WSA sẽ đóng trước khi Android khởi động.
@@ -844,6 +848,10 @@
 17127=Hãy khởi động lại Android một lần: chế độ gỡ lỗi mà root cho ứng dụng cần sẽ bắt đầu từ lần khởi động tiếp theo của Android.
 17128=Khi bạn quay lại trò chơi, camera vẫn như lúc bạn rời đi. Trò chơi khởi động lại sẽ bắt đầu với camera tắt.
 17129=Khi bạn quay lại trò chơi, camera tắt và con trỏ được tự do.
+17130=Ứng dụng ARM 32 bit được bật từ lần khởi động Android tiếp theo; khi cửa sổ này đang mở, Android đang chạy sẽ tự khởi động lại.
+17131=Ứng dụng ARM 32 bit được tắt từ lần khởi động Android tiếp theo; khi cửa sổ này đang mở, Android đang chạy sẽ tự khởi động lại.
+17132=Bộ xử lý này không chạy mã ARM 32 bit nên ứng dụng ARM 32 bit lại được tắt. Ứng dụng 64 bit vẫn chạy như trước.
+17133=Android không hoàn tất hai lần khởi động liên tiếp với ứng dụng ARM 32 bit nên chúng lại được tắt. Hãy bật lại nếu muốn thử thêm lần nữa.
 18067=Chưa có ổ dữ liệu Android: hãy khởi động Android một lần trước.
 18068=Ổ dữ liệu Android tối đa là {}.
 18069=Ổ dữ liệu Android đã là {} và không thể thu nhỏ: hãy chọn kích thước lớn hơn.

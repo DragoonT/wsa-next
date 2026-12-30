@@ -3,6 +3,7 @@
 #include "gui/MainWindow.h"
 #include "gui/MainWindowDetail.h"
 #include "core/Update.h"
+#include "host/Arm32.h"
 #include "host/DebugMode.h"
 #include "host/Folders.h"
 #include "host/Host.h"
@@ -109,6 +110,9 @@ void MainWindow::BuildMenus() {
     m.AddSeparator(performance);
     item(performance, CmdGles31, IDS_MI_GLES31);  // built on WSA-Next's own host graphics libraries
     item(performance, CmdVulkanApps, IDS_MI_VULKAN_APPS);
+#if defined(_M_ARM64)
+    item(performance, CmdArm32, IDS_MI_ARM32);
+#endif
     m.AddSeparator(performance);
     item(performance, CmdReturnMemory, IDS_MI_RETURN_MEMORY);
 
@@ -304,6 +308,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdGles31: checked = Install::Gles31(); break;
             case CmdWebLinks: checked = m_system && m_system->package && Install::WebLinks(m_system->package->location); break;
             case CmdVulkanApps: checked = Install::VulkanForApps(); break;
+            case CmdArm32: checked = Host::Arm32Enabled(); break;
             case CmdThemeAuto: checked = theme == ThemeMode::Automatic; break;
             case CmdThemeLight: checked = theme == ThemeMode::Light; break;
             case CmdThemeDark: checked = theme == ThemeMode::Dark; break;

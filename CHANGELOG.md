@@ -9,6 +9,11 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.7 (not released yet)
+
+- **32-bit ARM apps on Windows on ARM, where the processor runs them** - discussion #24. Older apps with 32-bit ARM code only can run on a Snapdragon 8cx: turn on **Android › Performance and graphics › 32-bit ARM apps**, or run `WSA-Next.exe arm32 on`. It is off by default and experimental. A Snapdragon X has no 32-bit mode, so the menu item is grey there and Android runs as it did. If Android does not finish two starts in a row with it on, it goes back to 64-bit apps and WSA-Next tells you.
+- **Installing an app with 32-bit ARM code only** now says which switch it needs, on a PC that can run it.
+
 ### 0.6.6 (2026-12-30)
 
 With Android `15.0.20261230.2`.

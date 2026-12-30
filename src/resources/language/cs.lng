@@ -463,6 +463,7 @@
 19142=Text je příliš dlouhý: aplikace pro Android může dostat najednou 64 KB.
 19143=Nainstalovaný Android zatím text z Windows nepřijímá. Aktualizujte ho ve WSA-Next.
 19144={} nepřijímá text od jiných aplikací a tento odkaz neotevírá.
+19145=Tato aplikace má jen 32bitový kód ARM. Zapněte Android > Výkon a grafika > 32bitové aplikace ARM a nainstalujte ji znovu.
 19200=Aplikace pro Android
 19201=Nainstalované vámi
 19202=Součást Androidu
@@ -578,6 +579,7 @@
 11116=Úložiště Androidu bez písmene jednotky (\\\\127.0.0.1\\Android)
 11117=Režim ladění (adb root)
 11118=Pamatovat kameru při návratu do hry
+11119=32bitové aplikace ARM
 11076=Aplikace pro Android
 15049=Klávesnice a myš ve hrách
 15050=Otevřete hru a stiskněte Ctrl+Shift+K: nad hrou se otevře editor mapování kláves. Přidejte tlačítka, přejetí, joystick a kameru, přetáhněte je na ovládací prvky hry a každému přiřaďte klávesu. Směr přejetí nastavíte tažením za hrot jeho šipky. Kolečko myši mění vybraný prvek: délku klepnutí tlačítka nebo podržení po dobu stisku klávesy, dobu přejetí, velikost joysticku a rychlost kamery. Enter uloží, Esc zruší.\n\nDoladění u vybraného prvku nastaví jeho jemnější hodnoty. Pro kameru je tam i Omezení otáčení kamery: ve výchozím stavu vypnuté, pro hry, které se při rychlém pohybu myši otočí méně (v Evil Lands asi 2.6).\n\nKombinace: podržte Ctrl nebo Shift a stiskněte klávesu. Ctrl+Q tak může klepat na jedno tlačítko a Q na jiné.\n\nVíce lidí u jedné klávesnice: přidejte joystick pro každého hráče, nejvýše čtyři. První má W, A, S, D, další šipky, I, J, K, L a numerickou klávesnici se zapnutým Num Lock. Vyberte joystick a stiskněte čtyři klávesy, tím změníte ty jeho.\n\nVe hře:\nF12 zapíná a vypíná mapování kláves.\nKlávesa kamery (zobrazená v jejím rohu) zapíná a vypíná kameru: myš pak otáčí pohledem.\nPodržte Alt, když chcete kurzor při zapnuté kameře.\nLevé tlačítko myši klepne tam, kam ukazuje kurzor.\n\nHry MOBA: + MOBA nechá pravé tlačítko myši vést vašeho hrdinu ke kurzoru (podržené jde za kurzorem, kliknutí ho tam pošle) a ukáže postavu, kterou přetáhnete na svého hrdinu. + Schopnost patří na tlačítko schopnosti: její klávesa míří od hrdiny ke kurzoru a sešle ji po puštění. Joystick přidaný tlačítkem + MOBA nemá klávesy, takže písmena zůstanou volná pro předměty a kouzla; vyberte ho a stiskněte čtyři klávesy, abyste přidali nahoru, doleva, dolů a doprava. Zelený ovál kolem hrdiny je dosah schopnosti: pokud nesedí s kruhem, který hra kreslí, když schopnost držíte, přetáhněte zelenou tečku oválu na bok kruhu a bílou na jeho horní okraj. Pak schopnost dopadne pod kurzor.\n\nKaždá hra má vlastní mapování kláves ve složce s mapováním. Mapování od někoho jiného přidáte v této nabídce (Importovat mapování kláves).\n\nDvě další klávesy fungují nad každým oknem Androidu, s mapováním kláves i bez něj: Ctrl+Shift+S uloží snímek obrazovky aplikace ve vlastním rozlišení Androidu (do Obrázky\\Snímky obrazovky) a Ctrl+Shift+M ve Windows vypne a zapne zvuk WSA. V této nabídce změníte obě klávesy i složku.\n\nMyš pro hry, které zachytávají kurzor (tato nabídka, ve výchozím stavu vypnuto): Android dostane vlastní myš. Když hra požádá o kurzor, jako to dělají střílečky s ovládáním myší a vzdálené plochy, Windows drží kurzor v okně hry a myš jde do hry jako myš, ne jako dotyk. Podržením levého Altu kurzor na chvíli získáte zpět; Alt+Tab a klávesa Windows fungují jako vždy. Dokud je kamera mapy kláves zapnutá, myš otáčí kamerou; stiskněte klávesu kamery a hra dostane myš zpět.\n\nPamatovat kameru při návratu do hry (tato nabídka, ve výchozím stavu vypnuto): kamera se vypne, kdykoli se do popředí dostane jiné okno, abyste měli kurzor pro nabídky hry, a řádek nahoře ve hře uvádí klávesu, která ji znovu zapne. S touto volbou je kamera taková, jakou jste ji nechali. Znovu spuštěná hra začíná vždy s vypnutou kamerou.
@@ -825,6 +827,8 @@
 15096=Režim ladění Androidu
 15097=Android běží jako běžné uživatelské sestavení: bez roota a bez adb root. V režimu ladění lze tentýž Android ladit, bez jiného obrazu: adb root funguje, bez Windows Hello, a ladicí programy se mohou připojit ke každé aplikaci.\n\nJe určen pro vývojáře. Některé aplikace, hlavně bankovní, na takovém Androidu nefungují. Root pro aplikace režim ladění také potřebuje a sám ho zapne. Android se kvůli tomu jednou restartuje.
 15098=Android pak běží v režimu ladění, který root potřebuje, a jednou se kvůli tomu restartuje. Některé aplikace, hlavně bankovní, na takovém Androidu nefungují. Vypnutím roota režim ladění končí, opět s restartem.
+15099=32bitové aplikace ARM
+15100=Některé starší aplikace mají jen 32bitový kód ARM. Když je tato volba zapnutá, Android spouští i svou 32bitovou část a takové aplikace lze nainstalovat a spustit.\n\nProcesor musí umět 32bitový kód: Snapdragon 8cx ho umí, Snapdragon X ne. Android k tomu potřebuje více paměti a jednou se restartuje. Pokud se dvě spuštění po sobě nedokončí, Android se vrátí jen k 64bitovým aplikacím.
 17111=Zvětšování datového disku Androidu: WSA se na chvíli zastaví.
 17112=Datový disk Androidu má nyní {}; Android nové místo využije při spuštění.
 17113=Ovladač Vulkan ve WSA je nastaven na {} (VulkanDriver) z Nastavení WSA nebo jiného sestavení WSA, ne z WSA-Next. S grafikou Intel Arc se s ním WSA zavře dřív, než Android nastartuje.
@@ -844,6 +848,10 @@
 17127=Restartujte Android jednou: režim ladění, který root pro aplikace potřebuje, začne při příštím spuštění Androidu.
 17128=Po návratu do hry je kamera taková, jakou jste ji nechali. Znovu spuštěná hra začíná s vypnutou kamerou.
 17129=Po návratu do hry je kamera vypnutá a kurzor volný.
+17130=32bitové aplikace ARM jsou zapnuté od příštího spuštění Androidu; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17131=32bitové aplikace ARM jsou vypnuté od příštího spuštění Androidu; dokud je toto okno otevřené, běžící Android se restartuje sám.
+17132=Tento procesor neumí 32bitový kód ARM, proto jsou 32bitové aplikace ARM opět vypnuté. 64bitové aplikace fungují jako dříve.
+17133=Android dvakrát po sobě nedokončil spuštění s 32bitovými aplikacemi ARM, proto jsou opět vypnuté. Chcete-li to zkusit znovu, zapněte je ještě jednou.
 18067=Zatím neexistuje datový disk Androidu: nejprve jednou spusťte Android.
 18068=Datový disk Androidu může mít nejvýše {}.
 18069=Datový disk Androidu už má {} a nejde zmenšit: zvolte větší velikost.

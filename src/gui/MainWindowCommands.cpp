@@ -7,6 +7,7 @@
 #include "gui/Dialogs.h"
 #include "gui/UsbDialog.h"
 #include "bluetooth/Log.h"
+#include "host/Arm32.h"
 #include "host/DebugMode.h"
 #include "host/Folders.h"
 #include "host/Host.h"
@@ -98,6 +99,7 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
     case CmdMemoryDefault: SetVmMemory(0); break;
     case CmdWebLinks: ToggleWebLinks(); break;
     case CmdGles31: ToggleGraphics(false); break;
+    case CmdArm32: ToggleArm32(); break;
     case CmdVulkanApps: ToggleGraphics(true); break;
     case CmdApps: ToggleApps(); break;
     case CmdAppLaunch: case CmdAppUninstall: case CmdAppClear: case CmdAppStore: case CmdAppShortcut: case CmdAppCopy:
@@ -800,6 +802,35 @@ void MainWindow::ToggleDebugMode() {
     SetStatus(Level::Success, text);
     m_rootModeRestart = RootModeRestart::Debug;
     UpdateBluetoothRunning();  // Android may have confirmed already
+}
+
+// 32-bit ARM apps, on Windows on ARM: Android starts its 32-bit part as well, from its next start.
+void MainWindow::ToggleArm32() {
+    const bool enable = !Host::Arm32Enabled();
+    if (enable && !Confirm(m_hwnd, Text::Get(IDS_ARM32_HEADING), Text::Get(IDS_ARM32_TEXT), Text::Get(IDS_ELEVATION_OK), true)) return;
+    if (auto r = Host::SetArm32Enabled(enable); !r) {
+        Log(Level::Error, r.error());
+        SetStatus(Level::Error, r.error());
+        return;
+    }
+    const std::wstring text = Text::Get(enable ? IDS_LOG_ARM32_ON : IDS_LOG_ARM32_OFF);
+    Log(Level::Success, text);
+    SetStatus(Level::Success, text);
+    m_arm32Restart = true;
+    FollowArm32();  // Android may have confirmed already
+}
+
+// After a switch here a running Android restarts, once it has confirmed that its next start is the other
+// one. Where it does without 32-bit apps, the background host has turned the setting off and said why.
+void MainWindow::FollowArm32() {
+    if (!m_arm32Restart || m_busy) return;
+    const auto android = Host::Arm32InAndroid();
+    if (!android) return;
+    if (!android->unsupported && android->next != Host::Arm32Enabled()) return;  // not told yet
+    m_arm32Restart = false;
+    if (android->now == android->next) return;
+    m_relaunchAfterStop = true;
+    StopWsa();
 }
 
 // The memory of WSA's VM (WSA's own setting, as in WSA Settings > System), from Android's next start:

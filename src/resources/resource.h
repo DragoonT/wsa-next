@@ -145,6 +145,7 @@
 #define IDS_MI_ANDROID_UNC               11116
 #define IDS_MI_DEBUG_MODE                11117
 #define IDS_MI_KEEP_CAMERA               11118
+#define IDS_MI_ARM32                     11119
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -379,6 +380,8 @@
 #define IDS_DEBUG_MODE_HEADING           15096
 #define IDS_DEBUG_MODE_TEXT              15097
 #define IDS_ELEVATION_DEBUG_TEXT         15098
+#define IDS_ARM32_HEADING                15099
+#define IDS_ARM32_TEXT                   15100
 // Installation (core)
 #define IDS_PHASE_CHECKING               16000
 #define IDS_PHASE_DOWNLOAD               16001
@@ -549,6 +552,10 @@
 #define IDS_LOG_DEBUG_MODE_NEXT          17127
 #define IDS_LOG_KEEP_CAMERA_ON           17128
 #define IDS_LOG_KEEP_CAMERA_OFF          17129
+#define IDS_LOG_ARM32_ON                 17130
+#define IDS_LOG_ARM32_OFF                17131
+#define IDS_LOG_ARM32_UNSUPPORTED        17132
+#define IDS_LOG_ARM32_FAILED             17133
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -701,6 +708,7 @@
 #define IDS_SHARE_TEXT_LONG              19142
 #define IDS_SHARE_TEXT_OLD               19143
 #define IDS_SHARE_TEXT_REFUSED           19144
+#define IDS_APK_ARM32_OFF                19145
 
 // The apps panel (gui/AppsPanel)
 #define IDS_APPS_TITLE                   19200

@@ -5,6 +5,7 @@
 #include <dpapi.h>
 #include "host/Identity.h"
 #include "bluetooth/Log.h"
+#include "host/Arm32.h"
 #include "host/DataSpace.h"
 #include "host/DebugMode.h"
 #include "host/Guest.h"
@@ -169,11 +170,16 @@ void RunIdentity(std::stop_token stop) {
             if (reply != kStored) Bt::Log("identity: Android refused the serial number");
             // Kept open until WSA or this host ends (a stop shuts the socket down): a session that
             // ended would be connected again at once. Meanwhile Android hears on it how much room its
-            // data has on Windows and whether it should have its debug mode, and answers the latter.
+            // data has on Windows, whether it should have its debug mode and, on Windows on ARM, run 32-bit
+            // apps, and answers the last two.
             const DataSpaceLink space(handle);
+            Arm32Link arm32(handle);
             DebugModeLink debug(handle);
             char answer = 0;
-            while (::recv(socket, &answer, 1, 0) > 0) debug.Heard(static_cast<std::uint8_t>(answer));
+            while (::recv(socket, &answer, 1, 0) > 0) {
+                debug.Heard(static_cast<std::uint8_t>(answer));
+                arm32.Heard(static_cast<std::uint8_t>(answer));
+            }
         },
         stop);
 }

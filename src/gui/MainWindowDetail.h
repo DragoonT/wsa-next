@@ -74,6 +74,7 @@ enum Command : UINT {
     CmdCompactData,      // ... > Free unused space (Core::DataSize::Compact)
     CmdGles31,           // Android > OpenGL ES 3.1 (experimental, Install::Gles31)
     CmdVulkanApps,       // Android > Vulkan for Android apps (experimental, Install::VulkanForApps)
+    CmdArm32,            // Android > 32-bit ARM apps (Windows on ARM only, host/Arm32.h)
     CmdThemeAuto,        // View > Theme: follow Windows / light / dark (Ui::SetThemeMode)
     CmdThemeLight,
     CmdThemeDark,

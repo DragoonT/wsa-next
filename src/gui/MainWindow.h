@@ -129,6 +129,8 @@ private:
     void ToggleShareFolders();      // WSA's "Share user folders" (install/Package.h)
     void ToggleDeveloperMode();     // WSA's "Developer mode" (adb)
     void ToggleDebugMode();         // Android's debug mode (host/DebugMode.h)
+    void ToggleArm32();             // 32-bit ARM apps (host/Arm32.h)
+    void FollowArm32();
     void SetVmMemory(std::uint64_t bytes);  // WSA's VM memory, 0: its default
     void SetRunningMode(Install::SubsystemResources mode, UINT said);  // WSA's "Subsystem resources"
     void ShareClipboard();  // the clipboard's text to an Android app (gui/ShareMenu.h)
@@ -263,6 +265,7 @@ private:
     // confirms it (which one: the log line). Debug: only if this start of Android is not that yet.
     enum class RootModeRestart { None, Debug, Magisk, KernelSu } m_rootModeRestart = RootModeRestart::None;
     bool m_debugModeSaid = false;     // the log said that the debug mode waits for Android's next start
+    bool m_arm32Restart = false;      // 32-bit ARM apps switched here: Android restarts once it has confirmed
     bool m_relaunchAfterStop = false; // a setting Android reads at its start changed: open it again after the stop
     bool m_launchAfterStop = false;   // Android did not answer a Launch: Launch again after the stop
     HWINEVENTHOOK m_launchWatch = nullptr;  // EVENT_OBJECT_SHOW while a Launch is watched
