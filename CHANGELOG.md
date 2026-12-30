@@ -9,7 +9,9 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
-### 0.6.6 (unreleased)
+### 0.6.6 (2026-12-30)
+
+With Android `15.0.20261230.2`.
 
 - **The camera of a key map can stay on when you return to a game** - issue #317 by @Fevirre. The camera goes off when another window comes to the front, so that you have the cursor for the game's menus, but nothing told you that, and the mouse seemed to have gone back to swiping. A line at the top of the game now names the key that turns the camera on. If you'd rather find it as you left it, turn on **Android › Keys and mouse in games › Remember the camera when you return to a game**, or run `WSA-Next.exe keep-camera on`. A game you start again always begins with the camera off.
 - **The log says more about a key map** - `bluetooth.log` now has whether the key map of the game in front has a camera, its key, and when the camera goes on and off.
@@ -366,7 +368,7 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
-### Next image (unreleased)
+### 15.0.20261230.2 (2026-12-30)
 
 - **A touchpad scrolls along with your fingers** - issue #283 by @arasif10. Since 15.0.20261226 a list went as far as the fingers did, but it came late: WSA played every bit of the movement as a swipe of 150 ms and made a pause after each, so a quick movement showed only after a quarter of a second. Now the finger on the Android side stays down and follows the touchpad 30 ms behind it, goes a little further than before, and the list stops where your fingers stopped. A mouse wheel scrolls exactly as before.
 - **Big ARM games no longer end after half an hour** - issue #323 by @rbmagalhaes2, with Honor of Kings. Google's ARM64 translator had about 740 MB of address space for the code it translates and never gives any of it back. When that was used up, it closed the game with `CHECK failed` at `mmap_posix.cc:127`. It has three times the room now. I found it in the log and with a small test program of my own; I have not run the game itself.
