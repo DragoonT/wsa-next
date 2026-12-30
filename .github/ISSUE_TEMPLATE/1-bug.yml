@@ -79,6 +79,6 @@ body:
           ```
           %LOCALAPPDATA%\Packages\MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe\LocalState\diagnostics
           ```
-          Zip the newest `.log` file from `logcat` together with the folders `anr`, `anr_staging`, `tombstones` and `tombstones_staging`, and drag the zip in here. Not the whole `logcat` folder: it keeps every start and grows to hundreds of MB.
+          Zip the newest `.log` file from `logcat` together with the folders `anr`, `anr_staging`, `tombstones` and `tombstones_staging`, and `opengl-es-3.1.txt` if it is there, and drag the zip in here. Not the whole `logcat` folder: it keeps every start and grows to hundreds of MB.
 
         Logs can contain app names and account details. Skim them first if that matters to you.

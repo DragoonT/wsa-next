@@ -9,7 +9,9 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
-### 0.6.7 (not released yet)
+### 0.6.7 (2026-12-30)
+
+For Windows on ARM, with Android `15.0.20261230.3`. On x64 the current version is 0.6.6.
 
 - **32-bit ARM apps on Windows on ARM, where the processor runs them** - discussion #24. Older apps with 32-bit ARM code only can run on a Snapdragon 8cx: turn on **Android › Performance and graphics › 32-bit ARM apps**, or run `WSA-Next.exe arm32 on`. It is off by default and experimental. A Snapdragon X has no 32-bit mode, so the menu item is grey there and Android runs as it did. If Android does not finish two starts in a row with it on, it goes back to 64-bit apps and WSA-Next tells you.
 - **Installing an app with 32-bit ARM code only** now says which switch it needs, on a PC that can run it.
@@ -373,8 +375,13 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
-### Next image (not released yet)
+### 15.0.20261230.3 (2026-12-30)
 
+For Windows on ARM. The first three changes come to x64 with its next image.
+
+- **OpenGL ES 3.1 runs on the graphics card's own driver** - discussion #24, noticed by @Merlinox95 on a Snapdragon X, who sent the logs. Windows can list one graphics card twice: with its own Vulkan driver, and through Dozen, Microsoft's Vulkan on top of Direct3D 12. ANGLE, which draws Android's OpenGL ES, took the first of the two, and Dozen gives it OpenGL ES 2.0 only. I got the same result on an Intel Arc 140V with Dozen listed first. Now the card's own driver goes first. If a Vulkan driver offers less than 3.1, Android uses Direct3D 11 and OpenGL ES 3.0. The newer NT handles for textures, added in 0.6.5, are used on Intel only, where they are needed. I have no Snapdragon here, so a report from one is welcome.
+- **Which graphics driver is used** - with **OpenGL ES 3.1 (experimental)** on, every start writes `opengl-es-3.1.txt` next to Android's logs in `LocalState\diagnostics`: whether 3.1 is on, the reason if it isn't, and the Vulkan drivers this PC has. It helps in a report about graphics.
+- **Windows Hello waits for Android's lock screen** - discussion #24, noticed by @Merlinox95. Android's lock screen can prepare the fingerprint before it is shown. It now says that it is the lock screen then too, so Windows Hello is asked once the lock screen is really there. Apps are asked for as before.
 - **One ARM64 image for older and newer Snapdragons** - discussion #24. It now carries Android's 32-bit part for processors that still run 32-bit ARM code, such as the Snapdragon 8cx. I made one shared image on purpose: two separate ones would sooner or later get different fixes. The price is a download about 68 MB larger, also on a Snapdragon X, which has no use for that part. It stays off until you turn it on in WSA-Next, and Android's own services are all 64-bit.
 
 ### 15.0.20261230.2 (2026-12-30)
