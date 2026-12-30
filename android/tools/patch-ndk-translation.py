@@ -2,7 +2,7 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Patches Google's ARM64 translator (vendor/ndk_translation/system/lib64/libndk_translation.so,
 # berberis from the Android 16 emulator image x86_64-36_r07, see fetch_gms.sh step 4) in place.
-# Fifteen patches, applied in this order. Their code is in asm/translator, one source file each:
+# Sixteen patches, applied in this order. Their code is in asm/translator, one source file each:
 #
 # 1. Translated code that opens the host linker gets its own ARM64 linker (#67).
 #
@@ -215,6 +215,17 @@
 #
 #    Still without recovery: swp, cas, ldadd and their family and the exclusive loads and stores.
 #
+# 16. Translated code gets the free address space below 3 GB (#323)
+#
+#    Room for translated code is taken 4 MB at a time with MAP_32BIT, which on x86_64 means between
+#    1 and 2 GB. About 740 MB of that are free in an app, and no block is ever given back: code that
+#    a game loads again or writes anew is translated into new room. When the window was full,
+#    MmapImplOrDie aborted the app ("CHECK failed" at mmap_posix.cc:127; Honor of Kings after 27
+#    minutes). Its failure path (0x4500a7) now tries every multiple of 4 MB below 3 GB first, in a
+#    cave right after patch 15's (0x133fa8). Not up to 4 GB, where the 32-bit addresses of the
+#    translation cache end: translated code reaches the stubs of the translator's entry points,
+#    which are in the first block between 1 and 2 GB, with a 32-bit displacement.
+#
 # Usage: patch-ndk-translation.py <libndk_translation.so>
 #   a translator with some of the patches (the original, or one from an older build) gets the ones
 #   it is missing, a fully patched one is left as it is, anything else is an error
@@ -242,7 +253,8 @@ THREAD_FILES = "b904d0f70fa712c4"    # patches 1 to 11
 BYTE_SWAPS = "159da94de7295f94"      # patches 1 to 12
 MISSING_INSNS = "df66e65d1b9c0b48"   # patches 1 to 13
 FAULT_SIGNALS = "9cdce286c9b97394"   # patches 1 to 14
-PATCHED = "732b73005f75d6ad"
+FAULT_RECOVERY = "732b73005f75d6ad"  # patches 1 to 15
+PATCHED = "7e8c5b6ee3df3f87"
 
 
 def expect(data, off, blob, what):
@@ -413,13 +425,18 @@ def patch_fault_recovery(data):
                                         0x343C5E: "e8ddaa1100"})
 
 
+def patch_code_space(data):
+    write(data, "16-code-space.S", {0x4500A7: "488d3d12f4c5ff"})
+
+
 STAGES = (ORIGINAL, LINKER_ONLY, LINKER_VA_LIST, LINKER_VA_JVM, LINKER_VA_JVM_FPSIMD, LINKER_VA_JVM_FPSIMD_MAPS,
           LINKER_VA_JVM_FPSIMD_MAPS_SP, LINKER_VA_JVM_FPSIMD_MAPS_SP_AUXV, NATIVE_BRIDGE, HOST_RESTORER, FOLDER_PATHS,
-          THREAD_FILES, BYTE_SWAPS, MISSING_INSNS, FAULT_SIGNALS, PATCHED)
+          THREAD_FILES, BYTE_SWAPS, MISSING_INSNS, FAULT_SIGNALS, FAULT_RECOVERY,
+          PATCHED)
 PATCHES = (patch_linker, patch_va_list_and_gencode, patch_null_env, patch_signal_fpsimd,
            patch_maps_linker, patch_guest_sp, patch_auxv, patch_native_bridge, patch_host_restorer,
            patch_folder_paths, patch_thread_files, patch_byte_swaps, patch_missing_insns,
-           patch_fault_signals, patch_fault_recovery)
+           patch_fault_signals, patch_fault_recovery, patch_code_space)
 
 
 def main(path):
@@ -445,7 +462,8 @@ def main(path):
           "libnativebridge state queries from ARM64 code (#147), old host sigaction conversion (#188), "
           "files opened through their folder, CPU features and maps of a thread (#288), "
           "clean results of byte swaps, fixed-point fcvtz, frecpe, frecpx, dc zva and tpidrro_el0, "
-          "SIGTRAP and full signal details, faults of SIMD loads and stores for the app's handler")
+          "SIGTRAP and full signal details, faults of SIMD loads and stores for the app's handler, "
+          "room for translated code below 3 GB (#323)")
 
 
 if __name__ == "__main__":

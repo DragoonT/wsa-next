@@ -1718,7 +1718,8 @@ android/                      everything that builds the Android images
                               features and the memory map also by the names of a thread (#288),
                               byte and halfword swaps with a clean result, the ARMv8.0
                               instructions it did not know, signals with the details an ARM64
-                              kernel gives, faults of SIMD loads and stores for the app's handler
+                              kernel gives, faults of SIMD loads and stores for the app's handler,
+                              room for translated code outside the 1 GB window (#323)
     patch-wsldevicehost.py    WSA's device host no longer looks at memory Android has given back,
                               which froze picture and network and damaged files, and no longer
                               ends itself on a virtiofs request it cannot read
@@ -1929,14 +1930,14 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | Android 15 (AOSP) | [84 in 25 projects](android/patches) | 4,376 changed lines, and new time zone data |
 | Linux 6.18 kernel | [9, and 4 for KernelSU-Next](android/tools/kernel) | 3,368 changed lines |
 | ANGLE and Mesa's Dozen | [8](graphics/patches) | 4,160 changed lines |
-| Google's ARM64 translator | `libndk_translation.so`: 15 patches in x86_64 assembly | 1211 instructions in 63 places |
+| Google's ARM64 translator | `libndk_translation.so`: 16 patches in x86_64 assembly | 1240 instructions in 65 places |
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
-| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 133 instructions in 12 places on x64, 98 in 8 on ARM64 |
+| WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 144 instructions in 14 places on x64, 106 in 10 on ARM64 |
 | WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
 | WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 70 instructions in 11 places on x64, 95 in 16 on ARM64 |
 
-The assembly sources come to 1884 instructions in 132 places (counted on 2026-12-28). This is how
+The assembly sources come to 1932 instructions in 138 places (counted on 2026-12-30). This is how
 they get into a release:
 
 ```mermaid
@@ -2653,6 +2654,15 @@ Android 16 (API 36), which apps call only after checking the Android version.
   fault, each one before and after the heavy optimizer took over, gives the same registers, memory and
   signal as on the Pi, but for the atomic ones. A tag in the top byte of an address, which ARM64
   ignores, still faults here.
+* A sixteenth patch gives translated code more room (#323). The translator takes memory for it in
+  blocks of 4 MB and asks Linux for an address that fits in 32 bits. On x86_64 Linux then looks only
+  between 1 and 2 GB, where some 740 MB are free in an app, and the translator never gives a block
+  back: code that a game loads again or writes anew goes into new ones. When that window was full, the
+  translator ended the app with a failed check in `mmap_posix.cc`. Honor of Kings got there after 27
+  minutes. Now the translator goes on with whatever is free below 3 GB, which makes three times the
+  room. It cannot go higher, because translated code reaches the translator's entry points with 32-bit
+  jumps. A small ARM64 program that rewrites one function over and over brings the same end within
+  seconds, and runs through with the patch.
 * Apps that bundle their own arm64 Chromium WebView (Alipay and other Ant apps) load the
   platform's `libwebviewchromium_plat_support.so`. Google's proxy for it stubs every function,
   because only webview.apk is expected to load it, so `JNI_OnLoad` aborted the app. Our proxy

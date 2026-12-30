@@ -366,6 +366,11 @@ With Android `15.0.20261207`.
 
 ## Android 15 image
 
+### Next image (unreleased)
+
+- **Big ARM games no longer end after half an hour** - issue #323 by @rbmagalhaes2, with Honor of Kings. Google's ARM64 translator had about 740 MB of address space for the code it translates and never gives any of it back. When that was used up, it closed the game with `CHECK failed` at `mmap_posix.cc:127`. It has three times the room now. I found it in the log and with a small test program of my own; I have not run the game itself.
+- **Android Auto with the Desktop Head Unit** - issue #322 by @dphans, who found all three crashes, their places and the fixes. Android's window manager divided by zero for the display of one pixel that Android Auto starts on, SystemUI crashed over and over because of a task on a display that belongs to Android Auto alone, and on Windows on ARM the video encoder had no way to take its pictures from a surface. The last one also stopped other apps that record the screen there.
+
 ### 15.0.20261230 (2026-12-30)
 
 Only the Windows part of WSA changed. Android itself is the one of `15.0.20261229`.

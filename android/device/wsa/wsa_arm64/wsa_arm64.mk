@@ -24,6 +24,13 @@ PRODUCT_PRODUCT_PROPERTIES += \
 PRODUCT_PRODUCT_PROPERTIES += \
     dalvik.vm.dex2oat64.enabled=true
 
+# Video encoders that take their pictures from a surface (Android Auto, screen recorders) are Codec2
+# ones here. This image has neither Codec2's own input surface nor the OMX service CCodec asks next,
+# and CCodec then calls through a null pointer. With -1 it uses its built-in source, as other
+# Android 15 devices do (#322). On x86_64 the encoders are OMX and need nothing.
+PRODUCT_PRODUCT_PROPERTIES += \
+    debug.stagefright.c2inputsurface=-1
+
 # Microsoft's vendor image has only a 32-bit audio HAL service (its 64-bit HAL libraries are
 # there). init restarted it, killed audioserver with it, and system_server aborted without
 # audioserver (#24). AOSP's service built 64-bit for VNDK 33 (device/wsa/wsa_arm64/audio)
