@@ -397,6 +397,13 @@ else
     log "vendor: qemu-img/debugfs missing, vendor image used as unpacked"
 fi
 
+# ARM64: 32-bit ARM code is for apps only and off by default; not one service may be 32-bit (#24).
+if [[ $ARCH == arm64 ]]; then
+    arm32=$(python3 -I "$(dirname "${BASH_SOURCE[0]}")/check-arm32.py" --system "$IMAGES/system.vhdx" \
+        --system-ext "$IMAGES/system_ext.vhdx" --product "$IMAGES/product.vhdx" --vendor "$VENDOR")  # set -e stops here
+    log "$arm32"
+fi
+
 component system disk system.vhdx "$IMAGES/system.vhdx"
 component system_ext disk system_ext.vhdx "$IMAGES/system_ext.vhdx"
 component product disk product.vhdx "$IMAGES/product.vhdx"

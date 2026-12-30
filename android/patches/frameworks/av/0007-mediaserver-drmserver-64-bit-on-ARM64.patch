@@ -1,0 +1,75 @@
+mediaserver, drmserver: 64-bit in WSA-Next's ARM64 images.
+
+AOSP builds both 32-bit where there is a 32-bit second architecture, to save memory. The ARM64 images have
+one for apps only, and Snapdragon X does not run it: the services would never start, and every MediaPlayer
+call would hang (#24). The x86_64 images keep AOSP's choice.
+
+diff --git a/media/mediaserver/Android.bp b/media/mediaserver/Android.bp
+--- a/media/mediaserver/Android.bp
++++ b/media/mediaserver/Android.bp
+@@ -56,10 +56,33 @@
+     src: "manifest_media_c2_software.xml",
+ }
+ 
++// 32-bit next to a 32-bit second architecture, as in AOSP; 64-bit in WSA-Next's ARM64 images, whose
++// 32-bit part is for apps only and does not run on every processor (device/wsa/wsa_arm64).
++soong_config_module_type {
++    name: "wsa_media_server_cc_defaults",
++    module_type: "cc_defaults",
++    config_namespace: "wsa",
++    bool_variables: ["media_servers_64_bit"],
++    properties: ["compile_multilib"],
++}
++
++wsa_media_server_cc_defaults {
++    name: "wsa_media_server_defaults",
++    compile_multilib: "prefer32",
++    soong_config_variables: {
++        media_servers_64_bit: {
++            compile_multilib: "64",
++        },
++    },
++}
++
+ mediaserver_cc_binary {
+     name: "mediaserver",
+ 
+-    defaults: ["libcodec2_hal_selection"],
++    defaults: [
++        "libcodec2_hal_selection",
++        "wsa_media_server_defaults",
++    ],
+ 
+     srcs: ["main_mediaserver.cpp"],
+ 
+@@ -86,7 +109,7 @@
+     // TO ENABLE 64-BIT MEDIASERVER ON MIXED 32/64-BIT DEVICES, COMMENT
+     // OUT THE FOLLOWING LINE:
+     // ****************************************************************
+-    compile_multilib: "prefer32",
++    // WSA-Next: in wsa_media_server_defaults above.
+ 
+     cflags: [
+         "-Werror",
+diff --git a/drm/drmserver/Android.bp b/drm/drmserver/Android.bp
+--- a/drm/drmserver/Android.bp
++++ b/drm/drmserver/Android.bp
+@@ -60,6 +60,9 @@
+ drmserver_cc_binary {
+     name: "drmserver",
+ 
++    // WSA-Next: "prefer32", or "64" in its ARM64 images (media/mediaserver/Android.bp).
++    defaults: ["wsa_media_server_defaults"],
++
+     srcs: [
+         "main_drmserver.cpp",
+         "DrmManager.cpp",
+@@ -85,8 +88,6 @@
+         "-Werror",
+     ],
+ 
+-    compile_multilib: "prefer32",
+-
+     soong_config_variables: {
+         TARGET_DYNAMIC_64_32_DRMSERVER: {
+             compile_multilib: "both",

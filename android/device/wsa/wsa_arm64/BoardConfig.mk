@@ -1,15 +1,24 @@
 # WSA-Next © 2026 Marek Wesołowski - wesmar
 # Board configuration for Android 15 on the WSA 2407 host, Windows on ARM.
-# Generic ARMv8-A like AOSP's generic_arm64, 64-bit only: Snapdragon X (Qualcomm Oryon) runs no
-# 32-bit ARM code, and with a 32-bit second architecture "prefer32" modules (mediaserver,
-# drmserver) were built 32-bit and never started, so every MediaPlayer call hung (#24). The
-# vendor sets the processor variant ART and bionic tune for at run time
-# (dalvik.vm.isa.arm64.variant, ro.bionic.cpu_variant).
+# Generic ARMv8-A like AOSP's generic_arm64. The vendor sets the processor variant ART and bionic tune
+# for at run time (dalvik.vm.isa.arm64.variant, ro.bionic.cpu_variant).
+#
+# The 32-bit second architecture is there for apps with 32-bit ARM code only, and stays unused unless
+# the user turns it on (system/core patch 0008): Snapdragon X (Qualcomm Oryon) runs no 32-bit ARM code.
+# So nothing that starts by itself may be 32-bit. AOSP's "prefer32" makes two services so, mediaserver
+# and drmserver, with which every MediaPlayer call hung there (#24): wsa_arm64.mk has them built 64-bit,
+# and tools/check-arm32.py refuses to package any other 32-bit program.
 
 TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_VARIANT := generic
 TARGET_CPU_ABI := arm64-v8a
+
+TARGET_2ND_ARCH := arm
+TARGET_2ND_ARCH_VARIANT := armv8-a
+TARGET_2ND_CPU_VARIANT := generic
+TARGET_2ND_CPU_ABI := armeabi-v7a
+TARGET_2ND_CPU_ABI2 := armeabi
 
 include build/make/target/board/BoardConfigMainlineCommon.mk
 

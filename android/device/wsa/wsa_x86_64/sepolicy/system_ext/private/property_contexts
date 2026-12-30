@@ -13,4 +13,5 @@ sys.wsa.wifi.info                            u:object_r:wsa_wifi_prop:s0 exact s
 sys.wsa.wifi.dns                             u:object_r:wsa_wifi_prop:s0 exact string
 sys.wsa.wifi.network_ready                   u:object_r:wsa_wifi_prop:s0 exact string
 sys.wsa.proxy                                u:object_r:wsa_proxy_prop:s0 exact int
+ro.wsa.arm32                                 u:object_r:wsa_arm32_prop:s0 exact string
 persist.wsa.serialno                         u:object_r:wsa_identity_prop:s0 exact string

@@ -31,6 +31,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <sys/eventfd.h>
+#include <sys/personality.h>
 #include <sys/socket.h>  // before linux/vm_sockets.h, which needs struct sockaddr
 #include <sys/syscall.h>
 #include <sys/wait.h>
@@ -81,7 +82,7 @@ constexpr char kSuLink[] = "/dev/wsa/bin/su";  // on everyone's PATH (wsa-elevat
 constexpr char kZero[] = "/system_ext/bin/0";
 
 // The debug mode (protocol.h, kDebugMagic): what this start of Android is, and what the next will be.
-constexpr char kDebugFolder[] = "/metadata/wsa";  // wsa-elevated.rc
+constexpr char kSwitchFolder[] = "/metadata/wsa";  // wsa-elevated.rc
 constexpr char kDebugFlag[] = "/metadata/wsa/debug";
 std::atomic<bool> g_hostSetsDebug{false};  // the host has the switch and has said what it wants
 
@@ -92,25 +93,59 @@ bool Debuggable() {
 
 bool Exists(const char* path) { return access(path, F_OK) == 0; }
 
-// On the disk before this returns: the host may restart Android at once.
-void SetDebugMode(bool on) {
+// A file init looks for at Android's next start. On the disk before this returns: the host may restart
+// Android at once.
+void SetSwitch(const char* flag, bool on, const char* what) {
   static std::mutex lock;  // the bridge and the identity connection have threads of their own
   std::lock_guard<std::mutex> guard(lock);
-  if (Exists(kDebugFlag) == on) return;
+  if (Exists(flag) == on) return;
   if (on) {
-    const int fd = open(kDebugFlag, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
-    if (fd < 0 || fsync(fd) != 0) ALOGE("Cannot create %s: %s", kDebugFlag, strerror(errno));
+    const int fd = open(flag, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0 || fsync(fd) != 0) ALOGE("Cannot create %s: %s", flag, strerror(errno));
     if (fd >= 0) ::close(fd);
-  } else if (unlink(kDebugFlag) != 0) {
-    ALOGE("Cannot remove %s: %s", kDebugFlag, strerror(errno));
+  } else if (unlink(flag) != 0) {
+    ALOGE("Cannot remove %s: %s", flag, strerror(errno));
   }
-  const int folder = open(kDebugFolder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  const int folder = open(kSwitchFolder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (folder >= 0) {
     (void)fsync(folder);
     ::close(folder);
   }
-  ALOGI("debug mode: %s from the next start of Android", Exists(kDebugFlag) ? "on" : "off");
+  ALOGI("%s: %s from the next start of Android", what, Exists(flag) ? "on" : "off");
 }
+
+void SetDebugMode(bool on) { SetSwitch(kDebugFlag, on, "debug mode"); }
+
+#if defined(__aarch64__)
+// 32-bit ARM apps (protocol.h, kArm32Magic).
+constexpr char kArm32Flag[] = "/metadata/wsa/arm32";
+constexpr char kArm32Starts[] = "/metadata/wsa/arm32.starts";  // init's count of starts without an end
+
+// The kernel refuses this personality when not every core runs 32-bit programs. It is the thread's own,
+// and what the daemon starts would inherit it: put back at once.
+bool Runs32BitPrograms() {
+  static const bool runs = [] {
+    const int before = personality(0xffffffff);
+    if (before == -1 || personality(PER_LINUX32) == -1) return false;
+    return personality(before) != -1 && personality(0xffffffff) == before;
+  }();
+  return runs;
+}
+
+uint8_t SetArm32(bool wanted) {
+  const bool supported = Runs32BitPrograms();
+  const bool on = wanted && supported;
+  if (Exists(kArm32Flag) != on && unlink(kArm32Starts) != 0 && errno != ENOENT)
+    ALOGE("Cannot remove %s: %s", kArm32Starts, strerror(errno));
+  SetSwitch(kArm32Flag, on, "32-bit ARM apps");
+  if (!supported) return kArm32State | kArm32Unsupported;
+  char state[PROPERTY_VALUE_MAX] = {};
+  property_get("ro.wsa.arm32", state, "");
+  // Not after Android was told off and on again: the count is gone, and the next start is a 32-bit one.
+  const bool failed = strcmp(state, "failed") == 0 && Exists(kArm32Starts);
+  return kArm32State | (strcmp(state, "on") == 0 ? kArm32Now : 0) | (failed ? kArm32Failed : Exists(kArm32Flag) ? kArm32Next : 0);
+}
+#endif
 
 // "su for root apps": the link exists exactly while a bridge that wants it is connected.
 void SetSuLink(bool present) {
@@ -598,7 +633,7 @@ void KeepIdentity(int fd) {
   }
   if (!SendAll(fd, &reply, 1)) return;
   // What the host has to say while Android runs: the room for /data on Windows whenever it changed there
-  // (protocol.h, kRoomMagic) and the debug mode it wants (kDebugMagic).
+  // (protocol.h, kRoomMagic), the debug mode it wants (kDebugMagic) and 32-bit ARM apps (kArm32Magic).
   while (RecvAll(fd, &magic, sizeof magic)) {
     if (magic == kRoomMagic) {
       uint64_t room = 0;
@@ -612,8 +647,18 @@ void KeepIdentity(int fd) {
       if (!RecvAll(fd, &wanted, 1)) return;
       g_hostSetsDebug = true;
       SetDebugMode(wanted == 1);
-      const uint8_t state = kDebugState | (Debuggable() ? kDebugNow : 0) | (Exists(kDebugFlag) ? kDebugNext : 0);
+      uint8_t state = kDebugState | (Debuggable() ? kDebugNow : 0) | (Exists(kDebugFlag) ? kDebugNext : 0);
+#if defined(__aarch64__)
+      state |= kDebugThenArm32;
+#endif
       if (!SendAll(fd, &state, 1)) return;
+#if defined(__aarch64__)
+    } else if (magic == kArm32Magic) {
+      uint8_t wanted = 0;
+      if (!RecvAll(fd, &wanted, 1)) return;
+      const uint8_t state = SetArm32(wanted == 1);
+      if (!SendAll(fd, &state, 1)) return;
+#endif
     } else {
       break;  // of a later host
     }

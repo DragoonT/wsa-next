@@ -265,6 +265,24 @@ constexpr uint32_t kDebugMagic = 0x47554244;  // 'D','B','U','G'
 constexpr uint8_t kDebugState = 0x40;
 constexpr uint8_t kDebugNow = 0x01;
 constexpr uint8_t kDebugNext = 0x02;
+constexpr uint8_t kDebugThenArm32 = 0x10;  // this Android takes kArm32Magic, too
+
+// 32-bit ARM apps, on Windows on ARM. The ARM64 images carry Android's 32-bit part, but only some
+// processors run it (a Snapdragon 8cx does, a Snapdragon X does not), so Android starts 64-bit only
+// unless the user turned this on in WSA-Next and the kernel says that every core runs 32-bit programs
+// (android/patches/system/core/0008). On the identity connection the host sends kArm32Magic and one
+// byte, 1 or 0, at once and at every change, but only after an answer with kDebugThenArm32: a daemon
+// from before this stops listening at a magic it does not know. The daemon stores or removes
+// /metadata/wsa/arm32, which it never makes on a processor without 32-bit programs, and answers with
+// one byte: kArm32State, kArm32Now when this start of Android runs 32-bit apps, kArm32Next when the next
+// one will, kArm32Unsupported when the processor cannot, kArm32Failed when two starts in a row did not
+// get to the end of the boot and init went back to 64-bit only. Off and on again gives it two more.
+constexpr uint32_t kArm32Magic = 0x32334D52;  // 'R','M','3','2'
+constexpr uint8_t kArm32State = 0x80;
+constexpr uint8_t kArm32Now = 0x01;
+constexpr uint8_t kArm32Next = 0x02;
+constexpr uint8_t kArm32Unsupported = 0x04;
+constexpr uint8_t kArm32Failed = 0x08;
 
 // Memory back to Windows. WSA's VM hands Windows the memory Android leaves free (WSA turns on
 // Hyper-V's cold discard hint; the kernel's balloon driver reports free pages), but only free

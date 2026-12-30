@@ -36,7 +36,8 @@ allow wsa_elevated system_data_file:dir search;
 # the refresh of Google Play. No other app reaches the daemon while the debug mode is off.
 unix_socket_connect(platform_app, wsa_elevate, wsa_elevated)
 
-# The debug mode's switch, read by init before it takes the SELinux policy (system/core, patch 0006).
+# The debug mode's switch, read by init before it takes the SELinux policy (system/core, patch 0006), and the
+# one for 32-bit ARM apps (patch 0008), whose starts init counts there; ro.wsa.arm32 is what it decided.
 type wsa_metadata_file, file_type;
 allow wsa_elevated wsa_metadata_file:dir rw_dir_perms;
 allow wsa_elevated wsa_metadata_file:file create_file_perms;

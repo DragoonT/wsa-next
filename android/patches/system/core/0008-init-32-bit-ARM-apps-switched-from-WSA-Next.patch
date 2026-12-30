@@ -1,0 +1,101 @@
+init: 32-bit ARM apps, switched from WSA-Next, where the processor runs them.
+
+The ARM64 images carry Android's 32-bit part, for apps that have 32-bit ARM code only. A Snapdragon 8cx
+runs it, a Snapdragon X has no 32-bit execution state at all, and Android built for both cannot start there:
+the 32-bit zygote and self-tests fail and take the VM with them. So init decides at every start, before the
+properties are set and the .rc files read, and the answer is 64-bit only unless the user turned 32-bit apps
+on, the kernel accepts personality(PER_LINUX32), which it does when every core runs 32-bit programs, and
+the last two starts did not both fail with them. It sets ro.zygote and the ABI lists itself in either case,
+over what the vendor partition says, and ro.wsa.arm32 for wsa-elevated, which tells WSA-Next.
+
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -29,6 +29,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/mman.h>
++#include <sys/personality.h>
+ #include <sys/poll.h>
+ #include <sys/select.h>
+ #include <sys/system_properties.h>
+@@ -1148,6 +1149,68 @@
+     }
+ }
+ 
++#if defined(__aarch64__)
++// 32-bit ARM apps, switched from WSA-Next. The ARM64 images carry Android's 32-bit part next to the
++// 64-bit one, but not every processor runs it: a Snapdragon 8cx does, a Snapdragon X does not. So
++// Android starts 64-bit only, always, unless all of this holds:
++//   - the user turned the switch on: wsa-elevated keeps /metadata/wsa/arm32 for WSA-Next
++//     (device/wsa/wsa_x86_64/elevate/protocol.h);
++//   - the kernel says that every processor core runs 32-bit programs: it refuses PER_LINUX32 otherwise;
++//   - the two starts before this one were not both 32-bit ones that never got to the end of the boot.
++//     Each writes one byte more to /metadata/wsa/arm32.starts, and init.wsa-arm32.rc removes the
++//     file once Android has started. Without that note there is no 32-bit start.
++constexpr char kArm32Switch[] = "/metadata/wsa/arm32";
++constexpr char kArm32Starts[] = "/metadata/wsa/arm32.starts";
++constexpr size_t kArm32MaxStarts = 2;
++
++// init's children inherit the personality, so it is what it was before in any case.
++static bool Runs32BitPrograms() {
++    const int before = personality(0xffffffff);  // only asks
++    if (before == -1) return false;
++    const bool runs = personality(PER_LINUX32) != -1;
++    if (runs && (personality(before) == -1 || personality(0xffffffff) != before)) {
++        LOG(ERROR) << "WSA-Next: cannot leave the 32-bit personality again";
++        return false;
++    }
++    return runs;
++}
++
++static bool NoteArm32Start(const std::string& starts) {
++    unique_fd fd(TEMP_FAILURE_RETRY(
++            open(kArm32Starts, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600)));
++    if (fd == -1 || !android::base::WriteStringToFd(starts + "1", fd) || fsync(fd.get()) != 0) return false;
++    unique_fd folder(
++            TEMP_FAILURE_RETRY(open("/metadata/wsa", O_RDONLY | O_DIRECTORY | O_CLOEXEC)));
++    return folder != -1 && fsync(folder.get()) == 0;
++}
++
++// off, on, unsupported (by the processor or the image) or failed, for wsa-elevated in ro.wsa.arm32.
++static const char* Arm32State() {
++    if (access(kArm32Switch, F_OK) != 0) return "off";
++    if (access("/system/bin/app_process32", X_OK) != 0 || !Runs32BitPrograms()) return "unsupported";
++    std::string starts;
++    if (!ReadFileToString(kArm32Starts, &starts) && errno != ENOENT) return "failed";
++    if (starts.size() >= kArm32MaxStarts || !NoteArm32Start(starts)) return "failed";
++    return "on";
++}
++
++// Set here whatever the partitions say: Microsoft's vendor partition names the 32-bit zygote and
++// ABIs, and runs a 32-bit self-test that ends the VM where it cannot run.
++static void SetArm32Properties(std::map<std::string, std::string>* properties) {
++    const std::string state = Arm32State();
++    const bool on = state == "on";
++    if (state != "off") LOG(INFO) << "WSA-Next: 32-bit ARM apps: " << state;
++    (*properties)["ro.wsa.arm32"] = state;
++    (*properties)["ro.zygote"] = on ? "zygote64_32" : "zygote64";
++    // The second one is of the system partition's build, which has the 32-bit part in any case.
++    for (const std::string of : {"ro.product.cpu.", "ro.system.product.cpu."}) {
++        (*properties)[of + "abilist"] = on ? "arm64-v8a,armeabi-v7a,armeabi" : "arm64-v8a";
++        (*properties)[of + "abilist64"] = "arm64-v8a";
++        (*properties)[of + "abilist32"] = on ? "armeabi-v7a,armeabi" : "";
++    }
++}
++#endif
++
+ void PropertyLoadBootDefaults() {
+     // We read the properties and their values into a map, in order to always allow properties
+     // loaded in the later property files to override the properties in loaded in the earlier
+@@ -1236,6 +1299,10 @@
+     // WSA-Next's debug mode. ro.build.type stays what the build is; ro.adb.secure stays 1.
+     if (getenv(kWsaDebugEnv)) properties["ro.debuggable"] = "1";
+ 
++#if defined(__aarch64__)
++    SetArm32Properties(&properties);
++#endif
++
+     for (const auto& [name, value] : properties) {
+         std::string error;
+         if (PropertySetNoSocket(name, value, &error) != PROP_SUCCESS) {

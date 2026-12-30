@@ -1,0 +1,17 @@
+# WSA-Next © 2026 Marek Wesołowski - wesmar
+#
+# 32-bit ARM apps, when the user turned them on (system/core, patch 0008). init counts the starts with them
+# before it lets one go on, and after two that did not get here it starts Android 64-bit only.
+on property:sys.boot_completed=1 && property:ro.wsa.arm32=on
+    rm /metadata/wsa/arm32.starts
+
+# A "partially running" WSA stops here, in the vendor partition's post-fs-data (after this one), until an app
+# opens. Windows may well shut down first, and that is no failed start: the count is put aside while it waits.
+on post-fs-data && property:ro.wsa.arm32=on
+    copy /metadata/wsa/arm32.starts /metadata/wsa/arm32.waiting
+    rm /metadata/wsa/arm32.starts
+
+# The next step after the wait, before the two Zygotes.
+on load-bpf-programs && property:ro.wsa.arm32=on
+    copy /metadata/wsa/arm32.waiting /metadata/wsa/arm32.starts
+    rm /metadata/wsa/arm32.waiting

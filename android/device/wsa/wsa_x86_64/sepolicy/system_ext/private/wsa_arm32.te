@@ -1,0 +1,5 @@
+# WSA-Next © 2026 Marek Wesołowski - wesmar
+# Whether this start of Android runs 32-bit ARM apps (ARM64 images; system/core, patch 0008): set by
+# init, read by wsa-elevated for WSA-Next on Windows.
+system_internal_prop(wsa_arm32_prop)
+get_prop(wsa_elevated, wsa_arm32_prop)
