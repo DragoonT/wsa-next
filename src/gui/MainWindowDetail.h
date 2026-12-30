@@ -101,6 +101,7 @@ enum Command : UINT {
     CmdWebLinks,           // Android > Windows integration > Open web links in Android apps (Install::SetWebLinks, D#267)
     CmdReturnMemory,       // Android > Performance > Give unused memory back to Windows (host/MemoryReturn.h)
     CmdNativeMouse,        // Android > Keys and mouse in games > Mouse for games that capture it (#140)
+    CmdKeepCamera,         // ... > Remember the camera when you return to a game (keymap/Session.cpp, #317)
     CmdDataSizeFirst,      // File > Android data > Data disk size: one per Core::DataSize::kSizesGb (#129)
     CmdDataSizeLast = CmdDataSizeFirst + static_cast<UINT>(std::size(Core::DataSize::kSizesGb)) - 1,
     CmdLanguageAuto = 1150, CmdLanguageFirst,  // View > language: automatic, then one per available language

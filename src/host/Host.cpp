@@ -89,6 +89,7 @@ constexpr wchar_t kKeymapperSetting[] = L"Keymapper";
 constexpr wchar_t kScreenshotKeySetting[] = L"ScreenshotKey";
 constexpr wchar_t kMuteKeySetting[] = L"MuteKey";
 constexpr wchar_t kNativeMouseSetting[] = L"NativeMouse";
+constexpr wchar_t kKeepCameraSetting[] = L"KeepCamera";
 constexpr wchar_t kScreenshotFolderSetting[] = L"ScreenshotFolder";
 constexpr wchar_t kAndroidDriveSetting[] = L"AndroidDrive";
 constexpr wchar_t kAndroidDriveUnc[] = L"unc";  // its value for the path without a letter
@@ -951,6 +952,13 @@ Result<> SetNativeMouse(bool enabled) {
         return {};
     }
     return enabled ? Start() : Result<>{};
+}
+
+bool KeepCameraEnabled() { return Settings::ReadDword(kKeepCameraSetting, 0) != 0; }
+
+void SetKeepCamera(bool enabled) {
+    Settings::WriteDword(kKeepCameraSetting, enabled ? 1 : 0);
+    if (Running()) Signal(kReloadEvent);
 }
 
 namespace {

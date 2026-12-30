@@ -423,6 +423,27 @@ void Overlay::Impl::DrawPlay(Canvas& c) {
             Oval(Pos(play.hero), RangeRadii(play, play.controls[static_cast<std::size_t>(aiming)]), green, fonts.F(1.6f));
         }
     }
+    if (cameraOff) DrawCameraOff(c);
+}
+
+// The game came to the front and its camera is off: until a click or the camera's key, which key
+// turns it on. Without it the mouse seems to have gone back to swiping by itself (#317).
+void Overlay::Impl::DrawCameraOff(Canvas& c) {
+    const auto look = std::ranges::find(play.controls, ControlKind::Look, &Control::kind);
+    if (look == play.controls.end() || !look->key) return;
+    std::wstring key = KeyLabel(look->key);
+    if (key == L"`") key += L" (~)";  // alone it looks like a speck, and the key has both on it
+    const std::wstring text = Text::Format(IDS_KM_CAMERA_OFF, key);
+    const float margin = fonts.F(8), inset = fonts.F(12);
+    const float width = std::min(c.Width(text, Font::Body) + 2 * inset + fonts.F(8), W() - 2 * margin), span = width - 2 * inset;
+    if (span <= 0) return;
+    const float height = std::max(fonts.F(22), c.ParagraphHeight(text, span, Font::Body) + fonts.F(4));
+    const D2D1_RECT_F pill{(W() - width) / 2, margin, (W() + width) / 2, margin + height + fonts.F(8)};
+    if (pill.bottom > H() / 2) return;  // no room in a very small window
+    c.Fill(pill, kButton, fonts.F(8));
+    const D2D1_RECT_F row{pill.left + inset, pill.top + fonts.F(4), pill.right - inset, pill.bottom - fonts.F(4)};
+    if (height > fonts.F(22)) c.Paragraph(text, {row.left, row.top + fonts.F(2), row.right, row.bottom}, Font::Body, Ui::White(1.0f));
+    else c.Text(text, row, Font::Body, Ui::White(1.0f), Ui::Align::Center);
 }
 
 bool Overlay::Impl::Surface(int width, int height) {

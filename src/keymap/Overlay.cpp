@@ -98,9 +98,11 @@ Overlay::Overlay(std::function<void(std::optional<Profile>)> done) : m(std::make
 
 Overlay::~Overlay() = default;
 
-void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold, int aiming) {
+void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold, int aiming, bool cameraOff) {
     if (!profile.hints || !profile.Moba()) aiming = -1;  // nothing would show it
+    if (!profile.hints) cameraOff = false;
     if (m->mode == Mode::Play && m->game == game && m->enabled == enabled && m->looking == looking && m->aiming == aiming &&
+        m->cameraOff == cameraOff &&
         (!looking || (m->hold.x == hold.x && m->hold.y == hold.y)) && SameProfile(m->play, profile))
         return;  // nothing that shows changed
     const bool cursorChanged = m->looking != looking;
@@ -111,6 +113,7 @@ void Overlay::Play(const GameWindow& game, const Profile& profile, bool enabled,
     m->looking = looking;
     m->hold = hold;
     m->aiming = aiming;
+    m->cameraOff = cameraOff;
     m->Render();
     // The cursor rests on the overlay and the hook keeps it still: no WM_SETCURSOR would come.
     if (cursorChanged && enabled) SetCursor(looking ? nullptr : LoadCursorW(nullptr, IDC_ARROW));

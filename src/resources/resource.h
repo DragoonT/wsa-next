@@ -144,6 +144,7 @@
 #define IDS_MI_UPDATE_INSTALL            11115
 #define IDS_MI_ANDROID_UNC               11116
 #define IDS_MI_DEBUG_MODE                11117
+#define IDS_MI_KEEP_CAMERA               11118
 // Buttons and labels
 #define IDS_BTN_INSTALL                  12000
 #define IDS_BTN_UPDATE                   12001
@@ -546,6 +547,8 @@
 #define IDS_LOG_DEBUG_MODE_OFF           17125
 #define IDS_LOG_DEBUG_MODE_RESTART       17126
 #define IDS_LOG_DEBUG_MODE_NEXT          17127
+#define IDS_LOG_KEEP_CAMERA_ON           17128
+#define IDS_LOG_KEEP_CAMERA_OFF          17129
 // Errors (network, files, archives)
 #define IDS_HTTPS_ONLY                   18000
 #define IDS_HTTP_STATUS                  18001
@@ -789,6 +792,7 @@
 #define IDS_KM_PAD_RIGHT                 19444
 #define IDS_KM_PAD_HELP                  19445
 #define IDS_KM_TUNE_TURN_LIMIT           19446
+#define IDS_KM_CAMERA_OFF                19447
 
 // USB devices (gui/UsbDialog)
 #define IDC_USB_LIST                     4203

@@ -442,6 +442,7 @@ WSA-Next.exe memory [default|<GB>]   the memory of WSA's VM, from Android's next
 WSA-Next.exe return-memory [on|off]  Android gives unused memory back to Windows (on by default)
 WSA-Next.exe keymapper [on|off]      native /dev/uinput keymapper and live editor Ctrl+Shift+K
 WSA-Next.exe native-mouse [on|off]   Android's own mouse for games that capture the cursor (#140)
+WSA-Next.exe keep-camera [on|off]    a key map's camera stays as you left it when you return to the game (#317)
 WSA-Next.exe screenshot              PNG of the Android app in front at Android's own resolution
 WSA-Next.exe screenshot-key [<key>|none|default]
                                      its key over Android windows (Ctrl+Shift+S); screenshot-folder [<folder>|default]
@@ -1150,6 +1151,12 @@ flowchart LR
   Windows keeps `Alt+Tab` and
   `Win+Tab`, even when `Tab` is mapped. Everything that is not a mapped game reaches Windows
   untouched.
+* **The camera after a return.** The camera goes off when another window comes to the front, so
+  the cursor is there for the game's menus when you are back. A line at the top of the game then
+  names the key that turns it on, until you press it or click in the game; a key map with **Show
+  on screen** off does not show it. **Remember the camera when you return to a game** in the same
+  submenu, or `keep-camera on`, brings the camera back as you left it (#317, off by default). It
+  is remembered for the game's window, so a game you start again begins with the camera off.
 * **Displays.** WSA gives every monitor an Android display of its own, one to one with its
   physical pixels, and the mapper follows the display the game's window is on.
 * **Key maps.** One JSON file per Android package in `%LOCALAPPDATA%\WSA-Next\keymaps`, removed

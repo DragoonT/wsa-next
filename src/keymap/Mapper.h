@@ -69,6 +69,10 @@ public:
     bool Looking() const noexcept;
     // The camera is on, also while its free cursor is held.
     bool CameraOn() const noexcept;
+    // The camera is on as the player left it, when their game comes back with a new Mapper. Its finger
+    // waits for the mouse to move: at that moment Android still has the placeholder it shows without a
+    // window in front above the game, and a finger put down there is lost with it.
+    void KeepCamera() noexcept { m_camera = m_lookWaits = true; }
 
     // The next input frame for Android, only what changed (empty: nothing to send). `content` is
     // the game's part of its window and `display` Android's display, both in physical pixels.
@@ -134,6 +138,7 @@ private:
     bool m_free = false;        // the cursor is freed (freeCursor held)
     bool m_camera = false;      // the look control's key turned the camera on
     bool m_cameraHeld = false;  // that key is down (its auto-repeat does not toggle again)
+    bool m_lookWaits = false;   // the look finger comes down with the mouse's first move (KeepCamera)
     bool m_sprintHeld = false;
     double m_lookX = 0, m_lookY = 0;      // mouse motion the look finger has not made yet, physical pixels
     double m_lookAtX = 0, m_lookAtY = 0;  // the look finger's offset from its start, physical pixels

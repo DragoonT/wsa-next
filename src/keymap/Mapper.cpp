@@ -156,9 +156,13 @@ bool Mapper::Button(unsigned key, bool down, unsigned mods) {
         return false;  // Windows still sees it: Alt+Tab works while the mouse looks around
     }
     // The camera has its own key: the cursor is free when the game comes to the front, so its
-    // menus can be clicked, and the player turns the camera on when the match starts.
+    // menus can be clicked, and the player turns the camera on when the match starts. With the
+    // setting on, a game that was only left for a moment finds it as it was (Session.cpp).
     if (look && KeyMatches(look->key, key)) {
-        if (down && !m_cameraHeld) m_camera = !m_camera;
+        if (down && !m_cameraHeld) {
+            m_camera = !m_camera;
+            m_lookWaits = false;
+        }
         m_cameraHeld = down;
         return true;
     }
@@ -310,6 +314,7 @@ bool Mapper::Button(unsigned key, bool down, unsigned mods) {
 
 void Mapper::Move(int dx, int dy) {
     if (!Looking()) return;
+    m_lookWaits = false;
     const Control* look = LookControl();
     m_lookX += dx * look->sensitivity;
     m_lookY += dy * look->sensitivity;
@@ -402,7 +407,7 @@ std::vector<Touch::Contact> Mapper::Frame(const RECT& content, SIZE display) {
             }
         } else if (c.kind == ControlKind::Look) {
             Finger& f = m_fingers[kLook];
-            f.want = Looking();
+            f.want = Looking() && !m_lookWaits;
             LARGE_INTEGER tick;
             QueryPerformanceCounter(&tick);
             const double elapsed = m_lookTime ? std::clamp(Seconds(tick.QuadPart - m_lookTime), 0.0, kLookLongestStep) : kLookLongestStep;

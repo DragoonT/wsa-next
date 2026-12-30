@@ -15,6 +15,7 @@
 #include <bit>
 #include <bitset>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -88,6 +89,13 @@ struct Session {
     bool capturing = false;        // the mouse is Android's now
     bool captureFreed = false;     // the free cursor's key is held
     bool camera = false;           // the key map's camera is on: the mouse is its, and Android has none (OfferMouse)
+    bool cameraLogged = false;     // as the log has it
+    // The camera goes off when its game leaves the front: the game's menus need the cursor. With the
+    // setting "KeepCamera" the game finds it as it was left, in the same window: a game started again
+    // has a new one, and begins in its menus.
+    bool keepCamera = false;       // the setting
+    std::map<std::wstring, HWND> cameraLeft;  // the windows left with the camera on, by package
+    bool cameraHint = false;       // the camera is off since the game came to the front: the overlay names its key
     std::uint8_t captureButtons = 0;
     std::uint8_t captureHeldBefore = 0;  // buttons held when it began: their press went to WsaClient, so does their release
     // Buttons Android had when the mouse stopped being its (the app let go, the free cursor's key):
@@ -141,6 +149,36 @@ unsigned Mods(const Session& s) noexcept {
 
 // The editor is open for the app in front.
 bool EditingFront(const Session& s) { return s.overlay->Editing() && !s.front.empty() && s.overlay->EditedPackage() == s.front; }
+
+// The key map of the game that had the front goes: whether its camera was on, for TakeCamera (under
+// s.lock). While the game's editor is open that was noted when it opened.
+void LeaveCamera(Session& s, const std::wstring& package, HWND window) {
+    if (!s.mapper || s.overlay->EditedPackage() == package) return;
+    if (s.mapper->CameraOn()) s.cameraLeft[package] = window;
+    else s.cameraLeft.erase(package);
+}
+
+// The key map in play is new, or its editor closed: with the setting on the camera is as it was left
+// (under s.lock). A button held beside the game's picture moves or closes its window and needs the
+// cursor.
+void TakeCamera(Session& s) {
+    if (!s.mapper || !s.game || s.overlay->EditedPackage() == s.game->package) return;
+    if (const auto left = s.cameraLeft.find(s.game->package); left != s.cameraLeft.end()) {
+        const bool same = left->second == s.game->window;
+        s.cameraLeft.erase(left);
+        POINT pt{};
+        const bool held = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) != 0;
+        if (s.keepCamera && same && !(held && GetCursorPos(&pt) && !PtInRect(&s.game->content, pt))) s.mapper->KeepCamera();
+    }
+    s.cameraHint = s.mapper->profile().Looks() && !s.mapper->CameraOn();
+}
+
+// "9 controls, camera key Grave", for the log.
+std::string Described(const Profile& profile) {
+    const auto look = std::ranges::find(profile.controls, ControlKind::Look, &Control::kind);
+    return std::format("{} controls, {}", profile.controls.size(),
+                       look == profile.controls.end() ? "no camera" : "camera key " + (look->key ? ToUtf8(KeyName(look->key)) : "none"));
+}
 
 // The screenshot and mute keys as the settings have them now (keymap/Shortcuts.h).
 void ReadKeys(Session& s) {
@@ -244,9 +282,9 @@ void ShowOverlay(Session& s) {
         Profile cover;
         cover.package = game->package;
         cover.hints = false;
-        s.overlay->Play(*game, cover, true, true, s.hold, -1);
+        s.overlay->Play(*game, cover, true, true, s.hold, -1, false);
     } else if (game && profile) {
-        s.overlay->Play(*game, *profile, enabled, s.holding, s.hold, aiming);
+        s.overlay->Play(*game, *profile, enabled, s.holding, s.hold, aiming, s.cameraHint);
     } else {
         s.overlay->Hide();
     }
@@ -276,6 +314,7 @@ void HoldCursor(Session& s) {
     }
     if (camera != s.camera) {  // decided anew whose the mouse is, as a message: the hook calls this too
         s.camera = camera;
+        if (camera) s.cameraHint = false;
         PostThreadMessageW(GetCurrentThreadId(), kCaptureUpdate, 0, 0);
     }
     looking = looking && !EditingFront(s);
@@ -381,8 +420,9 @@ void UpdateCapture(Session& s) {
     ShowOverlay(s);
 }
 
-// The setting, applied: Android gets its mouse (or loses it) through the link.
+// The settings of the mouse in games, applied: Android gets its mouse (or loses it) through the link.
 void ReadMouse(Session& s) {
+    s.keepCamera = Host::KeepCameraEnabled();
     const bool on = Host::NativeMouseEnabled();
     if (on != s.nativeMouse) Bt::Log("keymapper: Android's mouse for games that capture it {}", on ? "on" : "off");
     s.nativeMouse = on;
@@ -444,6 +484,7 @@ void ToggleEditor(Session& s) {
     {
         const std::lock_guard guard(s.lock);
         game = s.game;
+        if (s.game) LeaveCamera(s, s.game->package, s.game->window);
         if (s.mapper) s.mapper->Reset();  // its fingers are lifted while the key map is edited
         s.pointerDown = false;
         s.modAlone = false;
@@ -472,7 +513,7 @@ void EditorDone(Session& s, std::optional<Profile> saved) {
         if (auto r = SaveProfile(*saved); !r) {
             Bt::Log("keymapper: the key map was not saved: {}", ToUtf8(r.error()));
         } else {
-            Bt::Log("keymapper: key map of {} saved ({} controls)", ToUtf8(saved->package), saved->controls.size());
+            Bt::Log("keymapper: key map of {} saved ({})", ToUtf8(saved->package), Described(*saved));
             const std::lock_guard guard(s.lock);
             if (s.game && s.game->package == saved->package) {
                 EnsureLinkLocked(s);
@@ -481,6 +522,10 @@ void EditorDone(Session& s, std::optional<Profile> saved) {
                 s.mapper = std::make_unique<Mapper>(std::move(*saved));
             }
         }
+    }
+    {
+        const std::lock_guard guard(s.lock);
+        TakeCamera(s);
     }
     Hook(s);
     HoldCursor(s);
@@ -722,6 +767,8 @@ LRESULT CALLBACK OnMouse(int code, WPARAM message, LPARAM data) {
         if (s.mapper) s.mapper->Pointer(false, at);
         s.pointerDown = false;
         taken = true;
+        s.cameraHint = false;  // the cursor is what this player wants now
+        QueueOverlay(s);
     } else if (!taken && down && key == VK_LBUTTON && !editing && !s.holding && playing && inGame) {
         // The free cursor clicks with a finger of the keys' touchscreen where it points
         // (Mapper::Pointer): a click through WsaClient would cancel the fingers of held keys.
@@ -787,6 +834,11 @@ void OnGame(Session& s, const std::optional<GameWindow>& game) {
         BlockHeldPad(s);
         s.releasedButtons = 0;  // a press held over to another window is not Android's
     }
+    if (arrived || !game) {
+        const std::lock_guard guard(s.lock);
+        LeaveCamera(s, s.front, s.frontWindow);
+        s.cameraHint = false;
+    }
     s.frontWindow = game ? game->window : nullptr;
     s.front = game ? game->package : std::wstring();
     {
@@ -801,11 +853,14 @@ void OnGame(Session& s, const std::optional<GameWindow>& game) {
     if (arrived && s.mapping) {
         auto profile = LoadProfile(game->package);
         if (profile) {
-            Bt::Log("keymapper: {} in front, {} controls (toggle {})", ToUtf8(game->package), profile->controls.size(),
+            Bt::Log("keymapper: {} in front, {} (toggle {})", ToUtf8(game->package), Described(*profile),
                     ToUtf8(KeyName(profile->toggle)));
             const std::lock_guard guard(s.lock);
             EnsureLinkLocked(s);
-            if (s.game && s.game->package == game->package) s.mapper = std::make_unique<Mapper>(std::move(*profile));
+            if (s.game && s.game->package == game->package) {
+                s.mapper = std::make_unique<Mapper>(std::move(*profile));
+                TakeCamera(s);
+            }
         } else if (GetFileAttributesW((ProfileFolder() / (game->package + L".json")).c_str()) != INVALID_FILE_ATTRIBUTES) {
             Bt::Log("keymapper: {}", ToUtf8(profile.error()));  // there is a file, and it is wrong
         }
@@ -946,6 +1001,8 @@ void RunKeymapper(std::stop_token stop, bool mapping) {
                 Bt::Log("keymapper: an app in Android {} the mouse", s.androidCapture ? "captured" : "let go of");
                 UpdateCapture(s);
             } else if (msg.message == kCaptureUpdate) {
+                if (s.camera != s.cameraLogged) Bt::Log("keymapper: camera {}", s.camera ? "on" : "off");
+                s.cameraLogged = s.camera;
                 UpdateCapture(s);
             } else if (msg.message == kMute) {
                 s.shortcuts->ToggleMute();

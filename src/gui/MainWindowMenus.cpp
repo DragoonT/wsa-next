@@ -116,6 +116,7 @@ void MainWindow::BuildMenus() {
     item(keymapper, CmdKeymapper, IDS_MI_KEYMAPPER_ON);
     item(keymapper, CmdKeymapperHelp, IDS_MI_KEYMAPPER_HELP);
     item(keymapper, CmdNativeMouse, IDS_MI_NATIVE_MOUSE);
+    item(keymapper, CmdKeepCamera, IDS_MI_KEEP_CAMERA);
     m.AddSeparator(keymapper);
     item(keymapper, CmdKeymapImport, IDS_MI_KEYMAP_IMPORT);
     item(keymapper, CmdKeymapFolder, IDS_MI_KEYMAP_FOLDER);
@@ -318,6 +319,7 @@ void MainWindow::ApplyMenuState(HMENU menu) const {
             case CmdRunNeeded: checked = running == Install::SubsystemResources::AsNeeded; break;
             case CmdKeymapper: checked = Host::KeymapperEnabled(); break;
             case CmdNativeMouse: checked = Host::NativeMouseEnabled(); break;
+            case CmdKeepCamera: checked = Host::KeepCameraEnabled(); break;
             case CmdAppsInWindows: checked = Host::AppsInWindowsEnabled(); break;
             case CmdAppsFolder: checked = !Host::AppsFolder().empty(); break;
             case CmdAndroidDrive: checked = Host::GetAndroidDriveMode() == Host::AndroidDriveMode::Letter; break;

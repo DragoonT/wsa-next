@@ -138,6 +138,9 @@ Result<> SetKeymapper(bool enabled);
 // Off by default: games that see a mouse can switch their controls. Applied to the running host.
 [[nodiscard]] bool NativeMouseEnabled();
 Result<> SetNativeMouse(bool enabled);
+// The key map's camera is as it was left when a game comes back to the front (keymap/Session.cpp).
+[[nodiscard]] bool KeepCameraEnabled();
+void SetKeepCamera(bool enabled);
 
 // Two keys over the Android app in front (D#216, keymap/Shortcuts.h), with the keymapper on or off:
 // a screenshot of the app (setting "ScreenshotKey", Ctrl+Shift+S by default) and WSA's sound off

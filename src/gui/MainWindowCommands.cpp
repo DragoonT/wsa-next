@@ -144,6 +144,12 @@ void MainWindow::OnCommand(UINT id, UINT /*code*/, HWND control) {
         else Log(Level::Success, Text::Get(on ? IDS_LOG_NATIVE_MOUSE_ON : IDS_LOG_NATIVE_MOUSE_OFF));
         break;
     }
+    case CmdKeepCamera: {
+        const bool on = !Host::KeepCameraEnabled();
+        Host::SetKeepCamera(on);
+        Log(Level::Success, Text::Get(on ? IDS_LOG_KEEP_CAMERA_ON : IDS_LOG_KEEP_CAMERA_OFF));
+        break;
+    }
     case CmdAndroidDrive:
     case CmdAndroidUnc: {
         const auto drive = id == CmdAndroidUnc ? Host::AndroidDriveMode::Unc : Host::AndroidDriveMode::Letter;

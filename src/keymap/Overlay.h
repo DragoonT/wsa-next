@@ -29,7 +29,8 @@ public:
 
     // In play over `game`. `looking`: the cursor is held at `hold` (screen) for the look finger.
     // `aiming`: the skill whose key is held (its control's index, -1: none), its range drawn.
-    void Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold, int aiming);
+    // `cameraOff`: a line at the top says which key turns the camera on.
+    void Play(const GameWindow& game, const Profile& profile, bool enabled, bool looking, POINT hold, int aiming, bool cameraOff);
     void Hide();
 
     // The editor for `profile` over `game`; Follow moves it with the game (or shows it again).

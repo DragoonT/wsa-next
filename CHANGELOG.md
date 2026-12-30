@@ -9,6 +9,11 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.6 (unreleased)
+
+- **The camera of a key map can stay on when you return to a game** - issue #317 by @Fevirre. The camera goes off when another window comes to the front, so that you have the cursor for the game's menus, but nothing told you that, and the mouse seemed to have gone back to swiping. A line at the top of the game now names the key that turns the camera on. If you'd rather find it as you left it, turn on **Android › Keys and mouse in games › Remember the camera when you return to a game**, or run `WSA-Next.exe keep-camera on`. A game you start again always begins with the camera off.
+- **The log says more about a key map** - `bluetooth.log` now has whether the key map of the game in front has a camera, its key, and when the camera goes on and off.
+
 ### 0.6.5 (2026-12-30)
 
 With Android `15.0.20261230`.

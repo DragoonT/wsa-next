@@ -163,6 +163,7 @@ struct Overlay::Impl {
     bool draggingHero = false, draggingRange = false;  // the hero's figure; the chosen skill's range handle
     bool draggingSlant = false;                        // the handle of the camera's slant (Profile::perspective)
     int aiming = -1;                                   // in play: the skill whose key is held, its range shown
+    bool cameraOff = false;                            // in play: the line about the camera's key is shown
     POINT dragFrom{};
     Point dragOrigin, dragEndOrigin;
     bool dragMoved = false, wasSelected = false;
@@ -216,6 +217,7 @@ struct Overlay::Impl {
     std::vector<std::wstring> MoreHelp() const;
     void DrawEditor(Canvas& c);
     void DrawPlay(Canvas& c);
+    void DrawCameraOff(Canvas& c);
     bool Surface(int width, int height);
     void SetTransparent(bool on);
     void Render();

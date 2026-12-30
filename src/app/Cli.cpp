@@ -367,6 +367,7 @@ int Status(Console& con, const Args& args) {
     if (s.package) con.Line(std::format(L"Web links in Windows      {}", Install::WebLinks(s.package->location) ? L"open in the Android apps that take them" : L"stay in Windows (your browser)"));
     con.Line(std::format(L"Stop with last window     {}", Host::StopWithLastWindowEnabled() ? L"on" : L"off"));
     con.Line(std::format(L"Mouse for games           {}", Host::NativeMouseEnabled() ? L"on (Android's own mouse while a game captures the cursor)" : L"off"));
+    con.Line(std::format(L"Camera in key maps        {}", Host::KeepCameraEnabled() ? L"as you left it when you return to a game" : L"off when you return to a game"));
     con.Line(std::format(L"Memory back to Windows    {}", Host::ReturnMemoryEnabled() ? L"on (when no Android window is left on the screen, or Windows is short of memory)" : L"off"));
     {
         const std::wstring shot = Host::ScreenshotKey(), mute = Host::MuteKey();
@@ -1221,6 +1222,10 @@ std::vector<HelpRow> HelpRows() {
                 L"capture, like shooters and remote desktops), Windows holds the cursor in the game's window and the "
                 L"mouse's movement, buttons and wheel go to the game as a mouse instead of as touches; hold Left Alt "
                 L"to get the cursor back for a moment"),
+        command(L"keep-camera [on|off]",
+                L"when you return to a game, its key map's camera is as you left it (off by default: the camera is off "
+                L"after every return, so you have the cursor for the game's menus); a game you start again always "
+                L"begins with the camera off"),
         command(L"return-memory [on|off]",
                 L"Android gives the memory it does not use back to Windows (on by default): whenever no Android window "
                 L"is left on the screen (all closed or minimized), and while Windows is short of memory, it drops its file "
@@ -1597,6 +1602,21 @@ int Run(int argc, wchar_t** argv) {
             return kFailed;
         }
         con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_NATIVE_MOUSE_ON : IDS_LOG_NATIVE_MOUSE_OFF));
+        return kOk;
+    }
+    if (args.command == L"keep-camera") {
+        // keymap/Session.cpp
+        if (args.positional.empty()) {
+            con.Line(std::format(L"Remember the camera  {}", Host::KeepCameraEnabled() ? L"on" : L"off"));
+            return kOk;
+        }
+        const std::wstring value = Lower(args.positional[0]);
+        if (value != L"on" && value != L"off") {
+            con.Err(L"keep-camera: on or off\n");
+            return kUsage;
+        }
+        Host::SetKeepCamera(value == L"on");
+        con.Status(Level::Success, Text::Get(value == L"on" ? IDS_LOG_KEEP_CAMERA_ON : IDS_LOG_KEEP_CAMERA_OFF));
         return kOk;
     }
     if (args.command == L"return-memory") {

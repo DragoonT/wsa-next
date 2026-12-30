@@ -212,6 +212,7 @@ bool MainWindow::Can(UINT command) const {
     case CmdReturnMemory:  // the background host asks Android
     case CmdKeymapper:  // the background host plays key maps
     case CmdNativeMouse:  // and gives Android its mouse
+    case CmdKeepCamera:
     case CmdAppsInWindows:  // and keeps Android apps out of Windows
     case CmdAppsFolder: return !m_removing && Signature::OfficialFeatures();  // or in their Start menu folder
     case CmdAndroidUnc:
