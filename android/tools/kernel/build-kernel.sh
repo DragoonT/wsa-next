@@ -46,6 +46,8 @@ for flag in USBIP_CORE=m USBIP_VHCI_HCD=m USBIP_VHCI_NR_HCS=1 USBIP_VHCI_HC_PORT
             VIRTIO_HV_POOL=y; do
     grep -qx "CONFIG_$flag" "$out/.config" || { echo "missing CONFIG_$flag" >&2; exit 1; }
 done
+# 32-bit ARM apps (off unless the user turns them on) read the clock without a system call, as 64-bit ones do.
+[[ $arch != arm64 ]] || grep -qx CONFIG_COMPAT_VDSO=y "$out/.config" || { echo "missing CONFIG_COMPAT_VDSO" >&2; exit 1; }
 # In-tree modpost writes Module.symvers for the external KernelSU-Next build too.
 "${make[@]}" "$goal" modules
 
